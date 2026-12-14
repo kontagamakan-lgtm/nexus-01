@@ -1,0 +1,461 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  ChevronDown,
+  ChevronUp,
+  LoaderCircle,
+  MessagesSquare,
+  Scale,
+  Send,
+  Square,
+  Trash2,
+  TriangleAlert,
+  Users,
+  Waypoints,
+} from 'lucide-react';
+import { ConfirmDialog } from '../components/Modal';
+import { useToast } from '../components/toast-context';
+import { formatDate } from '../lib/constants';
+import { api, errorMessage } from '../lib/ipc';
+import { newId } from '../lib/id';
+import { scrollToEnd } from '../lib/scroll';
+import type { ChatMessage, LiveAnswer } from '../lib/types';
+
+const SUGGESTIONS = [
+  'Comment choisis-tu la meilleure réponse ?',
+  'Explique-moi le rôle du poids dans la sélection',
+  'Écris une fonction qui inverse une chaîne',
+];
+
+export default function Chat() {
+  const { push } = useToast();
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [activeModels, setActiveModels] = useState(0);
+  const [parallel, setParallel] = useState(4);
+  const [live, setLive] = useState<LiveAnswer[]>([]);
+  const [input, setInput] = useState('');
+  const [thinking, setThinking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const runRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      try {
+        const [list, stats] = await Promise.all([api.chat.list(), api.stats.get()]);
+        if (!alive) return;
+        setMessages(list);
+        setActiveModels(stats.models.filter((m) => m.status === 'active').length);
+        setParallel(stats.settings.maxParallel);
+      } catch (err) {
+        if (alive) setError(errorMessage(err));
+      }
+    };
+    void load();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ block: 'end' });
+  }, [messages, thinking]);
+
+  useEffect(() => {
+    return api.stream.onDelta((delta) => {
+      if (delta.runId !== runRef.current) return;
+      setLive((current) => {
+        const index = current.findIndex((item) => item.model_id === delta.model_id);
+        if (index === -1) {
+          return [
+            ...current,
+            {
+              model_id: delta.model_id,
+              name: delta.name,
+              color: delta.color,
+              text: delta.delta,
+            },
+          ];
+        }
+        const next = [...current];
+        next[index] = { ...next[index], text: next[index].text + delta.delta };
+        return next;
+      });
+    });
+  }, []);
+
+  const toggle = (id: string) => {
+    setExpanded((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+    );
+  };
+
+  const send = async (raw?: string) => {
+    const text = (raw ?? input).trim();
+    if (!text || thinking) return;
+    const runId = newId();
+    runRef.current = runId;
+    setLive([]);
+    setError(null);
+    setInput('');
+    setThinking(true);
+    try {
+      const result = (await api.chat.send(text, runId)) as { stopped?: boolean } | null;
+      if (result?.stopped) {
+        setLive([]);
+        setInput(text);
+        push('Message arrêté : le juge n’a pas classé les réponses.', 'info');
+        return;
+      }
+      const list = await api.chat.list();
+      setLive([]);
+      setMessages(list);
+      const last = [...list].reverse().find((message) => message.role === 'agent');
+      if (last) setExpanded((current) => [...new Set([...current, last.id])]);
+      window.dispatchEvent(new Event('nexus:refresh'));
+    } catch (err) {
+      const message = errorMessage(err);
+      setError(message);
+      push(message, 'error');
+      setInput(text);
+    } finally {
+      runRef.current = null;
+      setThinking(false);
+    }
+  };
+
+  const stop = async () => {
+    const id = runRef.current;
+    if (!id) return;
+    setStopping(true);
+    try {
+      await api.run.cancel(id);
+    } catch (err) {
+      push(errorMessage(err), 'error');
+    } finally {
+      setStopping(false);
+    }
+  };
+
+  const clear = async () => {
+    setClearing(true);
+    try {
+      await api.chat.clear();
+      setMessages([]);
+      setExpanded([]);
+      push('Conversation effacée.', 'success');
+      setConfirmClear(false);
+    } catch (err) {
+      push(errorMessage(err), 'error');
+    } finally {
+      setClearing(false);
+    }
+  };
+
+  return (
+    <div className="flex h-[calc(100dvh-11rem)] min-h-[480px] flex-col overflow-hidden rounded-2xl border border-line bg-panel">
+      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-neon">
+            <Waypoints className="h-4 w-4 text-void" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-bold">NEXUS-01</p>
+            <p className="truncate font-mono text-[11px] uppercase tracking-widest text-ink-dim">
+              réponses de vos modèles
+            </p>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="hidden items-center gap-1.5 rounded-md border border-line bg-panel-2 px-3 py-1 font-mono text-[11px] text-ink-dim sm:inline-flex">
+            <Users className="h-3 w-3 text-neon" aria-hidden="true" /> {activeModels} actif(s)
+          </span>
+          <button
+            type="button"
+            onClick={() => setConfirmClear(true)}
+            disabled={messages.length === 0 || thinking}
+            className="rounded-lg border border-line p-2 text-ink-dim transition hover:border-rose-500/40 hover:text-rose-300 disabled:opacity-30"
+            aria-label="Effacer la conversation"
+          >
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <div className="flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-6" role="log" aria-label="Conversation">
+        {messages.length === 0 && !thinking && (
+          <div className="flex h-full flex-col items-center justify-center text-center">
+            <MessagesSquare className="mb-3 h-9 w-9 text-neon/50" aria-hidden="true" />
+            <p className="font-semibold">Démarrez la conversation</p>
+            <p className="mt-1 max-w-sm text-sm text-ink-dim">
+              Chaque message part vers vos modèles actifs. La meilleure réponse est retenue et
+              affichée ici.
+            </p>
+            <p className="mt-2 max-w-sm text-xs text-ink-dim">
+              Les 10 derniers messages accompagnent chaque question pour garder le fil.
+            </p>
+          </div>
+        )}
+
+        {messages.map((message) => {
+          const isAgent = message.role === 'agent';
+          const open = expanded.includes(message.id);
+          const answered = message.scores?.filter((row) => !row.failed).length ?? 0;
+          const failedCount = (message.scores?.length ?? 0) - answered;
+          return (
+            <div
+              key={message.id}
+              className={`flex items-start gap-3 ${isAgent ? '' : 'flex-row-reverse'}`}
+            >
+              {isAgent ? (
+                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neon">
+                  <Waypoints className="h-4 w-4 text-void" aria-hidden="true" />
+                </span>
+              ) : (
+                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-panel-2 font-mono text-[11px] text-ink-dim">
+                  VOUS
+                </span>
+              )}
+              <div className={`min-w-0 max-w-[85%] sm:max-w-[75%] ${isAgent ? '' : 'text-right'}`}>
+                <div
+                  className={`inline-block rounded-2xl px-4 py-3 text-left text-sm leading-relaxed whitespace-pre-wrap ${
+                    isAgent
+                      ? 'rounded-tl-sm border border-line bg-panel-2'
+                      : 'rounded-tr-sm bg-neon/15'
+                  }`}
+                >
+                  {message.content}
+                </div>
+
+                {isAgent && message.scores && message.scores.length > 0 && (
+                  <div className="mt-2 rounded-xl border border-line/70 bg-panel-2/60 px-3 py-2 text-left">
+                    <button
+                      type="button"
+                      onClick={() => toggle(message.id)}
+                      aria-expanded={open}
+                      className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-neon"
+                    >
+                      <Users className="h-3 w-3" aria-hidden="true" />
+                      {answered} réponse(s), 1 retenue
+                      {failedCount > 0 ? ` · ${failedCount} échec(s)` : ''}
+                      {open ? (
+                        <ChevronUp className="h-3 w-3" aria-hidden="true" />
+                      ) : (
+                        <ChevronDown className="h-3 w-3" aria-hidden="true" />
+                      )}
+                    </button>
+                    {open && (
+                      <ul className="mt-2 space-y-2">
+                        {[...message.scores]
+                          .sort((a, b) => b.score - a.score)
+                          .map((candidate, index) => {
+                            const failed = Boolean(candidate.failed);
+                            return (
+                              <li
+                                key={candidate.model_id}
+                                className={`rounded-lg p-2.5 ${
+                                  failed
+                                    ? 'border border-rose-500/30 bg-rose-500/[0.06]'
+                                    : index === 0
+                                      ? 'border border-neon-lime/30 bg-neon-lime/[0.06]'
+                                      : 'bg-void/50'
+                                }`}
+                              >
+                                <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                                  <span
+                                    className="h-1.5 w-1.5 shrink-0 rounded-full"
+                                    style={{ backgroundColor: candidate.color }}
+                                    aria-hidden="true"
+                                  />
+                                  <span className="font-semibold text-ink">{candidate.name}</span>
+                                  <span className="text-ink-dim">{candidate.provider}</span>
+                                  <span
+                                    className={`rounded px-1.5 py-0.5 text-[11px] uppercase ${
+                                      failed
+                                        ? 'bg-rose-500/15 text-rose-200'
+                                        : index === 0
+                                          ? 'bg-neon-lime/15 text-neon-lime'
+                                          : 'bg-panel text-ink-dim'
+                                    }`}
+                                  >
+                                    {failed ? 'échec' : index === 0 ? 'retenue' : 'écartée'}
+                                  </span>
+                                  <span
+                                    className="ml-auto"
+                                    style={{ color: failed ? '#fb7185' : candidate.color }}
+                                  >
+                                    {failed ? '-' : `${(candidate.score * 100).toFixed(0)}/100`}
+                                  </span>
+                                </div>
+                                {failed ? (
+                                  <div className="mt-1 space-y-1.5">
+                                    {candidate.output && (
+                                      <div>
+                                        <p className="mb-0.5 font-mono text-[11px] uppercase tracking-wider text-ink-dim">
+                                          Texte reçu avant l'échec
+                                        </p>
+                                        <p className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-md border border-line bg-panel-2 px-2 py-1.5 text-xs leading-relaxed text-ink-dim">
+                                          {candidate.output}
+                                        </p>
+                                      </div>
+                                    )}
+                                    <p className="whitespace-pre-wrap rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-1.5 text-xs leading-relaxed text-rose-200">
+                                      {candidate.error}
+                                    </p>
+                                  </div>
+                                ) : (
+                                  <p className="mt-1 max-h-40 overflow-y-auto whitespace-pre-wrap text-xs leading-relaxed text-ink-dim">
+                                    {candidate.output}
+                                  </p>
+                                )}
+                              </li>
+                            );
+                          })}
+                      </ul>
+                    )}
+                  </div>
+                )}
+
+                <p className={`mt-1 flex items-center gap-1.5 font-mono text-[11px] text-ink-dim ${isAgent ? '' : 'justify-end'}`}>
+                  {isAgent && (
+                    <>
+                      <span>{message.author || 'NEXUS-01'}</span>
+                      <span>·</span>
+                      <span className={message.score_source === 'juge' ? 'text-neon' : ''}>
+                        <Scale className="mr-1 inline h-3 w-3" aria-hidden="true" />
+                        {message.score_source === 'juge'
+                          ? `juge : ${message.judge_model || 'modèle'}`
+                          : 'estimation'}
+                      </span>
+                      <span>·</span>
+                    </>
+                  )}
+                  <span>{formatDate(message.created_at)}</span>
+                </p>
+              </div>
+            </div>
+          );
+        })}
+
+        {thinking && (
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neon">
+              <Waypoints className="h-4 w-4 text-void" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1 space-y-2">
+              <p className="flex items-center gap-2 font-mono text-[11px] text-ink-dim">
+                <LoaderCircle className="h-3.5 w-3.5 animate-spin text-neon" aria-hidden="true" />
+                {live.length === 0
+                  ? `Envoi à ${Math.max(1, Math.min(activeModels, parallel))} modèle(s)…`
+                  : `${live.length} modèle(s) écrivent…`}
+              </p>
+              {live.map((answer) => (
+                <div
+                  key={answer.model_id}
+                  className="rounded-2xl rounded-tl-sm border border-line bg-panel-2 px-4 py-3"
+                >
+                  <div className="mb-1 flex items-center gap-2 font-mono text-[11px] text-ink-dim">
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: answer.color }}
+                      aria-hidden="true"
+                    />
+                    {answer.name}
+                  </div>
+                  <p ref={scrollToEnd} className="stream-text">
+                    {answer.text}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {error && (
+          <p
+            role="alert"
+            className="flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200"
+          >
+            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> {error}
+          </p>
+        )}
+        <div ref={bottomRef} />
+      </div>
+
+      <div className="border-t border-line p-3 sm:p-4">
+        <div className="mb-2 flex flex-wrap gap-2">
+          {SUGGESTIONS.map((suggestion) => (
+            <button
+              key={suggestion}
+              type="button"
+              onClick={() => void send(suggestion)}
+              disabled={thinking}
+              className="rounded-lg border border-line bg-panel-2 px-3 py-1 text-xs text-ink-dim transition hover:border-neon/40 hover:text-ink disabled:opacity-40"
+            >
+              {suggestion}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-end gap-2">
+          <label htmlFor="chat-input" className="sr-only">
+            Votre message
+          </label>
+          <textarea
+            id="chat-input"
+            rows={1}
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                void send();
+              }
+            }}
+            placeholder="Écrivez à l'agent… (Entrée pour envoyer)"
+            className="max-h-32 flex-1 resize-none rounded-xl border border-line bg-panel-2 px-4 py-3 text-sm outline-none transition focus:border-neon/60"
+          />
+          {thinking ? (
+            <button
+              type="button"
+              onClick={() => void stop()}
+              disabled={stopping}
+              className="flex h-11 shrink-0 items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 text-sm font-semibold text-rose-200 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+              aria-label="Arrêter la réponse"
+            >
+              {stopping ? (
+                <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Square className="h-4 w-4" aria-hidden="true" />
+              )}
+              {stopping ? 'Arrêt…' : 'Arrêter'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void send()}
+              disabled={!input.trim()}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-neon text-void transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+              aria-label="Envoyer le message"
+            >
+              <Send className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={confirmClear}
+        title="Effacer la conversation ?"
+        message="Les messages et leurs détails seront supprimés de cet ordinateur. Les statistiques des modèles restent."
+        confirmLabel="Effacer"
+        busy={clearing}
+        onConfirm={() => void clear()}
+        onCancel={() => setConfirmClear(false)}
+      />
+    </div>
+  );
+}

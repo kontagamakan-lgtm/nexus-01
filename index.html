@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="color-scheme" content="dark" />
+    <title>NEXUS-01 · Agent IA multi-modèles</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #05070d;
+        color: #94a3b8;
+      }
+      .boot {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        font: 14px 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+      }
+      .boot-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background: #22d3ee;
+        box-shadow: 0 0 12px #22d3ee;
+        animation: boot 1.2s ease-in-out infinite;
+      }
+      @keyframes boot {
+        50% {
+          opacity: 0.35;
+          transform: scale(0.8);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div class="boot">
+        <span class="boot-dot"></span>
+        <p>Ouverture de NEXUS-01…</p>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

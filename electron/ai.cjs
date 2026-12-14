@@ -1,0 +1,320 @@
+const { AppError } = require('./errors.cjs');
+const { log } = require('./logger.cjs');
+const { createSseReader } = require('./sse.cjs');
+
+const RETRY_DELAY_MS = 900;
+
+function endpoint(baseUrl, suffix) {
+  return `${String(baseUrl).replace(/\/+$/, '')}${suffix}`;
+}
+
+function providerMessage(raw) {
+  if (!raw) return '';
+  try {
+    const parsed = JSON.parse(raw);
+    const message = parsed?.error?.message ?? parsed?.message;
+    if (typeof message === 'string') return message.replace(/\s+/g, ' ').slice(0, 180);
+  } catch {
+    /* corps non JSON */
+  }
+  return String(raw).replace(/\s+/g, ' ').slice(0, 180);
+}
+
+function httpError(status, raw) {
+  const detail = providerMessage(raw);
+  const suffix = detail ? ` ${detail}` : '';
+  if (status === 401 || status === 403) {
+    return new AppError('PROVIDER_AUTH', `Clé API refusée (${status}). Vérifiez la clé.${suffix}`);
+  }
+  if (status === 404) {
+    return new AppError('PROVIDER_NOT_FOUND', `Modèle ou route introuvable (404).${suffix}`);
+  }
+  if (status === 429) {
+    return new AppError('PROVIDER_QUOTA', `Quota ou débit dépassé (429). Réessayez plus tard.${suffix}`);
+  }
+  if (status >= 500) {
+    return new AppError('PROVIDER_UNAVAILABLE', `Fournisseur indisponible (${status}).${suffix}`);
+  }
+  return new AppError('PROVIDER_ERROR', `Le fournisseur a refusé la requête (${status}).${suffix}`);
+}
+
+function isRetryable(err) {
+  return ['PROVIDER_QUOTA', 'PROVIDER_UNAVAILABLE', 'PROVIDER_NETWORK'].includes(err?.code);
+}
+
+async function requestOnce({ url, apiKey, body, timeoutMs, signalLabel, signal }) {
+  const controller = new AbortController();
+  const forwardAbort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) controller.abort();
+    else signal.addEventListener('abort', forwardAbort, { once: true });
+  }
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: body ? 'POST' : 'GET',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+    const raw = await res.text();
+    if (!res.ok) throw httpError(res.status, raw);
+    try {
+      return JSON.parse(raw);
+    } catch {
+      throw new AppError('PROVIDER_BAD_JSON', 'Réponse illisible du fournisseur.');
+    }
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      if (signal?.aborted) {
+        throw new AppError('RUN_CANCELLED', 'Requête arrêtée par vous.');
+      }
+      throw new AppError(
+        'PROVIDER_TIMEOUT',
+        `Délai dépassé (${Math.round(timeoutMs / 1000)} s) ${signalLabel || ''}`.trim(),
+      );
+    }
+    if (err instanceof AppError) throw err;
+    log.warn('Réseau indisponible', { url, message: err?.message });
+    throw new AppError(
+      'PROVIDER_NETWORK',
+      'Connexion impossible au fournisseur. Vérifiez l’adresse et le réseau.',
+    );
+  } finally {
+    clearTimeout(timer);
+    if (signal) signal.removeEventListener('abort', forwardAbort);
+  }
+}
+
+async function withRetry(args) {
+  try {
+    return await requestOnce(args);
+  } catch (err) {
+    if (!isRetryable(err)) throw err;
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    if (args.signal?.aborted) {
+      throw new AppError('RUN_CANCELLED', 'Requête arrêtée par vous.');
+    }
+    return requestOnce(args);
+  }
+}
+
+function textOf(message) {
+  const content = message?.content;
+  if (typeof content === 'string') return content.trim();
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => (typeof part === 'string' ? part : part?.text ?? ''))
+      .join('')
+      .trim();
+  }
+  return '';
+}
+
+async function chat({
+  baseUrl,
+  apiKey,
+  model,
+  messages,
+  temperature,
+  maxTokens = 900,
+  timeoutMs,
+  signal,
+}) {
+  const started = Date.now();
+  const data = await withRetry({
+    url: endpoint(baseUrl, '/chat/completions'),
+    apiKey,
+    timeoutMs,
+    body: {
+      model,
+      messages,
+      temperature,
+      max_tokens: maxTokens,
+    },
+    signalLabel: `pour ${model}`,
+    signal,
+  });
+
+  const content = textOf(data?.choices?.[0]?.message);
+  if (!content) {
+    throw new AppError('PROVIDER_EMPTY', `Réponse vide de ${model}.`);
+  }
+  const tokens =
+    Number(data?.usage?.total_tokens) ||
+    Math.ceil(messages.reduce((sum, m) => sum + m.content.length, 0) / 4) +
+      Math.ceil(content.length / 4);
+
+  return { content, tokens, latency_ms: Date.now() - started };
+}
+
+/**
+ * Appel en flux. Le texte arrive par onDelta. Si le fournisseur ignore stream:true,
+ * la reponse complete est renvoyee en un seul morceau : l'interface ne casse pas.
+ * Pas de nouvelle tentative : du texte a pu deja s'afficher.
+ */
+async function chatStream({
+  baseUrl,
+  apiKey,
+  model,
+  messages,
+  temperature,
+  topP,
+  presencePenalty,
+  frequencyPenalty,
+  maxTokens = 900,
+  timeoutMs,
+  onDelta,
+  signal,
+}) {
+  const started = Date.now();
+  const controller = new AbortController();
+  let timer = null;
+  let content = '';
+  let cancelled = false;
+
+  const onAbort = () => {
+    cancelled = true;
+    controller.abort();
+  };
+  if (signal) {
+    if (signal.aborted) onAbort();
+    else signal.addEventListener('abort', onAbort, { once: true });
+  }
+
+  const arm = () => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => controller.abort(), timeoutMs);
+  };
+  arm();
+
+  try {
+    const res = await fetch(endpoint(baseUrl, '/chat/completions'), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        temperature,
+        ...(typeof topP === 'number' ? { top_p: topP } : {}),
+        ...(typeof presencePenalty === 'number' ? { presence_penalty: presencePenalty } : {}),
+        ...(typeof frequencyPenalty === 'number' ? { frequency_penalty: frequencyPenalty } : {}),
+        max_tokens: maxTokens,
+        stream: true,
+      }),
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      const raw = await res.text().catch(() => '');
+      throw httpError(res.status, raw);
+    }
+
+    const contentType = res.headers.get('content-type') || '';
+    const isEventStream = contentType.includes('text/event-stream') && res.body;
+
+    if (!isEventStream) {
+      const data = await res.json().catch(() => null);
+      const text = textOf(data?.choices?.[0]?.message);
+      if (!text) throw new AppError('PROVIDER_EMPTY', `Réponse vide de ${model}.`);
+      content = text;
+      onDelta?.(text);
+    } else {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      const sse = createSseReader((payload) => {
+        let event;
+        try {
+          event = JSON.parse(payload);
+        } catch {
+          return;
+        }
+        const choice = event?.choices?.[0];
+        const delta = choice?.delta?.content;
+        if (typeof delta === 'string' && delta) {
+          content += delta;
+          arm();
+          onDelta?.(delta);
+          return;
+        }
+        const full = choice?.message?.content;
+        if (typeof full === 'string' && full && !content) {
+          content = full;
+          onDelta?.(full);
+        }
+      });
+
+      while (!sse.finished) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        sse.push(decoder.decode(value, { stream: true }));
+      }
+      // Un dernier saut de ligne traite une eventuelle ligne sans fin explicite.
+      sse.push(`${decoder.decode()}\n`);
+      try {
+        await reader.cancel();
+      } catch {
+        /* flux deja ferme */
+      }
+    }
+
+    if (!content.trim()) {
+      throw new AppError('PROVIDER_EMPTY', `Réponse vide de ${model}.`);
+    }
+
+    const inputChars = messages.reduce((sum, message) => sum + message.content.length, 0);
+    return {
+      content: content.trim(),
+      tokens: Math.ceil((inputChars + content.length) / 4),
+      latency_ms: Date.now() - started,
+    };
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      const error = cancelled
+        ? new AppError('RUN_CANCELLED', `Réponse de ${model} arrêtée par vous.`)
+        : new AppError(
+            'PROVIDER_TIMEOUT',
+            `Délai dépassé (${Math.round(timeoutMs / 1000)} s) pour ${model}.`,
+          );
+      error.partial = content;
+      throw error;
+    }
+    if (err instanceof AppError) {
+      err.partial = content;
+      throw err;
+    }
+    log.warn('Flux interrompu', { model, message: err?.message });
+    const error = new AppError(
+      'PROVIDER_NETWORK',
+      'Connexion interrompue avec le fournisseur.',
+    );
+    error.partial = content;
+    throw error;
+  } finally {
+    if (timer) clearTimeout(timer);
+    if (signal) signal.removeEventListener('abort', onAbort);
+  }
+}
+
+async function listModels({ baseUrl, apiKey, timeoutMs = 15000 }) {
+  const data = await withRetry({
+    url: endpoint(baseUrl, '/models'),
+    apiKey,
+    timeoutMs,
+    body: null,
+  });
+  const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
+  return rows
+    .map((row) => (typeof row === 'string' ? row : row?.id))
+    .filter((id) => typeof id === 'string' && id.length > 0)
+    .sort((a, b) => a.localeCompare(b));
+}
+
+module.exports = { chat, chatStream, listModels, endpoint, providerMessage };

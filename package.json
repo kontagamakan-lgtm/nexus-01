@@ -1,0 +1,99 @@
+{
+  "name": "nexus-01",
+  "productName": "NEXUS-01",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "NEXUS-01 : plusieurs modèles IA, une réponse retenue, sous Windows",
+  "author": "NEXUS-01",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "dev:app": "node scripts/dev.cjs",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "typecheck:tests": "tsc --noEmit -p tsconfig.test.json",
+    "lint": "eslint .",
+    "test": "vitest run && node scripts/verify-local.cjs",
+    "test:unit": "vitest run",
+    "check": "npm run lint && npm run typecheck && npm run typecheck:tests && npm test",
+    "verify:local": "node scripts/verify-local.cjs",
+    "verify:live": "node scripts/live-check.cjs",
+    "stress": "node scripts/stress.cjs",
+    "icon": "node scripts/make-icon.cjs",
+    "start": "electron .",
+    "smoke": "electron . --smoke-test",
+    "verify:wipe": "electron . --wipe-test",
+    "capture": "electron . --capture=docs/screenshots",
+    "dist:win": "npm run build && electron-builder --win"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.19.1",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.3.1",
+    "framer-motion": "^15.0.2",
+    "lucide-react": "^1.91.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.0.1",
+    "eslint-plugin-react-refresh": "^0.4.24",
+    "globals": "^16.5.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.48.0",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "build": {
+    "appId": "com.nexus01.agent",
+    "productName": "NEXUS-01",
+    "copyright": "NEXUS-01",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "LICENSE",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "NEXUS-01",
+      "artifactName": "NEXUS-01-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "NEXUS-01-Portable-${version}.${ext}"
+    }
+  }
+}

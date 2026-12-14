@@ -1,0 +1,332 @@
+import { useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  CircleAlert,
+  CircleCheck,
+  KeyRound,
+  LoaderCircle,
+  Plug,
+  Search,
+  ShieldCheck,
+  Waypoints,
+} from 'lucide-react';
+import LocalBackups from '../components/LocalBackups';
+import { useToast } from '../components/toast-context';
+import { PROVIDERS } from '../lib/constants';
+import { api, errorMessage } from '../lib/ipc';
+import type { Specialty } from '../lib/types';
+
+const MAX_MODELS = 6;
+
+function providerLabel(baseUrl: string): string {
+  const preset = PROVIDERS.find((p) => p.baseUrl && baseUrl.startsWith(p.baseUrl));
+  if (preset) return preset.label;
+  try {
+    return new URL(baseUrl).hostname.replace(/^www\./, '');
+  } catch {
+    return 'Fournisseur';
+  }
+}
+
+export default function Setup({ onComplete }: { onComplete: () => void }) {
+  const { push } = useToast();
+  const [baseUrl, setBaseUrl] = useState(PROVIDERS[0].baseUrl);
+  const [apiKey, setApiKey] = useState('');
+  const [testing, setTesting] = useState(false);
+  const [testError, setTestError] = useState<string | null>(null);
+  const [available, setAvailable] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [filter, setFilter] = useState('');
+  const [manual, setManual] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const filtered = useMemo(() => {
+    const needle = filter.trim().toLowerCase();
+    if (!needle) return available;
+    return available.filter((id) => id.toLowerCase().includes(needle));
+  }, [available, filter]);
+
+  const toggle = (id: string) => {
+    setSelected((current) => {
+      if (current.includes(id)) return current.filter((item) => item !== id);
+      if (current.length >= MAX_MODELS) {
+        push(`Six modèles maximum (${MAX_MODELS}).`, 'error');
+        return current;
+      }
+      return [...current, id];
+    });
+  };
+
+  const test = async () => {
+    setTesting(true);
+    setTestError(null);
+    try {
+      const result = await api.settings.test({ baseUrl: baseUrl.trim(), apiKey });
+      if (result.models.length === 0) {
+        setTestError(
+          'Le service répond mais ne liste aucun modèle. Ajoutez un identifiant à la main.',
+        );
+      }
+      setAvailable(result.models);
+      setSelected((current) => current.filter((id) => result.models.includes(id)));
+    } catch (err) {
+      setTestError(errorMessage(err));
+      setAvailable([]);
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const addManual = () => {
+    const id = manual.trim();
+    if (!id) return;
+    if (!available.includes(id)) setAvailable((current) => [id, ...current]);
+    if (!selected.includes(id) && selected.length < MAX_MODELS) {
+      setSelected((current) => [...current, id]);
+    }
+    setManual('');
+  };
+
+  const start = async () => {
+    setError(null);
+    if (!apiKey.trim()) {
+      setError('Saisissez une clé API. Pour Ollama, une valeur factice suffit.');
+      return;
+    }
+    if (selected.length === 0) {
+      setError('Sélectionnez au moins un modèle.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const provider = providerLabel(baseUrl.trim());
+      await api.settings.completeSetup({
+        settings: {
+          baseUrl: baseUrl.trim(),
+          apiKey: apiKey.trim(),
+          maxParallel: Math.min(4, selected.length),
+          onboardingDone: true,
+        },
+        models: selected.map((id) => ({
+          name: id,
+          provider,
+          api_model: id,
+          specialty: 'general' as Specialty,
+          temperature: 0.4,
+        })),
+      });
+      push('Configuration enregistrée.', 'success');
+      onComplete();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center px-4 py-10">
+      <div className="mb-6 flex items-center gap-3">
+        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-neon">
+          <Waypoints className="h-6 w-6 text-void" aria-hidden="true" />
+        </span>
+        <div>
+          <h1 className="text-xl font-bold">Bienvenue dans NEXUS-01</h1>
+          <p className="text-sm text-ink-dim">
+            Trois étapes, puis l'agent interroge vos vrais modèles.
+          </p>
+        </div>
+      </div>
+
+      <div className="mb-5">
+        <LocalBackups />
+      </div>
+
+      <ol className="space-y-4">
+        <li className="rounded-2xl border border-line bg-panel p-5">
+          <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold">
+            <Plug className="h-4 w-4 text-neon" aria-hidden="true" /> 1. Fournisseur
+          </h2>
+          <p className="mb-3 text-sm text-ink-dim">
+            Tout service compatible avec l'API OpenAI convient.
+          </p>
+          <div className="mb-3 flex flex-wrap gap-2">
+            {PROVIDERS.map((provider) => (
+              <button
+                key={provider.label}
+                type="button"
+                onClick={() => {
+                  setBaseUrl(provider.baseUrl);
+                  setAvailable([]);
+                  setTestError(null);
+                }}
+                className={`rounded-lg border px-3 py-1.5 text-xs transition ${
+                  provider.baseUrl && baseUrl === provider.baseUrl
+                    ? 'border-neon/60 bg-neon/10 text-neon'
+                    : 'border-line bg-panel-2 text-ink-dim hover:text-ink'
+                }`}
+              >
+                {provider.label}
+              </button>
+            ))}
+          </div>
+          <label htmlFor="setup-base" className="mb-1.5 block text-xs font-semibold text-ink-dim">
+            Adresse de l'API
+          </label>
+          <input
+            id="setup-base"
+            value={baseUrl}
+            onChange={(event) => setBaseUrl(event.target.value)}
+            placeholder="https://api.openai.com/v1"
+            spellCheck={false}
+            className="w-full rounded-xl border border-line bg-panel-2 px-3 py-2.5 font-mono text-sm outline-none focus:border-neon/60"
+          />
+        </li>
+
+        <li className="rounded-2xl border border-line bg-panel p-5">
+          <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold">
+            <KeyRound className="h-4 w-4 text-neon" aria-hidden="true" /> 2. Clé API
+          </h2>
+          <p className="mb-3 flex items-start gap-1.5 text-sm text-ink-dim">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-neon-lime" aria-hidden="true" />
+            La clé est chiffrée par Windows et reste sur cet ordinateur. Elle ne part que vers le
+            fournisseur choisi.
+          </p>
+          <label htmlFor="setup-key" className="mb-1.5 block text-xs font-semibold text-ink-dim">
+            Clé secrète
+          </label>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              id="setup-key"
+              type="password"
+              value={apiKey}
+              onChange={(event) => setApiKey(event.target.value)}
+              placeholder="sk-…"
+              autoComplete="off"
+              spellCheck={false}
+              className="min-w-0 flex-1 rounded-xl border border-line bg-panel-2 px-3 py-2.5 font-mono text-sm outline-none focus:border-neon/60"
+            />
+            <button
+              type="button"
+              onClick={() => void test()}
+              disabled={testing || !apiKey.trim()}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-panel-2 px-4 py-2.5 text-sm font-semibold text-ink transition hover:border-neon/50 disabled:opacity-40"
+            >
+              {testing ? (
+                <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Plug className="h-4 w-4" aria-hidden="true" />
+              )}
+              {testing ? 'Test…' : 'Tester'}
+            </button>
+          </div>
+          {testError && (
+            <p role="alert" className="mt-2 flex items-start gap-2 text-sm text-rose-300">
+              <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> {testError}
+            </p>
+          )}
+        </li>
+
+        <li className="rounded-2xl border border-line bg-panel p-5">
+          <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold">
+            <Search className="h-4 w-4 text-neon" aria-hidden="true" /> 3. Modèles
+          </h2>
+          <p className="mb-3 text-sm text-ink-dim">
+            Choisissez deux à quatre modèles. Deux minimum pour un classement par un modèle juge.
+          </p>
+
+          {available.length > 8 && (
+            <input
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+              placeholder="Filtrer les modèles…"
+              aria-label="Filtrer les modèles"
+              className="mb-2 w-full rounded-lg border border-line bg-panel-2 px-3 py-2 text-sm outline-none focus:border-neon/60"
+            />
+          )}
+
+          {available.length > 0 ? (
+            <ul className="mb-3 max-h-52 space-y-1 overflow-y-auto rounded-xl border border-line bg-panel-2 p-2">
+              {filtered.map((id) => {
+                const checked = selected.includes(id);
+                return (
+                  <li key={id}>
+                    <label className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm hover:bg-panel">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggle(id)}
+                        className="h-4 w-4 accent-cyan-400"
+                      />
+                      <span className="min-w-0 flex-1 truncate font-mono text-xs">{id}</span>
+                      {checked && (
+                        <CircleCheck className="h-3.5 w-3.5 text-neon-lime" aria-hidden="true" />
+                      )}
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="mb-3 rounded-xl border border-dashed border-line bg-panel-2/60 px-3 py-4 text-sm text-ink-dim">
+              Testez la clé pour charger la liste, ou saisissez un identifiant de modèle.
+            </p>
+          )}
+
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              value={manual}
+              onChange={(event) => setManual(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  addManual();
+                }
+              }}
+              placeholder="Identifiant exact, ex. gpt-4o-mini"
+              aria-label="Identifiant du modèle à ajouter"
+              spellCheck={false}
+              className="min-w-0 flex-1 rounded-xl border border-line bg-panel-2 px-3 py-2.5 font-mono text-sm outline-none focus:border-neon/60"
+            />
+            <button
+              type="button"
+              onClick={addManual}
+              disabled={!manual.trim() || selected.length >= MAX_MODELS}
+              className="rounded-xl border border-line px-4 py-2.5 text-sm text-ink transition hover:bg-panel-2 disabled:opacity-40"
+            >
+              Ajouter
+            </button>
+          </div>
+
+          <p className="mt-3 font-mono text-xs text-ink-dim">
+            {selected.length} sélectionné(s) sur {MAX_MODELS} maximum
+          </p>
+        </li>
+      </ol>
+
+      {error && (
+        <p
+          role="alert"
+          className="mt-4 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"
+        >
+          <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> {error}
+        </p>
+      )}
+
+      <button
+        type="button"
+        onClick={() => void start()}
+        disabled={saving}
+        className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-neon px-5 py-3 text-sm font-semibold text-void transition hover:brightness-110 disabled:opacity-50"
+      >
+        {saving ? (
+          <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        )}
+        {saving ? 'Enregistrement…' : "Démarrer l'agent"}
+      </button>
+    </div>
+  );
+}
