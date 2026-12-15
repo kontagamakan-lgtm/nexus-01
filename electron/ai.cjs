@@ -120,7 +120,7 @@ async function chat({
   model,
   messages,
   temperature,
-  maxTokens = 900,
+  maxTokens = 1400,
   timeoutMs,
   signal,
 }) {
@@ -165,7 +165,7 @@ async function chatStream({
   topP,
   presencePenalty,
   frequencyPenalty,
-  maxTokens = 900,
+  maxTokens = 1400,
   timeoutMs,
   onDelta,
   signal,

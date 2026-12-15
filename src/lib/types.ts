@@ -120,6 +120,26 @@ export interface DailyUsage {
   tokens: number;
 }
 
+export interface ProviderView {
+  id: string;
+  name: string;
+  baseUrl: string;
+  model: string;
+  enabled: boolean;
+  hasKey: boolean;
+  keyHint: string;
+}
+
+export interface ProviderInput {
+  id?: string;
+  name: string;
+  baseUrl: string;
+  model: string;
+  enabled: boolean;
+  apiKey?: string;
+  clearKey?: boolean;
+}
+
 export interface SettingsView {
   baseUrl: string;
   hasKey: boolean;
@@ -133,6 +153,26 @@ export interface SettingsView {
   expertMode: boolean;
   obsidianEnabled: boolean;
   obsidianVault: string;
+  brainLimitMb: number;
+  allowedRoot: string;
+  webEnabled: boolean;
+  browserEnabled: boolean;
+  browserAllowedDomains: string;
+  shellEnabled: boolean;
+  agentModel: string;
+  agentMaxSteps: number;
+  contextBudgetTokens: number;
+  weeklyBudgetUsd: number;
+  monthlyBudgetUsd: number;
+  priceInputPerM: number;
+  priceOutputPerM: number;
+  evolutionEnabled: boolean;
+  evolutionMaxCyclesPerDay: number;
+  notifyDesktop: boolean;
+  autonomyMode: boolean;
+  autonomyAllowDangerous: boolean;
+  autonomyMaxCyclesPerDay: number;
+  providers: ProviderView[];
   usage: DailyUsage;
   onboardingDone: boolean;
 }
@@ -143,6 +183,28 @@ export interface MemoryStatus {
   vault: string;
   notes: number;
   defaultVault: string;
+  usedBytes: number;
+  limitMb: number;
+  limitBytes: number;
+  full: boolean;
+}
+
+export interface MemoryPickResult {
+  canceled: boolean;
+  vault?: string;
+}
+
+export interface StorageStatus {
+  locked: boolean;
+  reason: string;
+  file: string | null;
+  writeError: { message: string; at: string } | null;
+}
+
+export interface MemoryWriteError {
+  scope: string;
+  message: string;
+  at: string;
 }
 
 export interface StatsPayload {
@@ -154,6 +216,7 @@ export interface StatsPayload {
   chatCount: number;
   usage: DailyUsage;
   settings: SettingsView;
+  storage: StorageStatus;
 }
 
 export interface LiveAnswer {
@@ -194,6 +257,27 @@ export interface SettingsPatch {
   expertMode?: boolean;
   obsidianEnabled?: boolean;
   obsidianVault?: string;
+  obsidianPrompted?: boolean;
+  brainLimitMb?: number;
+  allowedRoot?: string;
+  webEnabled?: boolean;
+  browserEnabled?: boolean;
+  browserAllowedDomains?: string;
+  shellEnabled?: boolean;
+  agentModel?: string;
+  agentMaxSteps?: number;
+  contextBudgetTokens?: number;
+  weeklyBudgetUsd?: number;
+  monthlyBudgetUsd?: number;
+  priceInputPerM?: number;
+  priceOutputPerM?: number;
+  evolutionEnabled?: boolean;
+  evolutionMaxCyclesPerDay?: number;
+  notifyDesktop?: boolean;
+  autonomyMode?: boolean;
+  autonomyAllowDangerous?: boolean;
+  autonomyMaxCyclesPerDay?: number;
+  providers?: ProviderInput[];
   onboardingDone?: boolean;
 }
 
@@ -228,4 +312,316 @@ export interface RestoreBackupResult {
   encrypted: boolean;
   models: number;
   tasks: number;
+}
+
+export interface AgentEvent {
+  type: string;
+  runId?: string;
+  step?: number;
+  status?: string;
+  text?: string;
+  calls?: string[];
+  tool?: string;
+  ok?: boolean;
+  summary?: string;
+  argumentsPreview?: string;
+  reply?: string;
+  stopReason?: string;
+  cycle?: number;
+  maxCycles?: number;
+  folds?: number;
+  autonomy?: boolean;
+  at?: string;
+}
+
+export interface AgentRunSummary {
+  runId: string;
+  prompt: string;
+  status: string;
+  statusLabel: string;
+  stopReason: string;
+  steps: number;
+  model: string;
+  kind: string;
+  autonomy: boolean;
+  resumable: boolean;
+  reply: string;
+  error: string;
+  tokens: number;
+  costUsd: number;
+  startedAt: string;
+  updatedAt: string;
+}
+
+export interface AgentRunResult {
+  runId: string;
+  status: string;
+  reply: string;
+  stopReason: string;
+  steps: number;
+  toolCalls?: number;
+  toolErrors?: Record<string, number>;
+  tokens: number;
+  costUsd: number;
+  model: string;
+  route: string;
+  error: string;
+}
+
+export interface ApprovalRequest {
+  id: string;
+  runId?: string;
+  tool: string;
+  description: string;
+  scope: string;
+  effect: string;
+  risk: string;
+  argsPreview: string;
+  createdAt?: string;
+}
+
+export interface ScheduleTask {
+  id: string;
+  title: string;
+  prompt: string;
+  type: 'once' | 'daily' | 'weekly' | 'interval';
+  time: string;
+  days: number[];
+  intervalMinutes: number;
+  at: string;
+  autonomous: boolean;
+  model: string;
+  enabled: boolean;
+  nextRunAt: string;
+  lastRunAt: string;
+  lastStatus: string;
+  lastResult: string;
+}
+
+export interface ProjectNote {
+  id: string;
+  text: string;
+  scope: string;
+  confidence: number;
+  sourcePath: string;
+  expiresAt: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VaultStatus {
+  exists: boolean;
+  unlocked: boolean;
+  lockedUntil: string;
+  entries: number;
+  file: string;
+}
+
+export interface VaultEntry {
+  id: string;
+  service: string;
+  username: string;
+  url: string;
+  hasPassword: boolean;
+  password: string;
+  totpEnabled: boolean;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DocStats {
+  available: boolean;
+  engine: string;
+  root: string;
+  files: number;
+  chunks: number;
+  updatedAt: string;
+}
+
+export interface DocResult {
+  path: string;
+  title: string;
+  chunk: number;
+  score: number;
+  snippet: string;
+}
+
+export interface OcrStatus {
+  available: boolean;
+  command: string;
+  languages: string[];
+  hint: string;
+}
+
+export interface ProposalAction {
+  type: string;
+  title?: string;
+  body?: string;
+  path?: string;
+  content?: string;
+  command?: string;
+  cwd?: string;
+  timeoutSeconds?: number;
+}
+
+export interface Proposal {
+  id: string;
+  title: string;
+  description: string;
+  action: ProposalAction;
+  status: string;
+  runId: string;
+  createdAt: string;
+  decidedAt: string;
+  result: string;
+  error: string;
+}
+
+export interface EvolutionProposal {
+  id: string;
+  kind: string;
+  title: string;
+  reason: string;
+  risk: string;
+  action: { type: string; key?: string; value?: number; title?: string; body?: string; tags?: string[] };
+  status: string;
+  createdAt: string;
+  appliedAt?: string;
+  rejectedAt?: string;
+}
+
+export interface EvolutionStatus {
+  enabled: boolean;
+  proposals: EvolutionProposal[];
+  applied: EvolutionProposal[];
+  cyclesToday: number;
+  maxPerDay: number;
+  stats: Record<string, unknown> | null;
+}
+
+export interface FullBackup {
+  name: string;
+  createdAt: string;
+  files: number;
+  bytes: number;
+  brainIncluded: boolean;
+  warnings: string[];
+}
+
+export interface TraceSummary {
+  id: string;
+  task: string;
+  kind: string;
+  model: string;
+  status: string;
+  interrupted: boolean;
+  startedAt: string;
+  finishedAt: string;
+  toolCalls: number;
+  result: string;
+  size: number;
+}
+
+export interface TraceEvent {
+  seq: number;
+  ts: string;
+  type: string;
+  [key: string]: unknown;
+}
+
+export interface TraceDetail {
+  id: string;
+  task: string;
+  kind: string;
+  model: string;
+  startedAt: string;
+  finishedAt: string;
+  status: string;
+  result: string;
+  events: TraceEvent[];
+  toolCalls: TraceEvent[];
+  interrupted: boolean;
+}
+
+export interface AuditEvent {
+  ts: string;
+  type: string;
+  tool?: string;
+  runId?: string;
+  reason?: string;
+  [key: string]: unknown;
+}
+
+export interface MetricRecord {
+  id: string;
+  kind: string;
+  ok: boolean;
+  status: string;
+  model: string;
+  duration_ms: number;
+  tokens: number;
+  calls: number;
+  tool_calls: number;
+  context_folds: number;
+  created_at: string;
+}
+
+export interface MetricsPayload {
+  records: MetricRecord[];
+  summary: {
+    total: number;
+    failed: number;
+    failureRate: number;
+    tokens: number;
+    calls: number;
+    tool_calls: number;
+    avg_duration_ms: number;
+    models: string[];
+  };
+  anomalies: { code: string; level: string; message: string; tool?: string }[];
+}
+
+export interface BudgetSummary {
+  ok: boolean;
+  error: string;
+  weekKey: string;
+  monthKey: string;
+  weekUsd: number;
+  monthUsd: number;
+  weeklyLimitUsd: number;
+  monthlyLimitUsd: number;
+  weekRemainingUsd: number | null;
+  monthRemainingUsd: number | null;
+  percentWeek: number;
+  percentMonth: number;
+  recent: { at: string; costUsd: number; providerId: string; model: string; kind: string }[];
+}
+
+export interface RouteStatus {
+  configured: boolean;
+  count: number;
+  routes: { id: string; label: string; provider: string; baseUrl: string; model: string; primary: boolean; hasKey: boolean; keyHint: string }[];
+}
+
+export interface AutonomyStatus {
+  enabled: boolean;
+  allowDangerous: boolean;
+  maxPerDay: number;
+  cyclesToday: number;
+  current: {
+    id: string; goal: string; status: string; cycle: number; maxCycles: number; lastReply: string; lastRunId: string; updatedAt: string; stopReason?: string; error?: string;
+  } | null;
+  history: { id: string; goal: string; status: string; cycles: number; lastReply: string; finishedAt: string }[];
+}
+
+export interface NotificationItem {
+  id: string;
+  title: string;
+  body: string;
+  level: string;
+  source: string;
+  createdAt: string;
+  desktop: boolean;
 }

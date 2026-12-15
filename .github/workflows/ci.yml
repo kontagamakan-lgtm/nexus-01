@@ -19,3 +19,9 @@ jobs:
       - run: npm run typecheck:tests
       - run: npm test
       - run: npm run build
+      - name: Vérifier l'effacement des données avec Electron
+        run: npm run verify:wipe
+      - name: Vérifier l'arrêt du chat pendant le classement (interface)
+        run: npm run verify:chat-ui
+      - name: Vérifier la page Agent, ses onglets et ses réglages (interface)
+        run: npm run verify:agent-ui

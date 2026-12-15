@@ -85,12 +85,14 @@ export function Privacy() {
         externe ne s'exécute dans l'interface.
       </p>
       <h3 className="font-semibold text-ink">Supprimer vos données</h3>
-      <p>
-        <HardDrive className="mr-1.5 inline h-4 w-4 align-text-bottom text-neon" aria-hidden="true" />
-        Paramètres → « Effacer toutes mes données » supprime les tâches, messages, modèles, réglages
-        et la clé. Le journal technique et le vault Obsidian restent. Vous pouvez aussi supprimer le
-        dossier{' '}
-        <code className="break-all font-mono text-xs">%APPDATA%\NEXUS-01</code>.
+      <p className="flex items-start gap-2">
+        <HardDrive className="mt-0.5 h-4 w-4 shrink-0 text-neon" aria-hidden="true" />
+        <span>
+          Paramètres → « Effacer toutes mes données » supprime les tâches, messages, modèles,
+          réglages et la clé. Le journal technique et le vault Obsidian restent. Vous pouvez aussi
+          supprimer le dossier{' '}
+          <code className="break-all font-mono text-xs">%APPDATA%\NEXUS-01</code>.
+        </span>
       </p>
       <p className="flex items-start gap-2">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-neon-lime" aria-hidden="true" />
@@ -127,7 +129,13 @@ export function Terms() {
         <br />
         Adresse : J9J 2V2
         <br />
-        Contact : kojoapp98@gmail.com
+        Contact :{' '}
+        <a
+          href="mailto:kojoapp98@gmail.com"
+          className="text-neon underline decoration-neon/40 underline-offset-2 transition hover:text-ink"
+        >
+          kojoapp98@gmail.com
+        </a>
       </p>
       <h3 className="font-semibold text-ink">Coûts et remboursement</h3>
       <p>

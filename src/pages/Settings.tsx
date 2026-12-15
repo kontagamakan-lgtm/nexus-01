@@ -18,10 +18,23 @@ import {
   TriangleAlert,
   Upload,
 } from 'lucide-react';
+import AgentSettings from '../components/AgentSettings';
+import FullBackups from '../components/FullBackups';
 import LocalBackups from '../components/LocalBackups';
 import { ConfirmDialog } from '../components/Modal';
 import { useToast } from '../components/toast-context';
-import { PROVIDERS } from '../lib/constants';
+import {
+  BRAIN_DEFAULT_MB,
+  BRAIN_MAX_MB,
+  BRAIN_MIN_MB,
+  BRAIN_PRESETS,
+  brainSizeParts,
+  formatBrainSize,
+  formatBytes,
+  parseBrainSize,
+  PROVIDERS,
+} from '../lib/constants';
+import type { BrainUnit } from '../lib/constants';
 import { api, errorMessage } from '../lib/ipc';
 import type { AppInfo, MemoryStatus, ModelRow, SettingsView } from '../lib/types';
 
@@ -63,10 +76,17 @@ export default function Settings() {
   const [error, setError] = useState<string | null>(null);
   const [memory, setMemory] = useState<MemoryStatus | null>(null);
   const [memoryBusy, setMemoryBusy] = useState(false);
+  const [brainSizeValue, setBrainSizeValue] = useState(String(BRAIN_DEFAULT_MB));
+  const [brainSizeUnit, setBrainSizeUnit] = useState<BrainUnit>('Mo');
+  const brainLimitMbInput = parseBrainSize(brainSizeValue, brainSizeUnit);
 
   const refreshMemory = async () => {
     try {
-      setMemory(await api.memory.status());
+      const next = await api.memory.status();
+      const parts = brainSizeParts(next.limitMb);
+      setMemory(next);
+      setBrainSizeValue(parts.value);
+      setBrainSizeUnit(parts.unit);
     } catch {
       /* l'ancien état reste affiché */
     }
@@ -77,13 +97,33 @@ export default function Settings() {
     api.memory
       .status()
       .then((next) => {
-        if (alive) setMemory(next);
+        if (!alive) return;
+        const parts = brainSizeParts(next.limitMb);
+        setMemory(next);
+        setBrainSizeValue(parts.value);
+        setBrainSizeUnit(parts.unit);
       })
       .catch(() => {});
     return () => {
       alive = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (loading) return;
+    try {
+      if (window.sessionStorage.getItem('nexus:focus-brain') === '1') {
+        window.sessionStorage.removeItem('nexus:focus-brain');
+        window.setTimeout(() => {
+          document
+            .getElementById('settings-cerveau')
+            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 150);
+      }
+    } catch {
+      /* stockage de session indisponible */
+    }
+  }, [loading]);
 
   const installMemory = async () => {
     setMemoryBusy(true);
@@ -117,8 +157,40 @@ export default function Settings() {
       const result = await api.memory.choose();
       if (!result.canceled) {
         await refreshMemory();
-        push('Mémoire Obsidian activée.', 'success');
+        window.dispatchEvent(new Event('nexus:brain-updated'));
+        push('Dossier du cerveau mis à jour.', 'success');
       }
+    } catch (err) {
+      push(errorMessage(err), 'error');
+    } finally {
+      setMemoryBusy(false);
+    }
+  };
+
+  const applyBrainPreset = (value: string, unit: BrainUnit) => {
+    setBrainSizeValue(value);
+    setBrainSizeUnit(unit);
+  };
+
+  const saveBrainSize = async () => {
+    const limitMb = parseBrainSize(brainSizeValue, brainSizeUnit);
+    if (limitMb === null) {
+      push(
+        `Choisissez une taille entre ${BRAIN_MIN_MB} Mo et ${formatBrainSize(BRAIN_MAX_MB)}.`,
+        'error',
+      );
+      return;
+    }
+    setMemoryBusy(true);
+    try {
+      const next = await api.memory.setLimit(limitMb);
+      const parts = brainSizeParts(next.limitMb);
+      setMemory(next);
+      setBrainSizeValue(parts.value);
+      setBrainSizeUnit(parts.unit);
+      setSettings((current) => (current ? { ...current, brainLimitMb: next.limitMb } : current));
+      window.dispatchEvent(new Event('nexus:brain-updated'));
+      push('Espace du cerveau enregistré.', 'success');
     } catch (err) {
       push(errorMessage(err), 'error');
     } finally {
@@ -494,8 +566,10 @@ export default function Settings() {
           <span>
             <span className="block text-sm font-semibold">Mode expert (zéro remplissage)</span>
             <span className="mt-1 block text-sm text-ink-dim">
-              Réponses directes, code complet, analyse structurée. Température bornée entre 0,3 et 0,5,
-              top_p 0,9, pénalités 0. Désactivez pour revenir au prompt simple.
+              Réponses directes, code complet, analyse structurée. Chaque modèle garde sa température,
+              y compris après une mutation d'Évolution ; top_p 0,9 et pénalités 0 s'ajoutent.
+              La sortie monte à 4096 jetons en mode expert, 1400 hors mode expert ; le juge garde
+              500. Désactivez pour revenir au prompt simple.
             </span>
           </span>
         </label>
@@ -560,23 +634,46 @@ export default function Settings() {
         )}
       </section>
 
-      <section className="rounded-2xl border border-line bg-panel p-5">
+      <AgentSettings />
+
+      <section id="settings-cerveau" className="rounded-2xl border border-line bg-panel p-5">
         <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold">
-          <Network className="h-4 w-4 text-neon" aria-hidden="true" /> Mémoire Obsidian
+          <Network className="h-4 w-4 text-neon" aria-hidden="true" /> Cerveau et mémoire Obsidian
         </h2>
         <p className="mb-4 text-sm text-ink-dim">
-          Chaque tâche et chaque échange peut devenir une note Markdown reliée dans un vault
-          Obsidian. Les notes sont en clair dans le dossier choisi.
+          L'agent écrit seul chaque tâche et chaque échange dans son cerveau, puis relit ses notes
+          avant de répondre. Vous choisissez le dossier et l'espace alloué. Les notes sont en clair
+          dans ce dossier.
         </p>
         {memory?.enabled ? (
           <div className="space-y-3">
-            <p className="break-all rounded-lg border border-line bg-panel-2 px-3 py-2 font-mono text-xs text-ink">
-              {memory.vault}
-            </p>
-            <p className="text-xs text-ink-dim">
-              {memory.notes} note(s). Tout compte qui ouvre ce dossier peut les lire.
-              « Effacer toutes mes données » ne supprime pas le vault.
-            </p>
+            <div>
+              <p className="mb-1.5 text-xs font-semibold text-ink-dim">Dossier du cerveau</p>
+              <p className="break-all rounded-lg border border-line bg-panel-2 px-3 py-2 font-mono text-xs text-ink">
+                {memory.vault}
+              </p>
+            </div>
+            <div className="rounded-xl border border-line bg-panel-2 px-3 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-ink">Espace utilisé</span>
+                <span className="font-mono text-xs text-ink-dim">
+                  {formatBytes(memory.usedBytes)} sur {formatBrainSize(memory.limitMb)}
+                </span>
+              </div>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-void" aria-hidden="true">
+                <div
+                  className={`h-full rounded-full ${memory.full ? 'bg-rose-400' : 'bg-neon'}`}
+                  style={{
+                    width: `${Math.min(100, Math.round((memory.usedBytes / Math.max(1, memory.limitBytes)) * 100))}%`,
+                  }}
+                />
+              </div>
+              <p className={`mt-2 text-xs ${memory.full ? 'text-rose-200' : 'text-ink-dim'}`}>
+                {memory.full
+                  ? 'Le cerveau est plein. Agrandissez l’espace pour enregistrer de nouvelles notes.'
+                  : `${memory.notes} note(s). Tout compte qui ouvre ce dossier peut les lire. « Effacer toutes mes données » ne supprime pas le cerveau.`}
+              </p>
+            </div>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -586,6 +683,14 @@ export default function Settings() {
                 className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-ink transition hover:bg-panel-2"
               >
                 <FolderOpen className="h-4 w-4" aria-hidden="true" /> Ouvrir le dossier
+              </button>
+              <button
+                type="button"
+                onClick={() => void chooseVault()}
+                disabled={memoryBusy}
+                className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-ink transition hover:bg-panel-2 disabled:opacity-50"
+              >
+                <FolderOpen className="h-4 w-4" aria-hidden="true" /> Changer de dossier
               </button>
               <button
                 type="button"
@@ -642,6 +747,73 @@ export default function Settings() {
             </p>
           </div>
         )}
+
+        <div className="mt-4 border-t border-line pt-4">
+          <p className="mb-1.5 text-xs font-semibold text-ink-dim">Taille allouée au cerveau</p>
+          <div className="mb-3 flex flex-wrap gap-2">
+            {BRAIN_PRESETS.map((preset) => {
+              const active = brainLimitMbInput === preset.mb;
+              return (
+                <button
+                  key={preset.mb}
+                  type="button"
+                  onClick={() => applyBrainPreset(preset.value, preset.unit)}
+                  className={`rounded-lg border px-3 py-1.5 text-xs transition ${
+                    active
+                      ? 'border-neon/60 bg-neon/10 text-neon'
+                      : 'border-line bg-panel-2 text-ink-dim hover:text-ink'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-end gap-3">
+            <div>
+              <label
+                htmlFor="settings-brain-size"
+                className="mb-1.5 block text-xs font-semibold text-ink-dim"
+              >
+                Valeur libre
+              </label>
+              <input
+                id="settings-brain-size"
+                type="number"
+                min="0"
+                step="any"
+                value={brainSizeValue}
+                onChange={(event) => setBrainSizeValue(event.target.value)}
+                className="w-32 rounded-xl border border-line bg-panel-2 px-3 py-2.5 font-mono text-sm outline-none focus:border-neon/60"
+              />
+            </div>
+            <select
+              aria-label="Unité de taille du cerveau"
+              value={brainSizeUnit}
+              onChange={(event) => setBrainSizeUnit(event.target.value as BrainUnit)}
+              className="rounded-xl border border-line bg-panel-2 px-3 py-2.5 text-sm outline-none focus:border-neon/60"
+            >
+              <option value="Mo">Mo</option>
+              <option value="Go">Go</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => void saveBrainSize()}
+              disabled={memoryBusy || brainLimitMbInput === null}
+              className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2.5 text-sm font-semibold text-ink transition hover:bg-panel-2 disabled:opacity-40"
+            >
+              {memoryBusy ? (
+                <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : null}
+              Enregistrer la taille
+            </button>
+          </div>
+          <p className="mt-2 text-xs text-ink-dim">
+            {brainLimitMbInput === null
+              ? `Entre ${BRAIN_MIN_MB} Mo et ${formatBrainSize(BRAIN_MAX_MB)}.`
+              : `Soit ${formatBrainSize(brainLimitMbInput)}. Si la limite est atteinte, les nouvelles notes ne sont pas écrites et une alerte s’affiche.`}
+          </p>
+        </div>
       </section>
 
       <section className="rounded-2xl border border-line bg-panel p-5">
@@ -703,6 +875,8 @@ export default function Settings() {
       </section>
 
       <LocalBackups />
+
+      <FullBackups />
 
       <section className="rounded-2xl border border-line bg-panel p-5">
         <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">

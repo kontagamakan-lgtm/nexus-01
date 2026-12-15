@@ -239,6 +239,13 @@ export default function Models() {
         </div>
       )}
 
+      {settings && settings.expertMode !== false && (
+        <p className="rounded-xl border border-line bg-panel-2 px-4 py-3 text-xs text-ink-dim">
+          Mode expert : chaque modèle utilise sa température, y compris après une mutation
+          d'Évolution. La valeur s'applique au prochain appel.
+        </p>
+      )}
+
       {loading ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
           {[0, 1, 2, 3, 4, 5].map((index) => (
@@ -509,6 +516,9 @@ export default function Models() {
                 }
                 className="mt-3 w-full"
               />
+              <p className="mt-1 text-[11px] text-ink-dim">
+                Utilisée telle quelle en mode expert.
+              </p>
             </div>
           </div>
           {formError && (

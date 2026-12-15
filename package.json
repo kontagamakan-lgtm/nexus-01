@@ -5,8 +5,11 @@
   "private": true,
   "type": "module",
   "description": "NEXUS-01 : plusieurs modèles IA, une réponse retenue, sous Windows",
-  "author": "NEXUS-01",
+  "author": "Freedom K",
   "main": "electron/main.cjs",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "vite",
     "dev:app": "node scripts/dev.cjs",
@@ -20,10 +23,12 @@
     "verify:local": "node scripts/verify-local.cjs",
     "verify:live": "node scripts/live-check.cjs",
     "stress": "node scripts/stress.cjs",
-    "icon": "node scripts/make-icon.cjs",
+    "icon": "electron scripts/make-icon.cjs",
     "start": "electron .",
     "smoke": "electron . --smoke-test",
     "verify:wipe": "electron . --wipe-test",
+    "verify:chat-ui": "electron scripts/verify-chat-ui.cjs",
+    "verify:agent-ui": "electron scripts/verify-agent-ui.cjs",
     "capture": "electron . --capture=docs/screenshots",
     "dist:win": "npm run build && electron-builder --win"
   },
@@ -52,10 +57,19 @@
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
   },
+  "overrides": {
+    "@electron/asar": "4.3.4",
+    "@electron/universal": "3.0.6",
+    "glob": "14.0.9",
+    "tar": "8.1.8",
+    "app-builder-lib": {
+      "minimatch": "11.0.13"
+    }
+  },
   "build": {
     "appId": "com.nexus01.agent",
     "productName": "NEXUS-01",
-    "copyright": "NEXUS-01",
+    "copyright": "Freedom K",
     "directories": {
       "output": "release",
       "buildResources": "build"

@@ -45,6 +45,18 @@ function systemPromptFor(settings) {
   return settings.expertMode === false ? SYSTEM_PROMPT : EXPERT_SYSTEM_PROMPT;
 }
 
+const TASK_OUTPUT_TOKENS = 1400;
+const CHAT_OUTPUT_TOKENS = 1400;
+const EXPERT_OUTPUT_TOKENS = 4096;
+
+/** 1400 jetons hors mode expert ; 4096 en mode expert. Le juge garde sa propre limite. */
+function outputTokenLimit(settings, kind) {
+  if (settings.expertMode === false) {
+    return kind === 'chat' ? CHAT_OUTPUT_TOKENS : TASK_OUTPUT_TOKENS;
+  }
+  return EXPERT_OUTPUT_TOKENS;
+}
+
 const RANKING_NOTE =
   'Classement produit par un modèle juge, ou à défaut par une mesure de latence et de longueur.';
 
@@ -101,9 +113,8 @@ function assertBudget(store, settings, plannedCalls) {
 async function askModel(settings, model, messages, maxTokens, onDelta, signal) {
   try {
     const expert = settings.expertMode !== false;
-    const temperature = expert
-      ? Math.min(0.5, Math.max(0.3, Number(model.temperature) || 0.4))
-      : model.temperature;
+    // Le mode expert garde la temperature de chaque modele, y compris apres une mutation.
+    const temperature = Number(model.temperature) || 0.4;
     const answer = await ai.chatStream({
       baseUrl: settings.baseUrl,
       apiKey: settings.apiKey,
@@ -143,10 +154,25 @@ async function askModel(settings, model, messages, maxTokens, onDelta, signal) {
 }
 
 const RETRY_DELAYS_MS = [800, 1600, 3200];
+const PARALLEL_RECOVERY_RUNS = 3;
+const MAX_LEARNED_PARALLELISM = 6;
 let learnedParallelism = 0; // 0 = aucune limite apprise depuis le demarrage
+let parallelSuccesses = 0;
 
 function pause(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Remonte la limite apprise apres plusieurs runs reussis avec au moins deux modeles. */
+function noteParallelSuccess(answers) {
+  if (learnedParallelism === 0) return;
+  if (!Array.isArray(answers) || answers.length < 2) return;
+  if (answers.some((answer) => answer.error)) return;
+  parallelSuccesses += 1;
+  if (parallelSuccesses < PARALLEL_RECOVERY_RUNS) return;
+  parallelSuccesses = 0;
+  learnedParallelism = Math.min(MAX_LEARNED_PARALLELISM, learnedParallelism + 1);
+  log.info('Parallelisme releve apres plusieurs reussites.', { limite: learnedParallelism });
 }
 
 /** 429 classique, ou message explicite de limite de requetes simultanees. */
@@ -203,6 +229,8 @@ async function askModels(chosen, settings, messages, maxTokens, emit, signal) {
     });
     if (retry.length === 0) continue;
 
+    // Un refus remet le compteur a zero : la limite remontera apres des reussites.
+    parallelSuccesses = 0;
     limit = Math.max(1, limit - 1);
     if (learnedParallelism === 0 || limit < learnedParallelism) learnedParallelism = limit;
     const delay = RETRY_DELAYS_MS[Math.min(attempts[retry[0].index], RETRY_DELAYS_MS.length - 1)];
@@ -216,6 +244,13 @@ async function askModels(chosen, settings, messages, maxTokens, emit, signal) {
   }
 
   return results;
+}
+
+/** Le juge configure reste hors du lot : il note les autres modeles actifs. */
+function answerPool(active, judgeModel) {
+  if (!judgeModel) return active;
+  const others = active.filter((model) => model.id !== judgeModel);
+  return others.length > 0 ? others : active;
 }
 
 /** Un modele ne se note jamais lui-meme. */
@@ -340,15 +375,26 @@ async function runTaskInner(store, input, options, runId, controller) {
   const { settings, active } = ensureReady(store);
   const started = Date.now();
   const category = estimateCategory(prompt);
-  const chosen = pickModels(active, settings.maxParallel);
+  const chosen = pickModels(answerPool(active, settings.judgeModel), settings.maxParallel);
   assertBudget(store, settings, chosen.length + (settings.autoJudge ? 1 : 0));
   const emit = streamEmitter({ ...input, runId }, options);
+  const memoryContext = await memory.recall(settings, prompt);
   const messages = [
-    { role: 'system', content: systemPromptFor(settings) },
+    {
+      role: 'system',
+      content: [systemPromptFor(settings), memoryContext].filter(Boolean).join('\n\n'),
+    },
     { role: 'user', content: prompt },
   ];
 
-  const answers = await askModels(chosen, settings, messages, 900, emit, controller.signal);
+  const answers = await askModels(
+    chosen,
+    settings,
+    messages,
+    outputTokenLimit(settings, 'task'),
+    emit,
+    controller.signal,
+  );
   const successes = answers.filter((a) => !a.error);
   if (successes.length === 0) {
     // Arret demande avant la premiere reponse complete : on garde le texte recu.
@@ -379,7 +425,7 @@ async function runTaskInner(store, input, options, runId, controller) {
           tokens: answers.reduce((sum, answer) => sum + (answer.tokens || 0), 0),
         });
       });
-      memory.rememberTask(store.getSettings(), stoppedTask);
+      void memory.queueTask(store.getSettings(), stoppedTask);
       return {
         task: stoppedTask,
         results,
@@ -434,7 +480,7 @@ async function runTaskInner(store, input, options, runId, controller) {
         tokens: answers.reduce((sum, answer) => sum + (answer.tokens || 0), 0),
       });
     });
-    memory.rememberTask(store.getSettings(), stoppedTask);
+    void memory.queueTask(store.getSettings(), stoppedTask);
     return {
       task: stoppedTask,
       results: stoppedResults,
@@ -485,7 +531,8 @@ async function runTaskInner(store, input, options, runId, controller) {
     });
   });
 
-  memory.rememberTask(store.getSettings(), task);
+  noteParallelSuccess(answers);
+  void memory.queueTask(store.getSettings(), task);
   return { task, results, category, ranking_note: RANKING_NOTE };
 }
 
@@ -504,13 +551,25 @@ async function runTask(store, input = {}, options = {}) {
 async function runChatInner(store, input, options, runId, controller) {
   const message = assertPrompt(input.message, 'Le message');
   const { settings, active } = ensureReady(store);
-  const chosen = pickModels(active, settings.maxParallel);
+  const chosen = pickModels(answerPool(active, settings.judgeModel), settings.maxParallel);
   assertBudget(store, settings, chosen.length + (settings.autoJudge ? 1 : 0));
   const emit = streamEmitter({ ...input, runId }, options);
+  const memoryContext = await memory.recall(settings, message);
   // Memoire bornee : les derniers messages gardent le fil de la conversation.
-  const messages = buildChatMessages(store.listChat(80), message, systemPromptFor(settings));
+  const messages = buildChatMessages(
+    store.listChat(80),
+    message,
+    [systemPromptFor(settings), memoryContext].filter(Boolean).join('\n\n'),
+  );
 
-  const answers = await askModels(chosen, settings, messages, 800, emit, controller.signal);
+  const answers = await askModels(
+    chosen,
+    settings,
+    messages,
+    outputTokenLimit(settings, 'chat'),
+    emit,
+    controller.signal,
+  );
   const successes = answers.filter((a) => !a.error);
   if (successes.length === 0) {
     const reason = answers[0]?.error || 'Aucune réponse.';
@@ -522,7 +581,7 @@ async function runChatInner(store, input, options, runId, controller) {
     ranked = await rankResponses(store, message, successes, { signal: controller.signal });
   } catch (err) {
     if (err?.code !== 'RUN_CANCELLED') throw err;
-    // Arret pendant le classement : rien n'est enregistre, le message reste a renvoyer.
+    // Arret pendant le classement : la question et les reponses deja recues restent.
     const localScores = heuristicScores(successes).map((row) => ({
       ...row,
       judge_model: '',
@@ -532,11 +591,43 @@ async function runChatInner(store, input, options, runId, controller) {
       mergeScores(successes, localScores),
       answers.filter((answer) => answer.error),
     );
-    store.recordUsage({
-      calls: answers.length,
-      tokens: answers.reduce((sum, answer) => sum + (answer.tokens || 0), 0),
+    const stoppedBest = stoppedResults[0];
+    const now = new Date().toISOString();
+    const userMsg = {
+      id: randomUUID(),
+      conversation_id: 'main',
+      role: 'user',
+      author: 'Vous',
+      content: message,
+      created_at: now,
+    };
+    const agentMsg = {
+      id: randomUUID(),
+      conversation_id: 'main',
+      role: 'agent',
+      author: 'NEXUS-01',
+      content: stoppedBest.output,
+      scores: stoppedResults,
+      judge_model: '',
+      score_source: 'heuristique',
+      created_at: new Date(Date.now() + 1).toISOString(),
+    };
+    // Une seule ecriture : le couple reste dans l'historique, sans juge.
+    store.batch(() => {
+      store.addChat([userMsg, agentMsg]);
+      store.recordUsage({
+        calls: answers.length,
+        tokens: answers.reduce((sum, answer) => sum + (answer.tokens || 0), 0),
+      });
     });
-    return { stopped: true, results: stoppedResults, judge: '' };
+    void memory.queueChat(store.getSettings(), userMsg, agentMsg);
+    return {
+      stopped: true,
+      userMsg,
+      agentMsg,
+      results: stoppedResults,
+      judge: '',
+    };
   }
   const { scored, judge, judgeTokens } = ranked;
   const results = attachFailures(
@@ -579,7 +670,8 @@ async function runChatInner(store, input, options, runId, controller) {
     });
   });
 
-  memory.rememberChat(store.getSettings(), userMsg, agentMsg);
+  noteParallelSuccess(answers);
+  void memory.queueChat(store.getSettings(), userMsg, agentMsg);
   return { userMsg, agentMsg, results, judge: judge ? judge.name : '' };
 }
 

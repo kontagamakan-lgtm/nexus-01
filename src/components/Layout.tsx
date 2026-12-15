@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
+  Bot,
   Boxes,
   CircleAlert,
   Dna,
@@ -9,14 +10,15 @@ import {
   ScrollText,
   Settings as SettingsIcon,
   Terminal,
-  Waypoints,
   WifiOff,
 } from 'lucide-react';
 import { api, errorMessage } from '../lib/ipc';
+import BrandMark from './BrandMark';
 import type { StatsPayload } from '../lib/types';
 
 const NAV = [
   { to: '/console', label: 'Console', icon: Terminal },
+  { to: '/agent', label: 'Agent', icon: Bot },
   { to: '/chat', label: 'Chat', icon: MessagesSquare },
   { to: '/modeles', label: 'Modèles', icon: Boxes },
   { to: '/evolution', label: 'Évolution', icon: Dna },
@@ -28,6 +30,10 @@ const TITLES: Record<string, { title: string; sub: string }> = {
   '/console': {
     title: "Console d'orchestration",
     sub: 'Une tâche, plusieurs modèles en parallèle, une réponse retenue',
+  },
+  '/agent': {
+    title: 'Agent',
+    sub: 'Outils, autonomie, coffre, documents, planification, traces et propositions',
   },
   '/chat': {
     title: 'Chat',
@@ -117,9 +123,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 
       <aside className="fixed inset-y-0 left-0 z-40 flex w-16 flex-col border-r border-line bg-panel lg:w-60">
         <div className="flex items-center gap-3 px-3 py-5 lg:px-5">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-neon">
-            <Waypoints className="h-5 w-5 text-void" aria-hidden="true" />
-          </span>
+          <BrandMark className="h-10 w-10 shrink-0" />
           <div className="hidden lg:block">
             <p className="text-base font-bold tracking-wide">NEXUS-01</p>
             <p className="font-mono text-[11px] uppercase tracking-widest text-ink-dim">

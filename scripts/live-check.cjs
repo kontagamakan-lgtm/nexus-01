@@ -34,7 +34,7 @@ async function main() {
   }
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-live-'));
-  store.init({ dir });
+  await store.init({ dir });
   // Deux modeles en parallele et un juge : sous la limite de 3 requetes de ce fournisseur.
   store.saveSettings({ baseUrl, apiKey, maxParallel: Math.min(2, ids.length), autoJudge: true, timeoutMs });
   for (const id of ids.slice(0, 3)) {

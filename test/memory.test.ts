@@ -1,29 +1,77 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { EventEmitter } from 'node:events';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 
 const require = createRequire(import.meta.url);
+
+type FakeChild = EventEmitter & {
+  stdout: EventEmitter;
+  stderr: EventEmitter;
+  kill: () => void;
+};
+
 const memory = require('../electron/memory.cjs') as {
-  ensureVault: (input?: string, base?: string) => string;
-  status: (settings: Record<string, unknown>, base?: string) => {
+  ensureVault: (input?: string, base?: string, options?: { timeoutMs?: number }) => Promise<string>;
+  prepareBrain: (
+    input: string,
+    base?: string,
+    limitMb?: number,
+    options?: { freeBytes?: number },
+  ) => Promise<{
+    vault: string;
+    limitMb: number;
+    usedBytes: number;
+    freeBytes: number | null;
+  }>;
+  status: (
+    settings: Record<string, unknown>,
+    base?: string,
+  ) => Promise<{
     installed: boolean;
     enabled: boolean;
     vault: string;
     notes: number;
     defaultVault: string;
-  };
-  rememberTask: (settings: Record<string, unknown>, task: Record<string, unknown>) => void;
+    usedBytes: number;
+    limitMb: number;
+    limitBytes: number;
+    full: boolean;
+  }>;
+  recall: (
+    settings: Record<string, unknown>,
+    query: string,
+    options?: { limit?: number; maxChars?: number; timeoutMs?: number },
+  ) => Promise<string>;
+  rememberTask: (settings: Record<string, unknown>, task: Record<string, unknown>) => Promise<void>;
   rememberChat: (
     settings: Record<string, unknown>,
     user: Record<string, unknown>,
     agent: Record<string, unknown>,
+  ) => Promise<void>;
+  setWriteErrorListener: (
+    listener: ((error: { scope: string; message: string; at: string }) => void) | null,
   ) => void;
+  installObsidian: (options?: {
+    spawn?: () => FakeChild;
+    findObsidian?: () => boolean;
+    timeoutMs?: number;
+  }) => Promise<{ ok: boolean; installed: boolean; error: string; code?: number; output?: string }>;
+  shouldOfferMemory: (settings?: Record<string, unknown>) => boolean;
 };
 
 function tempDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-memory-'));
+}
+
+function fakeChild(): FakeChild {
+  const child = new EventEmitter() as FakeChild;
+  child.stdout = new EventEmitter();
+  child.stderr = new EventEmitter();
+  child.kill = () => {};
+  return child;
 }
 
 const task = (overrides: Record<string, unknown> = {}) => ({
@@ -42,19 +90,75 @@ const task = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('mémoire Obsidian', () => {
-  it('crée le vault, les dossiers et l’index', () => {
+  it('crée le vault, les dossiers et l’index', async () => {
     const dir = tempDir();
-    const vault = memory.ensureVault(path.join(dir, 'OmniAgent_Brain'));
+    const vault = await memory.ensureVault(path.join(dir, 'OmniAgent_Brain'));
     expect(fs.existsSync(path.join(vault, '00_CORTEX_INDEX.md'))).toBe(true);
     expect(fs.existsSync(path.join(vault, '40_Taches'))).toBe(true);
     expect(fs.existsSync(path.join(vault, '50_Conversations'))).toBe(true);
   });
 
-  it('écrit une note de tâche reliée à l’index, une seule fois', () => {
-    const vault = memory.ensureVault(path.join(tempDir(), 'vault'));
+  it('prépare le cerveau, vérifie le disque et expose l’espace utilisé', async () => {
+    const dir = tempDir();
+    const vault = path.join(dir, 'cerveau');
+    const prepared = await memory.prepareBrain(vault, dir, 500, {
+      freeBytes: 2 * 1024 * 1024 * 1024,
+    });
+    expect(prepared.vault).toBe(vault);
+    expect(prepared.limitMb).toBe(500);
+    expect(prepared.usedBytes).toBeGreaterThan(0);
+    expect(fs.existsSync(path.join(vault, '00_CORTEX_INDEX.md'))).toBe(true);
+    expect(fs.existsSync(path.join(vault, '40_Taches'))).toBe(true);
+    expect(fs.existsSync(path.join(vault, '50_Conversations'))).toBe(true);
+
+    const status = await memory.status({
+      obsidianEnabled: true,
+      obsidianVault: vault,
+      brainLimitMb: 500,
+      obsidianPrompted: true,
+    });
+    expect(status.limitMb).toBe(500);
+    expect(status.limitBytes).toBe(500 * 1024 * 1024);
+    expect(status.usedBytes).toBe(prepared.usedBytes);
+    expect(status.full).toBe(false);
+  });
+
+  it('refuse un cerveau plus grand que l’espace libre du disque', async () => {
+    const dir = tempDir();
+    const vault = path.join(dir, 'cerveau');
+    await expect(
+      memory.prepareBrain(vault, dir, 500, { freeBytes: 100 * 1024 * 1024 }),
+    ).rejects.toThrow(/Espace disque insuffisant/);
+    expect(fs.existsSync(vault)).toBe(false);
+  });
+
+  it('n’écrit pas de note quand le cerveau est plein, puis reprend après agrandissement', async () => {
+    const vault = await memory.ensureVault(path.join(tempDir(), 'vault'));
+    const settings = { obsidianEnabled: true, obsidianVault: vault, brainLimitMb: 10 };
+    fs.writeFileSync(
+      path.join(vault, 'remplissage.bin'),
+      Buffer.alloc(10 * 1024 * 1024 - 50),
+    );
+    const errors: { scope: string; message: string; at: string }[] = [];
+    memory.setWriteErrorListener((error) => errors.push(error));
+    try {
+      await memory.rememberTask(settings, task({ id: 'cerveau-plein-1' }));
+      expect(fs.readdirSync(path.join(vault, '40_Taches'))).toHaveLength(0);
+      expect(errors.at(-1)?.scope).toBe('brain-full');
+      expect(errors.at(-1)?.message).toMatch(/limite/i);
+
+      await memory.rememberTask({ ...settings, brainLimitMb: 20 }, task({ id: 'cerveau-plein-2' }));
+      expect(fs.readdirSync(path.join(vault, '40_Taches'))).toHaveLength(1);
+    } finally {
+      memory.setWriteErrorListener(null);
+    }
+  });
+
+  it('écrit une note de tâche reliée à l’index, une seule fois', async () => {
+    const vault = await memory.ensureVault(path.join(tempDir(), 'vault'));
     const settings = { obsidianEnabled: true, obsidianVault: vault };
-    memory.rememberTask(settings, task());
-    memory.rememberTask(settings, task());
+    await memory.rememberTask(settings, task());
+    await memory.rememberTask(settings, task());
 
     const files = fs.readdirSync(path.join(vault, '40_Taches'));
     expect(files).toHaveLength(1);
@@ -68,9 +172,9 @@ describe('mémoire Obsidian', () => {
     expect(index.match(new RegExp(files[0].replace(/\.md$/, ''), 'g'))).toHaveLength(1);
   });
 
-  it('garde le texte partiel d’une tâche arrêtée', () => {
-    const vault = memory.ensureVault(path.join(tempDir(), 'vault'));
-    memory.rememberTask(
+  it('garde le texte partiel d’une tâche arrêtée', async () => {
+    const vault = await memory.ensureVault(path.join(tempDir(), 'vault'));
+    await memory.rememberTask(
       { obsidianEnabled: true, obsidianVault: vault },
       task({
         consensus_response: '',
@@ -85,26 +189,166 @@ describe('mémoire Obsidian', () => {
     expect(note).toContain('statut: "stopped"');
   });
 
-  it('écrit un échange de chat et le compte', () => {
-    const vault = memory.ensureVault(path.join(tempDir(), 'vault'));
+  it('écrit un échange de chat et le compte', async () => {
+    const vault = await memory.ensureVault(path.join(tempDir(), 'vault'));
     const settings = { obsidianEnabled: true, obsidianVault: vault };
-    memory.rememberChat(
+    await memory.rememberChat(
       settings,
       { id: 'user01-aaaa', content: 'Bonjour', created_at: '2026-12-14T11:00:00.000Z' },
       { id: 'agent01-bbbb', author: 'NEXUS-01', content: 'Bonjour, comment aider ?' },
     );
     const index = fs.readFileSync(path.join(vault, '00_CORTEX_INDEX.md'), 'utf8');
     expect(index).toContain('## Conversations');
-    expect(memory.status(settings).notes).toBe(1);
+    expect((await memory.status(settings)).notes).toBe(1);
   });
 
-  it('n’écrit rien quand la mémoire est désactivée', () => {
-    const vault = memory.ensureVault(path.join(tempDir(), 'vault'));
-    memory.rememberTask({ obsidianEnabled: false, obsidianVault: vault }, task());
+  it('relit les notes pertinentes comme contexte borné', async () => {
+    const vault = await memory.ensureVault(path.join(tempDir(), 'vault'));
+    const settings = { obsidianEnabled: true, obsidianVault: vault };
+    await memory.rememberTask(
+      settings,
+      task({
+        id: 'memoire-1',
+        prompt: 'Quel est le code secret ?',
+        consensus_response: 'Le code secret est azur-42.',
+        created_at: '2026-12-14T09:00:00.000Z',
+      }),
+    );
+    await memory.rememberChat(
+      settings,
+      {
+        id: 'chat-old',
+        content: 'Parle-moi des moteurs.',
+        created_at: '2026-12-13T09:00:00.000Z',
+      },
+      { id: 'agent-old', author: 'NEXUS-01', content: 'Un index inversé suffit.' },
+    );
+
+    const context = await memory.recall(settings, 'Quel est le code secret ?', { limit: 1 });
+    expect(context).toContain('azur-42');
+    expect(context).not.toContain('index inversé');
+
+    const bounded = await memory.recall(settings, 'code secret', { maxChars: 600 });
+    expect(bounded.length).toBeLessThanOrEqual(600);
+    expect(bounded).toContain('azur-42');
+    expect(await memory.recall({ ...settings, obsidianEnabled: false }, 'code secret')).toBe('');
+  });
+
+  it('n’écrit rien quand la mémoire est désactivée', async () => {
+    const vault = await memory.ensureVault(path.join(tempDir(), 'vault'));
+    await memory.rememberTask({ obsidianEnabled: false, obsidianVault: vault }, task());
     expect(fs.readdirSync(path.join(vault, '40_Taches'))).toHaveLength(0);
   });
 
-  it('refuse la racine d’un disque comme vault', () => {
-    expect(() => memory.ensureVault('C:\\')).toThrow(/racine/);
+  it('signale une note impossible à écrire', async () => {
+    const vault = await memory.ensureVault(path.join(tempDir(), 'vault'));
+    const errors: { scope: string; message: string; at: string }[] = [];
+    memory.setWriteErrorListener((error) => errors.push(error));
+    const original = fs.promises.writeFile;
+    const failing = (async (file: unknown, ...rest: unknown[]) => {
+      if (String(file).startsWith(vault)) throw new Error('vault plein');
+      return (original as unknown as (...inner: unknown[]) => Promise<void>).apply(fs.promises, [
+        file,
+        ...rest,
+      ]);
+    }) as unknown as typeof original;
+    (fs.promises as unknown as { writeFile: typeof original }).writeFile = failing;
+    try {
+      await memory.rememberTask({ obsidianEnabled: true, obsidianVault: vault }, task());
+      expect(errors).toHaveLength(1);
+      expect(errors[0].scope).toBe('note');
+      expect(errors[0].message).toMatch(/note/i);
+      expect(errors[0].message).toMatch(/vault plein/);
+    } finally {
+      (fs.promises as unknown as { writeFile: typeof original }).writeFile = original;
+      memory.setWriteErrorListener(null);
+      await memory.ensureVault(vault);
+    }
+  });
+
+  it('refuse la racine d’un disque comme vault', async () => {
+    await expect(memory.ensureVault('C:\\')).rejects.toThrow(/racine/);
+  });
+
+  it('ne bloque pas quand le dossier du vault est inaccessible', async () => {
+    const dir = tempDir();
+    const file = path.join(dir, 'pas-un-dossier');
+    fs.writeFileSync(file, 'x');
+    await expect(memory.ensureVault(file)).rejects.toThrow(/dossier/);
+
+    const settings = { obsidianEnabled: true, obsidianVault: file };
+    expect((await memory.status(settings)).notes).toBe(0);
+    expect(await memory.recall(settings, 'code')).toBe('');
+  });
+
+  it('borne la lecture d’un vault lent', async () => {
+    const vault = await memory.ensureVault(path.join(tempDir(), 'vault'));
+    fs.writeFileSync(path.join(vault, '40_Taches', 'note.md'), '# Note\n\nLe code secret est azur-42.');
+    const settings = { obsidianEnabled: true, obsidianVault: vault };
+    const original = fs.promises.readFile;
+    const hanging = (() => new Promise(() => {})) as unknown as typeof original;
+    (fs.promises as unknown as { readFile: typeof original }).readFile = hanging;
+    const started = Date.now();
+    try {
+      expect(await memory.recall(settings, 'code', { timeoutMs: 50 })).toBe('');
+      expect(Date.now() - started).toBeLessThan(1000);
+    } finally {
+      (fs.promises as unknown as { readFile: typeof original }).readFile = original;
+    }
+
+    // Le disjoncteur évite une nouvelle attente pendant une minute.
+    const after = Date.now();
+    expect(await memory.recall(settings, 'code', { timeoutMs: 5000 })).toBe('');
+    expect(Date.now() - after).toBeLessThan(500);
+  });
+
+  it('signale winget absent sans bloquer', async () => {
+    const child = fakeChild();
+    const result = await memory.installObsidian({
+      findObsidian: () => false,
+      spawn: () => {
+        setImmediate(() => {
+          const error = Object.assign(new Error('spawn winget ENOENT'), { code: 'ENOENT' });
+          child.emit('error', error);
+        });
+        return child;
+      },
+    });
+    expect(result.ok).toBe(false);
+    expect(result.installed).toBe(false);
+    expect(result.error).toMatch(/introuvable/);
+  });
+
+  it('signale une installation refusée et ne repropose pas', async () => {
+    const child = fakeChild();
+    const result = await memory.installObsidian({
+      findObsidian: () => false,
+      spawn: () => {
+        setImmediate(() => child.emit('close', 1));
+        return child;
+      },
+    });
+    expect(result.ok).toBe(false);
+    expect(result.error).toMatch(/n’a pas pu installer/);
+    expect(memory.shouldOfferMemory({ onboardingDone: true })).toBe(true);
+    expect(memory.shouldOfferMemory({ onboardingDone: true, obsidianPrompted: true })).toBe(false);
+  });
+
+  it('arrête une installation sans réponse', async () => {
+    let killed = false;
+    const child = fakeChild();
+    child.kill = () => {
+      killed = true;
+    };
+    const started = Date.now();
+    const result = await memory.installObsidian({
+      findObsidian: () => false,
+      spawn: () => child,
+      timeoutMs: 100,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.error).toMatch(/Délai/);
+    expect(killed).toBe(true);
+    expect(Date.now() - started).toBeLessThan(1000);
   });
 });

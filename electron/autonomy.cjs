@@ -1,0 +1,403 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { ValidationError } = require('./errors.cjs');
+
+function fileOf(dataDir) {
+  return path.join(path.resolve(dataDir), 'autonomy.json');
+}
+
+function today() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function emptyStore() {
+  return { version: 1, date: today(), cyclesUsed: 0, current: null, history: [] };
+}
+
+function load(dataDir) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(fileOf(dataDir), 'utf8'));
+    const store = {
+      version: 1,
+      date: parsed.date === today() ? parsed.date : today(),
+      cyclesUsed: parsed.date === today() ? Math.max(0, Number(parsed.cyclesUsed) || 0) : 0,
+      current: parsed.current && typeof parsed.current === 'object' ? parsed.current : null,
+      history: Array.isArray(parsed.history) ? parsed.history : [],
+    };
+    return store;
+  } catch {
+    return emptyStore();
+  }
+}
+
+function save(dataDir, store) {
+  const file = fileOf(dataDir);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.tmp-${process.pid}`;
+  store.history = store.history.slice(-30);
+  fs.writeFileSync(tmp, JSON.stringify(store, null, 2), 'utf8');
+  fs.renameSync(tmp, file);
+}
+
+function status(dataDir, settings = {}) {
+  const store = load(dataDir);
+  return {
+    enabled: Boolean(settings.autonomyMode),
+    allowDangerous: Boolean(settings.autonomyAllowDangerous),
+    maxPerDay: Math.max(1, Math.min(20, Number(settings.autonomyMaxCyclesPerDay) || 5)),
+    cyclesToday: store.cyclesUsed,
+    current: store.current,
+    history: store.history.slice().reverse(),
+  };
+}
+
+function markInterrupted(dataDir) {
+  const store = load(dataDir);
+  if (store.current && ['running', 'paused'].includes(store.current.status)) {
+    store.current.status = 'interrupted';
+    store.current.updatedAt = new Date().toISOString();
+    save(dataDir, store);
+    return true;
+  }
+  return false;
+}
+
+function createAutonomy(options = {}) {
+  const dataDir = path.resolve(options.dataDir || process.cwd());
+  const agent = options.agent;
+  const notify = typeof options.notify === 'function' ? options.notify : null;
+  const getSettings = typeof options.getSettings === 'function' ? options.getSettings : () => options.settings || {};
+  const emitAll = typeof options.onEvent === 'function' ? options.onEvent : () => {};
+  const active = new Map();
+
+  function consumeCycle(settings) {
+    const store = load(dataDir);
+    const max = Math.max(1, Math.min(20, Number(settings.autonomyMaxCyclesPerDay) || 5));
+    if (store.cyclesUsed >= max) throw new ValidationError(`Limite de cycles autonomes atteinte aujourd’hui (${max}).`);
+    store.cyclesUsed += 1;
+    return store;
+  }
+
+  function emit(state, type, payload) {
+    try {
+      emitAll({ type, runId: state.id, autonomy: true, ...payload, at: new Date().toISOString() });
+    } catch {
+      // Interface absente.
+    }
+  }
+
+  function goalPrompt(state) {
+    if (state.cycle === 1) {
+      return [
+        'MODE AUTONOME. Objectif :',
+        state.goal,
+        '',
+        'Travaille par étapes avec les outils disponibles. Vérifie chaque résultat.',
+        'Si l’objectif est entièrement atteint, termines ta réponse par AUTO_TERMINE.',
+        'Si une nouvelle étape est nécessaire dans un autre cycle, termines ta réponse par AUTO_CONTINUE et écris la prochaine action précise.',
+        'Ne prétends jamais qu’une action a réussi sans résultat d’outil.',
+      ].join('\n');
+    }
+    return [
+      'MODE AUTONOME. Objectif :',
+      state.goal,
+      '',
+      `Cycle ${state.cycle} sur ${state.maxCycles}.`,
+      'Résultat du cycle précédent :',
+      String(state.lastReply || '').slice(0, 3000),
+      '',
+      'Poursuis l’objectif. Termines par AUTO_TERMINE si tout est fini, ou par AUTO_CONTINUE avec la prochaine action.',
+    ].join('\n');
+  }
+
+  function processResult(state, result) {
+    state.lastReply = String(result?.reply || '').slice(0, 4000);
+    state.lastStatus = result?.status || 'done';
+    state.lastRunId = result?.runId || state.lastRunId || '';
+    if (state.lastRunId && !(state.runIds || []).includes(state.lastRunId)) state.runIds = [...(state.runIds || []), state.lastRunId];
+    state.tokens += Number(result?.tokens) || 0;
+    state.costUsd = Math.round(((Number(state.costUsd) || 0) + (Number(result?.costUsd) || 0)) * 1e6) / 1e6;
+    state.cycleDone = true;
+    state.updatedAt = new Date().toISOString();
+    const reply = state.lastReply;
+    if (result?.status === 'cancelled') {
+      state.status = 'cancelled';
+      state.stopReason = 'cancelled';
+    } else if (result?.status === 'stopped' && result?.stopReason === 'anti_loop') {
+      state.status = 'stopped';
+      state.stopReason = 'anti_loop';
+    } else if (reply.includes('AUTO_TERMINE')) {
+      state.status = 'done';
+      state.stopReason = 'objective_reached';
+    } else if (!reply.includes('AUTO_CONTINUE')) {
+      state.status = 'done';
+      state.stopReason = 'no_continue_marker';
+    } else if (state.cycle >= state.maxCycles) {
+      state.status = 'done';
+      state.stopReason = 'max_cycles';
+    }
+  }
+
+  function finish(state, store) {
+    state.updatedAt = new Date().toISOString();
+    store.current = state;
+    store.history.push({
+      id: state.id,
+      goal: state.goal,
+      status: state.status,
+      stopReason: state.stopReason || '',
+      cycles: state.cycle,
+      maxCycles: state.maxCycles,
+      tokens: state.tokens,
+      costUsd: state.costUsd,
+      lastReply: state.lastReply,
+      createdAt: state.createdAt,
+      finishedAt: state.updatedAt,
+    });
+    save(dataDir, store);
+    if (notify) {
+      try {
+        notify({
+          title: `NEXUS-01 : autonomie ${state.status === 'done' ? 'terminée' : state.status === 'cancelled' ? 'annulée' : 'arrêtée'}`,
+          body: state.lastReply || state.goal,
+          level: state.status === 'done' ? 'success' : 'warning',
+          source: 'autonomy',
+          settings: getSettings(),
+        });
+      } catch {
+        // Notification non bloquante.
+      }
+    }
+  }
+
+  async function continueState(state, store, hooks = {}) {
+    active.set(state.id, { state });
+    emit(state, 'autonomy', { status: 'running', cycle: state.cycle, maxCycles: state.maxCycles });
+    try {
+      while (!['done', 'cancelled', 'stopped'].includes(state.status)) {
+        if (state.status === 'paused') {
+          state.updatedAt = new Date().toISOString();
+          store.current = state;
+          save(dataDir, store);
+          emit(state, 'autonomy', { status: 'paused', cycle: state.cycle, maxCycles: state.maxCycles, reply: state.lastReply });
+          return { id: state.id, status: 'paused', active: false, cycles: state.cycle, tokens: state.tokens, costUsd: state.costUsd, reply: state.lastReply, stopReason: '' };
+        }
+        if (!state.cycleDone) {
+          if (state.cycle === 0) state.cycle = 1;
+          const nowSettings = getSettings();
+          const fresh = consumeCycle(nowSettings);
+          store.cyclesUsed = fresh.cyclesUsed;
+          state.cycleDone = false;
+          state.updatedAt = new Date().toISOString();
+          const runId = `auto-${state.id}-c${state.cycle}`.slice(0, 80);
+          state.lastRunId = runId;
+          store.current = state;
+          save(dataDir, store);
+          emit(state, 'autonomy', { status: 'cycle_start', cycle: state.cycle, maxCycles: state.maxCycles });
+          let result;
+          try {
+            result = await agent.run({
+              runId,
+              prompt: goalPrompt(state),
+              modelId: state.modelId || undefined,
+              autonomy: true,
+              allowDangerous: Boolean(getSettings().autonomyAllowDangerous),
+              kind: 'autonomy',
+            }, hooks);
+          } catch (err) {
+            state.status = 'error';
+            state.error = String(err?.message || 'Erreur').slice(0, 500);
+            state.updatedAt = new Date().toISOString();
+            break;
+          }
+          processResult(state, result);
+          state.updatedAt = new Date().toISOString();
+          store.current = state;
+          save(dataDir, store);
+          emit(state, 'autonomy', { status: state.status, cycle: state.cycle, reply: state.lastReply });
+          if (['done', 'cancelled', 'stopped'].includes(state.status)) break;
+          if (state.status === 'paused') continue;
+        }
+        if (state.cycle >= state.maxCycles) {
+          state.status = 'done';
+          state.stopReason = 'max_cycles';
+          break;
+        }
+        // Préparer le cycle suivant.
+        if (getSettings().autonomyMaxCyclesPerDay && load(dataDir).cyclesUsed >= Math.max(1, Math.min(20, Number(getSettings().autonomyMaxCyclesPerDay) || 5))) {
+          state.status = 'stopped';
+          state.stopReason = 'daily_limit';
+          break;
+        }
+        state.cycle += 1;
+        state.cycleDone = false;
+        state.lastRunId = '';
+        state.updatedAt = new Date().toISOString();
+      }
+      if (!state.status || state.status === 'running') {
+        state.status = state.status === 'stopped' ? 'stopped' : 'done';
+      }
+      finish(state, store);
+      return {
+        id: state.id,
+        runId: state.lastRunId || state.id,
+        status: state.status,
+        stopReason: state.stopReason || '',
+        steps: state.cycle,
+        cycles: state.cycle,
+        model: state.modelId || '',
+        route: '',
+        tokens: state.tokens,
+        costUsd: state.costUsd,
+        reply: state.lastReply,
+        error: state.error || '',
+      };
+    } finally {
+      active.delete(state.id);
+    }
+  }
+
+  async function run(input = {}, hooks = {}) {
+    const settings = getSettings();
+    if (!settings.autonomyMode) throw new ValidationError('Le mode autonome est désactivé. Activez-le dans Paramètres > Agent.');
+    if (active.size > 0) throw new ValidationError('Une exécution autonome est déjà en cours.');
+    const goal = String(input.goal || input.prompt || '').trim();
+    if (!goal) throw new ValidationError('L’objectif autonome est obligatoire.');
+    if (goal.length > 4000) throw new ValidationError('L’objectif dépasse 4000 caractères.');
+    const maxPerDay = Math.max(1, Math.min(20, Number(settings.autonomyMaxCyclesPerDay) || 5));
+    const store = load(dataDir);
+    if (store.cyclesUsed >= maxPerDay) {
+      throw new ValidationError(`Limite de cycles autonomes atteinte aujourd’hui (${maxPerDay}).`);
+    }
+    const maxCycles = Math.max(1, Math.min(maxPerDay, Number(input.maxCycles) || maxPerDay));
+    const now = new Date().toISOString();
+    const state = {
+      id: `auto-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
+      goal,
+      modelId: String(input.modelId || ''),
+      maxCycles,
+      cycle: 0,
+      cycleDone: false,
+      lastRunId: '',
+      lastReply: '',
+      lastStatus: '',
+      tokens: 0,
+      costUsd: 0,
+      status: 'running',
+      stopReason: '',
+      error: '',
+      createdAt: now,
+      updatedAt: now,
+      runIds: [],
+    };
+    store.current = state;
+    save(dataDir, store);
+    const nextStore = load(dataDir);
+    return continueState(state, nextStore, hooks);
+  }
+
+  async function resume(hooks = {}) {
+    const settings = getSettings();
+    if (!settings.autonomyMode) throw new ValidationError('Le mode autonome est désactivé.');
+    const store = load(dataDir);
+    const entry = active.values().next().value;
+    if (entry) {
+      const live = entry.state;
+      if (live.status !== 'paused') throw new ValidationError('Une exécution autonome est déjà en cours.');
+      live.status = 'running';
+      live.updatedAt = new Date().toISOString();
+      store.current = live;
+      save(dataDir, store);
+      if (live.lastRunId && typeof agent.resume === 'function') {
+        try {
+          await agent.resume(live.lastRunId, hooks);
+        } catch {
+          // Le run d'agent est déjà terminé : la boucle autonome poursuit seule.
+        }
+      }
+      emit(live, 'autonomy', { status: 'running', cycle: live.cycle, maxCycles: live.maxCycles });
+      return { id: live.id, status: 'resumed', active: true };
+    }
+    const state = store.current;
+    if (!state) throw new ValidationError('Aucune exécution autonome à reprendre.');
+    if (!['paused', 'interrupted', 'running'].includes(state.status)) {
+      throw new ValidationError('Cette exécution autonome est déjà terminée.');
+    }
+    state.status = 'running';
+    state.updatedAt = new Date().toISOString();
+    // Reprend l'éventuel run d'agent interrompu dans le cycle courant.
+    if (!state.cycleDone && state.lastRunId) {
+      try {
+        const result = await agent.resume(state.lastRunId, hooks);
+        processResult(state, result);
+        store.current = state;
+        save(dataDir, store);
+        emit(state, 'autonomy', { status: state.status, cycle: state.cycle, reply: state.lastReply });
+      } catch {
+        // Run d'agent indisponible : le cycle sera relancé proprement.
+        state.cycleDone = false;
+        state.lastRunId = '';
+        state.cycle = Math.max(1, state.cycle - 1);
+      }
+    }
+    return continueState(state, store, hooks);
+  }
+
+  function pause() {
+    if (active.size === 0) return { ok: false, error: 'Aucune exécution autonome active.' };
+    const entry = active.values().next().value;
+    const state = entry.state;
+    if (!state || ['done', 'cancelled', 'stopped', 'error'].includes(state.status)) {
+      return { ok: false, error: 'Aucune exécution autonome active.' };
+    }
+    state.status = 'paused';
+    state.updatedAt = new Date().toISOString();
+    const store = load(dataDir);
+    store.current = state;
+    save(dataDir, store);
+    if (state.lastRunId && typeof agent.pause === 'function') {
+      try {
+        agent.pause(state.lastRunId);
+      } catch {
+        // Run d'agent déjà terminé.
+      }
+    }
+    emit(state, 'autonomy', { status: 'paused', cycle: state.cycle, maxCycles: state.maxCycles });
+    return { ok: true, status: 'paused', id: state.id };
+  }
+
+  function cancel() {
+    const store = load(dataDir);
+    const entry = active.values().next().value;
+    const state = entry?.state || store.current;
+    if (!state || ['done', 'cancelled', 'stopped', 'error'].includes(state.status)) {
+      return { ok: false, error: 'Aucune exécution autonome à annuler.' };
+    }
+    state.status = 'cancelled';
+    state.stopReason = 'cancelled';
+    state.updatedAt = new Date().toISOString();
+    store.current = state;
+    save(dataDir, store);
+    if (state.lastRunId && typeof agent.cancel === 'function') {
+      try {
+        agent.cancel(state.lastRunId);
+      } catch {
+        // Run déjà terminé.
+      }
+    }
+    emit(state, 'autonomy', { status: 'cancelled', cycle: state.cycle, maxCycles: state.maxCycles });
+    return { ok: true, status: 'cancelled', id: state.id };
+  }
+
+  return {
+    run,
+    resume,
+    pause,
+    cancel,
+    status: () => status(dataDir, getSettings()),
+    markInterrupted: () => markInterrupted(dataDir),
+  };
+}
+
+module.exports = { createAutonomy, status, markInterrupted, load, fileOf };
