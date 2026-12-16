@@ -122,13 +122,15 @@ avant `npm run dist:win`.
 | `npm run verify:agent-ui` | Ouvre la page Agent dans Electron et vérifie les 7 onglets, la confirmation, les réglages et l'audit |
 | `npm run test` | 134 tests unitaires, puis le scénario complet |
 | `npm run test:unit` | Tests unitaires seuls |
+| `npm run test:coverage` | Tests unitaires avec couverture de `electron/` et `src/` (rapport texte et HTML dans `coverage/`) |
 | `npm run verify:local` | Vérifie le noyau de bout en bout avec un faux fournisseur local |
 | `npm run verify:live` | Teste un vrai fournisseur : liste, flux, juge, mémoire, arrêt |
 | `npm run check` | Lint, types et tests locaux, sans Electron |
 | `npm run lint` | ESLint sur `src`, `electron`, `test` |
 | `npm run icon` | Régénère `build/icon.png` et `build/icon.ico` depuis `public/favicon.svg` |
 
-GitHub Actions (`.github/workflows/ci.yml`) exécute cette suite, le build, puis les tests
+GitHub Actions (`.github/workflows/ci.yml`) exécute cette suite, mesure la couverture des
+tests unitaires (`npm run test:coverage`), construit l'application, puis lance les tests
 Electron d'effacement (`npm run verify:wipe`), d'arrêt du chat (`npm run verify:chat-ui`) et de
 la page Agent (`npm run verify:agent-ui`).
 

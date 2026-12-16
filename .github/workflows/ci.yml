@@ -18,6 +18,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run typecheck:tests
       - run: npm test
+      - name: Mesurer la couverture des tests
+        run: npm run test:coverage
       - run: npm run build
       - name: Vérifier l'effacement des données avec Electron
         run: npm run verify:wipe
