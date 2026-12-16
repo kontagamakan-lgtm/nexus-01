@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { redactValue } = require('./security.cjs');
+const artifacts = require('./artifacts.cjs');
 
 function auditFile(dataDir) {
   return path.join(path.resolve(dataDir), 'audit', 'audit.jsonl');
@@ -9,7 +10,7 @@ function auditFile(dataDir) {
 
 function lastHash(file) {
   try {
-    const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean);
+    const lines = artifacts.readLines(file);
     if (lines.length === 0) return '';
     return JSON.parse(lines[lines.length - 1]).hash || '';
   } catch {
@@ -29,7 +30,7 @@ function logEvent(dataDir, type, payload = {}) {
       .update(`${prevHash}|${type}|${ts}|${JSON.stringify(safePayload)}`)
       .digest('hex');
     const row = { ts, type: String(type), prevHash, hash, ...safePayload };
-    fs.appendFileSync(file, `${JSON.stringify(row)}\n`, 'utf8');
+    artifacts.appendLine(file, JSON.stringify(row));
     return row;
   } catch {
     return null;
@@ -38,7 +39,7 @@ function logEvent(dataDir, type, payload = {}) {
 
 function listEvents(dataDir, limit = 100) {
   try {
-    const lines = fs.readFileSync(auditFile(dataDir), 'utf8').split(/\r?\n/).filter(Boolean);
+    const lines = artifacts.readLines(auditFile(dataDir));
     return lines.slice(-Math.max(1, limit)).map((line) => {
       try {
         return JSON.parse(line);
@@ -54,9 +55,10 @@ function listEvents(dataDir, limit = 100) {
 function verify(dataDir) {
   let lines = [];
   try {
-    lines = fs.readFileSync(auditFile(dataDir), 'utf8').split(/\r?\n/).filter(Boolean);
+    lines = artifacts.readLines(auditFile(dataDir));
   } catch {
-    return { ok: true, entries: 0, problem: '' };
+    if (!fs.existsSync(auditFile(dataDir))) return { ok: true, entries: 0, problem: '' };
+    return { ok: false, entries: 0, problem: 'Ligne d’audit illisible.' };
   }
   let prev = '';
   let count = 0;

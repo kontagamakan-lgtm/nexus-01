@@ -1,6 +1,6 @@
-const fs = require('node:fs');
 const path = require('node:path');
 const { ValidationError } = require('./errors.cjs');
+const artifacts = require('./artifacts.cjs');
 
 function budgetFile(dataDir) {
   return path.join(path.resolve(dataDir), 'budget.json');
@@ -30,7 +30,7 @@ function emptyStore() {
 
 function load(dataDir) {
   try {
-    const parsed = JSON.parse(fs.readFileSync(budgetFile(dataDir), 'utf8'));
+    const parsed = JSON.parse(artifacts.readText(budgetFile(dataDir)));
     return {
       version: 1,
       weeks: parsed.weeks && typeof parsed.weeks === 'object' ? parsed.weeks : {},
@@ -43,12 +43,8 @@ function load(dataDir) {
 }
 
 function save(dataDir, store) {
-  const file = budgetFile(dataDir);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.tmp-${process.pid}`;
   store.history = store.history.slice(-500);
-  fs.writeFileSync(tmp, JSON.stringify(store, null, 2), 'utf8');
-  fs.renameSync(tmp, file);
+  artifacts.writeText(budgetFile(dataDir), JSON.stringify(store, null, 2));
 }
 
 function roundUsd(value) {

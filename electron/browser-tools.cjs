@@ -1,8 +1,10 @@
 const fs = require('node:fs');
+const dns = require('node:dns');
 const path = require('node:path');
 const { ValidationError } = require('./errors.cjs');
 const { redactText } = require('./security.cjs');
 const { isPrivateHost } = require('./paths.cjs');
+const artifacts = require('./artifacts.cjs');
 
 function parseAllowedDomains(input) {
   const raw = Array.isArray(input) ? input : String(input || '').split(/[\s,;]+/);
@@ -15,6 +17,25 @@ function domainAllowed(hostname, allowed) {
   const host = String(hostname || '').toLowerCase().replace(/\.$/, '');
   if (!host) return false;
   return allowed.some((domain) => host === domain || host.endsWith(`.${domain}`));
+}
+
+/** Verifie aussi l'adresse reelle : bloque le DNS rebinding vers le reseau local. */
+async function assertPublicResolution(url, allowed) {
+  const host = String(url.hostname || '').toLowerCase();
+  if (allowed.includes(host)) return;
+  if (isPrivateHost(host)) throw new ValidationError('Adresse locale refusée.');
+  let rows = [];
+  try {
+    rows = await dns.promises.lookup(host, { all: true, verbatim: true });
+  } catch {
+    // Nom non resolu : la navigation echouera d'elle-meme.
+    return;
+  }
+  for (const row of rows) {
+    if (isPrivateHost(row.address)) {
+      throw new ValidationError(`Adresse interne refusée : ${host}`);
+    }
+  }
 }
 
 function validateBrowserUrl(raw, settings) {
@@ -80,7 +101,10 @@ function createBrowserTools(options = {}) {
     } catch {
       return false;
     }
-    return Boolean(domainAllowed(parsed.hostname, parseAllowedDomains(getSettings().browserAllowedDomains)));
+    const allowed = parseAllowedDomains(getSettings().browserAllowedDomains);
+    if (!domainAllowed(parsed.hostname, allowed)) return false;
+    if (isPrivateHost(parsed.hostname) && !allowed.includes(parsed.hostname)) return false;
+    return true;
   }
 
   function ensureWindow() {
@@ -190,7 +214,9 @@ function createBrowserTools(options = {}) {
       readOnly: false, dangerous: false, sensitive: false, network: true, replay: false, scope: 'browser',
       async execute(args) {
         const current = settings();
-        const url = validateBrowserUrl(args.url, current).toString();
+        const parsed = validateBrowserUrl(args.url, current);
+        await assertPublicResolution(parsed, parseAllowedDomains(current.browserAllowedDomains));
+        const url = parsed.toString();
         lastBlocked = '';
         const child = ensureWindow();
         await load(child, url);
@@ -225,7 +251,7 @@ function createBrowserTools(options = {}) {
     },
     {
       name: 'browser_screenshot',
-      description: 'Prend une capture de la page ouverte et l’enregistre dans le dossier de données.',
+      description: 'Prend une capture chiffrée de la page ouverte et l’enregistre dans le dossier de données.',
       parameters: { type: 'object', additionalProperties: false, properties: {} },
       readOnly: true, dangerous: false, sensitive: false, network: false, replay: false, scope: 'browser',
       async execute() {
@@ -234,7 +260,7 @@ function createBrowserTools(options = {}) {
         const image = await child.webContents.capturePage();
         fs.mkdirSync(shotsDir, { recursive: true });
         const file = path.join(shotsDir, `capture-${Date.now()}.png`);
-        fs.writeFileSync(file, image.toPNG());
+        artifacts.writeBuffer(file, image.toPNG());
         return { file, bytes: fs.statSync(file).size };
       },
     },
@@ -268,6 +294,7 @@ function createBrowserTools(options = {}) {
         if (!link) throw new ValidationError('Lien introuvable à cet index.');
         const target = validateBrowserUrl(link.href, getSettings());
         if (!link.allowed) throw new ValidationError(`Lien hors domaines autorisés : ${target.hostname}`);
+        await assertPublicResolution(target, parseAllowedDomains(getSettings().browserAllowedDomains));
         try {
           await child.webContents.executeJavaScript('window.location.assign(' + JSON.stringify(target.toString()) + ')', true);
         } catch (err) {

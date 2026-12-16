@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { ValidationError } = require('./errors.cjs');
+const artifacts = require('./artifacts.cjs');
 
 function fileOf(dataDir) {
   return path.join(dataDir, 'project-memory.json');
@@ -9,7 +10,7 @@ function fileOf(dataDir) {
 
 function load(dataDir) {
   try {
-    const raw = JSON.parse(fs.readFileSync(fileOf(dataDir), 'utf8'));
+    const raw = JSON.parse(artifacts.readText(fileOf(dataDir)));
     return Array.isArray(raw?.notes) ? raw.notes : [];
   } catch {
     return [];
@@ -17,11 +18,7 @@ function load(dataDir) {
 }
 
 function save(dataDir, notes) {
-  fs.mkdirSync(dataDir, { recursive: true });
-  const target = fileOf(dataDir);
-  const tmp = `${target}.tmp-${process.pid}`;
-  fs.writeFileSync(tmp, JSON.stringify({ version: 1, notes }, null, 2), 'utf8');
-  fs.renameSync(tmp, target);
+  artifacts.writeText(fileOf(dataDir), JSON.stringify({ version: 1, notes }, null, 2));
 }
 
 function fingerprint(sourcePath) {

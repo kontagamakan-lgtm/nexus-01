@@ -3,6 +3,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { ValidationError } = require('./errors.cjs');
 const { redactValue } = require('./security.cjs');
+const artifacts = require('./artifacts.cjs');
 
 const MAX_TRACES = 80;
 const MAX_STRING = 12000;
@@ -46,7 +47,7 @@ function nextSeq(runId, file) {
   if (seqCache.has(runId)) return seqCache.get(runId) + 1;
   let seq = 0;
   try {
-    const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean);
+    const lines = artifacts.readLines(file);
     for (let index = lines.length - 1; index >= 0; index -= 1) {
       try {
         const parsed = JSON.parse(lines[index]);
@@ -70,7 +71,7 @@ function writeLine(dataDir, runId, record) {
   const file = tracePath(dataDir, runId);
   const seq = nextSeq(safeId(runId), file);
   const row = { seq, ts: new Date().toISOString(), ...record };
-  fs.appendFileSync(file, `${JSON.stringify(redactValue(row))}\n`, 'utf8');
+  artifacts.appendLine(file, JSON.stringify(redactValue(row)));
   seqCache.set(safeId(runId), seq);
   return row;
 }
@@ -102,7 +103,7 @@ function sealAudit(dataDir, runId, file) {
   fs.mkdirSync(path.dirname(target), { recursive: true });
   let prevHash = '';
   try {
-    const lines = fs.readFileSync(target, 'utf8').split(/\r?\n/).filter(Boolean);
+    const lines = artifacts.readLines(target);
     if (lines.length > 0) prevHash = JSON.parse(lines[lines.length - 1]).hash || '';
   } catch {
     prevHash = '';
@@ -111,7 +112,7 @@ function sealAudit(dataDir, runId, file) {
   const ts = new Date().toISOString();
   const hash = crypto.createHash('sha256').update(`${prevHash}|${traceHash}|${runId}|${ts}`).digest('hex');
   const entry = { ts, type: 'trace.seal', runId, traceHash, prevHash, hash };
-  fs.appendFileSync(target, `${JSON.stringify(entry)}\n`, 'utf8');
+  artifacts.appendLine(target, JSON.stringify(entry));
   return entry;
 }
 
@@ -125,10 +126,9 @@ function finish(dataDir, runId, payload = {}) {
   }
 }
 
-function parseLines(text) {
-  const lines = String(text || '').split(/\r?\n/).filter(Boolean);
+function readEvents(file) {
   const events = [];
-  for (const line of lines) {
+  for (const line of artifacts.readLines(file)) {
     try {
       events.push(JSON.parse(line));
     } catch {
@@ -144,7 +144,7 @@ function get(dataDir, runId) {
   if (!fs.existsSync(file)) throw new ValidationError('Trace introuvable.');
   let events;
   try {
-    events = parseLines(fs.readFileSync(file, 'utf8'));
+    events = readEvents(file);
   } catch {
     throw new ValidationError('Trace illisible.');
   }
@@ -179,7 +179,7 @@ function list(dataDir, limit = 50) {
     const file = path.join(tracesDir(dataDir), name);
     try {
       const stat = fs.statSync(file);
-      const events = parseLines(fs.readFileSync(file, 'utf8'));
+      const events = readEvents(file);
       const startEvent = events.find((event) => event.type === 'run_started') || {};
       const endEvent = [...events].reverse().find((event) => event.type === 'run_finished');
       const toolCalls = events.filter((event) => event.type === 'tool_call').length;
@@ -230,9 +230,10 @@ function prune(dataDir, max = MAX_TRACES) {
 function verifyAudit(dataDir) {
   let lines = [];
   try {
-    lines = fs.readFileSync(auditPath(dataDir), 'utf8').split(/\r?\n/).filter(Boolean);
+    lines = artifacts.readLines(auditPath(dataDir));
   } catch {
-    return { ok: true, entries: 0, problem: '' };
+    if (!fs.existsSync(auditPath(dataDir))) return { ok: true, entries: 0, problem: '' };
+    return { ok: false, entries: 0, problem: 'Ligne d’audit illisible.' };
   }
   let prev = '';
   let count = 0;
@@ -249,6 +250,24 @@ function verifyAudit(dataDir) {
       .digest('hex');
     if (entry.prevHash !== prev || entry.hash !== expected) {
       return { ok: false, entries: count, problem: 'La chaîne d’audit a été modifiée.' };
+    }
+    // Sceau : on recalcule l'empreinte du fichier de trace et on la compare au sceau.
+    let file;
+    try {
+      file = tracePath(dataDir, entry.runId);
+    } catch {
+      return { ok: false, entries: count, problem: 'Entrée d’audit invalide.' };
+    }
+    if (fs.existsSync(file)) {
+      let actual = '';
+      try {
+        actual = hashFile(file);
+      } catch {
+        return { ok: false, entries: count, problem: `Trace illisible : ${entry.runId}.` };
+      }
+      if (actual !== entry.traceHash) {
+        return { ok: false, entries: count, problem: `La trace ${entry.runId} a été modifiée.` };
+      }
     }
     prev = entry.hash;
     count += 1;

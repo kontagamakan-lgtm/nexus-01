@@ -1,5 +1,5 @@
-const fs = require('node:fs');
 const path = require('node:path');
+const artifacts = require('./artifacts.cjs');
 
 const MAX_RECORDS = 500;
 const MIN_RECORDS = 5;
@@ -11,10 +11,8 @@ function fileOf(dataDir) {
 
 function readAll(dataDir) {
   try {
-    return fs
-      .readFileSync(fileOf(dataDir), 'utf8')
-      .split(/\r?\n/)
-      .filter(Boolean)
+    return artifacts
+      .readLines(fileOf(dataDir))
       .map((line) => {
         try {
           return JSON.parse(line);
@@ -46,11 +44,8 @@ function record(dataDir, entry = {}) {
     created_at: entry.created_at || new Date().toISOString(),
   };
   try {
-    fs.mkdirSync(dataDir, { recursive: true });
     const rows = [...readAll(dataDir), row].slice(-MAX_RECORDS);
-    const tmp = `${fileOf(dataDir)}.tmp-${process.pid}`;
-    fs.writeFileSync(tmp, `${rows.map((item) => JSON.stringify(item)).join('\n')}\n`, 'utf8');
-    fs.renameSync(tmp, fileOf(dataDir));
+    artifacts.writeLines(fileOf(dataDir), rows.map((item) => JSON.stringify(item)));
   } catch {
     // Les métriques ne bloquent pas l'exécution.
   }

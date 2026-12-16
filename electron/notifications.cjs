@@ -1,6 +1,6 @@
-const fs = require('node:fs');
 const path = require('node:path');
 const { redactText } = require('./security.cjs');
+const artifacts = require('./artifacts.cjs');
 
 function fileOf(dataDir) {
   return path.join(path.resolve(dataDir), 'notifications.json');
@@ -8,7 +8,7 @@ function fileOf(dataDir) {
 
 function load(dataDir) {
   try {
-    const parsed = JSON.parse(fs.readFileSync(fileOf(dataDir), 'utf8'));
+    const parsed = JSON.parse(artifacts.readText(fileOf(dataDir)));
     return Array.isArray(parsed?.items) ? parsed.items : [];
   } catch {
     return [];
@@ -16,11 +16,10 @@ function load(dataDir) {
 }
 
 function save(dataDir, items) {
-  const file = fileOf(dataDir);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.tmp-${process.pid}`;
-  fs.writeFileSync(tmp, JSON.stringify({ version: 1, items: items.slice(-100) }, null, 2), 'utf8');
-  fs.renameSync(tmp, file);
+  artifacts.writeText(
+    fileOf(dataDir),
+    JSON.stringify({ version: 1, items: items.slice(-100) }, null, 2),
+  );
 }
 
 function createNotifier(options = {}) {

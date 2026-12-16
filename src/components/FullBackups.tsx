@@ -88,9 +88,12 @@ export default function FullBackups() {
         <Archive className="h-4 w-4 text-neon" aria-hidden="true" /> Sauvegarde complète et test de restauration
       </h2>
       <p className="mb-3 text-sm text-ink-dim">
-        Copie le fichier de données, le coffre, les traces, l’audit, l’index, la mémoire projet, les
-        plannings, l’auto-évolution, l’autonomie et le cerveau Obsidian. Chaque sauvegarde peut être
-        vérifiée sans toucher aux données actuelles.
+        Copie le fichier de données chiffré, qui contient la clé API chiffrée par Windows, le coffre
+        chiffré, la clé locale des artefacts protégée par Windows et les fichiers de travail
+        chiffrés : traces, audit, index, mémoire projet, plannings, auto-évolution, autonomie,
+        notifications, transactions, captures et exécutions. Le manifeste et le cerveau Obsidian
+        restent en clair dans la sauvegarde. Chaque sauvegarde peut être vérifiée sans toucher aux
+        données actuelles.
       </p>
       <div className="mb-3 flex flex-wrap gap-2">
         <button
@@ -169,7 +172,7 @@ export default function FullBackups() {
       <ConfirmDialog
         open={Boolean(restoreTarget)}
         title="Restaurer cette sauvegarde complète ?"
-        message="Les données actuelles seront remplacées par celles de la sauvegarde après vérification des empreintes. Une nouvelle sauvegarde de sécurité est créée avant. Le coffre est verrouillé après restauration et les clés API ne sont pas incluses."
+        message="Les données actuelles seront remplacées par celles de la sauvegarde après vérification des empreintes. Une nouvelle sauvegarde de sécurité est créée avant. Le coffre est verrouillé après restauration. La clé API est incluse sous forme chiffrée par Windows : elle revient si ce compte Windows peut déchiffrer le fichier. Sinon, vous devrez la saisir à nouveau."
         confirmLabel="Restaurer"
         busy={busy.startsWith('restore-')}
         onConfirm={() => void restore()}

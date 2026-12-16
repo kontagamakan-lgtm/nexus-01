@@ -76,7 +76,7 @@ interface NexusBridge {
     info: () => Promise<Envelope<AppInfo>>;
     openLog: () => Promise<Envelope<boolean>>;
     exportData: () => Promise<Envelope<ExportResult>>;
-    wipeData: () => Promise<Envelope<{ ok: boolean }>>;
+    wipeData: (options?: { removeBackups?: boolean }) => Promise<Envelope<{ ok: boolean }>>;
     importData: () => Promise<Envelope<{ canceled?: boolean; file?: string; models?: number; tasks?: number; skipped?: number }>>;
     listBackups: () => Promise<Envelope<BackupFile[]>>;
     restoreBackup: (file: string) => Promise<Envelope<RestoreBackupResult>>;
@@ -237,7 +237,7 @@ export const api = {
     info: () => unwrap(bridge().app.info()),
     openLog: () => unwrap(bridge().app.openLog()),
     exportData: () => unwrap(bridge().app.exportData()),
-    wipeData: () => unwrap(bridge().app.wipeData()),
+    wipeData: (options?: { removeBackups?: boolean }) => unwrap(bridge().app.wipeData(options)),
     importData: () => unwrap(bridge().app.importData()),
     listBackups: () => unwrap(bridge().app.listBackups()),
     restoreBackup: (file: string) => unwrap(bridge().app.restoreBackup(file)),

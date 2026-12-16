@@ -12,7 +12,7 @@ contextBridge.exposeInMainWorld('nexus', {
     info: () => invoke('app:info'),
     openLog: () => invoke('app:open-log'),
     exportData: () => invoke('app:export'),
-    wipeData: () => invoke('data:wipe'),
+    wipeData: (options) => invoke('data:wipe', options),
     importData: () => invoke('data:import'),
     listBackups: () => invoke('data:backups'),
     restoreBackup: (file) => invoke('data:restore-backup', { file }),

@@ -68,6 +68,7 @@ export default function Settings() {
   const [clearingKey, setClearingKey] = useState(false);
   const [confirmClearKey, setConfirmClearKey] = useState(false);
   const [confirmWipe, setConfirmWipe] = useState(false);
+  const [wipeBackups, setWipeBackups] = useState(false);
   const [wiping, setWiping] = useState(false);
   const [confirmRestore, setConfirmRestore] = useState(false);
   const [restoring, setRestoring] = useState(false);
@@ -311,7 +312,7 @@ export default function Settings() {
   const wipeData = async () => {
     setWiping(true);
     try {
-      await api.app.wipeData();
+      await api.app.wipeData({ removeBackups: wipeBackups });
       push('Données supprimées. L’assistant va s’ouvrir.', 'success');
       window.location.hash = '#/console';
       window.location.reload();
@@ -856,7 +857,10 @@ export default function Settings() {
           </button>
           <button
             type="button"
-            onClick={() => setConfirmWipe(true)}
+            onClick={() => {
+              setWipeBackups(false);
+              setConfirmWipe(true);
+            }}
             className="inline-flex items-center gap-2 rounded-lg border border-rose-500/30 px-3 py-2 text-sm text-rose-200 transition hover:bg-rose-500/10"
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" /> Effacer toutes mes données
@@ -870,6 +874,11 @@ export default function Settings() {
           </button>
         </div>
         <p className="mt-3 text-xs text-ink-dim">
+          L’export est chiffré par Windows et ne contient pas la clé API. Seul NEXUS-01 sur ce
+          compte Windows peut le relire. Une sauvegarde complète, elle, contient la clé API
+          chiffrée.
+        </p>
+        <p className="mt-1 text-xs text-ink-dim">
           Aucun serveur NEXUS-01 : les tâches, scores et messages restent sur ce disque.
         </p>
       </section>
@@ -906,7 +915,7 @@ export default function Settings() {
       <ConfirmDialog
         open={confirmRestore}
         title="Restaurer une sauvegarde ?"
-        message="Les données actuelles seront remplacées par le fichier choisi. La clé API n'est jamais restaurée : vous devrez la saisir à nouveau."
+        message="Les données actuelles seront remplacées par le fichier choisi. Un export ne contient pas la clé API : vous devrez la saisir à nouveau."
         confirmLabel="Restaurer"
         busy={restoring}
         onConfirm={() => void restoreBackup()}
@@ -916,11 +925,22 @@ export default function Settings() {
       <ConfirmDialog
         open={confirmWipe}
         title="Effacer toutes mes données ?"
-        message={
-          memory?.enabled
-            ? "Tâches, messages, modèles, réglages et clé API seront supprimés de cet ordinateur. Le vault Obsidian n'est pas supprimé : effacez-le à la main si nécessaire. Le journal technique reste. Cette action est définitive."
-            : 'Tâches, messages, modèles, réglages et clé API seront supprimés de cet ordinateur. Le journal technique reste. Cette action est définitive.'
-        }
+        message={`Les données de l'application, la clé API, le coffre, les journaux, les sauvegardes complètes${
+          wipeBackups ? ', les copies de secours locales' : ''
+        } et les fichiers de travail sont effacés ; ${
+          wipeBackups
+            ? memory?.enabled
+              ? 'restent le dossier Obsidian et le cache du navigateur.'
+              : 'reste le cache du navigateur.'
+            : memory?.enabled
+              ? 'restent les copies de secours locales, le dossier Obsidian et le cache du navigateur.'
+              : 'restent les copies de secours locales et le cache du navigateur.'
+        }`}
+        checkbox={{
+          label: 'Supprimer aussi les copies de secours locales',
+          checked: wipeBackups,
+          onChange: setWipeBackups,
+        }}
         confirmLabel="Tout effacer"
         busy={wiping}
         onConfirm={() => void wipeData()}

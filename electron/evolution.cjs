@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { ValidationError } = require('./errors.cjs');
 const memory = require('./memory.cjs');
+const artifacts = require('./artifacts.cjs');
 
 const ALLOWED_SETTINGS = {
   agentMaxSteps: { min: 2, max: 20, integer: true },
@@ -26,7 +27,7 @@ function emptyStore() {
 
 function load(dataDir) {
   try {
-    const parsed = JSON.parse(fs.readFileSync(evolutionFile(dataDir), 'utf8'));
+    const parsed = JSON.parse(artifacts.readText(evolutionFile(dataDir)));
     return {
       createdAt: parsed.createdAt || new Date().toISOString(),
       proposals: Array.isArray(parsed.proposals) ? parsed.proposals : [],
@@ -39,11 +40,7 @@ function load(dataDir) {
 }
 
 function save(dataDir, store) {
-  fs.mkdirSync(path.resolve(dataDir), { recursive: true });
-  const file = evolutionFile(dataDir);
-  const tmp = `${file}.tmp-${process.pid}`;
-  fs.writeFileSync(tmp, JSON.stringify(store, null, 2), 'utf8');
-  fs.renameSync(tmp, file);
+  artifacts.writeText(evolutionFile(dataDir), JSON.stringify(store, null, 2));
 }
 
 function settingsSignature(settings = {}) {
@@ -64,13 +61,12 @@ function settingsSignature(settings = {}) {
 function collectAudit(dataDir) {
   const result = { denials: 0, failures: 0, byTool: {} };
   const file = path.join(path.resolve(dataDir), 'audit', 'audit.jsonl');
-  let raw = '';
+  let lines = [];
   try {
-    raw = fs.readFileSync(file, 'utf8');
+    lines = artifacts.readLines(file).slice(-1500);
   } catch {
     return result;
   }
-  const lines = raw.trim().split(/\r?\n/).slice(-1500);
   for (const line of lines) {
     try {
       const row = JSON.parse(line);
@@ -98,10 +94,9 @@ function collectTraces(dataDir) {
   }
   for (const name of names) {
     try {
-      const raw = fs.readFileSync(path.join(dir, name), 'utf8');
       let run = {};
       if (name.endsWith('.jsonl')) {
-        for (const line of raw.split(/\r?\n/).filter(Boolean)) {
+        for (const line of artifacts.readLines(path.join(dir, name))) {
           try {
             const event = JSON.parse(line);
             if (event.type === 'run_finished') run = event;
@@ -110,7 +105,7 @@ function collectTraces(dataDir) {
           }
         }
       } else {
-        run = JSON.parse(raw);
+        run = JSON.parse(artifacts.readText(path.join(dir, name)));
       }
       result.total += 1;
       if (run.status === 'error' || run.status === 'failed') result.failed += 1;

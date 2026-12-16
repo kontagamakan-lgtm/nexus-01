@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const { ValidationError } = require('./errors.cjs');
 const { requiredRoot, resolveInside, formatBytes } = require('./paths.cjs');
 const extract = require('./extract.cjs');
+const artifacts = require('./artifacts.cjs');
 
 const TEXT_LIMIT = 12000;
 const MAX_SEARCH_FILES = 400;
@@ -60,6 +61,33 @@ function walkFiles(root, options = {}) {
   return files;
 }
 
+function copyTreeSealed(source, dest) {
+  const stat = fs.lstatSync(source);
+  if (stat.isSymbolicLink()) return;
+  if (stat.isDirectory()) {
+    fs.mkdirSync(dest, { recursive: true });
+    for (const entry of fs.readdirSync(source)) {
+      copyTreeSealed(path.join(source, entry), path.join(dest, entry));
+    }
+  } else if (stat.isFile()) {
+    artifacts.writeBuffer(dest, fs.readFileSync(source));
+  }
+}
+
+function restoreTreeSealed(source, dest) {
+  const stat = fs.lstatSync(source);
+  if (stat.isSymbolicLink()) return;
+  if (stat.isDirectory()) {
+    fs.mkdirSync(dest, { recursive: true });
+    for (const entry of fs.readdirSync(source)) {
+      restoreTreeSealed(path.join(source, entry), path.join(dest, entry));
+    }
+  } else if (stat.isFile()) {
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, artifacts.readBuffer(source));
+  }
+}
+
 function createFsTools(options = {}) {
   const dataDir = path.resolve(options.dataDir || process.cwd());
   const txRoot = path.join(dataDir, 'transactions');
@@ -74,7 +102,7 @@ function createFsTools(options = {}) {
 
   function loadJournal(runId) {
     try {
-      const parsed = JSON.parse(fs.readFileSync(journalFile(runId), 'utf8'));
+      const parsed = JSON.parse(artifacts.readText(journalFile(runId)));
       return {
         runId: safeRunId(runId),
         createdAt: parsed.createdAt || new Date().toISOString(),
@@ -87,11 +115,7 @@ function createFsTools(options = {}) {
   }
 
   function saveJournal(runId, journal) {
-    const dir = txDir(runId);
-    fs.mkdirSync(dir, { recursive: true });
-    const tmp = `${journalFile(runId)}.tmp-${process.pid}`;
-    fs.writeFileSync(tmp, JSON.stringify(journal, null, 2), 'utf8');
-    fs.renameSync(tmp, journalFile(runId));
+    artifacts.writeText(journalFile(runId), JSON.stringify(journal, null, 2));
   }
 
   function snapshot(runId, target) {
@@ -107,7 +131,7 @@ function createFsTools(options = {}) {
       existed = true;
       if (stat.size <= MAX_TX_SNAPSHOT) {
         snapshotFile = `snapshots/${step}-${Date.now()}.bin`;
-        fs.copyFileSync(target, path.join(txDir(runId), snapshotFile));
+        artifacts.writeBuffer(path.join(txDir(runId), snapshotFile), fs.readFileSync(target));
       }
     } catch (err) {
       if (err instanceof ValidationError) throw err;
@@ -127,7 +151,7 @@ function createFsTools(options = {}) {
       if (snap.snapshotFile) {
         const source = path.join(txDir(runId), snap.snapshotFile);
         fs.mkdirSync(path.dirname(target), { recursive: true });
-        fs.copyFileSync(source, target);
+        fs.writeFileSync(target, artifacts.readBuffer(source));
         return true;
       }
       return false;
@@ -165,7 +189,7 @@ function createFsTools(options = {}) {
         } else if (step.type === 'delete') {
           if (step.backup && fs.existsSync(path.join(txDir(runId), step.backup))) {
             fs.mkdirSync(path.dirname(step.target), { recursive: true });
-            fs.cpSync(path.join(txDir(runId), step.backup), step.target, { recursive: true });
+            restoreTreeSealed(path.join(txDir(runId), step.backup), step.target);
             restored += 1;
           } else {
             errors.push(`Instantané absent pour ${step.target}.`);
@@ -393,7 +417,7 @@ function createFsTools(options = {}) {
           if (size <= MAX_TX_SNAPSHOT) {
             backup = `snapshots/delete-${step}-${Date.now()}`;
             fs.mkdirSync(path.join(txDir(ctx.runId), 'snapshots'), { recursive: true });
-            fs.cpSync(target, path.join(txDir(ctx.runId), backup), { recursive: true });
+            copyTreeSealed(target, path.join(txDir(ctx.runId), backup));
           }
         } catch {
           backup = '';

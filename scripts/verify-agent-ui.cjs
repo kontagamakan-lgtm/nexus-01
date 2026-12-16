@@ -24,6 +24,7 @@ const vault = require('../electron/vault.cjs');
 const proposals = require('../electron/proposals.cjs');
 const docIndex = require('../electron/doc-index.cjs');
 const audit = require('../electron/audit.cjs');
+const artifacts = require('../electron/artifacts.cjs');
 
 const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-agent-ui-'));
 const userDataDir = path.join(baseDir, 'user-data');
@@ -128,6 +129,8 @@ app.whenReady().then(async () => {
       'Document de test pour l index. Le soleil brille.',
     );
     await store.init({ dir: dataDir, encrypt, decrypt });
+    const artifactsState = await artifacts.init({ dir: dataDir, encrypt, decrypt });
+    if (!artifactsState.ok) throw new Error('Chiffrement des artefacts indisponible.');
     store.saveSettings({
       baseUrl: 'http://127.0.0.1:9/v1',
       apiKey: 'cle-seed',
@@ -225,6 +228,7 @@ app.whenReady().then(async () => {
         notifier,
         reloadStore: async () => {
           await store.init({ dir: dataDir, encrypt, decrypt });
+          await artifacts.init({ dir: dataDir, encrypt, decrypt });
         },
       },
     });
@@ -781,6 +785,67 @@ app.whenReady().then(async () => {
     check(uiUpdated, 'L’interface n’est pas mise à jour après l’enregistrement.');
     check(persisted, 'Les réglages agent ne persistent pas après rechargement.');
     check(consoleErrors.length === 0, `Erreurs console : ${JSON.stringify(consoleErrors)}`);
+
+    // 5. Aucun artefact de travail n'est écrit en clair.
+    const sealed = { checked: 0, clear: [] };
+    const checkSealedText = (rel) => {
+      const file = path.join(dataDir, rel);
+      if (!fs.existsSync(file)) return;
+      const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean);
+      sealed.checked += 1;
+      if (!lines.length || !lines.every((line) => artifacts.isSealedText(line))) sealed.clear.push(rel);
+    };
+    const checkSealedBuffer = (rel) => {
+      const file = path.join(dataDir, rel);
+      if (!fs.existsSync(file)) return;
+      sealed.checked += 1;
+      if (!artifacts.isSealedBuffer(fs.readFileSync(file))) sealed.clear.push(rel);
+    };
+    for (const rel of [
+      'proposals.json',
+      'schedules.json',
+      'project-memory.json',
+      'metrics.jsonl',
+      'budget.json',
+      'evolution.json',
+      'autonomy.json',
+      'notifications.json',
+      'vault-audit.jsonl',
+      'audit/audit.jsonl',
+      'audit/chain.jsonl',
+      'nexus-01.log',
+      'doc-index.json',
+    ]) {
+      checkSealedText(rel);
+    }
+    checkSealedBuffer('doc-index.sqlite');
+    for (const [folder, kind] of [
+      ['agent-runs', 'text'],
+      ['traces', 'text'],
+      ['browser-shots', 'buffer'],
+    ]) {
+      const root = path.join(dataDir, folder);
+      if (!fs.existsSync(root)) continue;
+      for (const name of fs.readdirSync(root)) {
+        if (kind === 'text') checkSealedText(`${folder}/${name}`);
+        else checkSealedBuffer(`${folder}/${name}`);
+      }
+    }
+    const txRoot = path.join(dataDir, 'transactions');
+    if (fs.existsSync(txRoot)) {
+      for (const tx of fs.readdirSync(txRoot)) {
+        checkSealedText(`transactions/${tx}/journal.json`);
+        const snaps = path.join(txRoot, tx, 'snapshots');
+        if (!fs.existsSync(snaps)) continue;
+        for (const name of fs.readdirSync(snaps)) {
+          checkSealedBuffer(`transactions/${tx}/snapshots/${name}`);
+        }
+      }
+    }
+    result.artifacts = { mode: artifacts.mode(), checked: sealed.checked, clear: sealed.clear };
+    check(artifacts.mode() === 'sealed', 'Chiffrement des artefacts inactif.');
+    check(sealed.checked > 0, 'Aucun artefact vérifié.');
+    check(sealed.clear.length === 0, `Artefacts écrits en clair : ${sealed.clear.join(', ')}.`);
 
     result.ok = result.errors.length === 0;
     await finish(result, result.ok ? 0 : 1);

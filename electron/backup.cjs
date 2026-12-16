@@ -3,6 +3,7 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { ValidationError } = require('./errors.cjs');
+const artifacts = require('./artifacts.cjs');
 
 const MAX_BRAIN_BYTES = 100 * 1024 * 1024;
 
@@ -130,6 +131,7 @@ function create(dataDir, options = {}) {
   const files = [];
   for (const item of [
     'nexus-01-data.json',
+    'nexus-key.enc',
     'vault.enc',
     'vault-audit.jsonl',
     'project-memory.json',
@@ -144,6 +146,7 @@ function create(dataDir, options = {}) {
     'notifications.json',
     'autonomy.json',
     'transactions',
+    'browser-shots',
     'traces',
     'audit',
     'evolution',
@@ -201,6 +204,7 @@ function create(dataDir, options = {}) {
     files: manifestFiles,
     brainIncluded,
     brainFiles,
+    artifactsEncrypted: artifacts.isSealedMode(),
     warnings,
   };
   fs.writeFileSync(path.join(target, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
@@ -295,7 +299,7 @@ async function drill(dataDir, name) {
     const dataFile = path.join(temp, 'nexus-01-data.json');
     if (fs.existsSync(dataFile)) {
       try {
-        const parsed = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
+        const parsed = JSON.parse(artifacts.readText(dataFile));
         if (!parsed || typeof parsed !== 'object') problems.push('Fichier de données invalide.');
       } catch {
         problems.push('Fichier de données illisible.');
@@ -304,7 +308,7 @@ async function drill(dataDir, name) {
     const memoryFile = path.join(temp, 'project-memory.json');
     if (fs.existsSync(memoryFile)) {
       try {
-        const parsed = JSON.parse(fs.readFileSync(memoryFile, 'utf8'));
+        const parsed = JSON.parse(artifacts.readText(memoryFile));
         if (!Array.isArray(parsed.notes)) problems.push('Mémoire projet illisible.');
       } catch {
         problems.push('Mémoire projet illisible.');
@@ -352,7 +356,7 @@ async function drill(dataDir, name) {
       const file = path.join(temp, name);
       if (!fs.existsSync(file)) continue;
       try {
-        const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+        const parsed = JSON.parse(artifacts.readText(file));
         if (!parsed || typeof parsed !== 'object') problems.push(`Fichier invalide : ${name}.`);
       } catch {
         problems.push(`Fichier illisible : ${name}.`);

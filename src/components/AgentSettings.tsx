@@ -369,7 +369,8 @@ export default function AgentSettings() {
           </h3>
           <p className="mb-3 text-xs text-ink-dim">
             L’agent essaie d’abord le fournisseur principal, puis chaque fournisseur de secours activé.
-            Les clés sont chiffrées par Windows et ne sont jamais exportées.
+            Les clés sont chiffrées par Windows et absentes de l’export chiffré. Une sauvegarde
+            complète contient la clé chiffrée.
           </p>
           <div className="space-y-3">
             {providers.map((row, index) => (

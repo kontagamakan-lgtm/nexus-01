@@ -1,8 +1,8 @@
-const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { ValidationError } = require('./errors.cjs');
-const { redactText } = require('./security.cjs');
+const { redactText, redactValue } = require('./security.cjs');
+const artifacts = require('./artifacts.cjs');
 
 const ACTIONS = new Set(['note', 'file_write', 'shell']);
 
@@ -16,7 +16,7 @@ function emptyStore() {
 
 function load(dataDir) {
   try {
-    const parsed = JSON.parse(fs.readFileSync(fileOf(dataDir), 'utf8'));
+    const parsed = JSON.parse(artifacts.readText(fileOf(dataDir)));
     return {
       version: 1,
       proposals: Array.isArray(parsed.proposals) ? parsed.proposals : [],
@@ -27,12 +27,8 @@ function load(dataDir) {
 }
 
 function save(dataDir, store) {
-  const file = fileOf(dataDir);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.tmp-${process.pid}`;
   store.proposals = store.proposals.slice(-200);
-  fs.writeFileSync(tmp, JSON.stringify(store, null, 2), 'utf8');
-  fs.renameSync(tmp, file);
+  artifacts.writeText(fileOf(dataDir), JSON.stringify(store, null, 2));
 }
 
 function cleanAction(action) {
@@ -111,7 +107,7 @@ async function approve(dataDir, id, executor) {
     proposal.status = 'approved';
     proposal.decidedAt = new Date().toISOString();
     proposal.result = redactText(String(outcome?.summary || outcome?.path || 'Action exécutée.')).slice(0, 1000);
-    proposal.outcome = outcome || {};
+    proposal.outcome = redactValue(outcome || {});
     save(dataDir, store);
     return proposal;
   } catch (err) {

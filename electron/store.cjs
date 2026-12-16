@@ -3,21 +3,18 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { log } = require('./logger.cjs');
 const { ValidationError } = require('./errors.cjs');
-const { createModelInput, updateModelInput, settingsPatch, STATUSES, BRAIN_LIMIT } = require('./validate.cjs');
-
-const DB_VERSION = 1;
-const BACKUP_MARK = '.sauvegarde-';
-const CAPS = { tasks: 300, chat: 400, events: 600, generations: 300 };
-const PALETTE = [
-  '#22d3ee', '#2dd4bf', '#a3e635', '#fb7185', '#fbbf24',
-  '#34d399', '#60a5fa', '#f472b6', '#2dd4bf',
-];
-const DEFAULT_GENOME = {
-  mutation_rate: 0.2,
-  crossover_rate: 0.15,
-  selection: 'tournament',
-  exploration: 0.1,
-};
+const { createModelInput, updateModelInput, settingsPatch, BRAIN_LIMIT } = require('./validate.cjs');
+const { DB_VERSION, CAPS, PALETTE, DEFAULT_GENOME, defaults } = require('./store-defaults.cjs');
+const {
+  importModel,
+  importTask,
+  importChat,
+  importEvent,
+  importGeneration,
+  importRows,
+} = require('./store-import.cjs');
+const storeWipe = require('./store-wipe.cjs');
+const storeBackup = require('./store-backup.cjs');
 
 let filePath = null;
 let encrypt = null;
@@ -29,64 +26,6 @@ let locked = false;
 let lockReason = '';
 let writeError = null;
 let statusListener = null;
-
-function defaults() {
-  const now = new Date().toISOString();
-  return {
-    version: DB_VERSION,
-    agent: {
-      name: 'NEXUS-01',
-      generation: 1,
-      fitness: 50,
-      tasks_processed: 0,
-      genome: { ...DEFAULT_GENOME },
-      updated_at: now,
-    },
-    models: [],
-    tasks: [],
-    chat: [],
-    generations: [],
-    events: [],
-    settings: {
-      baseUrl: 'https://api.openai.com/v1',
-      apiKey: '',
-      apiKeyCipher: '',
-      judgeModel: '',
-      autoJudge: true,
-      maxParallel: 3,
-      timeoutMs: 60000,
-      dailyCallLimit: 300,
-      dailyTokenLimit: 2000000,
-      expertMode: true,
-      obsidianEnabled: false,
-      obsidianVault: '',
-      obsidianPrompted: false,
-      brainLimitMb: BRAIN_LIMIT.default,
-      allowedRoot: '',
-      webEnabled: false,
-      browserEnabled: false,
-      browserAllowedDomains: '',
-      shellEnabled: false,
-      agentModel: '',
-      agentMaxSteps: 8,
-      contextBudgetTokens: 6000,
-      weeklyBudgetUsd: 0,
-      monthlyBudgetUsd: 0,
-      priceInputPerM: 0,
-      priceOutputPerM: 0,
-      evolutionEnabled: false,
-      evolutionMaxCyclesPerDay: 3,
-      notifyDesktop: true,
-      autonomyMode: false,
-      autonomyAllowDangerous: false,
-      autonomyMaxCyclesPerDay: 5,
-      providers: [],
-      onboardingDone: false,
-      windowBounds: null,
-    },
-    usage: { date: '', calls: 0, tokens: 0 },
-  };
-}
 
 function dayKey() {
   return new Date().toISOString().slice(0, 10);
@@ -175,6 +114,7 @@ let revision = 0;
 let pending = false;
 let scheduled = false;
 let writing = false;
+let restoring = false;
 const flushWaiters = [];
 
 function settleWaiters() {
@@ -185,7 +125,7 @@ function settleWaiters() {
 }
 
 function startWriter() {
-  if (scheduled || writing || !filePath || locked) return;
+  if (scheduled || writing || !filePath || locked || restoring) return;
   scheduled = true;
   setImmediate(() => {
     scheduled = false;
@@ -194,7 +134,7 @@ function startWriter() {
 }
 
 async function writeLoop() {
-  if (writing || !filePath || locked) return;
+  if (writing || !filePath || locked || restoring) return;
   writing = true;
   try {
     while (pending && filePath && !locked) {
@@ -245,6 +185,8 @@ async function writeLoop() {
 
 function save() {
   if (!filePath) return;
+  // Pendant une restauration, une ecriture en attente ecraserait la sauvegarde.
+  if (restoring) return;
   if (locked) {
     throw new ValidationError(
       'Les données sont verrouillées. Aucune écriture avant une décision au démarrage.',
@@ -295,12 +237,29 @@ async function saveNow() {
 
 /** Attend la fin des ecritures asynchrones en cours. */
 function flush() {
-  if (!filePath || locked) return Promise.resolve();
+  if (!filePath || locked || restoring) return Promise.resolve();
   if (!pending && !writing && !scheduled) return Promise.resolve();
   return new Promise((resolve) => {
     flushWaiters.push(resolve);
     startWriter();
   });
+}
+
+/** Bloque les ecritures asynchrones pendant une restauration. */
+function beginRestore() {
+  restoring = true;
+  revision += 1;
+  pending = false;
+  dirty = false;
+  settleWaiters();
+}
+
+/** Relance les ecritures apres une restauration, succes ou echec. */
+function endRestore() {
+  restoring = false;
+  revision += 1;
+  pending = false;
+  dirty = false;
 }
 
 /** Regroupe plusieurs changements en une seule ecriture du fichier. */
@@ -396,6 +355,7 @@ async function init({ dir, encrypt: enc, decrypt: dec }) {
   revision += 1;
   pending = false;
   dirty = false;
+  restoring = false;
   writeError = null;
   settleWaiters();
   fs.mkdirSync(dir, { recursive: true });
@@ -752,146 +712,15 @@ function saveWindowBounds(bounds) {
   save();
 }
 
-async function wipe() {
-  state = defaults();
-  await saveNow();
-  return { ok: true };
-}
-
-function importDate(value) {
-  if (typeof value === 'string' && value.trim()) {
-    const date = new Date(value);
-    if (!Number.isNaN(date.getTime())) return value;
-  }
-  return new Date().toISOString();
-}
-
-function importNumber(value, min, max, fallback) {
-  const number = Number(value);
-  if (!Number.isFinite(number)) return fallback;
-  return Math.round(Math.min(max, Math.max(min, number)) * 100) / 100;
-}
-
-function cleanScores(value) {
-  if (!Array.isArray(value)) return [];
-  return value
-    .filter((row) => row && typeof row === 'object' && typeof row.model_id === 'string')
-    .map((row) => ({
-      ...row,
-      name: typeof row.name === 'string' ? row.name : '',
-      score: importNumber(row.score, 0, 1, 0),
-    }));
-}
-
-/** Valide un modele importe avec les memes regles qu'a sa creation. */
-function importModel(row, seen) {
-  if (!row || typeof row !== 'object' || Array.isArray(row)) return null;
-  const id = typeof row.id === 'string' ? row.id.trim() : '';
-  if (!id || seen.ids.has(id)) return null;
-  let clean;
-  try {
-    clean = createModelInput(row);
-  } catch {
-    return null;
-  }
-  if (seen.names.has(clean.name.toLowerCase())) return null;
-  seen.ids.add(id);
-  seen.names.add(clean.name.toLowerCase());
-  return {
-    ...clean,
-    id,
-    status: STATUSES.includes(row.status) ? row.status : 'active',
-    weight: importNumber(row.weight, 0.1, 3, 1),
-    tasks_completed: Math.round(importNumber(row.tasks_completed, 0, 1000000000, 0)),
-    successes: Math.round(importNumber(row.successes, 0, 1000000000, 0)),
-    avg_score: importNumber(row.avg_score, 0, 1, 0.5),
-    color: /^#[0-9a-f]{6}$/i.test(row.color)
-      ? row.color
-      : PALETTE[seen.ids.size % PALETTE.length],
-    created_at: importDate(row.created_at),
-  };
-}
-
-function importTask(row) {
-  if (!row || typeof row !== 'object' || Array.isArray(row)) return null;
-  const id = typeof row.id === 'string' ? row.id.trim() : '';
-  const prompt = typeof row.prompt === 'string' ? row.prompt.trim() : '';
-  if (!id || !prompt) return null;
-  return {
-    ...row,
-    id,
-    prompt: prompt.slice(0, 8000),
-    status: typeof row.status === 'string' && row.status ? row.status : 'completed',
-    scores: cleanScores(row.scores),
-    failures: Array.isArray(row.failures) ? row.failures : [],
-    created_at: importDate(row.created_at),
-  };
-}
-
-function importChat(row) {
-  if (!row || typeof row !== 'object' || Array.isArray(row)) return null;
-  const id = typeof row.id === 'string' ? row.id.trim() : '';
-  const content = typeof row.content === 'string' ? row.content.trim() : '';
-  if (!id || !content) return null;
-  if (row.role !== 'user' && row.role !== 'agent') return null;
-  return {
-    ...row,
-    id,
-    content: content.slice(0, 8000),
-    author: typeof row.author === 'string' ? row.author : row.role === 'user' ? 'Vous' : 'NEXUS-01',
-    scores: cleanScores(row.scores),
-    created_at: importDate(row.created_at),
-  };
-}
-
-function importEvent(row) {
-  if (!row || typeof row !== 'object' || Array.isArray(row)) return null;
-  const id = typeof row.id === 'string' ? row.id.trim() : '';
-  const description = typeof row.description === 'string' ? row.description.trim() : '';
-  if (!id || !description) return null;
-  return {
-    ...row,
-    id,
-    description: description.slice(0, 500),
-    type: typeof row.type === 'string' ? row.type : 'info',
-    impact: importNumber(row.impact, -100000, 100000, 0),
-    created_at: importDate(row.created_at),
-  };
-}
-
-function importGeneration(row) {
-  if (!row || typeof row !== 'object' || Array.isArray(row)) return null;
-  const id = typeof row.id === 'string' ? row.id.trim() : '';
-  if (!id || !Number.isFinite(Number(row.fitness))) return null;
-  return {
-    ...row,
-    id,
-    generation: Math.round(importNumber(row.generation, 1, 1000000000, 1)),
-    fitness: importNumber(row.fitness, 0, 100, 0),
-    population: Math.round(importNumber(row.population, 0, 100000, 0)),
-    mutations: Array.isArray(row.mutations)
-      ? row.mutations
-          .filter((mutation) => mutation && typeof mutation === 'object')
-          .map((mutation) => ({
-            ...mutation,
-            detail: typeof mutation.detail === 'string' ? mutation.detail : '',
-            impact: importNumber(mutation.impact, -100000, 100000, 0),
-          }))
-      : [],
-    created_at: importDate(row.created_at),
-  };
-}
-
-function importRows(value, limit, fromEnd, sanitize) {
-  const rows = Array.isArray(value) ? value : [];
-  const kept = [];
-  let skipped = 0;
-  for (const row of rows) {
-    const clean = sanitize(row);
-    if (clean) kept.push(clean);
-    else skipped += 1;
-  }
-  return { rows: fromEnd ? kept.slice(-limit) : kept.slice(0, limit), skipped };
+function wipe(options) {
+  return storeWipe.wipe(filePath, {
+    defaults,
+    saveNow,
+    removeBackups: options?.removeBackups === true,
+    setState: (next) => {
+      state = next;
+    },
+  });
 }
 
 /** Restaure une sauvegarde exportee. La cle API n'est jamais reprise. */
@@ -1072,110 +901,41 @@ function setStatusListener(listener) {
   statusListener = typeof listener === 'function' ? listener : null;
 }
 
-/** Liste les copies gardees dans le dossier de donnees, la plus recente d'abord. */
 function listBackups() {
-  if (!filePath) return [];
-  const dir = path.dirname(filePath);
-  const prefix = `${path.basename(filePath)}${BACKUP_MARK}`;
-  let names;
-  try {
-    names = fs.readdirSync(dir);
-  } catch {
-    return [];
-  }
-  const rows = [];
-  for (const name of names) {
-    if (!name.startsWith(prefix)) continue;
-    const full = path.join(dir, name);
-    try {
-      const stat = fs.statSync(full);
-      if (!stat.isFile()) continue;
-      rows.push({
-        file: full,
-        name,
-        size: stat.size,
-        createdAt: stat.mtime.toISOString(),
-      });
-    } catch {
-      // Copie supprimee entre la lecture du dossier et le stat : on l'ignore.
-    }
-  }
-  return rows.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  return storeBackup.listBackups(filePath);
 }
 
-/** Restaure une copie locale chiffree, sans passer par le dossier Windows. */
 async function restoreBackup(file) {
-  if (!filePath) throw new ValidationError('Le dossier de données n’est pas prêt.');
-  if (typeof file !== 'string' || !file.trim()) {
-    throw new ValidationError('Sauvegarde locale introuvable.');
-  }
-  const dir = path.resolve(path.dirname(filePath));
-  const target = path.resolve(file);
-  const prefix = `${path.basename(filePath)}${BACKUP_MARK}`;
-  if (path.dirname(target) !== dir || !path.basename(target).startsWith(prefix)) {
-    throw new ValidationError('Ce fichier n’est pas une sauvegarde locale NEXUS-01.');
-  }
-  let text;
-  try {
-    const stat = fs.statSync(target);
-    if (stat.size > 50 * 1024 * 1024) {
-      throw new ValidationError('Cette sauvegarde est trop volumineuse (50 Mo maximum).');
-    }
-    text = fs.readFileSync(target, 'utf8');
-  } catch (err) {
-    if (err instanceof ValidationError) throw err;
-    throw new ValidationError('Cette sauvegarde locale est introuvable.');
-  }
-  let stored;
-  try {
-    stored = JSON.parse(text);
-  } catch {
-    throw new ValidationError('Cette sauvegarde locale est illisible.');
-  }
-  let raw = stored;
-  let encrypted = false;
-  reEncryptRequested = false;
-  if (stored && stored.format === 'nexus-enc') {
-    encrypted = true;
-    try {
-      raw = JSON.parse(decodedSecret(await decrypt(stored.payload)));
-    } catch {
-      throw new ValidationError(
-        'Cette sauvegarde est chiffrée pour un autre compte Windows, ou elle est abîmée.',
-      );
-    }
-  }
-  const known = ['agent', 'models', 'tasks', 'chat', 'generations', 'events', 'settings'];
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !known.some((key) => key in raw)) {
-    throw new ValidationError('Ce fichier n’est pas une sauvegarde NEXUS-01.');
-  }
-  await loadState(raw);
-  // Le fichier principal est toujours réécrit avec le chiffrement courant.
-  reEncryptRequested = false;
-  locked = false;
-  lockReason = '';
-  await saveNow();
-  log.info('Sauvegarde locale restaurée', { file: target, encrypted });
-  return {
-    ok: true,
-    file: target,
-    encrypted,
-    models: state.models.length,
-    tasks: state.tasks.length,
-  };
+  return storeBackup.restoreBackup(filePath, file, {
+    decrypt,
+    decodedSecret,
+    loadState,
+    saveNow,
+    getState: () => state,
+    clearReEncrypt: () => {
+      reEncryptRequested = false;
+    },
+    afterLoad: () => {
+      reEncryptRequested = false;
+      locked = false;
+      lockReason = '';
+    },
+  });
 }
 
-/** Demarre une base vide apres avoir garde une copie intacte du fichier illisible. */
 async function resetLocked() {
-  if (!locked) throw new ValidationError('Aucune donnée verrouillée.');
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const backup = `${filePath}.sauvegarde-${stamp}`;
-  if (fs.existsSync(filePath)) fs.copyFileSync(filePath, backup);
-  locked = false;
-  lockReason = '';
-  state = defaults();
-  await saveNow();
-  return { ok: true, backup };
+  return storeBackup.resetLocked(filePath, {
+    isLocked: () => locked,
+    defaults,
+    setState: (next) => {
+      state = next;
+    },
+    clearLock: () => {
+      locked = false;
+      lockReason = '';
+    },
+    saveNow,
+  });
 }
 
 module.exports = {
@@ -1215,6 +975,8 @@ module.exports = {
   recordUsage,
   dbFile,
   flush,
+  beginRestore,
+  endRestore,
   storageStatus,
   retryWrite,
   setStatusListener,

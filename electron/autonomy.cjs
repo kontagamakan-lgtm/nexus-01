@@ -1,7 +1,7 @@
-const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { ValidationError } = require('./errors.cjs');
+const artifacts = require('./artifacts.cjs');
 
 function fileOf(dataDir) {
   return path.join(path.resolve(dataDir), 'autonomy.json');
@@ -17,7 +17,7 @@ function emptyStore() {
 
 function load(dataDir) {
   try {
-    const parsed = JSON.parse(fs.readFileSync(fileOf(dataDir), 'utf8'));
+    const parsed = JSON.parse(artifacts.readText(fileOf(dataDir)));
     const store = {
       version: 1,
       date: parsed.date === today() ? parsed.date : today(),
@@ -32,12 +32,8 @@ function load(dataDir) {
 }
 
 function save(dataDir, store) {
-  const file = fileOf(dataDir);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.tmp-${process.pid}`;
   store.history = store.history.slice(-30);
-  fs.writeFileSync(tmp, JSON.stringify(store, null, 2), 'utf8');
-  fs.renameSync(tmp, file);
+  artifacts.writeText(fileOf(dataDir), JSON.stringify(store, null, 2));
 }
 
 function status(dataDir, settings = {}) {
@@ -390,11 +386,21 @@ function createAutonomy(options = {}) {
     return { ok: true, status: 'cancelled', id: state.id };
   }
 
+  /** Attend la fin du cycle autonome apres une annulation (5 s maximum). */
+  async function waitForIdle(timeoutMs = 5000) {
+    const deadline = Date.now() + timeoutMs;
+    while (active.size > 0 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    return { ok: active.size === 0, active: active.size };
+  }
+
   return {
     run,
     resume,
     pause,
     cancel,
+    waitForIdle,
     status: () => status(dataDir, getSettings()),
     markInterrupted: () => markInterrupted(dataDir),
   };

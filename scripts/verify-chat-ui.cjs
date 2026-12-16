@@ -13,6 +13,7 @@ const { app, BrowserWindow } = require('electron');
 const store = require('../electron/store.cjs');
 const ipc = require('../electron/ipc.cjs');
 const { createApproval } = require('../electron/approval.cjs');
+const artifacts = require('../electron/artifacts.cjs');
 
 const QUESTION = 'Question gardee apres arret du classement';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-chat-ui-'));
@@ -136,11 +137,11 @@ app
   .then(async () => {
     server = await startFakeProvider();
     const port = server.address().port;
-    await store.init({
-      dir,
-      encrypt: (value) => Buffer.from(value, 'utf8').toString('base64'),
-      decrypt: (value) => Buffer.from(value, 'base64').toString('utf8'),
-    });
+    const encrypt = (value) => Buffer.from(String(value), 'utf8').toString('base64');
+    const decrypt = (value) => Buffer.from(String(value), 'base64').toString('utf8');
+    await store.init({ dir, encrypt, decrypt });
+    const artifactsState = await artifacts.init({ dir, encrypt, decrypt });
+    if (!artifactsState.ok) throw new Error('Chiffrement des artefacts indisponible.');
     store.saveSettings({
       baseUrl: `http://127.0.0.1:${port}/v1`,
       apiKey: 'cle-de-test',
@@ -238,6 +239,18 @@ app
     })()`);
     const saved = store.listChat(2);
     const lastAgent = saved[1];
+    const clearArtifacts = [
+      'audit/audit.jsonl',
+      'audit/chain.jsonl',
+      'metrics.jsonl',
+      'vault-audit.jsonl',
+      'nexus-01.log',
+    ].filter((rel) => {
+      const file = path.join(dir, rel);
+      if (!fs.existsSync(file)) return false;
+      const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean);
+      return !lines.length || !lines.every((line) => artifacts.isSealedText(line));
+    });
     const result = {
       ok: false,
       filled: filled === QUESTION,
@@ -265,6 +278,7 @@ app
         lastAgent?.content.trim().length > 0,
       storedScores:
         lastAgent?.scores?.filter((row) => !row.failed && row.output.trim()).length === 2,
+      artifactsSealed: artifacts.mode() === 'sealed' && clearArtifacts.length === 0,
     };
     result.ok = Boolean(
       result.filled &&
@@ -286,7 +300,8 @@ app
         result.sendDisabled &&
         result.storedUser &&
         result.storedAgent &&
-        result.storedScores,
+        result.storedScores &&
+        result.artifactsSealed,
     );
     finish(result, result.ok ? 0 : 1);
   })

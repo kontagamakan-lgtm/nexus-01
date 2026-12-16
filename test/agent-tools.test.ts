@@ -18,12 +18,26 @@ const memory = require('../electron/memory.cjs') as any;
 const createAgent = require('../electron/agent.cjs').createAgent as any;
 const traces = require('../electron/traces.cjs') as any;
 const audit = require('../electron/audit.cjs') as any;
+const artifacts = require('../electron/artifacts.cjs') as any;
 const tempDirs: string[] = [];
 
 function tempDir(prefix = 'nexus-test-'): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   tempDirs.push(dir);
   return dir;
+}
+
+async function initArtifacts(dir: string) {
+  const state = await artifacts.init({
+    dir,
+    encrypt: async (value: string) => Buffer.from(`test:${value}`, 'utf8').toString('base64'),
+    decrypt: async (value: string) => {
+      const text = Buffer.from(value, 'base64').toString('utf8');
+      if (!text.startsWith('test:')) throw new Error('clé de test illisible');
+      return text.slice('test:'.length);
+    },
+  });
+  expect(state).toMatchObject({ ok: true, mode: 'sealed' });
 }
 
 function baseSettings(root: string, extra: Record<string, unknown> = {}) {
@@ -46,6 +60,7 @@ function autoApproval() {
 }
 
 afterEach(() => {
+  artifacts.reset();
   for (const dir of tempDirs.splice(0)) {
     try {
       fs.rmSync(dir, { recursive: true, force: true });
@@ -56,8 +71,9 @@ afterEach(() => {
 });
 
 describe('contrat de sécurité et outils fichiers', () => {
-  it('valide les 49 outils et refuse la lecture hors dossier autorisé', async () => {
+  it('valide les 48 outils et refuse la lecture hors dossier autorisé', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
     const outside = path.join(tempDir('nexus-out-'), 'secret.txt');
     fs.writeFileSync(outside, 'secret');
@@ -65,7 +81,8 @@ describe('contrat de sécurité et outils fichiers', () => {
     const settings = baseSettings(root);
     const toolbox = createToolbox({ dataDir, settings, approval: autoApproval() });
     expect(capabilities.validateCapabilities(toolbox.tools)).toEqual([]);
-    expect(toolbox.tools.length).toBe(49);
+    expect(toolbox.tools.length).toBe(48);
+    expect(toolbox.tools.some((tool: any) => tool.name === 'vault_generate_password')).toBe(false);
     const read = await toolbox.execute('fs_read_text', { path: 'note.txt' });
     expect(read.text).toBe('bonjour');
     await expect(toolbox.execute('fs_read_text', { path: '../secret.txt' })).rejects.toThrow();
@@ -76,6 +93,7 @@ describe('contrat de sécurité et outils fichiers', () => {
 
   it('écrit, organise et annule les actions par transaction', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
     fs.writeFileSync(path.join(root, 'a.txt'), 'avant');
     const settings = baseSettings(root);
@@ -107,6 +125,7 @@ describe('contrat de sécurité et outils fichiers', () => {
 
   it('demande confirmation et refuse une écriture non approuvée', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
     const settings = baseSettings(root);
     let seen: any = null;
@@ -122,6 +141,7 @@ describe('contrat de sécurité et outils fichiers', () => {
 
   it('bloque shell et navigateur quand ils sont désactivés', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
     const toolbox = createToolbox({ dataDir, settings: baseSettings(root), approval: autoApproval() });
     await expect(toolbox.execute('shell_run', { command: 'echo bonjour' })).rejects.toThrow(/désactivé/i);
@@ -132,6 +152,7 @@ describe('contrat de sécurité et outils fichiers', () => {
 describe('recherche web et cerveau Obsidian', () => {
   it('recherche, lit une page et refuse les adresses privées', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
     const htmlPage = '<html><head><title>Page test</title></head><body><script>alert(1)</script><p>Contenu utile sur les pommes.</p></body></html>';
     const searchHtml = '<div class="result results_links"><div class="result__body"><a class="result__a" href="https://example.com/page">Titre exemple</a><a class="result__snippet">Un extrait utile</a></div></div>';
@@ -158,6 +179,7 @@ describe('recherche web et cerveau Obsidian', () => {
 
   it('recontrôle les redirections et bloque les adresses privées après résolution DNS', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
     const fetched: string[] = [];
     const redirectModes: string[] = [];
@@ -250,6 +272,7 @@ describe('recherche web et cerveau Obsidian', () => {
 
   it('utilise l’adresse IP validée pour la connexion réelle sans nouvelle résolution DNS', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
     let lookupCalls = 0;
     let hostHeader = '';
@@ -292,6 +315,7 @@ describe('recherche web et cerveau Obsidian', () => {
 
   it('garde le nom d’hôte pour le certificat HTTPS et l’en-tête Host tout en se connectant à l’IP validée', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
     let lookupCalls = 0;
     let seenSni = '';
@@ -356,6 +380,7 @@ describe('recherche web et cerveau Obsidian', () => {
 
   it('enrichit le cerveau avec connaissances, sources, journal et recherche', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
     const vaultDir = path.join(tempDir('nexus-brain-'), 'vault');
     await memory.ensureVault(vaultDir);
@@ -396,6 +421,7 @@ function toolCall(name: string, args: Record<string, unknown> = {}): string {
 describe('agent ReAct, confirmation, pause et anti-boucle', () => {
   it('exécute un outil puis rend la réponse finale avec trace et métriques', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
     fs.writeFileSync(path.join(root, 'doc.txt'), 'contenu');
     const settings = baseSettings(root);
@@ -426,6 +452,7 @@ describe('agent ReAct, confirmation, pause et anti-boucle', () => {
 
   it('arrête une boucle après le deuxième appel identique', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
     const settings = baseSettings(root);
     const toolbox = createToolbox({ dataDir, settings, approval: autoApproval() });
@@ -449,6 +476,7 @@ describe('agent ReAct, confirmation, pause et anti-boucle', () => {
 
   it('n’écrit pas un fichier si la confirmation est refusée', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
     const settings = baseSettings(root);
     const approval = approvalModule.createApproval({ autoApprove: () => false });
@@ -472,6 +500,7 @@ describe('agent ReAct, confirmation, pause et anti-boucle', () => {
 
   it('met en pause, reprend et annule une exécution', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
     const settings = baseSettings(root);
     const toolbox = createToolbox({ dataDir, settings, approval: autoApproval() });
@@ -522,8 +551,81 @@ describe('agent ReAct, confirmation, pause et anti-boucle', () => {
     expect(cancelled.status).toBe('cancelled');
   });
 
+  it('ne transmet jamais un résultat sensible au fournisseur', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    const root = tempDir('nexus-root-');
+    const settings = baseSettings(root);
+    const seen: any[] = [];
+    const toolbox = {
+      tools: [],
+      execute: async (name: string) => {
+        if (name === 'vault_get_entry') {
+          return { id: 'v1', service: 'Banque', password: 'secret-du-coffre' };
+        }
+        if (name === 'vault_totp') {
+          return { code: 'code-totp-secret' };
+        }
+        return { ok: true };
+      },
+    };
+    let call = 0;
+    const agent = createAgent({
+      dataDir,
+      toolbox,
+      getSettings: () => settings,
+      requests: fakeRequests(async (request: any) => {
+        seen.push(request.messages);
+        call += 1;
+        if (call === 1) return aiAnswer(toolCall('vault_get_entry', { id: 'v1', reveal: true }));
+        if (call === 2) return aiAnswer(toolCall('vault_totp', { id: 'v1' }));
+        return aiAnswer('Fini.');
+      }),
+    });
+    const result = await agent.run({ prompt: 'Lis le coffre', runId: 'run-secret' }, {});
+    expect(result.status).toBe('done');
+    const sent = JSON.stringify(seen);
+    expect(sent).not.toContain('secret-du-coffre');
+    expect(sent).not.toContain('code-totp-secret');
+    expect(JSON.stringify(seen[1])).toContain('Résultat sensible non transmis');
+    expect(JSON.stringify(seen[2])).toContain('Résultat sensible non transmis');
+    const stored = fs.readFileSync(path.join(dataDir, 'agent-runs', 'run-secret.json'), 'utf8');
+    expect(stored).not.toContain('secret-du-coffre');
+    expect(stored).not.toContain('code-totp-secret');
+  });
+
+  it('détecte une altération du fichier de trace', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    const root = tempDir('nexus-root-');
+    const settings = baseSettings(root);
+    const agent = createAgent({
+      dataDir,
+      toolbox: { tools: [], execute: async () => ({ ok: true }) },
+      getSettings: () => settings,
+      requests: fakeRequests(async () => aiAnswer('Fini.')),
+    });
+    await agent.run({ prompt: 'Trace à sceller', runId: 'run-trace' }, {});
+    expect(traces.verifyAudit(dataDir)).toMatchObject({ ok: true, problem: '' });
+    const traceFile = traces.tracePath(dataDir, 'run-trace');
+    const original = fs.readFileSync(traceFile, 'utf8');
+    // Même longueur, contenu différent : seule l'empreinte peut le détecter.
+    const at = 'NEXUSSEAL1:'.length + 4;
+    const tampered = `${original.slice(0, at)}${original[at] === 'A' ? 'B' : 'A'}${original.slice(at + 1)}`;
+    expect(tampered.length).toBe(original.length);
+    expect(tampered).not.toBe(original);
+    fs.writeFileSync(traceFile, tampered, 'utf8');
+    const result = traces.verifyAudit(dataDir);
+    expect(result.ok).toBe(false);
+    expect(result.problem).toContain('run-trace');
+    expect(result.problem).toContain('modifiée');
+    fs.writeFileSync(traceFile, original, 'utf8');
+    expect(traces.verifyAudit(dataDir).ok).toBe(true);
+  });
+
   it('vérifie la chaîne d’audit et rejoue uniquement les lectures', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
     fs.writeFileSync(path.join(root, 'a.txt'), 'abc');
     const settings = baseSettings(root);
@@ -550,8 +652,7 @@ describe('agent ReAct, confirmation, pause et anti-boucle', () => {
     expect(audit.verify(dataDir).ok).toBe(true);
     const chainFile = traces.auditPath(dataDir);
     const original = fs.readFileSync(chainFile, 'utf8');
-    const tampered = original.replace(/"runId":"run-replay"/, '"runId":"run-modifie"');
-    fs.writeFileSync(chainFile, tampered, 'utf8');
+    fs.writeFileSync(chainFile, `${original}ligne corrompue\n`, 'utf8');
     expect(traces.verifyAudit(dataDir).ok).toBe(false);
     const auditFile = audit.auditFile(dataDir);
     fs.writeFileSync(auditFile, `${fs.readFileSync(auditFile, 'utf8')}ligne corrompue\n`, 'utf8');

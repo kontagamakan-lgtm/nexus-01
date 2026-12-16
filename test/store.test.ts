@@ -56,7 +56,9 @@ const store = require('../electron/store.cjs') as {
   listTasks: (limit?: number) => unknown[];
   saveSettings: (patch: Record<string, unknown>) => unknown;
   clearApiKey: () => unknown;
-  wipe: () => Promise<{ ok: boolean }>;
+  wipe: (options?: { removeBackups?: boolean }) => Promise<{ ok: boolean; removed: string[]; failed: string[] }>;
+  beginRestore: () => void;
+  endRestore: () => void;
   getUsage: () => { date: string; calls: number; tokens: number };
   recordUsage: (usage: { calls?: number; tokens?: number }) => void;
   restore: (payload: unknown) => Promise<{ ok: boolean; models: number; tasks: number; skipped: number }>;
@@ -387,6 +389,94 @@ describe('store', () => {
     expect(raw).not.toContain('donnee-privee');
     await store.init({ dir, encrypt, decrypt });
     expect(store.listModels()).toEqual([]);
+  });
+
+  it('efface tous les artefacts et garde les copies de secours', async () => {
+    const dir = await setup();
+    store.createModel({ name: 'Echo', provider: 'Test', api_model: 'echo' });
+    await store.flush();
+    const dirs = ['agent-runs', 'traces', 'audit', 'backups', 'browser-shots', 'transactions'];
+    const files = [
+      'project-memory.json',
+      'proposals.json',
+      'schedules.json',
+      'metrics.jsonl',
+      'budget.json',
+      'evolution.json',
+      'autonomy.json',
+      'notifications.json',
+      'doc-index.sqlite',
+      'doc-index.sqlite-wal',
+      'doc-index.sqlite-shm',
+      'doc-index.json',
+      'vault.enc',
+      'vault-audit.jsonl',
+      'vault-backup-test.enc',
+      'nexus-01.log',
+      'nexus-01.log.old',
+      'proposals.json.tmp-123',
+      'nexus-01-data.json.tmp-123',
+    ];
+    for (const name of dirs) {
+      fs.mkdirSync(path.join(dir, name), { recursive: true });
+      fs.writeFileSync(path.join(dir, name, 'trace.txt'), 'donnee-privee');
+    }
+    for (const name of files) {
+      fs.writeFileSync(path.join(dir, name), 'donnee-privee');
+    }
+    const recovery = `${store.dbFile()}.sauvegarde-test`;
+    fs.copyFileSync(store.dbFile(), recovery);
+    const result = await store.wipe();
+    expect(result.ok).toBe(true);
+    expect(result.failed).toEqual([]);
+    expect(result.removed).toContain('nexus-01.log');
+    for (const name of [...dirs, ...files]) {
+      expect(fs.existsSync(path.join(dir, name))).toBe(false);
+    }
+    expect(store.listModels()).toEqual([]);
+    expect(fs.existsSync(recovery)).toBe(true);
+    const main = fs.readFileSync(path.join(dir, 'nexus-01-data.json'), 'utf8');
+    expect(main).not.toContain('Echo');
+  });
+
+  it('efface aussi les copies de secours locales sur demande', async () => {
+    const dir = await setup();
+    store.createModel({ name: 'Echo', provider: 'Test', api_model: 'echo' });
+    await store.flush();
+    const first = `${store.dbFile()}.sauvegarde-test-1`;
+    const second = `${store.dbFile()}.sauvegarde-test-2`;
+    fs.copyFileSync(store.dbFile(), first);
+    fs.copyFileSync(store.dbFile(), second);
+    const stranger = path.join(dir, 'autre-fichier-sauvegarde-test');
+    fs.writeFileSync(stranger, 'garder');
+    const result = await store.wipe({ removeBackups: true });
+    expect(result.ok).toBe(true);
+    expect(result.failed).toEqual([]);
+    expect(fs.existsSync(first)).toBe(false);
+    expect(fs.existsSync(second)).toBe(false);
+    expect(result.removed).toContain('nexus-01-data.json.sauvegarde-test-1');
+    expect(fs.existsSync(stranger)).toBe(true);
+    expect(store.listBackups()).toEqual([]);
+  });
+
+  it('ignore les écritures pendant une restauration', async () => {
+    const dir = await setup();
+    store.createModel({ name: 'Avant', provider: 'Test', api_model: 'avant' });
+    await store.flush();
+    store.beginRestore();
+    store.saveSettings({ apiKey: 'sk-pendant-restauration' });
+    store.addTask({
+      id: 't-pendant',
+      prompt: 'pendant',
+      created_at: new Date().toISOString(),
+    });
+    await store.flush();
+    store.endRestore();
+    await store.flush();
+    await store.init({ dir, encrypt, decrypt });
+    expect(store.getSettings().apiKey).toBe('');
+    expect(store.stats().taskCount).toBe(0);
+    expect(store.listModels().map((model) => model.name)).toEqual(['Avant']);
   });
 
   it('supprime la clé API sur demande', async () => {

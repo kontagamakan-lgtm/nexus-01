@@ -15,6 +15,7 @@ const { createAgent } = require('./agent.cjs');
 const { createAutonomy } = require('./autonomy.cjs');
 const scheduler = require('./scheduler.cjs');
 const evolution = require('./evolution.cjs');
+const artifacts = require('./artifacts.cjs');
 
 const APP_ID = 'com.nexus01.agent';
 const isSmoke = process.argv.includes('--smoke-test');
@@ -29,6 +30,8 @@ let mainWindow = null;
 let boundsTimer = null;
 let smokeDir = '';
 let runtime = null;
+let backgroundPaused = false;
+let scheduleBusy = false;
 const runtimeTimers = [];
 
 function broadcast(channel, payload) {
@@ -309,7 +312,15 @@ function buildMenu() {
         {
           label: 'Exporter les données…',
           click: async () => {
-            await exportData();
+            try {
+              await exportData();
+            } catch (err) {
+              log.warn('Export depuis le menu en echec', { message: err?.message });
+              dialog.showErrorBox(
+                'NEXUS-01',
+                `L’export a échoué.\n${err?.message || 'Erreur inconnue.'}`,
+              );
+            }
           },
         },
         {
@@ -705,12 +716,21 @@ if (!gotLock) {
   });
 
   app.whenReady().then(async () => {
-    initLog(app.getPath('userData'));
+    const startupDir = app.getPath('userData');
+    const bridge = await cryptoBridge();
+    const artifactsState = await artifacts.init({
+      dir: startupDir,
+      encrypt: bridge.encrypt,
+      decrypt: bridge.decrypt,
+    });
+    initLog(startupDir);
+    if (!artifactsState.ok) {
+      log.warn('Chiffrement des artefacts de travail indisponible.', { reason: artifactsState.reason });
+    }
     store.setStatusListener((status) => broadcast('storage:status', status));
     memory.setWriteErrorListener((error) => broadcast('memory:write-error', error));
-    const bridge = await cryptoBridge();
     const opened = await store.init({
-      dir: app.getPath('userData'),
+      dir: startupDir,
       encrypt: bridge.encrypt,
       decrypt: bridge.decrypt,
     });
@@ -746,6 +766,17 @@ if (!gotLock) {
         return;
       }
       log.warn('Base vide creee, ancien fichier sauvegarde.', { backup: reset.backup });
+      try {
+        const rotated = await artifacts.init({
+          dir: startupDir,
+          encrypt: bridge.encrypt,
+          decrypt: bridge.decrypt,
+          rotate: true,
+        });
+        if (rotated.ok) log.info('Nouvelle clé de chiffrement des artefacts créée.');
+      } catch (err) {
+        log.warn('Nouvelle clé des artefacts impossible', { message: err?.message });
+      }
       dialog.showMessageBoxSync({
         type: 'info',
         title: 'NEXUS-01',
@@ -754,6 +785,12 @@ if (!gotLock) {
         buttons: ['Continuer'],
         noLink: true,
       });
+    }
+    try {
+      const migrated = await artifacts.migrate(startupDir);
+      if (migrated.changed > 0) log.info('Anciens artefacts de travail chiffrés', migrated);
+    } catch (err) {
+      log.warn('Migration des artefacts de travail impossible', { message: err?.message });
     }
     applyCsp();
     hardenSession();
@@ -793,6 +830,25 @@ if (!gotLock) {
       onEvent: (event) => broadcast('agent:event', event),
     });
     runtime = { toolbox, agent, autonomy, approval, notifier, dataDir };
+    // Arrete tout ce qui ecrit en fond avant une restauration complete.
+    const pauseBackground = async () => {
+      backgroundPaused = true;
+      try {
+        autonomy.cancel();
+      } catch {
+        // Autonomie deja arretee.
+      }
+      if (typeof agent.cancelAll === 'function') agent.cancelAll();
+      if (typeof autonomy.waitForIdle === 'function') await autonomy.waitForIdle();
+      if (typeof agent.waitForIdle === 'function') await agent.waitForIdle();
+      const started = Date.now();
+      while (scheduleBusy && Date.now() - started < 5000) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    };
+    const resumeBackground = () => {
+      backgroundPaused = false;
+    };
     const services = {
       dataDir,
       toolbox,
@@ -800,8 +856,11 @@ if (!gotLock) {
       autonomy,
       approval,
       notifier,
+      pauseBackground,
+      resumeBackground,
       reloadStore: async () => {
         await store.init({ dir: dataDir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
+        await artifacts.init({ dir: dataDir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
       },
     };
     agent.markInterrupted();
@@ -815,9 +874,8 @@ if (!gotLock) {
       devUrl,
     });
     if (!isSmoke && !isCapture && !isWipeTest) {
-      let scheduleBusy = false;
       const tickSchedules = async () => {
-        if (scheduleBusy) return;
+        if (backgroundPaused || scheduleBusy) return;
         scheduleBusy = true;
         try {
           await scheduler.tick(dataDir, new Date(), async (task) => {
@@ -841,6 +899,7 @@ if (!gotLock) {
       runtimeTimers.push(scheduleTimer);
       runtimeTimers.push(setTimeout(() => { void tickSchedules(); }, 6000));
       const runEvolution = async () => {
+        if (backgroundPaused) return;
         const settings = store.getSettings();
         if (!settings.evolutionEnabled) return;
         try {

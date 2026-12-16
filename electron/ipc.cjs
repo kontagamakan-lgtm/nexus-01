@@ -22,6 +22,7 @@ const scheduler = require('./scheduler.cjs');
 const budget = require('./budget.cjs');
 const { routeStatus } = require('./requests.cjs');
 const { safePreview } = require('./security.cjs');
+const artifacts = require('./artifacts.cjs');
 
 function register({ app, openLog, exportData, importData, services = {}, devUrl = '' }) {
   const dataDir = services.dataDir || path.dirname(store.dbFile());
@@ -65,7 +66,20 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
 
   handle('app:export', () => exportData());
 
-  handle('data:wipe', () => store.wipe());
+  handle('data:wipe', async (payload) => {
+    const removeBackups = payload?.removeBackups === true;
+    docIndex.closeAll();
+    if (typeof services.agent?.cancelAll === 'function') services.agent.cancelAll();
+    await store.flush();
+    const result = await store.wipe({ removeBackups });
+    try {
+      // Cle neuve apres l'effacement : aucun ancien artefact ne reste lisible.
+      await artifacts.rotate(dataDir);
+    } catch (err) {
+      log.warn('Nouvelle clé des artefacts impossible', { message: err?.message });
+    }
+    return result;
+  });
 
   handle('data:import', () => importData());
 
@@ -371,14 +385,32 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   handle('backups:drill', (payload) => backup.drill(dataDir, payload?.name));
   handle('backups:restore', async (payload) => {
     docIndex.closeAll();
-    const result = await backup.restore(dataDir, payload?.name, { brainDir: brainDirOf() });
-    try {
-      vault.lock(dataDir);
-    } catch {
-      // Coffre déjà verrouillé.
+    // 1. Arrete le planning, l'autonomie et les executions actives.
+    if (typeof services.pauseBackground === 'function') {
+      await services.pauseBackground();
+    } else {
+      if (typeof services.autonomy?.cancel === 'function') services.autonomy.cancel();
+      if (typeof services.agent?.cancelAll === 'function') services.agent.cancelAll();
+      if (typeof services.autonomy?.waitForIdle === 'function') await services.autonomy.waitForIdle();
+      if (typeof services.agent?.waitForIdle === 'function') await services.agent.waitForIdle();
     }
-    if (typeof services.reloadStore === 'function') await services.reloadStore();
-    return result;
+    try {
+      // 2. Vide les ecritures en attente.
+      await store.flush();
+      // 3. Bloque toute nouvelle ecriture jusqu'au rechargement.
+      store.beginRestore();
+      const result = await backup.restore(dataDir, payload?.name, { brainDir: brainDirOf() });
+      try {
+        vault.lock(dataDir);
+      } catch {
+        // Coffre déjà verrouillé.
+      }
+      if (typeof services.reloadStore === 'function') await services.reloadStore();
+      return result;
+    } finally {
+      store.endRestore();
+      if (typeof services.resumeBackground === 'function') services.resumeBackground();
+    }
   });
 
   // Traces, audit, rejeu et métriques.

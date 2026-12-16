@@ -28,6 +28,7 @@ const autonomyModule = require('../electron/autonomy.cjs') as any;
 const backup = require('../electron/backup.cjs') as any;
 const context = require('../electron/context.cjs') as any;
 const memory = require('../electron/memory.cjs') as any;
+const artifacts = require('../electron/artifacts.cjs') as any;
 const tempDirs: string[] = [];
 
 function tempDir(prefix = 'nexus-ops-'): string {
@@ -36,7 +37,21 @@ function tempDir(prefix = 'nexus-ops-'): string {
   return dir;
 }
 
+async function initArtifacts(dir: string) {
+  const state = await artifacts.init({
+    dir,
+    encrypt: async (value: string) => Buffer.from(`test:${value}`, 'utf8').toString('base64'),
+    decrypt: async (value: string) => {
+      const text = Buffer.from(value, 'base64').toString('utf8');
+      if (!text.startsWith('test:')) throw new Error('clé de test illisible');
+      return text.slice('test:'.length);
+    },
+  });
+  expect(state).toMatchObject({ ok: true, mode: 'sealed' });
+}
+
 afterEach(() => {
+  artifacts.reset();
   for (const dir of tempDirs.splice(0)) {
     try {
       fs.rmSync(dir, { recursive: true, force: true });
@@ -63,6 +78,7 @@ describe('contexte, routeur, budget et fournisseurs chiffrés', () => {
 
   it('bascule sur un fournisseur de secours, chiffre les clés et bloque au plafond', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const dir = tempDir('nexus-store-');
     const encrypt = (value: string) => Buffer.from(`enc:${value}`, 'utf8').toString('base64');
     const decrypt = (value: string) => Buffer.from(value, 'base64').toString('utf8').replace(/^enc:/, '');
@@ -118,8 +134,9 @@ describe('contexte, routeur, budget et fournisseurs chiffrés', () => {
     await expect(blocked).rejects.toMatchObject({ code: 'BUDGET' });
   });
 
-  it('sépare les dépenses par semaine et par mois', () => {
+  it('sépare les dépenses par semaine et par mois', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const settings = { weeklyBudgetUsd: 10, monthlyBudgetUsd: 15, priceInputPerM: 1000, priceOutputPerM: 2000 };
     const dec = new Date('2026-12-15T12:00:00Z');
     const jan = new Date('2026-01-10T12:00:00Z');
@@ -139,8 +156,9 @@ describe('contexte, routeur, budget et fournisseurs chiffrés', () => {
 });
 
 describe('coffre, extraction, index, OCR, navigateur et shell', () => {
-  it('chiffre le coffre, masque les secrets, gère TOTP et sauvegarde', () => {
+  it('chiffre le coffre, masque les secrets, gère TOTP et sauvegarde', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     vault.create(dataDir, 'mot-de-passe-solide-42');
     const entry = vault.addEntry(dataDir, {
       service: 'GitHub',
@@ -179,8 +197,9 @@ describe('coffre, extraction, index, OCR, navigateur et shell', () => {
     vault.lock(dataDir);
   });
 
-  it('ouvre un coffre avec l’ancien scrypt puis le réécrit avec la nouvelle configuration', () => {
+  it('ouvre un coffre avec l’ancien scrypt puis le réécrit avec la nouvelle configuration', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const password = 'mot-de-passe-solide-42';
     const legacy = { N: 16384, r: 8, p: 1 };
     const salt = crypto.randomBytes(16);
@@ -263,6 +282,7 @@ describe('coffre, extraction, index, OCR, navigateur et shell', () => {
 
   it('extrait PDF, DOCX, XLSX puis indexe et cherche les documents', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
     fs.writeFileSync(path.join(root, 'note.txt'), 'La planète Mars est rouge.');
     fs.writeFileSync(path.join(root, 'scan.pdf'), "%PDF-1.4\n1 0 obj\n<<>>\nstream\nBT (Rapport PDF lunaire) Tj ET\nendstream\nendobj\n%%EOF");
@@ -301,6 +321,7 @@ describe('coffre, extraction, index, OCR, navigateur et shell', () => {
     expect(result.text).toContain('Texte OCR ok');
     await expect(ocr.image(path.join(root, 'absent.png'), {})).rejects.toThrow();
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const settings = { allowedRoot: root, browserEnabled: false, shellEnabled: false, webEnabled: false };
     const toolbox = createToolbox({
       dataDir,
@@ -314,6 +335,7 @@ describe('coffre, extraction, index, OCR, navigateur et shell', () => {
 
   it('limite le navigateur aux domaines autorisés', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
     const settings = { allowedRoot: root, browserEnabled: true, browserAllowedDomains: 'example.com, *.exemple.fr', webEnabled: false, shellEnabled: false };
     const page = {
@@ -370,6 +392,7 @@ describe('coffre, extraction, index, OCR, navigateur et shell', () => {
 
   it('exécute une commande shell avec confirmation, délai et sortie masquée', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
     const tool = createShellTools({});
     const shellRun = tool.tools.find((row: any) => row.name === 'shell_run');
@@ -399,6 +422,7 @@ describe('coffre, extraction, index, OCR, navigateur et shell', () => {
 describe('propositions, planning, mémoire projet, auto-évolution, autonomie et sauvegardes', () => {
   it('crée, approuve et refuse des propositions', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const proposal = proposals.create(dataDir, {
       title: 'Écrire un compte rendu',
       description: 'Préparé par l’agent',
@@ -420,6 +444,7 @@ describe('propositions, planning, mémoire projet, auto-évolution, autonomie et
 
   it('calcule les prochaines exécutions et exécute les tâches planifiées', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const from = new Date(2026, 11, 15, 10, 0, 0, 0);
     const nextDaily = new Date(scheduler.computeNextRun({ type: 'daily', time: '09:00' }, from));
     expect(nextDaily.getDate()).toBe(16);
@@ -447,8 +472,9 @@ describe('propositions, planning, mémoire projet, auto-évolution, autonomie et
     expect(done.nextRunAt).toBe('');
   });
 
-  it('garde la mémoire projet avec provenance et signale les sources modifiées', () => {
+  it('garde la mémoire projet avec provenance et signale les sources modifiées', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const source = path.join(tempDir('nexus-src-'), 'projet.txt');
     fs.writeFileSync(source, 'Version 1');
     const withSource = projectMemory.add(dataDir, { text: 'Le projet utilise React.', scope: 'stack', confidence: 'élevée', sourcePath: source });
@@ -473,6 +499,7 @@ describe('propositions, planning, mémoire projet, auto-évolution, autonomie et
 
   it('propose une auto-évolution limitée et n’applique que des réglages sûrs', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const vaultDir = path.join(tempDir('nexus-brain-'), 'vault');
     await memory.ensureVault(vaultDir);
     for (let index = 0; index < 3; index += 1) audit.logEvent(dataDir, 'approval_denied', { tool: 'shell_run', reason: 'refus' });
@@ -500,6 +527,7 @@ describe('propositions, planning, mémoire projet, auto-évolution, autonomie et
 
   it('enchaîne les cycles autonomes, met en pause, reprend et s’arrête à la limite', async () => {
     const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
     const settings = { autonomyMode: true, autonomyMaxCyclesPerDay: 5, autonomyAllowDangerous: false };
     const seen: any[] = [];
     const notifications: any[] = [];

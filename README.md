@@ -21,6 +21,7 @@ Autres captures dans `docs/screenshots/` : modèles, évolution, journal, param�
   Un bouton « Arrêter » coupe le flux et garde le texte déjà reçu.
 - Le chat garde le fil : les 10 derniers messages accompagnent chaque nouvelle question.
 - Le fichier local est chiffré par Windows (DPAPI). Sans chiffrement Windows, l'application ne l'écrit pas en clair : elle garde les données en mémoire et prévient qu'elles ne seront pas enregistrées.
+- Les artefacts de travail (exécutions, traces, audit, index, mémoire projet, propositions, plannings, métriques, budget, auto-évolution, autonomie, notifications, transactions, captures, journal du coffre, journal technique) sont chiffrés en AES-256-GCM avec une clé locale aléatoire, elle-même protégée par Windows. Sans chiffrement Windows, ils ne sont pas écrits en clair.
 - Elle note les réponses avec un modèle juge. Sans juge disponible, elle le dit et utilise une
   estimation basée sur la latence et la longueur (`score_source: heuristique`).
 - Elle stocke les tâches, messages, scores et réglages dans un fichier local.
@@ -29,7 +30,7 @@ Autres captures dans `docs/screenshots/` : modèles, évolution, journal, param�
 - En mode expert, chaque modèle garde sa température ; top_p 0,9 et pénalités 0 s'ajoutent.
   La sortie monte à 4096 jetons en tâche et en chat ; hors mode expert, la limite est de
   1400 jetons. Le juge garde 500.
-- La page **Agent** ajoute une boucle ReAct avec 49 outils classés : fichiers, web,
+- La page **Agent** ajoute une boucle ReAct avec 48 outils classés : fichiers, web,
   navigateur, documents, OCR, coffre, shell, évolution et propositions.
 - L'agent lit les fichiers et les images de votre dossier autorisé. Les documents et les
   images sont convertis en texte localement (extraction ou OCR) avant utilisation.
@@ -50,12 +51,13 @@ L'agent exécute une boucle ReAct : il choisit un outil, lit le résultat, puis 
 la réponse finale. Une tâche peut être mise en pause, reprise ou arrêtée. Le nombre d'étapes,
 le budget de contexte et les budgets d'appels sont bornés par les réglages.
 
-- **49 outils classés** par `electron/capabilities.cjs` : fichiers du dossier autorisé (lister,
+- **48 outils classés** par `electron/capabilities.cjs` : fichiers du dossier autorisé (lister,
   lire, écrire, copier, déplacer, supprimer, renommer en lot, organiser, empreintes, doublons,
   espace disque), web (recherche, lecture de page, recherche puis lecture, recherche
   approfondie), navigateur (ouvrir, texte, liens, capture, formulaire, clic), documents (index
-  et recherche PDF, DOCX, XLSX), OCR d'images avec Tesseract, coffre (identifiants, générateur
-  de mots de passe, TOTP), shell, évolution et propositions.
+  et recherche PDF, DOCX, XLSX), OCR d'images avec Tesseract, coffre (identifiants, TOTP),
+  shell, évolution et propositions. Le générateur de mots de passe reste dans le bouton du
+  coffre, hors de la liste de l'agent.
 - **Confirmations** : les actions sensibles ou dangereuses demandent votre accord dans une
   boîte de confirmation. Les décisions et les appels d'outils sont inscrits dans le journal
   d'audit.
@@ -102,6 +104,10 @@ Résultat dans `release/` :
 - `NEXUS-01-Portable-1.1.0.exe` : version portable, sans installation.
 - `win-unpacked/NEXUS-01.exe` : exécutable direct.
 
+L'installateur produit n'est pas signé : Windows peut afficher un avertissement SmartScreen. Pour
+le signer, fournissez un certificat de signature de code via `CSC_LINK` et `CSC_KEY_PASSWORD`
+avant `npm run dist:win`.
+
 ## Commandes
 
 | Commande | Effet |
@@ -114,7 +120,7 @@ Résultat dans `release/` :
 | `npm run verify:wipe` | Efface les données de démonstration, vérifie l'assistant, puis restaure la copie locale |
 | `npm run verify:chat-ui` | Ouvre le chat dans Electron avec un faux fournisseur, arrête pendant le classement et vérifie l'affichage |
 | `npm run verify:agent-ui` | Ouvre la page Agent dans Electron et vérifie les 7 onglets, la confirmation, les réglages et l'audit |
-| `npm run test` | 125 tests unitaires, puis le scénario complet |
+| `npm run test` | 134 tests unitaires, puis le scénario complet |
 | `npm run test:unit` | Tests unitaires seuls |
 | `npm run verify:local` | Vérifie le noyau de bout en bout avec un faux fournisseur local |
 | `npm run verify:live` | Teste un vrai fournisseur : liste, flux, juge, mémoire, arrêt |
@@ -139,23 +145,43 @@ l'arrêt en plein texte. Il utilise un dossier temporaire et supprime tout à la
 
 `%APPDATA%\NEXUS-01\nexus-01-data.json`
 
-Le journal est dans `%APPDATA%\NEXUS-01\nexus-01.log`.
+Le journal technique chiffré est dans `%APPDATA%\NEXUS-01\nexus-01.log`. La clé locale des
+artefacts est dans `nexus-key.enc`, protégée par Windows.
 
-**Paramètres → Effacer toutes mes données** supprime les tâches, messages, modèles, réglages et
-la clé, puis rouvre l'assistant. Les pages **Confidentialité** et **Conditions** sont dans
-l'application et rappellent ce qui est stocké, qui paie les appels et quelles licences s'appliquent.
+**Paramètres → Effacer toutes mes données** supprime les données, la clé API, la clé locale des
+artefacts, le coffre, les exécutions, les traces, l'audit, l'index, la mémoire projet, les
+propositions, les plannings, les métriques, les sauvegardes complètes, le journal technique et le
+reste des fichiers de travail, puis rouvre l'assistant. Une nouvelle clé locale aléatoire est
+recréée aussitôt, sans lien avec les données effacées. Par défaut, les copies de secours locales
+(`nexus-01-data.json.sauvegarde-*`), le dossier Obsidian et le cache du navigateur restent sur le
+disque. La case « Supprimer aussi les copies de secours locales » de la confirmation efface aussi
+ces copies. Les copies contiennent les données chiffrées et la clé chiffrée. Supprimer
+`%APPDATA%\NEXUS-01` retire tout. Les pages
+**Confidentialité** et **Conditions** sont dans l'application et rappellent ce qui est stocké, qui
+paie les appels et quelles licences s'appliquent.
 
-Menu **Fichier → Exporter les données** produit un JSON sans la clé. Le fichier est chiffré par
-Windows (DPAPI) et écrit de façon atomique. L'export est refusé si le chiffrement Windows est
-indisponible : aucun fichier en clair n'est produit. L'historique est borné (300 tâches, 400
-messages, 600 événements) pour garder un fichier léger.
+Menu **Fichier → Exporter les données** produit un fichier JSON chiffré par Windows (DPAPI), sans
+la clé API, et écrit de façon atomique. Seul NEXUS-01, sur le compte Windows qui l'a créé, peut le
+relire. L'export est refusé si le chiffrement Windows est indisponible : aucun fichier en clair
+n'est produit. L'historique est borné (300 tâches, 400 messages, 600 événements) pour garder un
+fichier léger.
 
-Au démarrage, un ancien fichier local en clair est réécrit chiffré dès que le chiffrement Windows
-est disponible. Sans chiffrement Windows, l'application reste utilisable en mémoire mais aucune
-modification ni aucun export n'est écrit sur le disque.
+**Paramètres → Sauvegarde complète** copie le fichier de données chiffré, qui contient la clé API
+chiffrée, le coffre chiffré, la clé locale des artefacts protégée par Windows et les fichiers de
+travail chiffrés (traces, audit, journal du coffre, index, mémoire projet, propositions, plannings,
+métriques, budget, auto-évolution, autonomie, notifications, transactions, captures, exécutions).
+Le manifeste de la sauvegarde et le cerveau Obsidian en clair, s'il est activé, ne sont pas
+chiffrés. Le dossier de sauvegarde n'est pas chiffré en entier. Restaurer sur le même compte
+Windows remet la clé API ; sur un autre compte, le fichier de données est illisible.
 
-**Paramètres → Restaurer une sauvegarde** remet un export en place. La clé API n'est jamais
-restaurée : il faut la saisir de nouveau.
+Au démarrage, un ancien fichier local en clair et les anciens artefacts de travail en clair
+(artefacts, journaux, index et anciennes sauvegardes complètes) sont réécrits chiffrés dès que le
+chiffrement Windows est disponible. Sans chiffrement Windows, l'application reste utilisable en
+mémoire mais aucune modification, aucun artefact et aucun export n'est écrit sur le disque.
+
+**Paramètres → Restaurer une sauvegarde** remet un export en place. Un export ne contient pas la
+clé API : il faut la saisir de nouveau. La sauvegarde complète a son propre bouton de restauration
+dans **Paramètres → Sauvegarde complète et test de restauration**.
 
 Si le fichier chiffré ne peut plus être lu (autre compte Windows), l'application ne l'écrase
 pas. Elle propose de quitter ou de démarrer une base vide, en gardant une copie du fichier
@@ -211,10 +237,11 @@ unités qu'elle contrôle, pas la facture.
 
 ## Sécurité
 
-- La clé API et tout le fichier local sont chiffrés par Windows (DPAPI, via `safeStorage`). Si
-  le chiffrement Windows est indisponible ou échoue, aucune donnée n'est écrite en clair :
-  l'écriture est annulée, le fichier précédent reste intact, les modifications restent en mémoire
-  et une alerte claire s'affiche.
+- La clé API et tout le fichier local sont chiffrés par Windows (DPAPI, via `safeStorage`). Les
+  artefacts de travail sont chiffrés en AES-256-GCM avec une clé locale aléatoire protégée par
+  Windows. Si le chiffrement Windows est indisponible ou échoue, aucune donnée ni aucun artefact
+  n'est écrit en clair : l'écriture est annulée, le fichier précédent reste intact, les
+  modifications restent en mémoire et une alerte claire s'affiche.
 - L'extraction de documents (PDF, DOCX, XLSX) est bornée : taille du fichier, nombre d'entrées,
   taille par entrée et volume décompressé total. Les archives ou flux compressés piégés sont
   refusés.
@@ -272,6 +299,7 @@ electron/              noyau (pas de dépendance externe, uniquement Node)
   sse.cjs              lecture des événements du flux
   context.cjs          budget de jetons et résumé du fil
   store.cjs            stockage local atomique et chiffrement
+  artifacts.cjs        chiffrement des artefacts de travail et migration
   validate.cjs         bornage des entrées
   scoring.cjs          juge et estimation
   routing.cjs          tirage pondéré et catégories
@@ -279,7 +307,7 @@ electron/              noyau (pas de dépendance externe, uniquement Node)
   errors.cjs           erreurs publiques
   Agent :
   agent.cjs            boucle ReAct, outils, pause, reprise, annulation
-  tools.cjs            boîte à outils (49 outils classés)
+  tools.cjs            boîte à outils (48 outils classés)
   capabilities.cjs     contrat des capacités, risques et portées
   validate-tools.cjs   validation des arguments d'outils
   react-parser.cjs     lecture des appels d'outils

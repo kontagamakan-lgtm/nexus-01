@@ -11,6 +11,7 @@ const metrics = require('./metrics.cjs');
 const audit = require('./audit.cjs');
 const projectMemory = require('./project-memory.cjs');
 const memoryModule = require('./memory.cjs');
+const artifacts = require('./artifacts.cjs');
 
 const RUNS_DIR = 'agent-runs';
 const MAX_OBSERVATION_CHARS = 10000;
@@ -58,15 +59,11 @@ function serializableState(state) {
 
 function persist(state) {
   try {
-    const dir = runsDir(state.dataDir);
-    fs.mkdirSync(dir, { recursive: true });
     const file = runFile(state.dataDir, state.runId);
-    const tmp = `${file}.tmp-${process.pid}`;
     const clean = serializableState(state);
     clean.updatedAt = new Date().toISOString();
     delete clean.dataDir;
-    fs.writeFileSync(tmp, JSON.stringify(clean, null, 2), 'utf8');
-    fs.renameSync(tmp, file);
+    artifacts.writeText(file, JSON.stringify(clean, null, 2));
   } catch {
     // La trace reste disponible même si l'état résumable n'a pas pu être écrit.
   }
@@ -74,7 +71,7 @@ function persist(state) {
 
 function readRun(dataDir, runId) {
   try {
-    return JSON.parse(fs.readFileSync(runFile(dataDir, runId), 'utf8'));
+    return JSON.parse(artifacts.readText(runFile(dataDir, runId)));
   } catch {
     return null;
   }
@@ -90,7 +87,7 @@ function listRuns(dataDir, limit = 30) {
   const rows = [];
   for (const name of names) {
     try {
-      const state = JSON.parse(fs.readFileSync(path.join(runsDir(dataDir), name), 'utf8'));
+      const state = JSON.parse(artifacts.readText(path.join(runsDir(dataDir), name)));
       const resumable = ['paused', 'interrupted', 'running', 'stopped'].includes(state.status) && !activeRuns.has(state.runId);
       rows.push({
         runId: state.runId,
@@ -141,12 +138,12 @@ function markInterrupted(dataDir) {
   for (const name of names) {
     const file = path.join(runsDir(dataDir), name);
     try {
-      const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+      const state = JSON.parse(artifacts.readText(file));
       if (activeRuns.has(state.runId)) continue;
       if (state.status === 'running' || state.status === 'paused') {
         state.status = 'interrupted';
         state.updatedAt = new Date().toISOString();
-        fs.writeFileSync(file, JSON.stringify(state, null, 2), 'utf8');
+        artifacts.writeText(file, JSON.stringify(state, null, 2));
         changed += 1;
       }
     } catch {
@@ -585,6 +582,10 @@ function createAgent(options = {}) {
             truncated = true;
           }
           const maskedObservation = sensitive ? '[MASQUÉ]' : maskSecrets(observation, ctl.secrets);
+          // Un resultat sensible ne part jamais vers le fournisseur : le modele ne voit qu'un masque.
+          const modelObservation = sensitive
+            ? '[MASQUÉ] Résultat sensible non transmis au modèle. La valeur reste visible dans l’interface.'
+            : maskedObservation;
           trace.append(dataDir, state.runId, 'tool_call', {
             step: state.steps,
             tool: call.name,
@@ -601,7 +602,7 @@ function createAgent(options = {}) {
           state.toolLog.push({ tool: call.name, ok, sensitive, at: new Date().toISOString() });
           state.messages.push({
             role: 'user',
-            content: `[Résultat outil ${call.name}]\n${ok ? observation : maskedObservation}`,
+            content: `[Résultat outil ${call.name}]\n${ok ? modelObservation : maskedObservation}`,
             ...(sensitive ? { sensitive: true } : {}),
           });
           emit('tool_result', {
@@ -745,11 +746,18 @@ function createAgent(options = {}) {
     stored.stopReason = 'cancelled';
     stored.updatedAt = new Date().toISOString();
     try {
-      fs.writeFileSync(runFile(dataDir, id), JSON.stringify(stored, null, 2), 'utf8');
+      artifacts.writeText(runFile(dataDir, id), JSON.stringify(stored, null, 2));
     } catch {
       // État non bloquant.
     }
     return { ok: true, runId: id, status: 'cancelled' };
+  }
+
+  /** Arrete toutes les executions actives avant un effacement ou une restauration. */
+  function cancelAll() {
+    const ids = [...activeRuns.keys()];
+    for (const id of ids) cancel(id);
+    return { ok: true, cancelled: ids.length };
   }
 
   async function resume(runId, hooks = {}) {
@@ -788,11 +796,22 @@ function createAgent(options = {}) {
     return stored ? { ...stored, active: false } : null;
   }
 
+  /** Attend la fin des executions actives apres une annulation (5 s maximum). */
+  async function waitForIdle(timeoutMs = 5000) {
+    const deadline = Date.now() + timeoutMs;
+    while (activeRuns.size > 0 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    return { ok: activeRuns.size === 0, active: activeRuns.size };
+  }
+
   return {
     run,
     resume,
     pause,
     cancel,
+    cancelAll,
+    waitForIdle,
     listRuns: (limit) => listRuns(dataDir, limit),
     getRun: (runId) => readRun(dataDir, runId),
     getState,

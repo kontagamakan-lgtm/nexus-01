@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { ValidationError } = require('./errors.cjs');
+const artifacts = require('./artifacts.cjs');
 
 const MAGIC = 'NEXUSVLT1';
 const VERSION = 1;
@@ -22,12 +23,10 @@ function auditFile(dataDir) {
 
 function audit(dataDir, action, details = {}) {
   try {
-    fs.mkdirSync(dataDir, { recursive: true });
     const { redactValue } = require('./security.cjs');
-    fs.appendFileSync(
+    artifacts.appendLine(
       auditFile(dataDir),
-      `${JSON.stringify({ ts: new Date().toISOString(), action, details: redactValue(details) })}\n`,
-      'utf8',
+      JSON.stringify({ ts: new Date().toISOString(), action, details: redactValue(details) }),
     );
   } catch {
     // Le journal d'audit ne bloque pas le coffre.
@@ -414,7 +413,7 @@ function backup(dataDir) {
 
 function auditLog(dataDir, limit = 100) {
   try {
-    const lines = fs.readFileSync(auditFile(dataDir), 'utf8').split(/\r?\n/).filter(Boolean);
+    const lines = artifacts.readLines(auditFile(dataDir));
     return lines.slice(-limit).map((line) => JSON.parse(line));
   } catch {
     return [];

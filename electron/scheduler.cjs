@@ -1,7 +1,7 @@
-const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { ValidationError } = require('./errors.cjs');
+const artifacts = require('./artifacts.cjs');
 
 const TYPES = ['once', 'daily', 'weekly', 'interval'];
 
@@ -15,7 +15,7 @@ function emptyStore() {
 
 function load(dataDir) {
   try {
-    const parsed = JSON.parse(fs.readFileSync(fileOf(dataDir), 'utf8'));
+    const parsed = JSON.parse(artifacts.readText(fileOf(dataDir)));
     return { version: 1, tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [] };
   } catch {
     return emptyStore();
@@ -23,11 +23,7 @@ function load(dataDir) {
 }
 
 function save(dataDir, store) {
-  const file = fileOf(dataDir);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.tmp-${process.pid}`;
-  fs.writeFileSync(tmp, JSON.stringify(store, null, 2), 'utf8');
-  fs.renameSync(tmp, file);
+  artifacts.writeText(fileOf(dataDir), JSON.stringify(store, null, 2));
 }
 
 function parseClock(value, fallback = '09:00') {

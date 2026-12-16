@@ -62,7 +62,6 @@ const CAPABILITIES = Object.freeze({
   vault_status: read('vault', { replay: true }),
   vault_list_entries: read('vault', { replay: true }),
   vault_get_entry: read('vault', { replay: true, sensitive: true }),
-  vault_generate_password: read('vault', { replay: true, sensitive: true }),
   vault_totp: read('vault', { replay: true, sensitive: true }),
   vault_add_entry: write('vault', { sensitive: true }),
   vault_delete_entry: write('vault', { dangerous: true, sensitive: true }),

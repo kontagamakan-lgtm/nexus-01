@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const { ValidationError } = require('./errors.cjs');
 const { extractText, TEXT_EXTENSIONS } = require('./extract.cjs');
 const { requiredRoot, resolveInside } = require('./paths.cjs');
+const artifacts = require('./artifacts.cjs');
 
 const CHUNK_SIZE = 1000;
 const CHUNK_OVERLAP = 150;
@@ -45,6 +46,13 @@ function loadSqlite() {
 }
 
 const browsers = new Map();
+const SCHEMA = `
+    CREATE VIRTUAL TABLE IF NOT EXISTS docs USING fts5(
+      path UNINDEXED, title UNINDEXED, chunk UNINDEXED, text,
+      tokenize = 'unicode61 remove_diacritics 2'
+    );
+    CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+  `;
 
 function openDb(dataDir) {
   const key = path.resolve(dataDir);
@@ -53,16 +61,42 @@ function openDb(dataDir) {
   const sqlite = loadSqlite();
   if (!sqlite) return null;
   fs.mkdirSync(dataDir, { recursive: true });
-  const db = new sqlite.DatabaseSync(indexFile(dataDir));
-  db.exec(`
-    CREATE VIRTUAL TABLE IF NOT EXISTS docs USING fts5(
-      path UNINDEXED, title UNINDEXED, chunk UNINDEXED, text,
-      tokenize = 'unicode61 remove_diacritics 2'
-    );
-    CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
-  `);
+  // Base en memoire : le disque ne recoit qu'un instantane chiffre.
+  let db;
+  try {
+    db = new sqlite.DatabaseSync(':memory:');
+    if (typeof db.serialize !== 'function' || typeof db.deserialize !== 'function') {
+      try {
+        db.close();
+      } catch {
+        /* base deja fermee */
+      }
+      return null;
+    }
+    const file = indexFile(dataDir);
+    if (fs.existsSync(file)) {
+      const raw = fs.readFileSync(file);
+      if (artifacts.isSealedBuffer(raw)) {
+        const clear = artifacts.openBuffer(raw);
+        if (clear.length > 0) db.deserialize(clear);
+      }
+    }
+    db.exec(SCHEMA);
+  } catch {
+    try {
+      if (db) db.close();
+    } catch {
+      /* base deja fermee */
+    }
+    return null;
+  }
   browsers.set(key, db);
   return db;
+}
+
+function persistDb(dataDir, db) {
+  if (!db) return;
+  artifacts.writeBuffer(indexFile(dataDir), Buffer.from(db.serialize()));
 }
 
 function getMeta(dataDir, key) {
@@ -110,15 +144,14 @@ function fallbackFile(dataDir) {
 
 function fallbackLoad(dataDir) {
   try {
-    return JSON.parse(fs.readFileSync(fallbackFile(dataDir), 'utf8'));
+    return JSON.parse(artifacts.readText(fallbackFile(dataDir)));
   } catch {
     return { root: '', updatedAt: '', documents: [] };
   }
 }
 
 function fallbackSave(dataDir, index) {
-  fs.mkdirSync(dataDir, { recursive: true });
-  fs.writeFileSync(fallbackFile(dataDir), JSON.stringify(index), 'utf8');
+  artifacts.writeText(fallbackFile(dataDir), JSON.stringify(index));
 }
 
 function tokenizeQuery(query) {
@@ -183,6 +216,7 @@ async function build(dataDir, settings, inputRoot = '.') {
   if (db) {
     setMeta(dataDir, 'root', dir);
     setMeta(dataDir, 'updatedAt', new Date().toISOString());
+    persistDb(dataDir, db);
   } else {
     fallback.updatedAt = new Date().toISOString();
     fallbackSave(dataDir, fallback);

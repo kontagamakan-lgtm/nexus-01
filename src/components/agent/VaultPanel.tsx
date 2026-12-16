@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ClipboardCopy, KeyRound, LoaderCircle, Lock, LockOpen, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { ConfirmDialog } from '../Modal';
 import { useToast } from '../toast-context';
 import { api, errorMessage } from '../../lib/ipc';
 import { formatDate } from '../../lib/constants';
@@ -24,6 +25,7 @@ export default function VaultPanel() {
   const [totpCodes, setTotpCodes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState('');
   const [audit, setAudit] = useState<AuditRow[] | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<VaultEntry | null>(null);
 
   const [service, setService] = useState('');
   const [username, setUsername] = useState('');
@@ -156,10 +158,13 @@ export default function VaultPanel() {
     }
   };
 
-  const remove = async (entry: VaultEntry) => {
+  const remove = async () => {
+    if (!deleteTarget) return;
+    const entry = deleteTarget;
     setBusy(`del-${entry.id}`);
     try {
       await api.vault.remove(entry.id);
+      setDeleteTarget(null);
       await refresh();
       push('Identifiant supprimé.', 'success');
     } catch (err) {
@@ -319,7 +324,7 @@ export default function VaultPanel() {
                             Code TOTP
                           </button>
                         )}
-                        <button type="button" onClick={() => void remove(entry)} disabled={busy === `del-${entry.id}`} className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 px-2.5 py-1.5 text-xs text-rose-200 transition hover:bg-rose-500/10 disabled:opacity-40">
+                        <button type="button" onClick={() => setDeleteTarget(entry)} disabled={busy === `del-${entry.id}`} className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 px-2.5 py-1.5 text-xs text-rose-200 transition hover:bg-rose-500/10 disabled:opacity-40">
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Supprimer
                         </button>
                       </div>
@@ -331,6 +336,18 @@ export default function VaultPanel() {
           </section>
         </>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Supprimer cet identifiant ?"
+        message={`« ${deleteTarget?.service ?? ''} » sera retiré du coffre. Cette action est définitive.`}
+        confirmLabel="Supprimer"
+        busy={Boolean(deleteTarget) && busy === `del-${deleteTarget?.id}`}
+        onConfirm={() => void remove()}
+        onCancel={() => {
+          if (!busy.startsWith('del-')) setDeleteTarget(null);
+        }}
+      />
 
       {audit && (
         <section className="rounded-2xl border border-line bg-panel p-5">

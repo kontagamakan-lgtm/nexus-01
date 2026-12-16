@@ -175,18 +175,6 @@ const VAULT_TOOLS = [
     },
   },
   {
-    name: 'vault_generate_password',
-    description: 'Génère un mot de passe fort aléatoire.',
-    parameters: {
-      type: 'object', additionalProperties: false,
-      properties: { length: { type: 'integer', minimum: 12, maximum: 64 }, noSymbols: { type: 'boolean' } },
-    },
-    readOnly: true, dangerous: false, sensitive: true, network: false, replay: true, scope: 'vault',
-    async execute(args) {
-      return { password: vault.generatePassword({ length: args.length || 20, noSymbols: args.noSymbols }) };
-    },
-  },
-  {
     name: 'vault_totp',
     description: 'Calcule le code TOTP courant pour un identifiant du coffre.',
     parameters: {
