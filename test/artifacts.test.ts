@@ -138,10 +138,18 @@ describe('chiffrement des artefacts de travail', () => {
     expect(built.files).toBe(1);
     const found = await docIndex.search(dataDir, 'JupiterUnique', { limit: 5 });
     expect(found.length).toBe(1);
-    const sqliteRaw = fs.readFileSync(path.join(dataDir, 'doc-index.sqlite'));
-    expect(artifacts.isSealedBuffer(sqliteRaw)).toBe(true);
-    expect(sqliteRaw.toString('utf8')).not.toContain('JupiterUnique');
-    expect(artifacts.readBuffer(path.join(dataDir, 'doc-index.sqlite')).subarray(0, 15).toString('utf8')).toBe('SQLite format 3');
+    const engine = docIndex.stats(dataDir).engine;
+    const indexName = engine === 'sqlite-fts5' ? 'doc-index.sqlite' : 'doc-index.json';
+    const indexRaw = fs.readFileSync(path.join(dataDir, indexName));
+    expect(indexRaw.toString('utf8')).not.toContain('JupiterUnique');
+    if (engine === 'sqlite-fts5') {
+      expect(artifacts.isSealedBuffer(indexRaw)).toBe(true);
+      expect(artifacts.readBuffer(path.join(dataDir, indexName)).subarray(0, 15).toString('utf8')).toBe('SQLite format 3');
+    } else {
+      expect(engine).toBe('json');
+      expect(indexRaw.toString('utf8').startsWith('NEXUSSEAL1:')).toBe(true);
+      expect(artifacts.readText(path.join(dataDir, indexName))).toContain('JupiterUnique');
+    }
 
     fs.writeFileSync(path.join(root, 'a.txt'), 'contenu-original-unique');
     const fsTools = createFsTools({ dataDir });
@@ -167,7 +175,7 @@ describe('chiffrement des artefacts de travail', () => {
     expect(manifest.artifactsEncrypted).toBe(true);
     expect(manifest.files.some((row: any) => row.path === 'nexus-key.enc')).toBe(true);
     expect(fs.readFileSync(path.join(created.dir, 'proposals.json'), 'utf8')).not.toContain('marqueur-prop-unique');
-    expect(fs.readFileSync(path.join(created.dir, 'doc-index.sqlite')).toString('utf8')).not.toContain('JupiterUnique');
+    expect(fs.readFileSync(path.join(created.dir, indexName)).toString('utf8')).not.toContain('JupiterUnique');
     const drilled = await backup.drill(dataDir, created.name);
     expect(drilled.ok).toBe(true);
     expect(drilled.problems).toEqual([]);
@@ -229,6 +237,8 @@ describe('chiffrement des artefacts de travail', () => {
       action: { type: 'note', title: 'Note', body: 'Contenu' },
     });
     await docIndex.build(dataDir, { allowedRoot: root }, '.');
+    const engine = docIndex.stats(dataDir).engine;
+    const indexName = engine === 'sqlite-fts5' ? 'doc-index.sqlite' : 'doc-index.json';
     docIndex.closeAll();
     const clear = {
       audit: `${artifacts.readLines(audit.auditFile(dataDir)).join('\n')}\n`,
@@ -237,7 +247,10 @@ describe('chiffrement des artefacts de travail', () => {
       metrics: `${artifacts.readLines(path.join(dataDir, 'metrics.jsonl')).join('\n')}\n`,
       memory: artifacts.readText(path.join(dataDir, 'project-memory.json')),
       proposals: artifacts.readText(path.join(dataDir, 'proposals.json')),
-      sqlite: artifacts.readBuffer(path.join(dataDir, 'doc-index.sqlite')),
+      index:
+        engine === 'sqlite-fts5'
+          ? artifacts.readBuffer(path.join(dataDir, indexName))
+          : artifacts.readText(path.join(dataDir, indexName)),
     };
     artifacts.reset();
     expect(artifacts.mode()).toBe('blocked');
@@ -247,7 +260,7 @@ describe('chiffrement des artefacts de travail', () => {
     fs.writeFileSync(path.join(dataDir, 'metrics.jsonl'), clear.metrics);
     fs.writeFileSync(path.join(dataDir, 'project-memory.json'), clear.memory);
     fs.writeFileSync(path.join(dataDir, 'proposals.json'), clear.proposals);
-    fs.writeFileSync(path.join(dataDir, 'doc-index.sqlite'), clear.sqlite);
+    fs.writeFileSync(path.join(dataDir, indexName), clear.index);
     fs.writeFileSync(path.join(dataDir, 'nexus-01.log'), 'ancien journal marqueur-ancien-journal\n');
     fs.mkdirSync(path.join(dataDir, 'browser-shots'), { recursive: true });
     fs.writeFileSync(path.join(dataDir, 'browser-shots', 'capture-1.png'), Buffer.from('image-ancienne-marqueur'));
@@ -257,8 +270,12 @@ describe('chiffrement des artefacts de travail', () => {
       JSON.stringify({ runId: 'tx-old', steps: [{ type: 'write', target: 'a.txt' }] }),
     );
     fs.writeFileSync(path.join(dataDir, 'transactions', 'tx-old', 'snapshots', '1.bin'), 'snapshot-ancien-marqueur');
-    const legacySqlite = fs.readFileSync(path.join(dataDir, 'doc-index.sqlite'));
-    expect(legacySqlite.subarray(0, 15).toString('utf8')).toBe('SQLite format 3');
+    if (engine === 'sqlite-fts5') {
+      const legacyIndex = fs.readFileSync(path.join(dataDir, indexName));
+      expect(legacyIndex.subarray(0, 15).toString('utf8')).toBe('SQLite format 3');
+    } else {
+      expect(rawFile(dataDir, indexName)).toContain('SaturneUnique');
+    }
     const legacyBackup = backup.create(dataDir, {});
     expect(legacyBackup.ok).toBe(true);
 
@@ -276,9 +293,14 @@ describe('chiffrement des artefacts de travail', () => {
     expect(fs.readFileSync(path.join(dataDir, 'browser-shots', 'capture-1.png'), 'utf8')).not.toContain('image-ancienne');
     expect(rawFile(dataDir, 'transactions/tx-old/journal.json')).not.toContain('a.txt');
     expect(rawFile(dataDir, 'transactions/tx-old/snapshots/1.bin')).not.toContain('snapshot-ancien');
-    const sealedSqlite = fs.readFileSync(path.join(dataDir, 'doc-index.sqlite'));
-    expect(artifacts.isSealedBuffer(sealedSqlite)).toBe(true);
-    expect(sealedSqlite.toString('utf8')).not.toContain('SaturneUnique');
+    const sealedIndex = fs.readFileSync(path.join(dataDir, indexName));
+    expect(sealedIndex.toString('utf8')).not.toContain('SaturneUnique');
+    if (engine === 'sqlite-fts5') {
+      expect(artifacts.isSealedBuffer(sealedIndex)).toBe(true);
+    } else {
+      expect(sealedIndex.toString('utf8').startsWith('NEXUSSEAL1:')).toBe(true);
+      expect(artifacts.readText(path.join(dataDir, indexName))).toContain('SaturneUnique');
+    }
 
     expect(audit.verify(dataDir).ok).toBe(true);
     expect(traces.verifyAudit(dataDir).ok).toBe(true);
