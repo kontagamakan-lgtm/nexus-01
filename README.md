@@ -130,9 +130,15 @@ avant `npm run dist:win`.
 | `npm run icon` | Régénère `build/icon.png` et `build/icon.ico` depuis `public/favicon.svg` |
 
 GitHub Actions (`.github/workflows/ci.yml`) exécute cette suite, mesure la couverture des
-tests unitaires (`npm run test:coverage`), construit l'application, puis lance les tests
+tests unitaires (`npm run test:coverage`), publie le rapport HTML en artefact
+`couverture-html`, construit l'application, puis lance les tests
 Electron d'effacement (`npm run verify:wipe`), d'arrêt du chat (`npm run verify:chat-ui`) et de
 la page Agent (`npm run verify:agent-ui`).
+
+Le workflow séparé `.github/workflows/rea-analysis.yml` s'exécute à la demande
+(`workflow_dispatch`). Il installe REA 7.1.0, construit l'application Windows non empaquetée,
+analyse `release/win-unpacked/resources/app.asar` et publie le rapport JSON dans l'artefact
+`rea-analysis`, conservé 7 jours.
 
 Pour tester un vrai fournisseur, sans écrire la clé dans le projet :
 

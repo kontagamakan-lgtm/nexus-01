@@ -53,7 +53,7 @@ export default function Models() {
   const [formError, setFormError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<ModelRow | null>(null);
   const [busyDelete, setBusyDelete] = useState(false);
-  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const timers = useRef<Record<string, number>>({});
   const pendingWeights = useRef<Record<string, number>>({});
 
   const fetchAll = useCallback(async () => {

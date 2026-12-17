@@ -20,6 +20,13 @@ jobs:
       - run: npm test
       - name: Mesurer la couverture des tests
         run: npm run test:coverage
+      - name: Envoyer le rapport HTML de couverture
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: couverture-html
+          path: coverage/
+          if-no-files-found: ignore
       - run: npm run build
       - name: Vérifier l'effacement des données avec Electron
         run: npm run verify:wipe
