@@ -1,27 +1,35 @@
 import type {
   AgentRunResult,
   AgentRunSummary,
+  AppInfo,
   AuditEvent,
   AutonomyStatus,
   BackupFile,
   BudgetSummary,
+  ChatMessage,
   DocResult,
   DocStats,
+  EventRow,
   EvolutionProposal,
   EvolutionStatus,
   FullBackup,
+  GenerationRow,
+  MemoryStatus,
   MetricRecord,
   MetricsPayload,
+  ModelResult,
   ModelRow,
   NotificationItem,
   OcrStatus,
   ProjectNote,
   Proposal,
   RouteStatus,
+  RunResult,
   ScheduleTask,
   SettingsView,
   StatsPayload,
   StorageStatus,
+  TaskRow,
   TraceDetail,
   TraceSummary,
   VaultEntry,
@@ -482,6 +490,124 @@ export function autonomyStatus(overrides: Partial<AutonomyStatus> = {}): Autonom
     cyclesToday: 2,
     current: null,
     history: [],
+    ...overrides,
+  };
+}
+
+export function appInfo(overrides: Partial<AppInfo> = {}): AppInfo {
+  return {
+    version: '1.0.0',
+    platform: 'win32',
+    electron: '33.0.0',
+    chrome: '130.0.0',
+    node: '20.18.0',
+    dataFile: 'C:/donnees/nexus-01-data.json',
+    logFile: 'C:/donnees/nexus-01.log',
+    ...overrides,
+  };
+}
+
+export function memoryStatus(overrides: Partial<MemoryStatus> = {}): MemoryStatus {
+  return {
+    installed: false,
+    enabled: false,
+    vault: 'C:/cerveau',
+    notes: 3,
+    defaultVault: 'C:/Utilisateurs/test/Documents/OmniAgent_Brain',
+    usedBytes: 2048,
+    limitMb: 500,
+    limitBytes: 524288000,
+    full: false,
+    ...overrides,
+  };
+}
+
+export function modelResult(overrides: Partial<ModelResult> = {}): ModelResult {
+  return {
+    model_id: 'model-1',
+    name: 'Modèle principal',
+    provider: 'OpenAI',
+    color: '#22d3ee',
+    score: 0.9,
+    latency_ms: 850,
+    tokens: 120,
+    output: 'Réponse du modèle principal.',
+    error: null,
+    judge_model: 'gpt-4o-mini',
+    score_source: 'juge',
+    chosen: true,
+    failed: false,
+    ...overrides,
+  };
+}
+
+export function taskRow(overrides: Partial<TaskRow> = {}): TaskRow {
+  return {
+    id: 'task-1',
+    prompt: 'Explique la photosynthèse',
+    category: 'general',
+    status: 'done',
+    best_model: 'Modèle principal',
+    consensus_response: 'La photosynthèse transforme la lumière en énergie.',
+    scores: [modelResult()],
+    duration_ms: 1500,
+    generation: 3,
+    judge_model: 'gpt-4o-mini',
+    score_source: 'juge',
+    error_count: 0,
+    failures: [],
+    created_at: DATE,
+    ...overrides,
+  };
+}
+
+export function runResult(overrides: Partial<RunResult> = {}): RunResult {
+  return {
+    task: taskRow(),
+    results: [modelResult()],
+    category: 'general',
+    ranking_note: '',
+    stopped: false,
+    ...overrides,
+  };
+}
+
+export function chatMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
+  return {
+    id: 'msg-1',
+    conversation_id: 'conv-1',
+    role: 'agent',
+    content: 'Bonjour, comment puis-je aider ?',
+    author: 'NEXUS-01',
+    scores: [modelResult()],
+    judge_model: 'gpt-4o-mini',
+    score_source: 'juge',
+    created_at: DATE,
+    ...overrides,
+  };
+}
+
+export function generationRow(overrides: Partial<GenerationRow> = {}): GenerationRow {
+  return {
+    id: 'gen-1',
+    generation: 3,
+    fitness: 82.5,
+    mutations: [{ type: 'mutation', model: 'model-1', detail: 'Poids ajusté.', impact: 0.2 }],
+    population: 4,
+    created_at: DATE,
+    ...overrides,
+  };
+}
+
+export function eventRow(overrides: Partial<EventRow> = {}): EventRow {
+  return {
+    id: 'evt-1',
+    type: 'mutation',
+    description: 'Poids ajusté pour Modèle principal.',
+    impact: 0.2,
+    generation: 3,
+    model: 'model-1',
+    created_at: DATE,
     ...overrides,
   };
 }
