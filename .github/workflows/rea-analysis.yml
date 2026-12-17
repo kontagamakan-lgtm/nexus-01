@@ -1,0 +1,75 @@
+name: Analyse REA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      ARTIFACT_PATH: release/win-unpacked/resources/app.asar
+    steps:
+      - name: Préparer le dossier de rapport isolé
+        id: reports
+        shell: bash
+        run: |
+          report_root="$(cygpath -u "${RUNNER_TEMP:?}")"
+          directory="$(mktemp -d "${report_root}/rea-analysis.XXXXXX")"
+          directory_win="$(cygpath -w "${directory}")"
+          {
+            printf 'directory=%s\n' "${directory}"
+            printf 'directory_win=%s\n' "${directory_win}"
+          } >> "${GITHUB_OUTPUT:?}"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.1
+          cache: npm
+
+      - name: Installer REA épinglé
+        shell: bash
+        run: |
+          tool_root="$(cygpath -u "${RUNNER_TEMP:?}")/rea-tool"
+          tool_root_win="$(cygpath -w "${tool_root}")"
+          npm install --prefix "${tool_root_win}" --no-audit --no-fund --ignore-scripts --save-exact rea-agents@7.1.0
+          bin_win="$(cygpath -w "${tool_root}/node_modules/.bin")"
+          printf '%s\n' "${bin_win}" >> "${GITHUB_PATH:?}"
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Construire l'interface
+        run: npm run build
+
+      - name: Construire l'application Windows non empaquetée
+        run: npx electron-builder --win --dir --publish never
+
+      - name: Analyser avec REA et conserver le code de sortie
+        id: analyze
+        shell: bash
+        env:
+          REPORT_DIR: ${{ steps.reports.outputs.directory }}
+        run: |
+          set +e
+          target="$(cygpath -w "$(cygpath -u "${GITHUB_WORKSPACE:?}")/${ARTIFACT_PATH}")"
+          rea analyze-javascript-application "${target}" --json --full-output --detail complete \
+            > "${REPORT_DIR}/analysis.json" 2> "${REPORT_DIR}/analysis.stderr"
+          status=$?
+          set -e
+          printf '%s\n' "${status}" > "${REPORT_DIR}/exit-code.txt"
+          exit "${status}"
+
+      - name: Envoyer les rapports disponibles, même après un échec
+        if: ${{ always() && steps.reports.outputs.directory_win != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: rea-analysis
+          path: ${{ steps.reports.outputs.directory_win }}
+          if-no-files-found: warn
+          retention-days: 7
