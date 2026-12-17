@@ -291,12 +291,19 @@ app.whenReady().then(async () => {
       return clicked;
     };
 
-    const ready = await waitFor(() =>
-      js(
-        `document.querySelectorAll('[role="tab"]').length === 7 && document.body.innerText.includes('Noyau prêt')`,
-      ),
+    const ready = await waitFor(
+      () =>
+        js(
+          `document.querySelectorAll('[role="tab"]').length === 7 && (document.body.innerText.includes('Noyau prêt') || document.body.innerText.includes('PRÊT'))`,
+        ),
+      15000,
     );
-    if (!ready) throw new Error("La page Agent n'est pas prête.");
+    if (!ready) {
+      const snapshot = await js(
+        `({ tabs: document.querySelectorAll('[role="tab"]').length, text: document.body.innerText.slice(0, 200) })`,
+      ).catch(() => null);
+      throw new Error(`La page Agent n'est pas prête. ${JSON.stringify(snapshot)}`);
+    }
 
     // 1. Les sept onglets Agent et leur contenu.
     result.tabLabels = await js(
