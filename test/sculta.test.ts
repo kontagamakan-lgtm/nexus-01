@@ -151,6 +151,28 @@ describe('Sculta externe', () => {
     ).rejects.toThrow(/extension/i);
   });
 
+  it('exporte avec une racine autorisée qui utilise un alias de chemin', async () => {
+    const { engine } = createEngine();
+    const realRoot = tempDir();
+    const aliasRoot = path.join(tempDir(), 'alias');
+    fs.symlinkSync(realRoot, aliasRoot, process.platform === 'win32' ? 'junction' : 'dir');
+    const settings = { scultaEnabled: true, allowedRoot: aliasRoot, scultaUnit: 'mm' };
+    const exported = await engine.exportModel({
+      code: 'part = box(1, 1, 1)',
+      format: 'glb',
+      path: 'sorties/part.glb',
+      settings,
+    });
+    expect(exported.path).toBe('sorties/part.glb');
+    expect(fs.existsSync(path.join(realRoot, 'sorties', 'part.glb'))).toBe(true);
+
+    const outside = tempDir();
+    fs.symlinkSync(outside, path.join(aliasRoot, 'evasion'), process.platform === 'win32' ? 'junction' : 'dir');
+    await expect(
+      engine.exportModel({ code: 'part = box(1, 1, 1)', format: 'glb', path: 'evasion/hors.glb', settings }),
+    ).rejects.toThrow(/lien sort du dossier autorisé/i);
+  });
+
   it('refuse les imports hors dossier autorisé', async () => {
     const { engine } = createEngine();
     const root = tempDir();
