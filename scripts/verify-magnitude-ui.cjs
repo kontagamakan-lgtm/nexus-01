@@ -600,18 +600,23 @@ app.whenReady().then(async () => {
         return badge?.textContent.replace(/\\s+/g, ' ').trim() || '';
       })()`);
     const clickPanelButton = async (label) => {
-      const status = await js(`(() => {
-        const heading = [...document.querySelectorAll('h2')].find((el) => el.textContent.includes('Moteur local Magnitude'));
-        const section = heading?.closest('section');
-        if (!section) return 'missing-panel';
-        const clean = (item) => item.textContent.replace(/\\s+/g, ' ').trim();
-        const target = [...section.querySelectorAll('button')].find((item) => clean(item) === ${JSON.stringify(label)});
-        if (!target) return 'missing-button';
-        if (target.disabled) return 'disabled-button';
-        target.click();
-        return 'clicked';
-      })()`);
-      if (status !== 'clicked') throw new Error(`Bouton panneau « ${label} » : ${status}`);
+      // Le panneau désactive tous ses boutons pendant une commande : attendre la fin du rendu.
+      let status = '';
+      const clicked = await waitFor(async () => {
+        status = await js(`(() => {
+          const heading = [...document.querySelectorAll('h2')].find((el) => el.textContent.includes('Moteur local Magnitude'));
+          const section = heading?.closest('section');
+          if (!section) return 'missing-panel';
+          const clean = (item) => item.textContent.replace(/\\s+/g, ' ').trim();
+          const target = [...section.querySelectorAll('button')].find((item) => clean(item) === ${JSON.stringify(label)});
+          if (!target) return 'missing-button';
+          if (target.disabled) return 'disabled-button';
+          target.click();
+          return 'clicked';
+        })()`);
+        return status === 'clicked';
+      });
+      if (!clicked) throw new Error(`Bouton panneau « ${label} » : ${status}`);
     };
     const waitPanelButtonEnabled = async (label) => {
       await waitCheck(`bouton panneau « ${label} » actif`, () =>
