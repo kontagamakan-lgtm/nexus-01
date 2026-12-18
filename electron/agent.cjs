@@ -10,6 +10,7 @@ const traces = require('./traces.cjs');
 const metrics = require('./metrics.cjs');
 const audit = require('./audit.cjs');
 const projectMemory = require('./project-memory.cjs');
+const skills = require('./skills.cjs');
 const memoryModule = require('./memory.cjs');
 const artifacts = require('./artifacts.cjs');
 
@@ -175,6 +176,12 @@ function buildSystemPrompt(settings, toolbox, state) {
   const mode = state.autonomy
     ? `Mode autonome (actions non dangereuses autorisées automatiquement${state.allowDangerous || settings.autonomyAllowDangerous ? ', actions dangereuses autorisées' : ', actions dangereuses interdites'}).`
     : 'Mode manuel : les écritures et actions sensibles demandent une confirmation à l’utilisateur.';
+  let skillContext = '';
+  try {
+    skillContext = skills.promptContext(state.dataDir, 1200);
+  } catch {
+    skillContext = '';
+  }
   return [
     'Tu es NEXUS-01, un agent utile, précis et prudent. Réponds en français, avec des phrases courtes et simples.',
     '',
@@ -191,7 +198,8 @@ function buildSystemPrompt(settings, toolbox, state) {
     '',
     'OUTILS DISPONIBLES',
     list,
-  ].join('\n').slice(0, 14000);
+    ...(skillContext ? ['', skillContext] : []),
+  ].join('\n').slice(0, 15500);
 }
 
 function createAgent(options = {}) {

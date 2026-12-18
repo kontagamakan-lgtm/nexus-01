@@ -125,6 +125,16 @@ contextBridge.exposeInMainWorld('nexus', {
     ocrStatus: () => invoke('documents:ocr-status'),
     ocr: (path) => invoke('documents:ocr', { path }),
   },
+  skills: {
+    list: () => invoke('skills:list'),
+    get: (id, version) => invoke('skills:get', { id, version }),
+    create: (input) => invoke('skills:create', input),
+    update: (id, patch) => invoke('skills:update', { id, ...patch }),
+    archive: (id) => invoke('skills:archive', { id }),
+    restore: (id) => invoke('skills:restore', { id }),
+    restoreVersion: (id, version) => invoke('skills:restore-version', { id, version }),
+    importFile: () => invoke('skills:import-file'),
+  },
   proposals: {
     list: () => invoke('proposals:list'),
     create: (input) => invoke('proposals:create', input),

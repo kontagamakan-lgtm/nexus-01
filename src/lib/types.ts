@@ -589,6 +589,24 @@ export interface RestoreBackupResult {
   tasks: number;
 }
 
+export interface SkillSummary {
+  id: string;
+  name: string;
+  title: string;
+  description: string;
+  status: 'active' | 'archived';
+  version: number;
+  source: string;
+  usage: { reads: number; lastReadAt: string };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SkillDetail extends SkillSummary {
+  body: string;
+  versions: { version: number; name: string; title: string; description: string; status: string; savedAt: string }[];
+}
+
 export interface AgentEvent {
   type: string;
   runId?: string;

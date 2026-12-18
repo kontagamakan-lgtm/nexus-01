@@ -16,6 +16,7 @@ const vault = require('./vault.cjs');
 const docIndex = require('./doc-index.cjs');
 const ocr = require('./ocr.cjs');
 const evolution = require('./evolution.cjs');
+const skills = require('./skills.cjs');
 const proposals = require('./proposals.cjs');
 const backup = require('./backup.cjs');
 const { createSculta } = require('./sculta.cjs');
@@ -37,6 +38,30 @@ function exportPreview(settings, exported) {
     return '';
   }
 }
+
+const SKILL_TOOLS = [
+  {
+    name: 'skill_list',
+    description: 'Liste les compétences disponibles (nom et description, sans le contenu complet).',
+    parameters: { type: 'object', additionalProperties: false, properties: { includeArchived: { type: 'boolean' } } },
+    readOnly: true, dangerous: false, sensitive: false, network: false, replay: true, scope: 'files',
+    async execute(args, ctx) {
+      return { skills: skills.list(ctx.dataDir, { includeArchived: args.includeArchived === true }) };
+    },
+  },
+  {
+    name: 'skill_read',
+    description: 'Lit une compétence active par son nom pour appliquer sa méthode.',
+    parameters: {
+      type: 'object', additionalProperties: false, required: ['name'],
+      properties: { name: { type: 'string', maxLength: 80 } },
+    },
+    readOnly: true, dangerous: false, sensitive: false, network: false, replay: true, scope: 'files',
+    async execute(args, ctx) {
+      return skills.read(ctx.dataDir, args.name);
+    },
+  },
+];
 
 const OBSIDIAN_TOOLS = [
   {
@@ -610,6 +635,7 @@ function createToolbox(options = {}) {
 
   const tools = [
     ...fsTools.tools,
+    ...SKILL_TOOLS,
     ...OBSIDIAN_TOOLS,
     ...webTools.tools,
     ...browserTools.tools,
@@ -725,6 +751,7 @@ function createToolbox(options = {}) {
 module.exports = {
   createToolbox,
   requiresApproval,
+  SKILL_TOOLS,
   OBSIDIAN_TOOLS,
   DOC_TOOLS,
   OCR_TOOLS,

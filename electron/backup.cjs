@@ -137,6 +137,7 @@ function create(dataDir, options = {}) {
     'vault-audit.jsonl',
     'project-memory.json',
     'sculta-library.json',
+    'skills.json',
     'proposals.json',
     'schedules.json',
     'metrics.jsonl',

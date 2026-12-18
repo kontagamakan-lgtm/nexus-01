@@ -52,6 +52,8 @@ import type {
   SettingsPatch,
   SettingsView,
   SetupModelPreset,
+  SkillDetail,
+  SkillSummary,
   StatsPayload,
   StorageStatus,
   StreamDelta,
@@ -201,6 +203,16 @@ interface NexusBridge {
     search: (query: string, limit?: number) => Promise<Envelope<DocResult[]>>;
     ocrStatus: () => Promise<Envelope<OcrStatus>>;
     ocr: (path: string) => Promise<Envelope<{ text: string; chars: number; truncated: boolean }>>;
+  };
+  skills: {
+    list: () => Promise<Envelope<SkillSummary[]>>;
+    get: (id: string, version?: number) => Promise<Envelope<SkillDetail>>;
+    create: (input: { title: string; name?: string; description: string; body: string }) => Promise<Envelope<SkillDetail>>;
+    update: (id: string, patch: { title?: string; name?: string; description?: string; body?: string }) => Promise<Envelope<SkillDetail>>;
+    archive: (id: string) => Promise<Envelope<SkillDetail>>;
+    restore: (id: string) => Promise<Envelope<SkillDetail>>;
+    restoreVersion: (id: string, version: number) => Promise<Envelope<SkillDetail>>;
+    importFile: () => Promise<Envelope<{ canceled: boolean; skill?: SkillDetail }>>;
   };
   proposals: {
     list: () => Promise<Envelope<Proposal[]>>;
@@ -423,6 +435,16 @@ export const api = {
     search: (query: string, limit?: number) => unwrap(bridge().documents.search(query, limit)),
     ocrStatus: () => unwrap(bridge().documents.ocrStatus()),
     ocr: (path: string) => unwrap(bridge().documents.ocr(path)),
+  },
+  skills: {
+    list: () => unwrap(bridge().skills.list()),
+    get: (id: string, version?: number) => unwrap(bridge().skills.get(id, version)),
+    create: (input: { title: string; name?: string; description: string; body: string }) => unwrap(bridge().skills.create(input)),
+    update: (id: string, patch: { title?: string; name?: string; description?: string; body?: string }) => unwrap(bridge().skills.update(id, patch)),
+    archive: (id: string) => unwrap(bridge().skills.archive(id)),
+    restore: (id: string) => unwrap(bridge().skills.restore(id)),
+    restoreVersion: (id: string, version: number) => unwrap(bridge().skills.restoreVersion(id, version)),
+    importFile: () => unwrap(bridge().skills.importFile()),
   },
   proposals: {
     list: () => unwrap(bridge().proposals.list()),

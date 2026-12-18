@@ -47,6 +47,9 @@ const CAPABILITIES = Object.freeze({
   obsidian_search: read('files', { replay: true }),
   obsidian_status: read('files', { replay: true }),
 
+  skill_list: read('files', { replay: true }),
+  skill_read: read('files', { replay: true }),
+
   web_search: read('web', { network: true, replay: true }),
   web_fetch: read('web', { network: true, replay: true }),
   web_search_and_fetch: read('web', { network: true, replay: true }),

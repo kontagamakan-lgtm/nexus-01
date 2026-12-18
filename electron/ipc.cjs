@@ -19,6 +19,7 @@ const traces = require('./traces.cjs');
 const audit = require('./audit.cjs');
 const metrics = require('./metrics.cjs');
 const evolution = require('./evolution.cjs');
+const skills = require('./skills.cjs');
 const scheduler = require('./scheduler.cjs');
 const budget = require('./budget.cjs');
 const { routeStatus } = require('./requests.cjs');
@@ -356,6 +357,28 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   handle('documents:search', (payload) => docIndex.search(dataDir, payload?.query, { limit: payload?.limit || 6 }));
   handle('documents:ocr-status', () => ocr.status());
   handle('documents:ocr', (payload) => toolbox.execute('ocr_image', { path: payload?.path }, { runId: 'manual-ocr', settings: store.getSettings() }));
+
+  // Compétences Markdown versionnées, sans script exécutable.
+  handle('skills:list', () => skills.list(dataDir));
+  handle('skills:get', (payload) => skills.get(dataDir, payload?.id, { version: payload?.version }));
+  handle('skills:create', (payload) => skills.create(dataDir, payload || {}));
+  handle('skills:update', (payload) => skills.update(dataDir, payload?.id, payload || {}));
+  handle('skills:archive', (payload) => skills.archive(dataDir, payload?.id));
+  handle('skills:restore', (payload) => skills.restore(dataDir, payload?.id));
+  handle('skills:restore-version', (payload) => skills.restoreVersion(dataDir, payload?.id, payload?.version));
+  handle('skills:import-file', async () => {
+    const picked = await dialog.showOpenDialog({
+      title: 'Importer une compétence Markdown',
+      properties: ['openFile'],
+      filters: [{ name: 'Compétence Markdown', extensions: ['md', 'markdown', 'txt'] }],
+    });
+    if (picked.canceled || !picked.filePaths[0]) return { canceled: true };
+    const stat = fs.statSync(picked.filePaths[0]);
+    if (!stat.isFile() || stat.size > 30000) throw new ValidationError('Fichier trop volumineux (30 Ko maximum).');
+    const text = fs.readFileSync(picked.filePaths[0], 'utf8');
+    const skill = skills.importMarkdown(dataDir, text, { source: 'import' });
+    return { canceled: false, skill };
+  });
 
   // Propositions à approuver.
   handle('proposals:list', () => proposals.list(dataDir, 100));

@@ -15,6 +15,7 @@ const WIPE_TARGETS = [
   'doc-index.json',
   'project-memory.json',
   'proposals.json',
+  'skills.json',
   'schedules.json',
   'metrics.jsonl',
   'budget.json',

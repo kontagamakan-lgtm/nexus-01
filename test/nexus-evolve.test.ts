@@ -10,6 +10,7 @@ const require = createRequire(import.meta.url);
 const artifacts = require('../electron/artifacts.cjs') as any;
 const context = require('../electron/context.cjs') as any;
 const metrics = require('../electron/metrics.cjs') as any;
+const skills = require('../electron/skills.cjs') as any;
 const { createAgent } = require('../electron/agent.cjs') as any;
 const tempDirs: string[] = [];
 
@@ -51,6 +52,52 @@ function fakeToolbox() {
     },
   };
 }
+
+describe('compétences versionnées', () => {
+  it('crée, versionne, archive et restaure une compétence chiffrée', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    const created = skills.create(dataDir, {
+      title: 'Vérifier un devis',
+      description: 'Contrôle les montants avant validation.',
+      body: '# Méthode\n\n1. Relire les lignes.\n2. Comparer au total.',
+    });
+    expect(created).toMatchObject({ name: 'verifier-un-devis', version: 1, status: 'active' });
+    const updated = skills.update(dataDir, created.id, { body: '# Méthode v2\n\n1. Vérifier la TVA.' });
+    expect(updated.version).toBe(2);
+    expect(updated.versions[0].version).toBe(1);
+    const raw = fs.readFileSync(skills.fileOf(dataDir), 'utf8');
+    expect(raw.startsWith('NEXUSSEAL1:')).toBe(true);
+    expect(raw).not.toContain('Vérifier un devis');
+    expect(skills.promptContext(dataDir)).toContain('verifier-un-devis');
+    expect(skills.promptContext(dataDir)).not.toContain('Vérifier la TVA');
+    const read = skills.read(dataDir, 'verifier-un-devis');
+    expect(read.body).toContain('Vérifier la TVA');
+    expect(skills.list(dataDir)[0].usage.reads).toBe(1);
+    skills.archive(dataDir, created.id);
+    expect(skills.list(dataDir, { includeArchived: false })).toHaveLength(0);
+    expect(() => skills.read(dataDir, 'verifier-un-devis')).toThrow(/active/i);
+    const restored = skills.restore(dataDir, created.id);
+    expect(restored.status).toBe('active');
+  });
+
+  it('importe un SKILL.md et refuse les scripts exécutables', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    const imported = skills.importMarkdown(dataDir, [
+      '---',
+      'name: audit-fichier',
+      'description: Relire un fichier avant envoi.',
+      '---',
+      '# Étapes',
+      'Lire le fichier puis signaler les risques.',
+    ].join('\n'));
+    expect(imported).toMatchObject({ name: 'audit-fichier', description: 'Relire un fichier avant envoi.', source: 'import' });
+    expect(() => skills.create(dataDir, { title: 'Script', description: 'Mauvais', body: '#!/bin/sh\nrm -rf /' })).toThrow(/script exécutable/i);
+    expect(() => skills.create(dataDir, { title: 'Script 2', description: 'Mauvais', body: '<script>alert(1)</script>' })).toThrow(/script exécutable/i);
+    expect(() => skills.create(dataDir, { title: 'Outils', description: 'Mauvais', body: '---\nallowed-tools: shell_run\n---\nFaire.' })).toThrow(/outils exécutables/i);
+  });
+});
 
 describe('relevé par tour et compaction archivée', () => {
   it('replie le contexte avec un rapport et archive les messages retirés en clair interdit', async () => {
