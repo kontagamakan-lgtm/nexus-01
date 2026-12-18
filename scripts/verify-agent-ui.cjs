@@ -294,7 +294,7 @@ app.whenReady().then(async () => {
     const ready = await waitFor(
       () =>
         js(
-          `document.querySelectorAll('[role="tab"]').length === 8 && (document.body.innerText.includes('Noyau prêt') || document.body.innerText.includes('PRÊT'))`,
+          `document.querySelectorAll('[role="tab"]').length === 9 && (document.body.innerText.includes('Noyau prêt') || document.body.innerText.includes('PRÊT'))`,
         ),
       15000,
     );
@@ -305,7 +305,7 @@ app.whenReady().then(async () => {
       throw new Error(`La page Agent n'est pas prête. ${JSON.stringify(snapshot)}`);
     }
 
-    // 1. Les huit onglets Agent et leur contenu.
+    // 1. Les neuf onglets Agent et leur contenu.
     result.tabLabels = await js(
       `[...document.querySelectorAll('[role="tab"]')].map((item) => item.textContent.replace(/\\s+/g, ' ').trim())`,
     );
@@ -316,6 +316,7 @@ app.whenReady().then(async () => {
       'Coffre',
       'Documents et OCR',
       'Propositions',
+      'Compétences et options',
       'Traces et audit',
       'Atelier 3D',
     ];
@@ -369,6 +370,18 @@ app.whenReady().then(async () => {
           'Auto-évolution limitée',
           'Note de test UI',
           'Aucune proposition d’auto-évolution.',
+        ],
+      },
+      {
+        key: 'capabilities',
+        label: 'Compétences et options',
+        markers: [
+          'Compétences',
+          'Commandes utilisateur',
+          'Instructions du dossier (AGENTS.md)',
+          'Snapshots du dossier autorisé',
+          'Connexions nommées',
+          'Hooks utilisateur',
         ],
       },
       {
