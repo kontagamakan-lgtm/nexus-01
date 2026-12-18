@@ -47,6 +47,22 @@ function rawFile(dir: string, name: string): string {
   return fs.readFileSync(path.join(dir, name), 'utf8');
 }
 
+function expectedIndexEngine(): 'sqlite-fts5' | 'json' {
+  try {
+    const sqlite = require('node:sqlite') as any;
+    const db = new sqlite.DatabaseSync(':memory:');
+    try {
+      return typeof db.serialize === 'function' && typeof db.deserialize === 'function'
+        ? 'sqlite-fts5'
+        : 'json';
+    } finally {
+      db.close();
+    }
+  } catch {
+    return 'json';
+  }
+}
+
 afterEach(() => {
   artifacts.reset();
   docIndex.closeAll();
@@ -138,15 +154,17 @@ describe('chiffrement des artefacts de travail', () => {
     expect(built.files).toBe(1);
     const found = await docIndex.search(dataDir, 'JupiterUnique', { limit: 5 });
     expect(found.length).toBe(1);
-    const engine = docIndex.stats(dataDir).engine;
+    const engine = expectedIndexEngine();
+    expect(docIndex.stats(dataDir).engine).toBe(engine);
     const indexName = engine === 'sqlite-fts5' ? 'doc-index.sqlite' : 'doc-index.json';
+    const otherIndexName = engine === 'sqlite-fts5' ? 'doc-index.json' : 'doc-index.sqlite';
+    expect(fs.existsSync(path.join(dataDir, otherIndexName))).toBe(false);
     const indexRaw = fs.readFileSync(path.join(dataDir, indexName));
     expect(indexRaw.toString('utf8')).not.toContain('JupiterUnique');
     if (engine === 'sqlite-fts5') {
       expect(artifacts.isSealedBuffer(indexRaw)).toBe(true);
       expect(artifacts.readBuffer(path.join(dataDir, indexName)).subarray(0, 15).toString('utf8')).toBe('SQLite format 3');
     } else {
-      expect(engine).toBe('json');
       expect(indexRaw.toString('utf8').startsWith('NEXUSSEAL1:')).toBe(true);
       expect(artifacts.readText(path.join(dataDir, indexName))).toContain('JupiterUnique');
     }
@@ -175,6 +193,7 @@ describe('chiffrement des artefacts de travail', () => {
     expect(manifest.artifactsEncrypted).toBe(true);
     expect(manifest.files.some((row: any) => row.path === 'nexus-key.enc')).toBe(true);
     expect(fs.readFileSync(path.join(created.dir, 'proposals.json'), 'utf8')).not.toContain('marqueur-prop-unique');
+    expect(fs.existsSync(path.join(created.dir, otherIndexName))).toBe(false);
     expect(fs.readFileSync(path.join(created.dir, indexName)).toString('utf8')).not.toContain('JupiterUnique');
     const drilled = await backup.drill(dataDir, created.name);
     expect(drilled.ok).toBe(true);
@@ -237,8 +256,11 @@ describe('chiffrement des artefacts de travail', () => {
       action: { type: 'note', title: 'Note', body: 'Contenu' },
     });
     await docIndex.build(dataDir, { allowedRoot: root }, '.');
-    const engine = docIndex.stats(dataDir).engine;
+    const engine = expectedIndexEngine();
+    expect(docIndex.stats(dataDir).engine).toBe(engine);
     const indexName = engine === 'sqlite-fts5' ? 'doc-index.sqlite' : 'doc-index.json';
+    const otherIndexName = engine === 'sqlite-fts5' ? 'doc-index.json' : 'doc-index.sqlite';
+    expect(fs.existsSync(path.join(dataDir, otherIndexName))).toBe(false);
     docIndex.closeAll();
     const clear = {
       audit: `${artifacts.readLines(audit.auditFile(dataDir)).join('\n')}\n`,
