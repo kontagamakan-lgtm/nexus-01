@@ -464,12 +464,63 @@ function summarizeMetricRows(rows) {
   };
 }
 
+/**
+ * Exécutions utilisateur pour les tests avant/après : métriques des tâches agent
+ * (commandes /nom incluses) complétées par le flux JSONL des traces.
+ * Les cycles autonomes et tâches planifiées sont exclus.
+ */
+function userRunRows(dataDir) {
+  const rows = metrics.readAll(dataDir)
+    .filter((row) => !['autonomy', 'scheduled', 'evolution', 'suggestion'].includes(String(row.kind || '')))
+    .map((row) => ({ ...row, source: 'metric' }));
+  const seen = new Set(rows.map((row) => String(row.id || '')));
+  const dir = path.join(path.resolve(dataDir), 'traces');
+  let names = [];
+  try {
+    names = fs.readdirSync(dir).filter((name) => name.endsWith('.jsonl')).slice(-120);
+  } catch {
+    names = [];
+  }
+  for (const name of names) {
+    try {
+      let finished = null;
+      for (const line of artifacts.readLines(path.join(dir, name))) {
+        try {
+          const event = JSON.parse(line);
+          if (event.type === 'run_finished') finished = event;
+        } catch {
+          // Ligne illisible ignorée.
+        }
+      }
+      if (!finished) continue;
+      const id = name.replace(/\.jsonl$/, '');
+      if (seen.has(id)) continue;
+      if (finished.kind && finished.kind !== 'agent') continue;
+      const status = String(finished.status || '');
+      rows.push({
+        id,
+        kind: 'agent',
+        command: String(finished.command || ''),
+        ok: finished.ok === true || status === 'done' || status === 'completed' || status === 'stopped',
+        cost_usd: Number(finished.costUsd) || 0,
+        tokens: Number(finished.tokens) || 0,
+        created_at: String(finished.ts || ''),
+        source: 'trace-jsonl',
+      });
+      seen.add(id);
+    } catch {
+      // Trace illisible ignorée.
+    }
+  }
+  return rows.sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
+}
+
 function baselineMetrics(dataDir) {
-  return summarizeMetricRows(metrics.readAll(dataDir).slice(-20));
+  return summarizeMetricRows(userRunRows(dataDir).slice(-20));
 }
 
 function rowsAfter(dataDir, sinceIso) {
-  return metrics.readAll(dataDir).filter((row) => String(row.created_at || '') > sinceIso);
+  return userRunRows(dataDir).filter((row) => String(row.created_at || '') > sinceIso);
 }
 
 function costRoseAbnormally(before, after) {
@@ -542,6 +593,7 @@ function evaluateApplied(dataDir, store) {
     const measurement = {
       status: degraded ? 'degraded' : 'ok',
       evaluatedAt: now,
+      sources: ['metrics.jsonl', 'traces JSONL', 'commandes utilisateur'],
       before: base,
       after,
       ...(previousMeasurement.rollbackProposalId ? { rollbackProposalId: previousMeasurement.rollbackProposalId } : {}),

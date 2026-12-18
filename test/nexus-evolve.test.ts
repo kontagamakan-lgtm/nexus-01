@@ -369,6 +369,35 @@ describe('mesure et retrait des évolutions', () => {
     expect(afterRollback.applied.find((row: any) => row.id === settingProposal.id).rolledBackAt).toBeTruthy();
   });
 
+  it('mesure aussi les commandes utilisateur via le flux JSONL des traces', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    for (let index = 0; index < 4; index += 1) {
+      metrics.record(dataDir, { id: `trace-before-${index}`, ok: true, tokens: 100, cost_usd: 0.001, command: 'resume' });
+      await new Promise((resolve) => setTimeout(resolve, 2));
+    }
+    let current = { evolutionEnabled: true, evolutionMaxCyclesPerDay: 10, agentMaxSteps: 8, contextBudgetTokens: 6000, weeklyBudgetUsd: 0, monthlyBudgetUsd: 0 };
+    const applySetting = async (key: string, value: any) => { current = { ...current, [key]: value }; };
+    const extra = { denials: 0, failures: 0, byTool: {}, runs: { total: 2, failed: 0, maxStepsStops: 3, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1 };
+    const proposal = evolution.scan(dataDir, current, extra).created.find((row: any) => row.kind === 'set_setting' && row.action.key === 'agentMaxSteps');
+    expect(proposal).toBeTruthy();
+    await evolution.applyProposal(dataDir, current, proposal.id, { applySetting });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    for (let index = 0; index < 4; index += 1) {
+      const runId = `cmd-trace-after-${index}`;
+      traces.start(dataDir, runId, { kind: 'agent', task: '/resume dossier', model: 'modele-test', input: { command: 'resume' } });
+      traces.finish(dataDir, runId, { status: 'error', kind: 'agent', command: 'resume', ok: false, steps: 2, tokens: 500, costUsd: 0.05 });
+      await new Promise((resolve) => setTimeout(resolve, 2));
+    }
+    const second = evolution.scan(dataDir, current, extra);
+    const rollback = second.created.find((row: any) => row.rollbackOf === proposal.id);
+    expect(rollback).toBeTruthy();
+    expect(rollback.reason).toContain('réussite 0 %');
+    const stored = evolution.load(dataDir).applied.find((row: any) => row.id === proposal.id);
+    expect(stored.measurement.after.count).toBe(4);
+    expect(stored.measurement.sources).toContain('commandes utilisateur');
+  });
+
   it('archive une compétence créée lors d’un retrait manuel', async () => {
     const dataDir = tempDir('nexus-data-');
     await initArtifacts(dataDir);

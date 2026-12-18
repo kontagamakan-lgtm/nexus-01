@@ -340,6 +340,9 @@ function createAgent(options = {}) {
     try {
       trace.finish(dataDir, state.runId, {
         status: state.status,
+        kind: state.kind || 'agent',
+        command: state.command || '',
+        ok: state.status === 'done' || state.status === 'stopped',
         result: state.reply,
         stopReason: state.stopReason || '',
         steps: state.steps,
@@ -362,6 +365,7 @@ function createAgent(options = {}) {
       metric.record(dataDir, {
         id: state.runId,
         kind: state.kind || 'agent',
+        command: state.command || '',
         ok: state.status === 'done' || state.status === 'stopped',
         status: state.status,
         model: state.model,

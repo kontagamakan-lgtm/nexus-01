@@ -31,6 +31,7 @@ function record(dataDir, entry = {}) {
   const row = {
     id: entry.id || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     kind: entry.kind || 'run',
+    command: entry.command || '',
     ok: entry.ok !== false,
     status: entry.status || (entry.ok === false ? 'failed' : 'completed'),
     model: entry.model || '',
