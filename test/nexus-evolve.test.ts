@@ -328,6 +328,61 @@ describe('flux JSONL stable', () => {
   });
 });
 
+describe('mesure et retrait des évolutions', () => {
+  it('propose le retrait d’un réglage quand la réussite baisse et le coût monte', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    const past = new Date(Date.now() - 60000).toISOString();
+    for (let index = 0; index < 5; index += 1) {
+      metrics.record(dataDir, { id: `before-${index}`, ok: true, tokens: 100, cost_usd: 0.001, created_at: past });
+    }
+    let current = { evolutionEnabled: true, evolutionMaxCyclesPerDay: 10, agentMaxSteps: 8, contextBudgetTokens: 6000, weeklyBudgetUsd: 0, monthlyBudgetUsd: 0 };
+    const applySetting = async (key: string, value: any) => { current = { ...current, [key]: value }; };
+    const extra = { denials: 0, failures: 0, byTool: {}, runs: { total: 2, failed: 0, maxStepsStops: 3, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1 };
+    const first = evolution.scan(dataDir, current, extra);
+    const settingProposal = first.created.find((row: any) => row.kind === 'set_setting' && row.action.key === 'agentMaxSteps');
+    expect(settingProposal).toBeTruthy();
+    const applied = await evolution.applyProposal(dataDir, current, settingProposal.id, { applySetting });
+    expect(applied.outcome).toMatchObject({ key: 'agentMaxSteps', value: 10 });
+    expect(current.agentMaxSteps).toBe(10);
+    const stored = evolution.load(dataDir);
+    const entry = stored.applied.find((row: any) => row.id === settingProposal.id);
+    expect(entry.before).toMatchObject({ previous: 8 });
+    expect(entry.baseline.count).toBe(5);
+    const future = new Date(Date.now() + 60000).toISOString();
+    for (let index = 0; index < 5; index += 1) {
+      metrics.record(dataDir, { id: `after-${index}`, ok: false, tokens: 400, cost_usd: 0.02, created_at: future });
+    }
+    const second = evolution.scan(dataDir, current, extra);
+    const rollbackProposal = second.created.find((row: any) => row.rollbackOf === settingProposal.id);
+    expect(rollbackProposal).toBeTruthy();
+    expect(rollbackProposal.action).toEqual({ type: 'set_setting', key: 'agentMaxSteps', value: 8 });
+    expect(rollbackProposal.reason).toContain('réussite 0 %');
+    const rolled = await evolution.applyProposal(dataDir, current, rollbackProposal.id, { applySetting });
+    expect(rolled.outcome).toMatchObject({ key: 'agentMaxSteps', value: 8 });
+    expect(current.agentMaxSteps).toBe(8);
+    const afterRollback = evolution.load(dataDir);
+    expect(afterRollback.applied.find((row: any) => row.id === settingProposal.id).rolledBackAt).toBeTruthy();
+  });
+
+  it('archive une compétence créée lors d’un retrait manuel', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    for (let index = 1; index <= 2; index += 1) writeTrace(dataDir, `r-${index}`, ['fs_list', 'fs_read_text']);
+    const settings = { evolutionEnabled: true, evolutionMaxCyclesPerDay: 10 };
+    const extra = { denials: 0, failures: 0, byTool: {}, runs: { total: 2, failed: 0, maxStepsStops: 0, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1 };
+    const scan = evolution.scan(dataDir, settings, extra);
+    const proposal = scan.created.find((row: any) => row.kind === 'propose_skill');
+    const applied = await evolution.applyProposal(dataDir, settings, proposal.id, {});
+    expect(skills.get(dataDir, applied.outcome.skillId).status).toBe('active');
+    const rolled = await evolution.rollbackApplied(dataDir, settings, applied.proposal.id, {});
+    expect(rolled.outcome.operation).toBe('archive');
+    expect(skills.get(dataDir, applied.outcome.skillId).status).toBe('archived');
+    expect(evolution.load(dataDir).applied.find((row: any) => row.id === applied.proposal.id).rolledBackAt).toBeTruthy();
+    await expect(evolution.rollbackApplied(dataDir, settings, applied.proposal.id, {})).rejects.toThrow(/déjà retirée/i);
+  });
+});
+
 describe('relevé par tour et compaction archivée', () => {
   it('replie le contexte avec un rapport et archive les messages retirés en clair interdit', async () => {
     const dataDir = tempDir('nexus-data-');

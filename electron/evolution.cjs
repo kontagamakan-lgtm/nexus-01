@@ -6,6 +6,8 @@ const artifacts = require('./artifacts.cjs');
 const capabilities = require('./capabilities.cjs');
 const commands = require('./commands.cjs');
 const skills = require('./skills.cjs');
+const metrics = require('./metrics.cjs');
+const audit = require('./audit.cjs');
 
 const ALLOWED_SETTINGS = {
   agentMaxSteps: { min: 2, max: 20, integer: true },
@@ -231,7 +233,7 @@ function collectObservations(dataDir, settings, extra = {}) {
 }
 
 function buildSuggestions(settings, observations, signals = {}) {
-  const rows = [];
+  const rows = Array.isArray(signals.rollbacks) ? signals.rollbacks.slice() : [];
   const current = settingsSignature(settings);
   const byTool = observations.byTool || {};
   const topTool = Object.entries(byTool).sort((a, b) => b[1] - a[1])[0];
@@ -401,7 +403,10 @@ function scan(dataDir, settings = {}, extra = {}) {
     return { enabled: true, skipped: 'max_cycles', created: [], alreadyProposed: true, cyclesToday: store.cycles.count };
   }
   const observations = collectObservations(dataDir, settings, extra);
-  const signals = collectSafeSignals(dataDir);
+  const signals = {
+    ...collectSafeSignals(dataDir),
+    rollbacks: evaluateApplied(dataDir, store),
+  };
   const suggestions = buildSuggestions(settings, observations, signals);
   const created = [];
   for (const suggestion of suggestions) {
@@ -414,6 +419,10 @@ function scan(dataDir, settings = {}, extra = {}) {
     };
     store.proposals.push(proposal);
     created.push(proposal);
+    if (proposal.rollbackOf) {
+      const applied = store.applied.find((row) => row.id === proposal.rollbackOf);
+      if (applied && applied.measurement) applied.measurement.rollbackProposalId = proposal.id;
+    }
   }
   store.proposals = store.proposals.slice(-100);
   store.applied = store.applied.slice(-100);
@@ -432,6 +441,235 @@ function validateSetting(key, value) {
   return num;
 }
 
+const SETTING_DEFAULTS = {
+  agentMaxSteps: 8,
+  contextBudgetTokens: 6000,
+  weeklyBudgetUsd: 0,
+  monthlyBudgetUsd: 0,
+  evolutionMaxCyclesPerDay: 3,
+};
+const EVAL_MIN_RUNS = 4;
+
+function summarizeMetricRows(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  const count = list.length;
+  const ok = list.filter((row) => row.ok !== false).length;
+  const totalCost = list.reduce((sum, row) => sum + (Number(row.cost_usd) || 0), 0);
+  const totalTokens = list.reduce((sum, row) => sum + (Number(row.tokens) || 0), 0);
+  return {
+    count,
+    okRate: count > 0 ? ok / count : 0,
+    avgCostUsd: count > 0 ? totalCost / count : 0,
+    avgTokens: count > 0 ? totalTokens / count : 0,
+  };
+}
+
+function baselineMetrics(dataDir) {
+  return summarizeMetricRows(metrics.readAll(dataDir).slice(-20));
+}
+
+function rowsAfter(dataDir, sinceIso) {
+  return metrics.readAll(dataDir).filter((row) => String(row.created_at || '') > sinceIso);
+}
+
+function costRoseAbnormally(before, after) {
+  if (!(after > before)) return false;
+  if (before <= 0) return after > 0.005;
+  return after > before * 1.5 + 0.001;
+}
+
+function buildRollbackSuggestion(entry, measurement) {
+  const before = entry.before || {};
+  const action = before.rollback;
+  if (!action || typeof action !== 'object') return null;
+  const previous = measurement.before;
+  const after = measurement.after;
+  const percent = (value) => Math.round((Number(value) || 0) * 100);
+  const reason = `Mesure après l’évolution : réussite ${percent(after.okRate)} % contre ${percent(previous.okRate)} % avant ; coût moyen ${after.avgCostUsd.toFixed(4)} $ contre ${previous.avgCostUsd.toFixed(4)} $ sur ${after.count} exécution(s).`;
+  if (action.type === 'set_setting') {
+    return {
+      kind: 'set_setting',
+      dedupeKey: `rollback:${entry.id}`,
+      title: `Retirer le réglage ${action.key}`,
+      reason,
+      risk: 'low',
+      rollbackOf: entry.id,
+      action: { type: 'set_setting', key: action.key, value: action.value },
+    };
+  }
+  if (action.type === 'propose_skill') {
+    const label = action.operation === 'archive' ? 'Archiver' : action.operation === 'restore' ? 'Restaurer' : 'Retirer';
+    const current = action.operation === 'update' ? `la mise à jour de ${action.skillId}` : action.skillId;
+    return {
+      kind: 'propose_skill',
+      dedupeKey: `rollback:${entry.id}`,
+      title: `${label} la compétence ${current}`.slice(0, 160),
+      reason,
+      risk: 'low',
+      rollbackOf: entry.id,
+      action: { ...action },
+    };
+  }
+  if (action.type === 'propose_command') {
+    const label = action.operation === 'archive' ? 'Archiver' : action.operation === 'restore' ? 'Restaurer' : 'Retirer';
+    const current = action.operation === 'update' ? `la mise à jour de /${action.commandId}` : `/${action.commandId}`;
+    return {
+      kind: 'propose_command',
+      dedupeKey: `rollback:${entry.id}`,
+      title: `${label} la commande ${current}`.slice(0, 160),
+      reason,
+      risk: 'low',
+      rollbackOf: entry.id,
+      action: { ...action },
+    };
+  }
+  return null;
+}
+
+/** Compare les métriques après une évolution appliquée. Ne modifie jamais le réglage seul. */
+function evaluateApplied(dataDir, store) {
+  const rows = [];
+  const now = new Date().toISOString();
+  for (const entry of store.applied) {
+    if (!entry || entry.rolledBackAt) continue;
+    if (!entry.before || !entry.before.rollback) continue;
+    const base = entry.baseline;
+    if (!base || base.count < 1) continue;
+    const after = summarizeMetricRows(rowsAfter(dataDir, entry.appliedAt));
+    if (after.count < EVAL_MIN_RUNS) continue;
+    const degraded = after.okRate < base.okRate - 0.25 || costRoseAbnormally(base.avgCostUsd, after.avgCostUsd);
+    const previousMeasurement = entry.measurement || {};
+    const measurement = {
+      status: degraded ? 'degraded' : 'ok',
+      evaluatedAt: now,
+      before: base,
+      after,
+      ...(previousMeasurement.rollbackProposalId ? { rollbackProposalId: previousMeasurement.rollbackProposalId } : {}),
+    };
+    if (degraded && !measurement.rollbackProposalId) {
+      const suggestion = buildRollbackSuggestion(entry, measurement);
+      if (suggestion) rows.push(suggestion);
+    }
+    entry.measurement = measurement;
+  }
+  return rows;
+}
+
+function actionCommand(dataDir, action) {
+  const operation = String(action.operation || 'create');
+  if (!['create', 'update', 'archive', 'restore'].includes(operation)) {
+    throw new ValidationError('Opération de commande non autorisée.');
+  }
+  const input = commands.safeProposalInput(action.command || {});
+  let existing = null;
+  if (operation === 'create') {
+    existing = commands.list(dataDir).find((row) => row.name === input.name) || null;
+    if (existing) existing = commands.get(dataDir, existing.id);
+  } else {
+    const ref = String(action.commandId || input.name || '').trim();
+    if (ref) {
+      try {
+        existing = commands.get(dataDir, ref);
+      } catch {
+        existing = null;
+      }
+    }
+  }
+  let saved;
+  if (operation === 'create') {
+    saved = existing
+      ? commands.update(dataDir, existing.id, input, { source: 'evolution' })
+      : commands.create(dataDir, input, { source: 'evolution' });
+  } else {
+    const ref = String(action.commandId || input.name || '').trim();
+    if (!ref) throw new ValidationError('Commande cible manquante.');
+    saved = operation === 'update'
+      ? commands.update(dataDir, ref, input, { source: 'evolution' })
+      : operation === 'archive'
+        ? commands.archive(dataDir, ref)
+        : commands.restore(dataDir, ref);
+  }
+  const outcome = { commandId: saved.id, name: saved.name, version: saved.version, operation: existing && operation === 'create' ? 'update' : operation };
+  const before = {
+    type: 'propose_command',
+    existed: Boolean(existing),
+    previousVersion: existing?.version || null,
+  };
+  if (!existing) {
+    before.rollback = { type: 'propose_command', operation: 'archive', commandId: saved.id };
+  } else if (operation === 'archive') {
+    before.rollback = { type: 'propose_command', operation: 'restore', commandId: existing.id };
+  } else if (operation === 'restore') {
+    before.rollback = { type: 'propose_command', operation: 'archive', commandId: existing.id };
+  } else {
+    before.rollback = {
+      type: 'propose_command',
+      operation: 'update',
+      commandId: existing.id,
+      command: { name: existing.name, description: existing.description, template: existing.template },
+    };
+  }
+  return { outcome, before };
+}
+
+function actionSkill(dataDir, action) {
+  const operation = String(action.operation || 'update');
+  if (!['create', 'update', 'archive', 'restore'].includes(operation)) {
+    throw new ValidationError('Opération de compétence non autorisée.');
+  }
+  const input = skills.safeProposalInput(action.skill || {});
+  let existing = null;
+  if (operation === 'create') {
+    const found = skills.list(dataDir).find((row) => row.name === (input.name || skills.slugify(input.title)));
+    if (found) existing = skills.get(dataDir, found.id);
+  } else {
+    const ref = String(action.skillId || input.name || input.title || '').trim();
+    if (ref) {
+      try {
+        existing = skills.get(dataDir, ref);
+      } catch {
+        existing = null;
+      }
+    }
+  }
+  let saved;
+  if (operation === 'create') {
+    if (!input.description || !input.body) throw new ValidationError('Compétence d’auto-évolution incomplète.');
+    saved = existing
+      ? skills.update(dataDir, existing.id, input, { source: 'evolution' })
+      : skills.create(dataDir, input, { source: 'evolution' });
+  } else {
+    const ref = String(action.skillId || input.name || input.title || '').trim();
+    if (!ref) throw new ValidationError('Compétence cible manquante.');
+    saved = operation === 'update'
+      ? skills.update(dataDir, ref, input, { source: 'evolution' })
+      : operation === 'archive'
+        ? skills.archive(dataDir, ref)
+        : skills.restore(dataDir, ref);
+  }
+  const outcome = { skillId: saved.id, name: saved.name, version: saved.version, operation: existing && operation === 'create' ? 'update' : operation };
+  const before = {
+    type: 'propose_skill',
+    existed: Boolean(existing),
+    previousVersion: existing?.version || null,
+  };
+  if (!existing) {
+    before.rollback = { type: 'propose_skill', operation: 'archive', skillId: saved.id };
+  } else if (operation === 'archive') {
+    before.rollback = { type: 'propose_skill', operation: 'restore', skillId: existing.id };
+  } else if (operation === 'restore') {
+    before.rollback = { type: 'propose_skill', operation: 'archive', skillId: existing.id };
+  } else {
+    before.rollback = {
+      type: 'propose_skill',
+      operation: 'update',
+      skillId: existing.id,
+      skill: { name: existing.name, title: existing.title, description: existing.description, body: existing.body },
+    };
+  }
+  return { outcome, before };
+}
+
 async function applyProposal(dataDir, settings = {}, id, deps = {}) {
   if (!settings.evolutionEnabled) throw new ValidationError('L’auto-évolution est désactivée.');
   const store = load(dataDir);
@@ -441,60 +679,23 @@ async function applyProposal(dataDir, settings = {}, id, deps = {}) {
   if (!bumpCycle(store, settings)) throw new ValidationError('Limite de cycles d’auto-évolution atteinte pour aujourd’hui.');
   const action = proposal.action || {};
   let outcome;
+  let before = null;
   if (action.type === 'set_setting') {
     const value = validateSetting(action.key, action.value);
     if (typeof deps.applySetting !== 'function') throw new ValidationError('Application des réglages indisponible.');
+    const currentRaw = settings[action.key] !== undefined ? Number(settings[action.key]) : SETTING_DEFAULTS[action.key];
+    const previous = validateSetting(action.key, currentRaw);
     await deps.applySetting(action.key, value);
     outcome = { key: action.key, value };
+    before = { type: 'set_setting', key: action.key, previous, rollback: { type: 'set_setting', key: action.key, value: previous } };
   } else if (action.type === 'propose_command') {
-    const operation = String(action.operation || 'create');
-    if (!['create', 'update', 'archive', 'restore'].includes(operation)) {
-      throw new ValidationError('Opération de commande non autorisée.');
-    }
-    const input = commands.safeProposalInput(action.command || {});
-    let saved;
-    if (operation === 'create') {
-      const existing = commands.list(dataDir).find((row) => row.name === input.name);
-      if (existing) {
-        saved = commands.update(dataDir, existing.id, input, { source: 'evolution' });
-      } else {
-        saved = commands.create(dataDir, input, { source: 'evolution' });
-      }
-      outcome = { commandId: saved.id, name: saved.name, version: saved.version, operation: existing ? 'update' : 'create' };
-    } else {
-      const ref = String(action.commandId || input.name || '').trim();
-      if (!ref) throw new ValidationError('Commande cible manquante.');
-      saved = operation === 'update'
-        ? commands.update(dataDir, ref, input, { source: 'evolution' })
-        : operation === 'archive'
-          ? commands.archive(dataDir, ref)
-          : commands.restore(dataDir, ref);
-      outcome = { commandId: saved.id, name: saved.name, version: saved.version, operation };
-    }
+    const executed = actionCommand(dataDir, action);
+    outcome = executed.outcome;
+    before = executed.before;
   } else if (action.type === 'propose_skill') {
-    const operation = String(action.operation || 'create');
-    if (!['create', 'update', 'archive', 'restore'].includes(operation)) {
-      throw new ValidationError('Opération de compétence non autorisée.');
-    }
-    const input = skills.safeProposalInput(action.skill || {});
-    let saved;
-    if (operation === 'create') {
-      if (!input.description || !input.body) throw new ValidationError('Compétence d’auto-évolution incomplète.');
-      const existing = skills.list(dataDir).find((row) => row.name === (input.name || skills.slugify(input.title)));
-      saved = existing
-        ? skills.update(dataDir, existing.id, input, { source: 'evolution' })
-        : skills.create(dataDir, input, { source: 'evolution' });
-      outcome = { skillId: saved.id, name: saved.name, version: saved.version, operation: existing ? 'update' : 'create' };
-    } else {
-      const ref = String(action.skillId || input.name || input.title || '').trim();
-      if (!ref) throw new ValidationError('Compétence cible manquante.');
-      saved = operation === 'update'
-        ? skills.update(dataDir, ref, input, { source: 'evolution' })
-        : operation === 'archive'
-          ? skills.archive(dataDir, ref)
-          : skills.restore(dataDir, ref);
-      outcome = { skillId: saved.id, name: saved.name, version: saved.version, operation };
-    }
+    const executed = actionSkill(dataDir, action);
+    outcome = executed.outcome;
+    before = executed.before;
   } else if (action.type === 'write_note') {
     const title = String(action.title || proposal.title || '').trim();
     const body = String(action.body || '').trim();
@@ -508,9 +709,58 @@ async function applyProposal(dataDir, settings = {}, id, deps = {}) {
   }
   proposal.status = 'applied';
   proposal.appliedAt = new Date().toISOString();
-  store.applied.push({ id: proposal.id, dedupeKey: proposal.dedupeKey, title: proposal.title, appliedAt: proposal.appliedAt, action, outcome });
+  const baseline = baselineMetrics(dataDir);
+  store.applied.push({
+    id: proposal.id,
+    dedupeKey: proposal.dedupeKey,
+    title: proposal.title,
+    appliedAt: proposal.appliedAt,
+    action,
+    outcome,
+    before,
+    baseline,
+    measurement: null,
+  });
+  if (proposal.rollbackOf) {
+    const original = store.applied.find((row) => row.id === proposal.rollbackOf);
+    if (original) {
+      original.rolledBackAt = proposal.appliedAt;
+      original.rollbackOutcome = outcome;
+      original.rolledBackBy = proposal.id;
+    }
+  }
   save(dataDir, store);
+  audit.logEvent(dataDir, 'evolution_applied', { id: proposal.id, type: action.type, key: action.key || '', operation: outcome.operation || '' });
   return { proposal, outcome, cyclesToday: store.cycles.count };
+}
+
+/** Retrait manuel d’une évolution appliquée. Validation humaine portée par l’appel IPC. */
+async function rollbackApplied(dataDir, settings = {}, appliedId, deps = {}) {
+  void settings;
+  const store = load(dataDir);
+  const entry = store.applied.find((row) => row.id === appliedId);
+  if (!entry) throw new ValidationError('Évolution appliquée introuvable.');
+  if (entry.rolledBackAt) throw new ValidationError('Cette évolution est déjà retirée.');
+  const action = entry.before?.rollback;
+  if (!action) throw new ValidationError('Retrait automatique indisponible pour cette action.');
+  let outcome;
+  if (action.type === 'set_setting') {
+    const value = validateSetting(action.key, action.value);
+    if (typeof deps.applySetting !== 'function') throw new ValidationError('Application des réglages indisponible.');
+    await deps.applySetting(action.key, value);
+    outcome = { key: action.key, value };
+  } else if (action.type === 'propose_skill') {
+    outcome = actionSkill(dataDir, action).outcome;
+  } else if (action.type === 'propose_command') {
+    outcome = actionCommand(dataDir, action).outcome;
+  } else {
+    throw new ValidationError('Retrait non autorisé.');
+  }
+  entry.rolledBackAt = new Date().toISOString();
+  entry.rollbackOutcome = outcome;
+  save(dataDir, store);
+  audit.logEvent(dataDir, 'evolution_rolled_back', { id: entry.id, type: action.type });
+  return { applied: entry, outcome };
 }
 
 function rejectProposal(dataDir, id) {
@@ -547,6 +797,9 @@ module.exports = {
   buildSuggestions,
   collectObservations,
   collectSafeSignals,
+  evaluateApplied,
+  rollbackApplied,
+  summarizeMetricRows,
   validateSetting,
   ALLOWED_SETTINGS,
   evolutionFile,

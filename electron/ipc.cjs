@@ -538,6 +538,11 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
     },
   }));
   handle('evolution:reject', (payload) => evolution.rejectProposal(dataDir, payload?.id));
+  handle('evolution:rollback', (payload) => evolution.rollbackApplied(dataDir, store.getSettings(), payload?.id, {
+    applySetting: async (key, value) => {
+      store.saveSettings(settingsPatch({ [key]: value }));
+    },
+  }));
 
   handle('notifications:list', () => services.notifier.list(100));
   handle('budget:summary', () => budget.summary(dataDir, store.getSettings()));

@@ -266,6 +266,7 @@ interface NexusBridge {
     scan: () => Promise<Envelope<{ enabled: boolean; created: unknown[]; skipped?: string }>>;
     apply: (id: string) => Promise<Envelope<{ outcome: Record<string, unknown> }>>;
     reject: (id: string) => Promise<Envelope<{ proposal: unknown }>>;
+    rollback: (id: string) => Promise<Envelope<{ outcome: Record<string, unknown> }>>;
   };
   notifications: {
     list: () => Promise<Envelope<NotificationItem[]>>;
@@ -520,6 +521,7 @@ export const api = {
     scan: () => unwrap(bridge().evolution.scan()),
     apply: (id: string) => unwrap(bridge().evolution.apply(id)),
     reject: (id: string) => unwrap(bridge().evolution.reject(id)),
+    rollback: (id: string) => unwrap(bridge().evolution.rollback(id)),
   },
   notifications: {
     list: () => unwrap(bridge().notifications.list()),

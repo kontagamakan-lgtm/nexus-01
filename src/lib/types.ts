@@ -836,6 +836,10 @@ export interface EvolutionProposal {
   createdAt: string;
   appliedAt?: string;
   rejectedAt?: string;
+  rollbackOf?: string;
+  rolledBackAt?: string;
+  baseline?: { count: number; okRate: number; avgCostUsd: number; avgTokens: number };
+  measurement?: Record<string, unknown> | null;
 }
 
 export interface EvolutionStatus {

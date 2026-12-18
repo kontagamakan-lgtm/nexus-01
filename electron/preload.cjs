@@ -182,6 +182,7 @@ contextBridge.exposeInMainWorld('nexus', {
     scan: () => invoke('evolution:scan'),
     apply: (id) => invoke('evolution:apply', { id }),
     reject: (id) => invoke('evolution:reject', { id }),
+    rollback: (id) => invoke('evolution:rollback', { id }),
   },
   notifications: {
     list: () => invoke('notifications:list'),
