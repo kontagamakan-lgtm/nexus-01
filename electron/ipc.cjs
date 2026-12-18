@@ -1,3 +1,4 @@
+const fs = require('node:fs');
 const path = require('node:path');
 const { ipcMain, dialog, shell, clipboard } = require('electron');
 const { AppError, toPublicError, ValidationError } = require('./errors.cjs');
@@ -22,6 +23,9 @@ const scheduler = require('./scheduler.cjs');
 const budget = require('./budget.cjs');
 const { routeStatus } = require('./requests.cjs');
 const { createMagnitude, isMagnitudeEndpoint, isLocalEndpoint: isMagnitudeLocal } = require('./magnitude.cjs');
+const { createSculta, cleanScript } = require('./sculta.cjs');
+const scultaLibrary = require('./sculta-library.cjs');
+const { requiredRoot, resolveInside } = require('./paths.cjs');
 const { safePreview } = require('./security.cjs');
 const artifacts = require('./artifacts.cjs');
 
@@ -30,6 +34,7 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   const toolbox = services.toolbox;
   const requests = services.requests || null;
   const magnitude = services.magnitude || createMagnitude({ dataDir });
+  const sculta = services.sculta || createSculta({ dataDir });
   const usesMagnitude = (settings) =>
     isMagnitudeEndpoint(settings.baseUrl)
     || (Array.isArray(settings.providers) && settings.providers.some((row) => row && row.enabled !== false && isMagnitudeEndpoint(row.baseUrl)));
@@ -264,10 +269,10 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   handle('run:cancel', (payload) => core.cancelRun(payload?.runId));
 
   handle('tasks:list', () => store.listTasks(20));
-  handleStream('tasks:run', (payload, emit) => core.runTask(store, payload, { onDelta: emit, requests }));
+  handleStream('tasks:run', (payload, emit) => core.runTask(store, payload, { onDelta: emit, requests, sculta: services.sculta || sculta }));
 
   handle('chat:list', () => store.listChat(200));
-  handleStream('chat:send', (payload, emit) => core.runChat(store, payload, { onDelta: emit, requests }));
+  handleStream('chat:send', (payload, emit) => core.runChat(store, payload, { onDelta: emit, requests, sculta: services.sculta || sculta }));
   handle('chat:clear', () => {
     store.clearChat();
     return { ok: true };
@@ -573,6 +578,135 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
     return { ...result, pinnedVersion: '' };
   });
   handle('magnitude:open-app', () => magnitude.appOpen());
+
+  // Moteur CAO Sculta externe : statut, diagnostic et test.
+  handle('sculta:status', () => sculta.status(store.getSettings()));
+  handle('sculta:diagnostic', () => sculta.diagnostic(store.getSettings()));
+  handle('sculta:copy-diagnostic', async () => {
+    const report = await sculta.diagnostic(store.getSettings());
+    await clipboard.writeText(report.text);
+    return { ok: true, length: report.text.length };
+  });
+  handle('sculta:test', () => sculta.test(store.getSettings()));
+  const exportPreviewData = (settings, exported) => {
+    if (!exported?.path || (exported.format !== 'png' && exported.format !== 'svg')) return '';
+    try {
+      const root = requiredRoot(settings);
+      const target = resolveInside(root, exported.path);
+      const stat = fs.statSync(target);
+      const limit = exported.format === 'png' ? 650 * 1024 : 250 * 1024;
+      if (!stat.isFile() || stat.size <= 0 || stat.size > limit) return '';
+      const mime = exported.format === 'png' ? 'image/png' : 'image/svg+xml';
+      return `data:${mime};base64,${fs.readFileSync(target).toString('base64')}`;
+    } catch {
+      return '';
+    }
+  };
+  handle('sculta:studio-run', (payload) => sculta.studioRun({
+    code: payload?.code,
+    settings: store.getSettings(),
+    view: payload?.view,
+    size: payload?.size,
+    render: payload?.render !== false,
+    runId: 'studio',
+  }));
+  handle('sculta:studio-tx', (payload) => sculta.tx({
+    action: payload?.action,
+    tag: payload?.tag || 'studio',
+    settings: store.getSettings(),
+    runId: 'studio',
+  }));
+  handle('sculta:studio-export', async (payload) => {
+    const settings = store.getSettings();
+    const exported = await sculta.exportModel({
+      code: payload?.code,
+      format: payload?.format,
+      path: payload?.path,
+      view: payload?.view,
+      size: payload?.size,
+      settings,
+      runId: 'studio',
+    });
+    const previewDataUrl = exportPreviewData(settings, exported) || (typeof payload?.previewDataUrl === 'string' ? payload.previewDataUrl : '');
+    const remembered = await scultaLibrary.rememberExport(dataDir, settings, {
+      title: path.basename(exported.path || payload?.path || 'Modele'),
+      script: payload?.code,
+      format: exported.format,
+      path: exported.path,
+      bytes: exported.bytes,
+      sha256: exported.sha256,
+      runId: 'studio',
+      source: 'studio',
+      previewDataUrl,
+      blueprintDataUrl: payload?.blueprintDataUrl || '',
+    });
+    return { ...exported, library: remembered.entry, brain: remembered.brain };
+  });
+  handle('sculta:studio-remember', async (payload) => {
+    const settings = store.getSettings();
+    if (!settings.obsidianEnabled || !settings.obsidianVault) {
+      throw new ValidationError('Le cerveau Obsidian est désactivé dans les réglages.');
+    }
+    const script = cleanScript(payload?.code);
+    const remembered = await scultaLibrary.rememberExport(dataDir, settings, {
+      title: payload?.title || 'Modele Sculta',
+      script,
+      format: payload?.format || 'sculta',
+      path: payload?.path || '',
+      runId: 'studio',
+      source: 'studio',
+      previewDataUrl: payload?.previewDataUrl || '',
+      blueprintDataUrl: payload?.blueprintDataUrl || '',
+    });
+    if (!remembered.brain?.written) {
+      throw new ValidationError('Écriture de la note impossible (cerveau plein ou dossier indisponible).');
+    }
+    return { entry: remembered.entry, brain: remembered.brain };
+  });
+  handle('sculta:library', (payload) => scultaLibrary.list(dataDir, Number(payload?.limit) || 20));
+  handle('sculta:print-profiles', (payload) => sculta.printProfiles({
+    tech: payload?.tech,
+    settings: store.getSettings(),
+  }));
+  handle('sculta:print-check', (payload) => sculta.printCheck({
+    code: payload?.code,
+    printer: payload?.printer,
+    material: payload?.material,
+    heatmap: payload?.heatmap,
+    settings: store.getSettings(),
+  }));
+  handle('sculta:print-orient', (payload) => sculta.printOrient({
+    code: payload?.code,
+    printer: payload?.printer,
+    material: payload?.material,
+    settings: store.getSettings(),
+  }));
+  handle('sculta:print-export', async (payload) => {
+    const settings = store.getSettings();
+    const exported = await sculta.printExport({
+      code: payload?.code,
+      format: payload?.format || '3mf',
+      path: payload?.path,
+      printer: payload?.printer,
+      material: payload?.material,
+      orient: payload?.orient === true,
+      modifiers: payload?.modifiers,
+      noThumbnail: payload?.noThumbnail === true,
+      settings,
+    });
+    const remembered = await scultaLibrary.rememberExport(dataDir, settings, {
+      title: path.basename(exported.path || payload?.path || 'Modele'),
+      script: payload?.code,
+      format: exported.format,
+      path: exported.path,
+      bytes: exported.bytes,
+      sha256: exported.sha256,
+      runId: 'studio',
+      source: 'print',
+      previewDataUrl: '',
+    });
+    return { ...exported, library: remembered.entry, brain: remembered.brain };
+  });
   handle('debug:safe-preview', (payload) => safePreview(payload));
 }
 

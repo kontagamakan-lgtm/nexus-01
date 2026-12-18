@@ -518,6 +518,14 @@ function redactedSettings() {
       ? `••••${state.settings.magnitudeRemoteKey.slice(-4)}`
       : '',
     magnitudePinnedVersion: state.settings.magnitudePinnedVersion || '',
+    scultaEnabled: state.settings.scultaEnabled === true,
+    scultaPrintEnabled: state.settings.scultaPrintEnabled === true,
+    scultaUnit: ['m', 'cm', 'mm', 'um', 'in', 'ft'].includes(state.settings.scultaUnit)
+      ? state.settings.scultaUnit
+      : 'mm',
+    scultaPrinter: typeof state.settings.scultaPrinter === 'string' ? state.settings.scultaPrinter : '',
+    scultaMaterial: typeof state.settings.scultaMaterial === 'string' ? state.settings.scultaMaterial : '',
+    mcpServers: typeof state.settings.mcpServers === 'string' ? state.settings.mcpServers : '[]',
     usage: getUsage(),
     onboardingDone: state.settings.onboardingDone,
   };

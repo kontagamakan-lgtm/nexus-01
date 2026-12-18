@@ -30,8 +30,9 @@ Autres captures dans `docs/screenshots/` : modèles, évolution, journal, param�
 - En mode expert, chaque modèle garde sa température ; top_p 0,9 et pénalités 0 s'ajoutent.
   La sortie monte à 4096 jetons en tâche et en chat ; hors mode expert, la limite est de
   1400 jetons. Le juge garde 500.
-- La page **Agent** ajoute une boucle ReAct avec 48 outils classés : fichiers, web,
-  navigateur, documents, OCR, coffre, shell, évolution et propositions.
+- La page **Agent** ajoute une boucle ReAct avec 58 outils classés : fichiers, web,
+  navigateur, documents, OCR, coffre, shell, évolution, propositions, CAO 3D Sculta,
+  impression 3D et serveurs MCP externes.
 - L'agent lit les fichiers et les images de votre dossier autorisé. Les documents et les
   images sont convertis en texte localement (extraction ou OCR) avant utilisation.
 
@@ -44,20 +45,22 @@ Autres captures dans `docs/screenshots/` : modèles, évolution, journal, param�
 
 ## Agent NEXUS-01
 
-La page **Agent** comporte 7 onglets : Tâche et autonomie, Planification, Mémoire projet,
-Coffre, Documents et OCR, Propositions, Traces et audit.
+La page **Agent** comporte 8 onglets : Tâche et autonomie, Planification, Mémoire projet,
+Coffre, Documents et OCR, Propositions, Traces et audit, Atelier 3D.
 
 L'agent exécute une boucle ReAct : il choisit un outil, lit le résultat, puis poursuit jusqu'à
 la réponse finale. Une tâche peut être mise en pause, reprise ou arrêtée. Le nombre d'étapes,
 le budget de contexte et les budgets d'appels sont bornés par les réglages.
 
-- **48 outils classés** par `electron/capabilities.cjs` : fichiers du dossier autorisé (lister,
+- **58 outils classés** par `electron/capabilities.cjs` : fichiers du dossier autorisé (lister,
   lire, écrire, copier, déplacer, supprimer, renommer en lot, organiser, empreintes, doublons,
   espace disque), web (recherche, lecture de page, recherche puis lecture, recherche
   approfondie), navigateur (ouvrir, texte, liens, capture, formulaire, clic), documents (index
   et recherche PDF, DOCX, XLSX), OCR d'images avec Tesseract, coffre (identifiants, TOTP),
-  shell, évolution et propositions. Le générateur de mots de passe reste dans le bouton du
-  coffre, hors de la liste de l'agent.
+  shell, évolution, propositions, CAO 3D Sculta (évaluation stricte, lint, points de reprise
+  et export), impression 3D sculta-print (profils, audit DFM, orientation, export) et serveurs
+  MCP externes (liste des outils, appel avec confirmation). Le générateur de mots de passe
+  reste dans le bouton du coffre, hors de la liste de l'agent.
 - **Confirmations** : les actions sensibles ou dangereuses demandent votre accord dans une
   boîte de confirmation. Les décisions et les appels d'outils sont inscrits dans le journal
   d'audit.
@@ -75,6 +78,79 @@ le budget de contexte et les budgets d'appels sont bornés par les réglages.
   anomalies.
 - **Sauvegardes** : copie complète des données, du coffre et du cerveau, avec test de
   restauration et empreintes SHA-256.
+
+## CAO 3D avec Sculta
+
+NEXUS-01 peut utiliser [Sculta](https://github.com/wrong-nebula/sculta), un moteur de
+modélisation 3D en ligne de commande. Le binaire n'est pas fourni : installez la CLI Sculta
+séparément, puis définissez `NEXUS_SCULTA_BIN` si la commande `sculta` n'est pas dans le PATH.
+Aucun port réseau n'est ouvert et aucun code Sculta n'est intégré à l'application. Sculta est
+un logiciel séparé, publié sous licence GPL-3.0-or-later.
+
+Dans **Paramètres → CAO 3D avec Sculta**, activez les outils de l'agent, choisissez l'unité
+par défaut (`mm` par défaut), puis activez en option le module d'impression 3D `sculta-print`
+(désactivé par défaut, réglage `scultaPrintEnabled`). Choisissez l'imprimante et la matière 3D
+(`scultaPrinter`, `scultaMaterial`) ou chargez les profils disponibles avec « Charger les profils
+d'impression » (volume, buses, emplacements multi-matériaux, matières, inserts thermiques).
+Le bouton « Tester le moteur » vérifie la CLI. Les exports et les imports restent dans le dossier
+autorisé ; chaque export demande votre confirmation et les auteurs utiles sont inscrits dans
+l'audit. NEXUS-01 n'intègre pas le moteur Sculta en WASM : seule la CLI externe est utilisée.
+
+L'agent dispose de 4 outils Sculta :
+
+- `sculta_eval` : évalue un script Sculta-Pipe en mode strict et renvoie les invariants des
+  pièces (étanchéité, arêtes non-manifold, volume, dimensions).
+- `sculta_inspect` : lit la spécification Sculta-Pipe (sujet `deform`, `curves`, `uv`,
+  `normals`, `remesh` ou `scene`) ou lance le lint et le graphe de contacts.
+- `sculta_export` : écrit un fichier `.glb`, `.step`, `.stl`, `.3mf`, `.obj`, `.svg` ou `.png`
+  dans le dossier autorisé, après confirmation.
+- `sculta_tx` : gère les points de reprise du script courant (`checkpoint`, `rollback`, `undo`,
+  `reset`).
+
+**Atelier 3D** (onglet Agent) : éditeur de script, exécution stricte, aperçu PNG 4 vues, plan
+SVG coté, liste des pièces et invariants, points de reprise, export dans le dossier autorisé et
+enregistrement dans le cerveau Obsidian. Les créations 3D récentes s'affichent aussi dans le
+**Chat** et le **Journal** (filtre « 3D »). Les exports et notes sont stockés dans la
+bibliothèque CAO chiffrée (`sculta-library.json`) et, si le cerveau Obsidian est activé, dans
+`03_Modeles` (script `.sculta`, note Markdown, aperçu PNG et plan SVG en clair).
+
+**Juge géométrique** : quand Sculta est activé et qu'au moins deux réponses de modèles
+contiennent un script Sculta-Pipe, la comparaison multi-modèles remplace le juge LLM par une
+note géométrique déterministe (étanchéité, arêtes non-manifold, maillage propre, avertissements).
+La source affichée est « Mesuré par la géométrie Sculta ».
+
+**Mode de comparaison 3D** : dans **Console** ou **Chat**, activez « Comparaison 3D Sculta ».
+Tous les modèles actifs reçoivent la consigne de produire uniquement un script Sculta-Pipe
+complet dans un bloc balisé `sculta`. Sculta mesure ensuite chaque réponse : étanchéité,
+dimensions (L × l × H), volume et défauts (maillage ouvert, arêtes non-manifold, faces
+dégénérées, sommets invalides, avertissements). La meilleure mesure est retenue. Si la demande
+contient des dimensions cibles (`20 × 30 × 40 mm` ou `cube de 20 mm`), l'écart aux dimensions
+est aussi pénalisé. Chaque carte de modèle affiche ses mesures ; une réponse sans script ou
+non évaluable reste classée avec ses défauts.
+
+**Impression 3D en option** (CLI externe `sculta-print`, ou `NEXUS_SCULTA_PRINT_BIN`) : quand le
+module est activé dans les réglages, l'agent obtient 4 outils supplémentaires :
+`sculta_print_profiles` (imprimantes, buses, emplacements multi-matériaux, matières et inserts
+thermiques), `sculta_print_check` (audit DFM : surplombs, parois, volume imprimable, carte
+thermique PNG optionnelle, changements de matière AMS/MMU et purge estimée),
+`sculta_print_orient` (orientation automatique) et `sculta_print_export` (3MF, STEP, STL, OBJ ou
+GLB prêt pour trancheur, avec confirmation). L'export `.3mf` est multi-couleur à partir des
+appels `mat("nom", color=(r,g,b))` du script ; il écrit les groupes de couleurs et la
+configuration des trancheurs (Bambu Studio, OrcaSlicer, PrusaSlicer). Les options
+`modifiers` (`--modifier <pièce>`) marquent des pièces modificateurs et `noThumbnail`
+(`--no-thumbnail`) omet la vignette de plateau. Le résultat renvoie les couleurs, le nombre
+d'emplacements, les pièces, les dimensions et le rapport du CLI. L'**Atelier 3D** propose aussi
+un bloc Impression 3D : contrôle d'imprimabilité, orientation automatique et export `.3mf`
+multi-couleur avec choix de l'imprimante, de la matière et des pièces modificateurs. Si le
+module est désactivé, les outils d'impression sont refusés. Sculta Print reste un logiciel
+séparé, non fourni avec NEXUS-01 et publié sous licence GPL-3.0-or-later.
+
+**Serveurs MCP externes** : dans **Paramètres → Serveurs MCP externes**, saisissez une liste JSON
+de 5 serveurs maximum (`name`, `command`, `args`, `enabled`). L'agent obtient 2 outils :
+`mcp_list_tools` et `mcp_call_tool` (confirmation obligatoire, journal d'audit). Chaque serveur
+est lancé à la demande, sans shell ; les fichiers `.cmd` et `.bat` sont refusés. Un serveur MCP
+Sculta (`sculta-mcp`) ou `sculta-print --mcp` peut être configuré ainsi, avec un binaire ou un
+script Node.
 
 ## Prérequis
 
@@ -119,8 +195,9 @@ avant `npm run dist:win`.
 | `npm run smoke` | Test de démarrage sans fenêtre visible |
 | `npm run verify:wipe` | Crée des données par les opérations réelles, vérifie l'effacement et l'assistant, puis restaure la copie locale |
 | `npm run verify:chat-ui` | Ouvre le chat dans Electron avec un faux fournisseur, arrête pendant le classement et vérifie l'affichage |
-| `npm run verify:agent-ui` | Ouvre la page Agent dans Electron et vérifie les 7 onglets, la confirmation, les réglages et l'audit |
-| `npm run test` | 134 tests unitaires, puis le scénario complet |
+| `npm run verify:agent-ui` | Ouvre la page Agent dans Electron et vérifie les 8 onglets, la confirmation, les réglages et l'audit |
+| `npm run verify:sculta-ui` | Ouvre Paramètres, Agent, Chat et Journal dans Electron avec de fausses CLI Sculta et sculta-print et un faux serveur MCP : panneau, Atelier 3D, bibliothèque, impression et outils |
+| `npm run test` | Tests unitaires, puis le scénario complet |
 | `npm run test:unit` | Tests unitaires seuls |
 | `npm run test:coverage` | Tests unitaires avec couverture de `electron/` et `src/` (rapport texte et HTML dans `coverage/`) |
 | `npm run verify:local` | Vérifie le noyau de bout en bout avec un faux fournisseur local |
@@ -132,8 +209,10 @@ avant `npm run dist:win`.
 GitHub Actions (`.github/workflows/ci.yml`) exécute cette suite, mesure la couverture des
 tests unitaires (`npm run test:coverage`), publie le rapport HTML en artefact
 `couverture-html`, construit l'application, puis lance les tests
-Electron d'effacement (`npm run verify:wipe`), d'arrêt du chat (`npm run verify:chat-ui`) et de
-la page Agent (`npm run verify:agent-ui`).
+Electron d'effacement (`npm run verify:wipe`), d'arrêt du chat (`npm run verify:chat-ui`), de
+la page Agent (`npm run verify:agent-ui`), des parcours des pages (`npm run verify:pages-ui`),
+du panneau Magnitude (`npm run verify:magnitude-ui`) et du panneau Sculta
+(`npm run verify:sculta-ui`).
 
 Le workflow séparé `.github/workflows/rea-analysis.yml` s'exécute à la demande
 (`workflow_dispatch`). Il installe REA 7.1.0, construit l'application Windows non empaquetée,
@@ -317,7 +396,10 @@ electron/              noyau (pas de dépendance externe, uniquement Node)
   errors.cjs           erreurs publiques
   Agent :
   agent.cjs            boucle ReAct, outils, pause, reprise, annulation
-  tools.cjs            boîte à outils (48 outils classés)
+  tools.cjs            boîte à outils (58 outils classés)
+  sculta.cjs           moteur CAO Sculta externe (statut, évaluation, lint, atelier, export, impression)
+  sculta-library.cjs   bibliothèque CAO chiffrée et liens vers le cerveau Obsidian
+  mcp.cjs              client MCP stdio générique (serveurs configurés par l'utilisateur)
   capabilities.cjs     contrat des capacités, risques et portées
   validate-tools.cjs   validation des arguments d'outils
   react-parser.cjs     lecture des appels d'outils
@@ -325,7 +407,7 @@ electron/              noyau (pas de dépendance externe, uniquement Node)
   autonomy.cjs         cycles autonomes et limite quotidienne
   scheduler.cjs        tâches planifiées (une fois, quotidien, hebdo, intervalle)
   project-memory.cjs   mémoire projet
-  memory.cjs           cerveau Obsidian, sources, journal, tâches, chats
+  memory.cjs           cerveau Obsidian, sources, modèles 3D, journal, tâches, chats
   proposals.cjs        propositions (note, fichier, commande)
   evolution.cjs        évolution et compétences
   budget.cjs           budgets et coûts

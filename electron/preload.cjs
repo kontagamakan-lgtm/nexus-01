@@ -41,14 +41,14 @@ contextBridge.exposeInMainWorld('nexus', {
   },
   tasks: {
     list: () => invoke('tasks:list'),
-    run: (prompt, runId) => invoke('tasks:run', { prompt, runId }),
+    run: (prompt, runId, options) => invoke('tasks:run', { prompt, runId, comparison3d: options?.comparison3d === true }),
   },
   run: {
     cancel: (runId) => invoke('run:cancel', { runId }),
   },
   chat: {
     list: () => invoke('chat:list'),
-    send: (message, runId) => invoke('chat:send', { message, runId }),
+    send: (message, runId, options) => invoke('chat:send', { message, runId, comparison3d: options?.comparison3d === true }),
     clear: () => invoke('chat:clear'),
   },
   stream: {
@@ -198,5 +198,20 @@ contextBridge.exposeInMainWorld('nexus', {
     updatePin: (version) => invoke('magnitude:update-pin', { version }),
     updateUnpin: () => invoke('magnitude:update-unpin'),
     openApp: () => invoke('magnitude:open-app'),
+  },
+  sculta: {
+    status: () => invoke('sculta:status'),
+    diagnostic: () => invoke('sculta:diagnostic'),
+    copyDiagnostic: () => invoke('sculta:copy-diagnostic'),
+    test: () => invoke('sculta:test'),
+    studioRun: (payload) => invoke('sculta:studio-run', payload),
+    studioTx: (payload) => invoke('sculta:studio-tx', payload),
+    studioExport: (payload) => invoke('sculta:studio-export', payload),
+    studioRemember: (payload) => invoke('sculta:studio-remember', payload),
+    library: (limit) => invoke('sculta:library', { limit }),
+    printProfiles: (tech) => invoke('sculta:print-profiles', { tech }),
+    printCheck: (payload) => invoke('sculta:print-check', payload),
+    printOrient: (payload) => invoke('sculta:print-orient', payload),
+    printExport: (payload) => invoke('sculta:print-export', payload),
   },
 });

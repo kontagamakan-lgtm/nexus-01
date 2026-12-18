@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Activity, BookMarked, Bot, CalendarClock, Database, Inbox, KeyRound } from 'lucide-react';
+import { Activity, BookMarked, Bot, Box, CalendarClock, Database, Inbox, KeyRound } from 'lucide-react';
 import AgentTask from '../components/agent/AgentTask';
 import DocsPanel from '../components/agent/DocsPanel';
 import MemoryPanel from '../components/agent/MemoryPanel';
 import ProposalsPanel from '../components/agent/ProposalsPanel';
 import SchedulePanel from '../components/agent/SchedulePanel';
 import TracesPanel from '../components/agent/TracesPanel';
+import StudioPanel from '../components/agent/StudioPanel';
 import VaultPanel from '../components/agent/VaultPanel';
 import { useToast } from '../components/toast-context';
 import { api, errorMessage } from '../lib/ipc';
 import type { ModelRow, SettingsView } from '../lib/types';
 
-type TabId = 'task' | 'schedule' | 'memory' | 'vault' | 'docs' | 'proposals' | 'traces';
+type TabId = 'task' | 'schedule' | 'memory' | 'vault' | 'docs' | 'proposals' | 'traces' | 'studio';
 
 const TABS: { id: TabId; label: string; icon: typeof Bot }[] = [
   { id: 'task', label: 'Tâche et autonomie', icon: Bot },
@@ -21,6 +22,7 @@ const TABS: { id: TabId; label: string; icon: typeof Bot }[] = [
   { id: 'docs', label: 'Documents et OCR', icon: Database },
   { id: 'proposals', label: 'Propositions', icon: Inbox },
   { id: 'traces', label: 'Traces et audit', icon: Activity },
+  { id: 'studio', label: 'Atelier 3D', icon: Box },
 ];
 
 export default function Agent() {
@@ -73,6 +75,7 @@ export default function Agent() {
       {tab === 'docs' && <DocsPanel />}
       {tab === 'proposals' && <ProposalsPanel />}
       {tab === 'traces' && <TracesPanel />}
+      {tab === 'studio' && <StudioPanel />}
     </div>
   );
 }

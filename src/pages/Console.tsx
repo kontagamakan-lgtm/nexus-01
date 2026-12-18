@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
+  Box,
   CheckCircle2,
   Clock,
   Dna,
@@ -16,6 +17,7 @@ import {
   TriangleAlert,
   Users,
 } from 'lucide-react';
+import GeometricMetrics from '../components/GeometricMetrics';
 import { useToast } from '../components/toast-context';
 import {
   CAT_COLORS,
@@ -35,6 +37,7 @@ const EXAMPLES = [
   "Compare les architectures Transformer et Mamba pour l'inférence",
   'Rédige un plan de lancement pour une application de méditation',
   "Quelle stratégie d'allocation pour un portefeuille volatil ?",
+  'Modélise un cube 20 × 20 × 20 mm avec un trou central',
 ];
 
 function CategoryChip({ category }: { category: string }) {
@@ -63,6 +66,9 @@ export default function Console() {
   const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [activeModels, setActiveModels] = useState(0);
   const [parallel, setParallel] = useState(4);
+  const [scultaEnabled, setScultaEnabled] = useState(false);
+  const [scultaUnit, setScultaUnit] = useState('mm');
+  const [comparison3d, setComparison3d] = useState(false);
   const [live, setLive] = useState<LiveAnswer[]>([]);
   const [stopping, setStopping] = useState(false);
   const runRef = useRef<string | null>(null);
@@ -76,6 +82,8 @@ export default function Console() {
         setTasks(list);
         setActiveModels(stats.models.filter((m) => m.status === 'active').length);
         setParallel(stats.settings.maxParallel);
+        setScultaEnabled(stats.settings.scultaEnabled === true);
+        setScultaUnit(stats.settings.scultaUnit || 'mm');
       } catch (err) {
         if (alive) setError(errorMessage(err));
       }
@@ -126,7 +134,7 @@ export default function Console() {
     setLive([]);
     setRunning(true);
     try {
-      const data = await api.tasks.run(text, runId);
+      const data = await api.tasks.run(text, runId, { comparison3d: comparison3d && scultaEnabled });
       setResult(data);
       setLive([]);
       const list = await api.tasks.list();
@@ -192,6 +200,40 @@ export default function Console() {
           placeholder="Décrivez la tâche… (Ctrl+Entrée pour lancer)"
           className="w-full resize-none rounded-xl border border-line bg-panel-2 p-4 text-sm outline-none transition focus:border-neon/60"
         />
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-panel-2 px-3 py-2">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={comparison3d}
+            aria-label="Comparaison 3D Sculta"
+            disabled={!scultaEnabled || running}
+            onClick={() => setComparison3d((value) => !value)}
+            title={
+              scultaEnabled
+                ? 'Chaque modèle actif produit un script Sculta-Pipe mesuré par Sculta'
+                : 'Activez « CAO 3D avec Sculta » dans Paramètres'
+            }
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+              comparison3d
+                ? 'border-neon/60 bg-neon/10 text-neon'
+                : 'border-line bg-panel text-ink-dim hover:text-ink'
+            }`}
+          >
+            <Box className="h-3.5 w-3.5" aria-hidden="true" /> Comparaison 3D Sculta
+            <span className="ml-1 font-mono text-[10px] uppercase tracking-wider">
+              {comparison3d ? 'activée' : 'désactivée'}
+            </span>
+          </button>
+          <p className="text-[11px] text-ink-dim">
+            Tous les modèles actifs produisent un script Sculta-Pipe ; Sculta mesure étanchéité,
+            dimensions et défauts pour retenir la meilleure réponse.
+          </p>
+          {!scultaEnabled && (
+            <Link to="/parametres" className="ml-auto text-[11px] font-semibold text-neon underline decoration-neon/40 underline-offset-2">
+              Activer Sculta dans Paramètres
+            </Link>
+          )}
+        </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {EXAMPLES.map((example) => (
             <button
@@ -305,7 +347,17 @@ export default function Console() {
               <section className="rounded-2xl border border-line bg-panel p-5 sm:p-6">
                 <div className="mb-4 flex flex-wrap items-center gap-2">
                   <h3 className="text-lg font-semibold">Réponse retenue</h3>
+                  {result.task.comparison_mode === '3d' && (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-neon/40 bg-neon/10 px-2 py-0.5 font-mono text-[11px] text-neon" data-comparison3d="true">
+                      <Box className="h-3 w-3" aria-hidden="true" /> Comparaison 3D Sculta
+                    </span>
+                  )}
                   <CategoryChip category={result.category} />
+                  {result.task.comparison_mode === '3d' && result.task.target_dimensions?.length === 3 && (
+                    <span className="font-mono text-[11px] text-ink-dim">
+                      Cible : {result.task.target_dimensions.join(' × ')} {scultaUnit}
+                    </span>
+                  )}
                   <span className="ml-auto flex flex-wrap items-center gap-3 font-mono text-xs text-ink-dim">
                     <span className="inline-flex items-center gap-1">
                       <Clock className="h-3.5 w-3.5" aria-hidden="true" />
@@ -323,9 +375,11 @@ export default function Console() {
                   <span>sur {answered} réponse(s)</span>
                   <span className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-line px-2.5 py-0.5">
                     <Scale className="h-3 w-3" aria-hidden="true" />
-                    {result.task.judge_model
-                      ? `juge : ${result.task.judge_model}`
-                      : SCORE_SOURCE_LABELS.heuristique}
+                    {result.task.score_source === 'geometrique'
+                      ? SCORE_SOURCE_LABELS.geometrique
+                      : result.task.judge_model
+                        ? `juge : ${result.task.judge_model}`
+                        : SCORE_SOURCE_LABELS.heuristique}
                   </span>
                 </div>
               </section>
@@ -387,6 +441,11 @@ export default function Console() {
                               background: row.color,
                             }}
                           />
+                        </div>
+                      )}
+                      {!failed && row.geometric && (
+                        <div className="mb-3">
+                          <GeometricMetrics geometric={row.geometric} />
                         </div>
                       )}
                       {failed ? (
@@ -474,6 +533,9 @@ export default function Console() {
                     <p className="line-clamp-2 text-sm">{task.prompt}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-2 font-mono text-[11px] text-ink-dim">
                       <CategoryChip category={task.category} />
+                      {task.comparison_mode === '3d' && (
+                        <span className="rounded bg-neon/10 px-1.5 py-0.5 text-neon">3D Sculta</span>
+                      )}
                       {task.status === 'stopped' ? (
                         <span className="shrink-0 text-amber-300">Arrêtée</span>
                       ) : (

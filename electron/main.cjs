@@ -13,6 +13,7 @@ const { createNotifier } = require('./notifications.cjs');
 const { createToolbox } = require('./tools.cjs');
 const { createRequests } = require('./requests.cjs');
 const { createMagnitude, isMagnitudeEndpoint } = require('./magnitude.cjs');
+const { createSculta } = require('./sculta.cjs');
 const { createAgent } = require('./agent.cjs');
 const { createAutonomy } = require('./autonomy.cjs');
 const scheduler = require('./scheduler.cjs');
@@ -993,12 +994,14 @@ if (!gotLock) {
       return undefined;
     });
     const notifier = createNotifier({ dataDir, broadcast, Notification });
+    const sculta = createSculta({ dataDir });
     const toolbox = createToolbox({
       dataDir,
       getSettings: store.getSettings,
       approval,
       BrowserWindow,
       baseDir: app.getPath('documents'),
+      sculta,
     });
     const requests = createRequests({ dataDir });
     const magnitude = createMagnitude({ dataDir });
@@ -1019,7 +1022,7 @@ if (!gotLock) {
       notify: notifier.notify,
       onEvent: (event) => broadcast('agent:event', event),
     });
-    runtime = { toolbox, agent, autonomy, approval, notifier, dataDir, magnitude };
+    runtime = { toolbox, agent, autonomy, approval, notifier, dataDir, magnitude, sculta };
     // Arrete tout ce qui ecrit en fond avant une restauration complete.
     const pauseBackground = async () => {
       backgroundPaused = true;
@@ -1048,6 +1051,7 @@ if (!gotLock) {
       notifier,
       requests,
       magnitude,
+      sculta,
       pauseBackground,
       resumeBackground,
       reloadStore: async () => {

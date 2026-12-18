@@ -2,7 +2,15 @@ const { randomUUID } = require('node:crypto');
 const { AppError } = require('./errors.cjs');
 const { log } = require('./logger.cjs');
 const { assertPrompt } = require('./validate.cjs');
-const { heuristicScores, parseJudge, judgePrompt } = require('./scoring.cjs');
+const {
+  heuristicScores,
+  parseJudge,
+  judgePrompt,
+  extractScultaScript,
+  geometricMetrics,
+  geometricFailure,
+  parseTargetDimensions,
+} = require('./scoring.cjs');
 const { pickModels, estimateCategory } = require('./routing.cjs');
 const { buildChatMessages } = require('./history.cjs');
 const ai = require('./ai.cjs');
@@ -59,7 +67,35 @@ function outputTokenLimit(settings, kind) {
 }
 
 const RANKING_NOTE =
-  'Classement produit par un modèle juge, ou à défaut par une mesure de latence et de longueur.';
+  'Classement produit par un modèle juge, par la géométrie Sculta pour les scripts CAO, ou à défaut par une mesure de latence et de longueur.';
+
+const COMPARISON_3D_NOTE =
+  'Comparaison 3D : chaque script Sculta-Pipe est mesuré par Sculta (étanchéité, dimensions, défauts) ; la meilleure mesure géométrique est retenue.';
+
+function requireSculta3d(settings, options) {
+  if (settings.scultaEnabled !== true) {
+    throw new AppError(
+      'SCULTA_REQUIRED',
+      'Le mode de comparaison 3D nécessite Sculta. Activez « CAO 3D avec Sculta » dans Paramètres.',
+    );
+  }
+  if (!options || !options.sculta || typeof options.sculta.evalScript !== 'function') {
+    throw new AppError('SCULTA_REQUIRED', 'Le moteur Sculta est indisponible pour la comparaison 3D.');
+  }
+}
+
+function scultaPromptHint(settings, comparison3d, targetDimensions) {
+  if (comparison3d) {
+    const unit = settings.scultaUnit || 'mm';
+    const target = targetDimensions && targetDimensions.length === 3
+      ? ` Dimensions cibles à respecter : ${targetDimensions.join(' × ')} ${unit}.`
+      : '';
+    return `Mode comparaison 3D Sculta : réponds uniquement par un script Sculta-Pipe complet et valide dans un bloc de code balisé sculta, sans autre texte ni autre script.${target} Sculta mesure objectivement chaque script (étanchéité, dimensions, défauts).`;
+  }
+  return settings.scultaEnabled === true
+    ? 'Pour une demande de modélisation 3D avec Sculta, écris un script Sculta-Pipe complet dans un bloc de code balisé sculta.'
+    : '';
+}
 
 function runIdOf(input) {
   return typeof input.runId === 'string' && input.runId
@@ -290,7 +326,92 @@ async function rankResponses(store, prompt, candidates, options = {}) {
     score_source: 'heuristique',
   }));
 
-  if (!store.getSettings().autoJudge || candidates.length < 2) {
+  const rankSettings = store.getSettings();
+  const force3d = options.comparison3d === true;
+  const scultaReady =
+    rankSettings.scultaEnabled === true &&
+    options.sculta &&
+    typeof options.sculta.evalScript === 'function';
+  if (scultaReady && (force3d || candidates.length >= 2)) {
+    const scripts = candidates.map((candidate) => extractScultaScript(candidate.output || ''));
+    if (force3d || scripts.filter(Boolean).length >= 2) {
+      const unit = rankSettings.scultaUnit || 'mm';
+      const targetDimensions = force3d
+        ? (Array.isArray(options.targetDimensions)
+            ? options.targetDimensions
+            : parseTargetDimensions(prompt, unit))
+        : parseTargetDimensions(prompt, unit);
+      const scored = [];
+      for (let index = 0; index < candidates.length; index += 1) {
+        const candidate = candidates[index];
+        const script = scripts[index];
+        if (!script) {
+          const geometric = geometricFailure('Aucun script Sculta-Pipe trouvé dans la réponse.', {
+            scriptFound: false,
+            score: 0.08,
+            unit,
+            targetDimensions,
+          });
+          scored.push({
+            model_id: candidate.model_id,
+            score: geometric.score,
+            judge_model: 'Sculta',
+            score_source: 'geometrique',
+            geometric,
+          });
+          continue;
+        }
+        try {
+          const observation = await options.sculta.evalScript({
+            code: script,
+            settings: rankSettings,
+            runId: 'sculta-judge',
+            critique: false,
+          });
+          const geometric = geometricMetrics(observation, {
+            unit: observation.unit || unit,
+            targetDimensions,
+          });
+          geometric.scriptFound = true;
+          scored.push({
+            model_id: candidate.model_id,
+            score: geometric.score,
+            judge_model: 'Sculta',
+            score_source: 'geometrique',
+            geometric,
+          });
+        } catch (err) {
+          const message = String(err?.message || err).replace(/\s+/g, ' ').trim().slice(0, 300);
+          log.info('Script Sculta non évaluable par le juge géométrique', {
+            model: candidate.name,
+            message: message.slice(0, 160),
+          });
+          const geometric = geometricFailure(`Évaluation Sculta impossible : ${message}`, {
+            scriptFound: true,
+            error: message,
+            score: 0.02,
+            unit,
+            targetDimensions,
+          });
+          scored.push({
+            model_id: candidate.model_id,
+            score: geometric.score,
+            judge_model: 'Sculta',
+            score_source: 'geometrique',
+            geometric,
+          });
+        }
+      }
+      log.info('Classement géométrique Sculta', {
+        mode: force3d ? 'comparaison-3d' : 'auto',
+        modeles: candidates.length,
+        scripts: scripts.filter(Boolean).length,
+      });
+      return { scored, judge: null, judgeTokens: 0 };
+    }
+  }
+
+  if (!rankSettings.autoJudge || candidates.length < 2) {
     return { scored: fallback, judge: null, judgeTokens: 0 };
   }
 
@@ -353,6 +474,7 @@ function mergeScores(candidates, scored) {
       score: score ? score.score : 0.5,
       judge_model: score ? score.judge_model : '',
       score_source: score ? score.score_source : 'heuristique',
+      ...(score?.geometric ? { geometric: score.geometric } : {}),
     };
   });
   merged.sort((a, b) => b.score - a.score || a.latency_ms - b.latency_ms);
@@ -401,16 +523,22 @@ function streamEmitter(input, options) {
 async function runTaskInner(store, input, options, runId, controller) {
   const prompt = assertPrompt(input.prompt);
   const { settings, active } = ensureReady(store);
+  const comparison3d = input.comparison3d === true;
+  if (comparison3d) requireSculta3d(settings, options);
   const started = Date.now();
   const category = estimateCategory(prompt);
-  const chosen = pickModels(answerPool(active, settings.judgeModel), settings.maxParallel);
-  assertBudget(store, settings, chosen.length + (settings.autoJudge ? 1 : 0));
+  const chosen = comparison3d
+    ? pickModels(active, active.length)
+    : pickModels(answerPool(active, settings.judgeModel), settings.maxParallel);
+  const targetDimensions = comparison3d ? parseTargetDimensions(prompt, settings.scultaUnit) : null;
+  assertBudget(store, settings, chosen.length + (!comparison3d && settings.autoJudge ? 1 : 0));
   const emit = streamEmitter({ ...input, runId }, options);
   const memoryContext = await memory.recall(settings, prompt);
+  const scultaHint = scultaPromptHint(settings, comparison3d, targetDimensions);
   const messages = [
     {
       role: 'system',
-      content: [systemPromptFor(settings), memoryContext].filter(Boolean).join('\n\n'),
+      content: [systemPromptFor(settings), scultaHint, memoryContext].filter(Boolean).join('\n\n'),
     },
     { role: 'user', content: prompt },
   ];
@@ -442,6 +570,7 @@ async function runTaskInner(store, input, options, runId, controller) {
         generation: agent.generation,
         judge_model: '',
         score_source: 'heuristique',
+        ...(comparison3d ? { comparison_mode: '3d', target_dimensions: targetDimensions } : {}),
         error_count: answers.length,
         failures: answers.map((a) => ({ name: a.name, error: a.error })),
         created_at: new Date().toISOString(),
@@ -469,7 +598,13 @@ async function runTaskInner(store, input, options, runId, controller) {
 
   let ranked;
   try {
-    ranked = await rankResponses(store, prompt, successes, { signal: controller.signal, requests: options.requests || null });
+    ranked = await rankResponses(store, prompt, successes, {
+      signal: controller.signal,
+      requests: options.requests || null,
+      sculta: options.sculta || null,
+      comparison3d,
+      targetDimensions,
+    });
   } catch (err) {
     if (err?.code !== 'RUN_CANCELLED') throw err;
     // Arret pendant le classement : les reponses completes restent, sans juge.
@@ -495,6 +630,7 @@ async function runTaskInner(store, input, options, runId, controller) {
       generation: store.getAgent().generation,
       judge_model: '',
       score_source: 'heuristique',
+      ...(comparison3d ? { comparison_mode: '3d', target_dimensions: targetDimensions } : {}),
       error_count: answers.length - successes.length,
       failures: answers
         .filter((answer) => answer.error)
@@ -538,6 +674,7 @@ async function runTaskInner(store, input, options, runId, controller) {
     generation: agent.generation,
     judge_model: judge ? judge.name : '',
     score_source: best.score_source,
+    ...(comparison3d ? { comparison_mode: '3d', target_dimensions: targetDimensions } : {}),
     error_count: answers.length - successes.length,
     failures: answers
       .filter((a) => a.error)
@@ -562,7 +699,7 @@ async function runTaskInner(store, input, options, runId, controller) {
 
   noteParallelSuccess(answers);
   void memory.queueTask(store.getSettings(), task);
-  return { task, results, category, ranking_note: RANKING_NOTE };
+  return { task, results, category, ranking_note: comparison3d ? COMPARISON_3D_NOTE : RANKING_NOTE };
 }
 
 /** Un run reste annulable jusqu'a la fin du classement, pas seulement pendant les appels. */
@@ -580,15 +717,21 @@ async function runTask(store, input = {}, options = {}) {
 async function runChatInner(store, input, options, runId, controller) {
   const message = assertPrompt(input.message, 'Le message');
   const { settings, active } = ensureReady(store);
-  const chosen = pickModels(answerPool(active, settings.judgeModel), settings.maxParallel);
-  assertBudget(store, settings, chosen.length + (settings.autoJudge ? 1 : 0));
+  const comparison3d = input.comparison3d === true;
+  if (comparison3d) requireSculta3d(settings, options);
+  const chosen = comparison3d
+    ? pickModels(active, active.length)
+    : pickModels(answerPool(active, settings.judgeModel), settings.maxParallel);
+  const targetDimensions = comparison3d ? parseTargetDimensions(message, settings.scultaUnit) : null;
+  assertBudget(store, settings, chosen.length + (!comparison3d && settings.autoJudge ? 1 : 0));
   const emit = streamEmitter({ ...input, runId }, options);
   const memoryContext = await memory.recall(settings, message);
+  const scultaHint = scultaPromptHint(settings, comparison3d, targetDimensions);
   // Memoire bornee : les derniers messages gardent le fil de la conversation.
   const messages = buildChatMessages(
     store.listChat(80),
     message,
-    [systemPromptFor(settings), memoryContext].filter(Boolean).join('\n\n'),
+    [systemPromptFor(settings), scultaHint, memoryContext].filter(Boolean).join('\n\n'),
   );
 
   const answers = await askModels(
@@ -608,7 +751,13 @@ async function runChatInner(store, input, options, runId, controller) {
 
   let ranked;
   try {
-    ranked = await rankResponses(store, message, successes, { signal: controller.signal, requests: options.requests || null });
+    ranked = await rankResponses(store, message, successes, {
+      signal: controller.signal,
+      requests: options.requests || null,
+      sculta: options.sculta || null,
+      comparison3d,
+      targetDimensions,
+    });
   } catch (err) {
     if (err?.code !== 'RUN_CANCELLED') throw err;
     // Arret pendant le classement : la question et les reponses deja recues restent.
@@ -640,6 +789,7 @@ async function runChatInner(store, input, options, runId, controller) {
       scores: stoppedResults,
       judge_model: '',
       score_source: 'heuristique',
+      ...(comparison3d ? { comparison_mode: '3d', target_dimensions: targetDimensions } : {}),
       created_at: new Date(Date.now() + 1).toISOString(),
     };
     // Une seule ecriture : le couple reste dans l'historique, sans juge.
@@ -684,6 +834,7 @@ async function runChatInner(store, input, options, runId, controller) {
     scores: results,
     judge_model: judge ? judge.name : '',
     score_source: best.score_source,
+    ...(comparison3d ? { comparison_mode: '3d', target_dimensions: targetDimensions } : {}),
     created_at: new Date(Date.now() + 1).toISOString(),
   };
 

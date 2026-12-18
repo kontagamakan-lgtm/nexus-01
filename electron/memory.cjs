@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const { log } = require('./logger.cjs');
 const { ValidationError } = require('./errors.cjs');
 const { BRAIN_LIMIT } = require('./validate.cjs');
@@ -14,6 +15,7 @@ const INDEX = '00_CORTEX_INDEX.md';
 const FOLDERS = {
   sources: '01_Sources',
   knowledge: '02_Knowledge',
+  models: '03_Modeles',
   journal: '04_Journal',
   tasks: '40_Taches',
   chats: '50_Conversations',
@@ -45,6 +47,8 @@ const INDEX_HEADER = [
   '## Connaissances',
   '',
   '## Sources',
+  '',
+  '## Modèles',
   '',
   '## Journal',
   '',
@@ -799,6 +803,105 @@ async function rememberKnowledge(settings, input = {}) {
   return { written: true, title, path: path.join(vault, folder, `${titleSlug}.md`), folder };
 }
 
+/** Enregistre un modèle CAO Sculta (script, aperçu, plan) dans 03_Modeles. */
+async function rememberModel(settings, input = {}) {
+  if (!settings?.obsidianEnabled || !settings.obsidianVault) {
+    return { written: false, reason: 'disabled' };
+  }
+  const vault = path.resolve(settings.obsidianVault);
+  const limitBytes = brainLimitBytes(settings);
+  const title = redactText(String(input.title || 'Modèle Sculta').trim().slice(0, 120)) || 'Modèle Sculta';
+  const script = redactText(String(input.script || input.code || '').trim().slice(0, 20000));
+  if (!script) throw new ValidationError('Le script du modèle est obligatoire.');
+  const format = slug(input.format || 'sculta', 'sculta').slice(0, 20);
+  const sourcePath = redactText(String(input.path || '').slice(0, 500));
+  const base = `${stamp(input.created_at)}-modele-${slug(title, 'modele')}-${crypto.randomUUID().slice(0, 6)}`;
+  const folder = FOLDERS.models;
+  let png = null;
+  if (typeof input.previewDataUrl === 'string' && input.previewDataUrl.startsWith('data:image/png;base64,')) {
+    const b64 = input.previewDataUrl.slice('data:image/png;base64,'.length);
+    if (b64.length > 0 && b64.length <= 900000 && /^[A-Za-z0-9+/=]+$/.test(b64)) {
+      const data = Buffer.from(b64, 'base64');
+      if (data.length > 8 && data.length <= 650000 && data[0] === 0x89 && data[1] === 0x50) png = data;
+    }
+  }
+  let svg = null;
+  if (typeof input.blueprintDataUrl === 'string' && input.blueprintDataUrl.startsWith('data:image/svg+xml;base64,')) {
+    const b64 = input.blueprintDataUrl.slice('data:image/svg+xml;base64,'.length);
+    if (b64.length > 0 && b64.length <= 450000 && /^[A-Za-z0-9+/=]+$/.test(b64)) {
+      const text = Buffer.from(b64, 'base64').toString('utf8');
+      if (/^\s*<svg[\s>]/i.test(text) && text.length <= 250000) svg = text;
+    }
+  }
+  const scriptName = `${base}.sculta`;
+  const pngName = png ? `${base}.png` : '';
+  const svgName = svg ? `${base}.svg` : '';
+  const body = [
+    '---',
+    'tags: [nexus, modele, cao, sculta]',
+    `created: ${yaml(input.created_at || new Date().toISOString())}`,
+    `format: ${yaml(format)}`,
+    `fichier: ${yaml(sourcePath)}`,
+    '---',
+    '',
+    `# ${title}`,
+    '',
+    '#nexus #modele #cao #sculta',
+    '',
+    '## Script',
+    '',
+    '```sculta',
+    script,
+    '```',
+    '',
+    ...(pngName ? [`![[${pngName}]]`, ''] : []),
+    ...(svgName ? [`![[${svgName}]]`, ''] : []),
+    '## Liens',
+    '',
+    `- [[${scriptName}]]`,
+    `- [[${INDEX.replace(/\.md$/, '')}]]`,
+    '',
+  ].join('\n');
+  const indexLine = `- [[${base}]] · ${new Date(input.created_at || Date.now()).toLocaleDateString('fr-FR')} · ${title.slice(0, 80)}`;
+  const assets = [
+    { name: scriptName, data: script, embed: false },
+    ...(png ? [{ name: pngName, data: png, embed: true }] : []),
+    ...(svg ? [{ name: svgName, data: svg, embed: true }] : []),
+  ];
+  const addedByAssets = assets.reduce((sum, item) => sum + Buffer.byteLength(item.data, 'utf8'), 0);
+  const addedByNote = Buffer.byteLength(body, 'utf8') + Buffer.byteLength(indexLine, 'utf8') + 80;
+  try {
+    const used = await vaultUsage(vault);
+    if (used + addedByAssets + addedByNote > limitBytes) {
+      reportBrainFull(limitBytes);
+      return { written: false, reason: 'full-or-failed' };
+    }
+    await ensureVault(vault);
+    const dir = path.join(vault, folder);
+    await fs.promises.mkdir(dir, { recursive: true });
+    for (const asset of assets) {
+      await fs.promises.writeFile(path.join(dir, asset.name), asset.data);
+    }
+  } catch (err) {
+    markVaultTrouble();
+    log.warn('Mémoire Obsidian : modèle non écrit', { message: err?.message });
+    reportWriteError('note', err);
+    return { written: false, reason: 'full-or-failed' };
+  }
+  const written = await writeSafely(vault, folder, base, body, limitBytes, 0);
+  if (!written) return { written: false, reason: 'full-or-failed' };
+  await safeIndex(vault, 'Modèles', indexLine, limitBytes);
+  return {
+    written: true,
+    title,
+    path: path.join(vault, folder, `${base}.md`),
+    scriptPath: path.join(vault, folder, scriptName),
+    previewPath: pngName ? path.join(vault, folder, pngName) : '',
+    blueprintPath: svgName ? path.join(vault, folder, svgName) : '',
+    folder,
+  };
+}
+
 /** Enregistre une source (page web, OCR, document) dans 01_Sources. */
 async function rememberSource(settings, input = {}) {
   if (!settings?.obsidianEnabled || !settings.obsidianVault) {
@@ -949,6 +1052,7 @@ module.exports = {
   rememberTask,
   rememberChat,
   rememberKnowledge,
+  rememberModel,
   rememberSource,
   rememberJournal,
   searchBrain,

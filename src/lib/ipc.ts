@@ -23,6 +23,18 @@ import type {
   MagnitudeRecommendation,
   MagnitudeMemorySetPayload,
   MagnitudeStatus,
+  ScultaDiagnostic,
+  ScultaExportResult,
+  ScultaPrintCheckResult,
+  ScultaPrintExportResult,
+  ScultaPrintOrientResult,
+  ScultaPrintProfiles,
+  ScultaRememberResult,
+  ScultaStatus,
+  ScultaStudioResult,
+  ScultaTestResult,
+  ScultaTxResult,
+  ScultaLibraryEntry,
   MemoryPickResult,
   MemoryStatus,
   MemoryWriteError,
@@ -110,12 +122,12 @@ interface NexusBridge {
   };
   tasks: {
     list: () => Promise<Envelope<TaskRow[]>>;
-    run: (prompt: string, runId: string) => Promise<Envelope<RunResult>>;
+    run: (prompt: string, runId: string, options?: { comparison3d?: boolean }) => Promise<Envelope<RunResult>>;
   };
   run: { cancel: (runId: string) => Promise<Envelope<{ ok: boolean }>> };
   chat: {
     list: () => Promise<Envelope<ChatMessage[]>>;
-    send: (message: string, runId: string) => Promise<Envelope<unknown>>;
+    send: (message: string, runId: string, options?: { comparison3d?: boolean }) => Promise<Envelope<unknown>>;
     clear: () => Promise<Envelope<{ ok: boolean }>>;
   };
   memory: {
@@ -260,6 +272,21 @@ interface NexusBridge {
     updateUnpin: () => Promise<Envelope<MagnitudeAction & { pinnedVersion: string }>>;
     openApp: () => Promise<Envelope<MagnitudeAction>>;
   };
+  sculta: {
+    status: () => Promise<Envelope<ScultaStatus>>;
+    diagnostic: () => Promise<Envelope<ScultaDiagnostic>>;
+    copyDiagnostic: () => Promise<Envelope<{ ok: boolean; length: number }>>;
+    test: () => Promise<Envelope<ScultaTestResult>>;
+    studioRun: (payload: { code: string; view?: string; size?: number; render?: boolean }) => Promise<Envelope<ScultaStudioResult>>;
+    studioTx: (payload: { action: 'checkpoint' | 'rollback' | 'undo' | 'reset'; tag?: string }) => Promise<Envelope<ScultaTxResult>>;
+    studioExport: (payload: { code: string; format: string; path: string; view?: string; size?: number; previewDataUrl?: string; blueprintDataUrl?: string }) => Promise<Envelope<ScultaExportResult>>;
+    studioRemember: (payload: { code: string; title?: string; format?: string; path?: string; previewDataUrl?: string; blueprintDataUrl?: string }) => Promise<Envelope<ScultaRememberResult>>;
+    library: (limit?: number) => Promise<Envelope<ScultaLibraryEntry[]>>;
+    printProfiles: (tech?: string) => Promise<Envelope<ScultaPrintProfiles>>;
+    printCheck: (payload: { code: string; printer?: string; material?: string; heatmap?: string }) => Promise<Envelope<ScultaPrintCheckResult>>;
+    printOrient: (payload: { code: string; printer?: string; material?: string }) => Promise<Envelope<ScultaPrintOrientResult>>;
+    printExport: (payload: { code: string; format?: string; path: string; printer?: string; material?: string; orient?: boolean; modifiers?: string[]; noThumbnail?: boolean }) => Promise<Envelope<ScultaPrintExportResult>>;
+  };
 }
 
 declare global {
@@ -311,14 +338,16 @@ export const api = {
   },
   tasks: {
     list: () => unwrap(bridge().tasks.list()),
-    run: (prompt: string, runId: string) => unwrap(bridge().tasks.run(prompt, runId)),
+    run: (prompt: string, runId: string, options?: { comparison3d?: boolean }) =>
+      unwrap(bridge().tasks.run(prompt, runId, options)),
   },
   run: {
     cancel: (runId: string) => unwrap(bridge().run.cancel(runId)),
   },
   chat: {
     list: () => unwrap(bridge().chat.list()),
-    send: (message: string, runId: string) => unwrap(bridge().chat.send(message, runId)),
+    send: (message: string, runId: string, options?: { comparison3d?: boolean }) =>
+      unwrap(bridge().chat.send(message, runId, options)),
     clear: () => unwrap(bridge().chat.clear()),
   },
   memory: {
@@ -468,6 +497,21 @@ export const api = {
     updatePin: (version?: string) => unwrap(bridge().magnitude.updatePin(version)),
     updateUnpin: () => unwrap(bridge().magnitude.updateUnpin()),
     openApp: () => unwrap(bridge().magnitude.openApp()),
+  },
+  sculta: {
+    status: () => unwrap(bridge().sculta.status()),
+    diagnostic: () => unwrap(bridge().sculta.diagnostic()),
+    copyDiagnostic: () => unwrap(bridge().sculta.copyDiagnostic()),
+    test: () => unwrap(bridge().sculta.test()),
+    studioRun: (payload: { code: string; view?: string; size?: number; render?: boolean }) => unwrap(bridge().sculta.studioRun(payload)),
+    studioTx: (payload: { action: 'checkpoint' | 'rollback' | 'undo' | 'reset'; tag?: string }) => unwrap(bridge().sculta.studioTx(payload)),
+    studioExport: (payload: { code: string; format: string; path: string; view?: string; size?: number; previewDataUrl?: string; blueprintDataUrl?: string }) => unwrap(bridge().sculta.studioExport(payload)),
+    studioRemember: (payload: { code: string; title?: string; format?: string; path?: string; previewDataUrl?: string; blueprintDataUrl?: string }) => unwrap(bridge().sculta.studioRemember(payload)),
+    library: (limit?: number) => unwrap(bridge().sculta.library(limit)),
+    printProfiles: (tech?: string) => unwrap(bridge().sculta.printProfiles(tech)),
+    printCheck: (payload: { code: string; printer?: string; material?: string; heatmap?: string }) => unwrap(bridge().sculta.printCheck(payload)),
+    printOrient: (payload: { code: string; printer?: string; material?: string }) => unwrap(bridge().sculta.printOrient(payload)),
+    printExport: (payload: { code: string; format?: string; path: string; printer?: string; material?: string; orient?: boolean; modifiers?: string[]; noThumbnail?: boolean }) => unwrap(bridge().sculta.printExport(payload)),
   },
 };
 

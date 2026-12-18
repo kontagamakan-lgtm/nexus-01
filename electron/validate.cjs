@@ -205,8 +205,26 @@ function settingsPatch(input = {}) {
       patch.allowedRoot = root.slice(0, 500);
     }
   }
-  for (const key of ['webEnabled', 'browserEnabled', 'shellEnabled', 'evolutionEnabled', 'notifyDesktop', 'autonomyMode', 'autonomyAllowDangerous', 'magnitudeAutoStart']) {
+  for (const key of ['webEnabled', 'browserEnabled', 'shellEnabled', 'evolutionEnabled', 'notifyDesktop', 'autonomyMode', 'autonomyAllowDangerous', 'magnitudeAutoStart', 'scultaEnabled', 'scultaPrintEnabled']) {
     if (input[key] !== undefined) patch[key] = Boolean(input[key]);
+  }
+  if (input.scultaUnit !== undefined) {
+    const unit = typeof input.scultaUnit === 'string' ? input.scultaUnit.trim().toLowerCase() : '';
+    if (!['m', 'cm', 'mm', 'um', 'in', 'ft'].includes(unit)) {
+      throw new ValidationError('Unité Sculta invalide (mm, cm, m, um, in ou ft).');
+    }
+    patch.scultaUnit = unit;
+  }
+  for (const key of ['scultaPrinter', 'scultaMaterial']) {
+    if (input[key] === undefined) continue;
+    const value = typeof input[key] === 'string' ? input[key].trim() : '';
+    if (value && (!/^[a-zA-Z0-9_.-]{1,60}$/.test(value))) {
+      throw new ValidationError('Profil d’impression 3D invalide (chiffres, lettres, tirets et points).');
+    }
+    patch[key] = value;
+  }
+  if (input.mcpServers !== undefined) {
+    patch.mcpServers = cleanMcpServers(input.mcpServers);
   }
   if (input.magnitudeBaseUrl !== undefined) {
     const raw = typeof input.magnitudeBaseUrl === 'string' ? input.magnitudeBaseUrl.trim() : '';
@@ -309,7 +327,63 @@ function providersPatch(input) {
   return rows;
 }
 
+function cleanMcpServers(value) {
+  let raw = value;
+  if (typeof raw === 'string') {
+    const text = raw.trim();
+    if (!text) return '[]';
+    if (text.length > 8000) throw new ValidationError('Configuration MCP trop longue (8000 caractères maximum).');
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      throw new ValidationError('Configuration MCP : JSON invalide.');
+    }
+  }
+  if (!Array.isArray(raw)) throw new ValidationError('Configuration MCP : une liste de serveurs est attendue.');
+  if (raw.length > 5) throw new ValidationError('Configuration MCP : 5 serveurs maximum.');
+  const seen = new Set();
+  const servers = [];
+  for (const row of raw) {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) {
+      throw new ValidationError('Configuration MCP : serveur invalide.');
+    }
+    for (const key of Object.keys(row)) {
+      if (!['name', 'command', 'args', 'enabled'].includes(key)) {
+        throw new ValidationError(`Configuration MCP : champ inconnu (${String(key).slice(0, 40)}).`);
+      }
+    }
+    const name = typeof row.name === 'string' ? row.name.trim().toLowerCase() : '';
+    if (!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(name)) {
+      throw new ValidationError('Configuration MCP : nom de serveur invalide (lettres minuscules, chiffres, - ou _).');
+    }
+    if (seen.has(name)) throw new ValidationError(`Configuration MCP : serveur en double (${name}).`);
+    seen.add(name);
+    const command = typeof row.command === 'string' ? row.command.trim() : '';
+    if (!command || command.length > 300 || /[\r\n\0]/.test(command)) {
+      throw new ValidationError(`Configuration MCP : commande invalide pour ${name}.`);
+    }
+    if (process.platform === 'win32' && /\.(cmd|bat)$/i.test(command)) {
+      throw new ValidationError('Configuration MCP : utilisez un exécutable .exe ou node avec un script, pas un fichier .cmd ou .bat.');
+    }
+    const args = [];
+    if (row.args !== undefined) {
+      if (!Array.isArray(row.args) || row.args.length > 20) {
+        throw new ValidationError(`Configuration MCP : arguments invalides pour ${name} (20 maximum).`);
+      }
+      for (const item of row.args) {
+        if (typeof item !== 'string' || item.length > 300 || /[\r\n\0]/.test(item)) {
+          throw new ValidationError(`Configuration MCP : argument invalide pour ${name}.`);
+        }
+        args.push(item);
+      }
+    }
+    servers.push({ name, command, args, enabled: row.enabled !== false });
+  }
+  return JSON.stringify(servers);
+}
+
 module.exports = {
+  cleanMcpServers,
   SPECIALTIES,
   STATUSES,
   LIMITS,

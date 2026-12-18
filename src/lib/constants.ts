@@ -31,6 +31,7 @@ export const MUT_COLORS: Record<string, string> = {
   exploration: '#34d399',
   selection: '#60a5fa',
   task: '#34d399',
+  cad: '#22d3ee',
 };
 
 export const SELECTION_LABELS: Record<string, string> = {
@@ -59,6 +60,7 @@ export const PROVIDERS: { label: string; baseUrl: string; local?: boolean; defau
 export const SCORE_SOURCE_LABELS: Record<string, string> = {
   juge: 'Classé par un modèle juge',
   heuristique: 'Estimé par latence et longueur',
+  geometrique: 'Mesuré par la géométrie Sculta',
 };
 
 export const BRAIN_MIN_MB = 1;

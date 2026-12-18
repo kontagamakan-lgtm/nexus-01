@@ -1,6 +1,30 @@
 export type Specialty = 'code' | 'math' | 'analyse' | 'creatif' | 'general';
 export type ModelStatus = 'active' | 'inactive' | 'quarantine';
-export type ScoreSource = 'juge' | 'heuristique';
+export type ScoreSource = 'juge' | 'heuristique' | 'geometrique';
+
+export interface GeometricPartMeasurement {
+  name: string;
+  watertight: boolean;
+  dimensions: number[] | null;
+  volume: number | null;
+  defects: string[];
+}
+
+export interface GeometricMeasurement {
+  scriptFound: boolean;
+  evaluated: boolean;
+  unit: string;
+  watertight: boolean;
+  dimensions: number[] | null;
+  dimensionsByPart: { name: string; dimensions: number[] | null }[];
+  parts: GeometricPartMeasurement[];
+  defects: string[];
+  warnings: string[];
+  error: string;
+  targetDimensions: number[] | null;
+  dimensionError: number | null;
+  score: number;
+}
 
 export interface ModelRow {
   id: string;
@@ -32,6 +56,7 @@ export interface ModelResult {
   score_source: ScoreSource;
   chosen?: boolean;
   failed?: boolean;
+  geometric?: GeometricMeasurement;
 }
 
 export interface TaskRow {
@@ -48,6 +73,8 @@ export interface TaskRow {
   score_source: ScoreSource;
   error_count: number;
   failures: { name: string; error: string }[];
+  comparison_mode?: string;
+  target_dimensions?: number[] | null;
   created_at: string;
 }
 
@@ -68,6 +95,8 @@ export interface ChatMessage {
   scores?: ModelResult[];
   judge_model?: string;
   score_source?: ScoreSource;
+  comparison_mode?: string;
+  target_dimensions?: number[] | null;
   created_at: string;
 }
 
@@ -184,6 +213,12 @@ export interface SettingsView {
   hasMagnitudeKey: boolean;
   magnitudeKeyHint: string;
   magnitudePinnedVersion: string;
+  scultaEnabled: boolean;
+  scultaPrintEnabled: boolean;
+  scultaUnit: string;
+  scultaPrinter: string;
+  scultaMaterial: string;
+  mcpServers: string;
   usage: DailyUsage;
   onboardingDone: boolean;
 }
@@ -294,6 +329,12 @@ export interface SettingsPatch {
   magnitudeRemoteKey?: string;
   clearMagnitudeKey?: boolean;
   magnitudePinnedVersion?: string;
+  scultaEnabled?: boolean;
+  scultaPrintEnabled?: boolean;
+  scultaUnit?: string;
+  scultaPrinter?: string;
+  scultaMaterial?: string;
+  mcpServers?: string;
   onboardingDone?: boolean;
 }
 
@@ -370,6 +411,162 @@ export interface MagnitudeRecommendation {
 export interface MagnitudeDiagnostic {
   text: string;
   status: MagnitudeStatus;
+}
+
+export interface ScultaStatus {
+  enabled: boolean;
+  installed: boolean;
+  version: string;
+  bin: string;
+  printInstalled: boolean;
+  printVersion: string;
+  printBin: string;
+  printEnabled: boolean;
+  unit: string;
+  printer: string;
+  material: string;
+  allowedRoot: string;
+  toolsReady: boolean;
+  printToolsReady: boolean;
+  logs: { at: string; line: string }[];
+  lastError: string;
+}
+
+export interface ScultaStudioResult {
+  ok: boolean;
+  unit: string;
+  elapsedMs: number | null;
+  parts: Record<string, Record<string, unknown>>;
+  diff: string;
+  warnings: string[];
+  text: string;
+  previewDataUrl: string;
+  blueprintDataUrl: string;
+  command?: string[];
+}
+
+export interface ScultaBrainResult {
+  written: boolean;
+  reason?: string;
+  title?: string;
+  path?: string;
+  scriptPath?: string;
+  previewPath?: string;
+  blueprintPath?: string;
+  folder?: string;
+}
+
+export interface ScultaLibraryEntry {
+  id: string;
+  title: string;
+  format: string;
+  path: string;
+  bytes: number;
+  sha256: string;
+  runId: string;
+  source: string;
+  previewDataUrl: string;
+  brainPath: string;
+  createdAt: string;
+}
+
+export interface ScultaExportResult {
+  ok: boolean;
+  path: string;
+  format: string;
+  bytes: number;
+  sha256: string;
+  unit?: string;
+  library?: ScultaLibraryEntry | null;
+  brain?: ScultaBrainResult;
+}
+
+export interface ScultaPrintMaterialColor {
+  id: string;
+  color: string | null;
+}
+
+export interface ScultaPrintProfiles {
+  ok: boolean;
+  version: string;
+  printers: Record<string, unknown>[];
+  materials: Record<string, unknown>[];
+  heatInserts: Record<string, unknown>[];
+}
+
+export interface ScultaPrintCheckResult {
+  ok: boolean;
+  exitCode: number;
+  printable: boolean;
+  printer: string;
+  material: string;
+  amsSwaps: number | null;
+  purgeGrams: number | null;
+  report: Record<string, unknown>;
+  text: string;
+}
+
+export interface ScultaPrintOrientResult {
+  ok: boolean;
+  printable: boolean;
+  printer: string;
+  material: string;
+  rotatedFromInput: boolean;
+  candidatesEvaluated: number | null;
+  best: Record<string, unknown> | null;
+  report: Record<string, unknown>;
+  text: string;
+}
+
+export interface ScultaPrintExportResult {
+  ok: boolean;
+  path: string;
+  format: string;
+  bytes: number;
+  sha256: string;
+  printer: string;
+  material: string;
+  oriented: boolean;
+  parts: number | null;
+  sizeMm: number[] | null;
+  materials: ScultaPrintMaterialColor[];
+  colors: string[];
+  colorSlots: number;
+  multiColor: boolean;
+  modifiers: string[];
+  noThumbnail: boolean;
+  report: Record<string, unknown>;
+  text: string;
+  library?: ScultaLibraryEntry | null;
+  brain?: ScultaBrainResult;
+}
+
+export interface ScultaRememberResult {
+  entry: ScultaLibraryEntry | null;
+  brain: ScultaBrainResult;
+}
+
+export interface ScultaTxResult {
+  ok: boolean;
+  action: string;
+  tag?: string;
+  code?: string;
+  saved?: boolean;
+  reset?: boolean;
+  observation?: ScultaStudioResult;
+}
+
+export interface ScultaDiagnostic {
+  text: string;
+  status: ScultaStatus;
+}
+
+export interface ScultaTestResult {
+  ok: boolean;
+  version: string;
+  elapsedMs: number | null;
+  parts: Record<string, unknown>;
+  text: string;
 }
 
 export interface ExportResult {

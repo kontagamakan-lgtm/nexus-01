@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Box,
   ChevronDown,
   ChevronUp,
   LoaderCircle,
@@ -12,13 +13,14 @@ import {
   Users,
 } from 'lucide-react';
 import BrandMark from '../components/BrandMark';
+import GeometricMetrics from '../components/GeometricMetrics';
 import { ConfirmDialog } from '../components/Modal';
 import { useToast } from '../components/toast-context';
 import { formatDate } from '../lib/constants';
 import { api, errorMessage } from '../lib/ipc';
 import { newId } from '../lib/id';
 import { scrollToEnd } from '../lib/scroll';
-import type { ChatMessage, LiveAnswer } from '../lib/types';
+import type { ChatMessage, LiveAnswer, ScultaLibraryEntry } from '../lib/types';
 
 const SUGGESTIONS = [
   'Comment choisis-tu la meilleure réponse ?',
@@ -31,7 +33,11 @@ export default function Chat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [activeModels, setActiveModels] = useState(0);
   const [parallel, setParallel] = useState(4);
+  const [scultaEnabled, setScultaEnabled] = useState(false);
+  const [scultaUnit, setScultaUnit] = useState('mm');
+  const [comparison3d, setComparison3d] = useState(false);
   const [live, setLive] = useState<LiveAnswer[]>([]);
+  const [cadItems, setCadItems] = useState<ScultaLibraryEntry[]>([]);
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,11 +52,18 @@ export default function Chat() {
     let alive = true;
     const load = async () => {
       try {
-        const [list, stats] = await Promise.all([api.chat.list(), api.stats.get()]);
+        const [list, stats, library] = await Promise.all([
+          api.chat.list(),
+          api.stats.get(),
+          api.sculta.library(3).catch(() => [] as ScultaLibraryEntry[]),
+        ]);
         if (!alive) return;
         setMessages(list);
+        setCadItems(library);
         setActiveModels(stats.models.filter((m) => m.status === 'active').length);
         setParallel(stats.settings.maxParallel);
+        setScultaEnabled(stats.settings.scultaEnabled === true);
+        setScultaUnit(stats.settings.scultaUnit || 'mm');
       } catch (err) {
         if (alive) setError(errorMessage(err));
       }
@@ -104,7 +117,9 @@ export default function Chat() {
     setInput('');
     setThinking(true);
     try {
-      const result = (await api.chat.send(text, runId)) as { stopped?: boolean } | null;
+      const result = (await api.chat.send(text, runId, {
+        comparison3d: comparison3d && scultaEnabled,
+      })) as { stopped?: boolean } | null;
       if (result?.stopped) {
         setLive([]);
         try {
@@ -177,6 +192,28 @@ export default function Chat() {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={comparison3d}
+            aria-label="Comparaison 3D Sculta"
+            disabled={!scultaEnabled || thinking}
+            onClick={() => setComparison3d((value) => !value)}
+            title={
+              scultaEnabled
+                ? 'Chaque modèle actif produit un script Sculta-Pipe mesuré par Sculta'
+                : 'Activez « CAO 3D avec Sculta » dans Paramètres'
+            }
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+              comparison3d
+                ? 'border-neon/60 bg-neon/10 text-neon'
+                : 'border-line bg-panel-2 text-ink-dim hover:text-ink'
+            }`}
+          >
+            <Box className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Comparaison 3D</span>
+            <span className="sm:hidden">3D</span>
+          </button>
           <span className="hidden items-center gap-1.5 rounded-md border border-line bg-panel-2 px-3 py-1 font-mono text-[11px] text-ink-dim sm:inline-flex">
             <Users className="h-3 w-3 text-neon" aria-hidden="true" /> {activeModels} actif(s)
           </span>
@@ -244,6 +281,7 @@ export default function Chat() {
                       className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-neon"
                     >
                       <Users className="h-3 w-3" aria-hidden="true" />
+                      {message.comparison_mode === '3d' ? 'Comparaison 3D · ' : ''}
                       {answered} réponse(s), 1 retenue
                       {failedCount > 0 ? ` · ${failedCount} échec(s)` : ''}
                       {open ? (
@@ -252,6 +290,11 @@ export default function Chat() {
                         <ChevronDown className="h-3 w-3" aria-hidden="true" />
                       )}
                     </button>
+                    {open && message.comparison_mode === '3d' && message.target_dimensions?.length === 3 && (
+                      <p className="mt-2 font-mono text-[11px] text-ink-dim">
+                        Cible : {message.target_dimensions.join(' × ')} {scultaUnit}
+                      </p>
+                    )}
                     {open && (
                       <ul className="mt-2 space-y-2">
                         {[...message.scores]
@@ -295,6 +338,11 @@ export default function Chat() {
                                     {failed ? '-' : `${(candidate.score * 100).toFixed(0)}/100`}
                                   </span>
                                 </div>
+                                {!failed && candidate.geometric && (
+                                  <div className="mt-2">
+                                    <GeometricMetrics geometric={candidate.geometric} compact />
+                                  </div>
+                                )}
                                 {failed ? (
                                   <div className="mt-1 space-y-1.5">
                                     {candidate.output && (
@@ -324,16 +372,24 @@ export default function Chat() {
                   </div>
                 )}
 
-                <p className={`mt-1 flex items-center gap-1.5 font-mono text-[11px] text-ink-dim ${isAgent ? '' : 'justify-end'}`}>
+                <p className={`mt-1 flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-ink-dim ${isAgent ? '' : 'justify-end'}`}>
                   {isAgent && (
                     <>
                       <span>{message.author || 'NEXUS-01'}</span>
+                      {message.comparison_mode === '3d' && (
+                        <>
+                          <span>·</span>
+                          <span className="rounded bg-neon/10 px-1.5 py-0.5 text-neon">3D Sculta</span>
+                        </>
+                      )}
                       <span>·</span>
-                      <span className={message.score_source === 'juge' ? 'text-neon' : ''}>
+                      <span className={message.score_source && message.score_source !== 'heuristique' ? 'text-neon' : ''}>
                         <Scale className="mr-1 inline h-3 w-3" aria-hidden="true" />
                         {message.score_source === 'juge'
                           ? `juge : ${message.judge_model || 'modèle'}`
-                          : 'estimation'}
+                          : message.score_source === 'geometrique'
+                            ? 'géométrie Sculta'
+                            : 'estimation'}
                       </span>
                       <span>·</span>
                     </>
@@ -388,7 +444,48 @@ export default function Chat() {
         <div ref={bottomRef} />
       </div>
 
+      {cadItems.length > 0 && (
+        <div className="border-t border-line px-3 py-2 sm:px-4">
+          <p className="mb-1.5 font-mono text-[10px] uppercase tracking-wider text-ink-dim">
+            Créations 3D récentes
+          </p>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {cadItems.map((item) => (
+              <div
+                key={item.id}
+                className="flex min-w-[13rem] max-w-[18rem] items-center gap-2 rounded-lg border border-line bg-panel-2 px-2.5 py-2"
+              >
+                {item.previewDataUrl ? (
+                  <img
+                    src={item.previewDataUrl}
+                    alt={`Aperçu de ${item.title}`}
+                    className="h-10 w-10 shrink-0 rounded border border-line bg-void object-contain"
+                  />
+                ) : (
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-line bg-void text-neon">
+                    <Box className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                )}
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold">{item.title}</p>
+                  <p className="truncate font-mono text-[10px] text-ink-dim">
+                    {item.format.toUpperCase()} · {item.path || 'sans fichier'}{item.brainPath ? ' · Obsidian' : ''}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="border-t border-line p-3 sm:p-4">
+        {comparison3d && scultaEnabled && (
+          <p className="mb-2 flex items-start gap-2 rounded-lg border border-neon/30 bg-neon/[0.06] px-3 py-1.5 text-[11px] text-ink-dim">
+            <Box className="mt-0.5 h-3.5 w-3.5 shrink-0 text-neon" aria-hidden="true" />
+            Comparaison 3D : tous les modèles actifs produisent un script Sculta-Pipe ; Sculta mesure
+            étanchéité, dimensions et défauts pour retenir la meilleure réponse.
+          </p>
+        )}
         <div className="mb-2 flex flex-wrap gap-2">
           {SUGGESTIONS.map((suggestion) => (
             <button
@@ -417,7 +514,11 @@ export default function Chat() {
                 void send();
               }
             }}
-            placeholder="Écrivez à l'agent… (Entrée pour envoyer)"
+            placeholder={
+              comparison3d && scultaEnabled
+                ? 'Décrivez la pièce 3D (ex. cube 20 × 20 × 20 mm)… (Entrée pour envoyer)'
+                : "Écrivez à l'agent… (Entrée pour envoyer)"
+            }
             className="max-h-32 flex-1 resize-none rounded-xl border border-line bg-panel-2 px-4 py-3 text-sm outline-none transition focus:border-neon/60"
           />
           {thinking ? (

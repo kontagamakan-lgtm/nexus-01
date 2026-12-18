@@ -102,9 +102,10 @@ export function Privacy() {
       <h3 className="font-semibold text-ink">Mémoire Obsidian (facultative)</h3>
       <p>
         Si vous l'activez, les tâches et les messages terminés sont copiés en clair dans le dossier
-        Obsidian que vous choisissez. Ces notes ne sont pas chiffrées et tout compte qui ouvre le
-        dossier peut les lire. « Effacer toutes mes données » ne les supprime pas : désactivez la
-        mémoire ou effacez le dossier vous-même.
+        Obsidian que vous choisissez. Les modèles 3D enregistrés le sont aussi dans `03_Modeles`
+        (script Sculta, note Markdown, aperçu PNG et plan SVG). Ces notes ne sont pas chiffrées et
+        tout compte qui ouvre le dossier peut les lire. « Effacer toutes mes données » ne les
+        supprime pas : désactivez la mémoire ou effacez le dossier vous-même.
       </p>
       <h3 className="font-semibold text-ink">Aucun traceur</h3>
       <p>
@@ -120,10 +121,10 @@ export function Privacy() {
         <li>
           <strong className="font-medium text-ink">Partent :</strong> tâches, messages, scores,
           modèles, réglages, clé API, clé locale des artefacts, coffre, exécutions de l'agent,
-          traces, journal d'audit, index des documents, mémoire projet, propositions, plannings,
-          métriques, budget, auto-évolution, autonomie, notifications, transactions, captures du
-          navigateur, sauvegardes complètes et journal technique. Une nouvelle clé locale aléatoire
-          est recréée aussitôt, sans lien avec les données effacées.
+          traces, journal d'audit, index des documents, mémoire projet, bibliothèque CAO,
+          propositions, plannings, métriques, budget, auto-évolution, autonomie, notifications,
+          transactions, captures du navigateur, sauvegardes complètes et journal technique. Une
+          nouvelle clé locale aléatoire est recréée aussitôt, sans lien avec les données effacées.
         </li>
         <li>
           <strong className="font-medium text-ink">Restent :</strong> les copies de secours locales
@@ -212,6 +213,12 @@ export function Terms() {
       <p>
         Logiciel propriétaire, tous droits réservés. Voir le fichier <code className="font-mono text-xs">LICENSE</code>{' '}
         livré avec le projet.
+      </p>
+      <h3 className="font-semibold text-ink">Logiciels externes facultatifs</h3>
+      <p>
+        Sculta, sculta-print et les serveurs MCP sont des logiciels séparés, non fournis avec
+        NEXUS-01. Vous les installez et les configurez vous-même ; leurs licences et leurs
+        responsabilités s'appliquent à leur usage. Sculta est publié sous licence GPL-3.0-or-later.
       </p>
       <h3 className="font-semibold text-ink">Bibliothèques tierces</h3>
       <ul className="list-disc space-y-1.5 pl-5">

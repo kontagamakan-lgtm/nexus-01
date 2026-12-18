@@ -32,6 +32,7 @@
     "verify:agent-ui": "electron scripts/verify-agent-ui.cjs",
     "verify:pages-ui": "electron scripts/verify-pages-ui.cjs",
     "verify:magnitude-ui": "electron scripts/verify-magnitude-ui.cjs",
+    "verify:sculta-ui": "electron scripts/verify-sculta-ui.cjs",
     "capture": "electron . --capture=docs/screenshots",
     "dist:win": "npm run build && electron-builder --win"
   },

@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import AgentSettings from '../components/AgentSettings';
 import MagnitudePanel from '../components/MagnitudePanel';
+import ScultaPanel from '../components/ScultaPanel';
+import McpPanel from '../components/McpPanel';
 import FullBackups from '../components/FullBackups';
 import LocalBackups from '../components/LocalBackups';
 import { ConfirmDialog } from '../components/Modal';
@@ -479,6 +481,10 @@ export default function Settings() {
         }}
         onParallelUpdated={(value) => setMaxParallel(value)}
       />
+
+      <ScultaPanel onSettingsUpdated={(next) => setSettings(next)} />
+
+      <McpPanel onSettingsUpdated={(next) => setSettings(next)} />
 
       <section className="rounded-2xl border border-line bg-panel p-5">
         <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold">

@@ -1,7 +1,7 @@
 /**
  * Test d'interface Electron : onglets Agent, boîte de confirmation et réglages agent.
  * Le script utilise un dossier temporaire, lance le noyau réel et le preload réel.
- * Il parcourt les sept onglets, répond à deux confirmations (accord puis refus),
+ * Il parcourt les huit onglets, répond à deux confirmations (accord puis refus),
  * enregistre les réglages agent puis vérifie la persistance sur disque.
  * Aucun appel externe n'est effectué.
  */
@@ -294,7 +294,7 @@ app.whenReady().then(async () => {
     const ready = await waitFor(
       () =>
         js(
-          `document.querySelectorAll('[role="tab"]').length === 7 && (document.body.innerText.includes('Noyau prêt') || document.body.innerText.includes('PRÊT'))`,
+          `document.querySelectorAll('[role="tab"]').length === 8 && (document.body.innerText.includes('Noyau prêt') || document.body.innerText.includes('PRÊT'))`,
         ),
       15000,
     );
@@ -305,7 +305,7 @@ app.whenReady().then(async () => {
       throw new Error(`La page Agent n'est pas prête. ${JSON.stringify(snapshot)}`);
     }
 
-    // 1. Les sept onglets Agent et leur contenu.
+    // 1. Les huit onglets Agent et leur contenu.
     result.tabLabels = await js(
       `[...document.querySelectorAll('[role="tab"]')].map((item) => item.textContent.replace(/\\s+/g, ' ').trim())`,
     );
@@ -317,6 +317,7 @@ app.whenReady().then(async () => {
       'Documents et OCR',
       'Propositions',
       'Traces et audit',
+      'Atelier 3D',
     ];
     check(
       Array.isArray(result.tabLabels) &&
@@ -379,6 +380,16 @@ app.whenReady().then(async () => {
           'Audit récent',
           'Notifications',
           'Aucune trace enregistrée.',
+        ],
+      },
+      {
+        key: 'studio',
+        label: 'Atelier 3D',
+        markers: [
+          'Atelier 3D Sculta',
+          'Script Sculta-Pipe',
+          'Exécuter et prévisualiser',
+          'Enregistrer dans Obsidian',
         ],
       },
     ];

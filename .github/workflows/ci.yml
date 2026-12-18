@@ -38,3 +38,5 @@ jobs:
         run: npm run verify:pages-ui
       - name: Vérifier le panneau Magnitude avec la CLI factice (interface)
         run: npm run verify:magnitude-ui
+      - name: Vérifier le panneau Sculta avec la CLI factice (interface)
+        run: npm run verify:sculta-ui
