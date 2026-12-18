@@ -172,7 +172,8 @@ function buildSystemPrompt(settings, toolbox, state) {
       if (tool.readOnly) flags.push('lecture');
       if (tool.dangerous) flags.push('dangereux');
       if (tool.sensitive) flags.push('secret');
-      return `- ${toolSignature(tool)} : ${tool.description}${flags.length ? ` [${flags.join(', ')}]` : ''}`;
+      const shortDescription = String(tool.description || '').replace(/\s+/g, ' ').trim().slice(0, 110);
+      return `- ${toolSignature(tool)} : ${shortDescription}${flags.length ? ` [${flags.join(', ')}]` : ''}`;
     })
     .join('\n')
     .slice(0, 9000);
@@ -194,6 +195,7 @@ function buildSystemPrompt(settings, toolbox, state) {
     '<tool_call>{"name":"nom_outil","arguments":{...}}</tool_call>',
     'Tu peux écrire plusieurs blocs dans le même tour. Après chaque tour d’outils, tu recevras les résultats et tu poursuivras.',
     'Quand tu as la réponse finale, écris-la en texte, sans bloc d’outil.',
+    'Le catalogue donne une description courte. Pour les paramètres complets d’un outil, appelle tool_describe avec son nom.',
     'N’invente jamais un résultat d’outil. Si un outil échoue ou est refusé, explique-le ou change d’approche. Ne répète pas deux fois le même appel avec les mêmes arguments.',
     '',
     `MODE : ${mode}`,

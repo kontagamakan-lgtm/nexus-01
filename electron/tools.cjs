@@ -39,6 +39,35 @@ function exportPreview(settings, exported) {
   }
 }
 
+const CATALOG_TOOLS = [
+  {
+    name: 'tool_describe',
+    description: 'Donne la description complète et les paramètres d’un outil par son nom.',
+    parameters: {
+      type: 'object', additionalProperties: false, required: ['name'],
+      properties: { name: { type: 'string', maxLength: 80 } },
+    },
+    readOnly: true, dangerous: false, sensitive: false, network: false, replay: true, scope: 'files',
+    async execute(args, ctx) {
+      const tool = ctx.catalog instanceof Map ? ctx.catalog.get(String(args.name || '')) : null;
+      if (!tool) throw new ValidationError('Outil introuvable dans le catalogue.');
+      const caps = capabilities.capabilitiesFor(tool.name);
+      return {
+        name: tool.name,
+        description: tool.description,
+        parameters: tool.parameters,
+        flags: {
+          readOnly: Boolean(tool.readOnly),
+          dangerous: Boolean(tool.dangerous),
+          sensitive: Boolean(tool.sensitive),
+          scope: caps.scope,
+          effect: caps.effect,
+        },
+      };
+    },
+  },
+];
+
 const SKILL_TOOLS = [
   {
     name: 'skill_list',
@@ -635,6 +664,7 @@ function createToolbox(options = {}) {
 
   const tools = [
     ...fsTools.tools,
+    ...CATALOG_TOOLS,
     ...SKILL_TOOLS,
     ...OBSIDIAN_TOOLS,
     ...webTools.tools,
@@ -671,6 +701,7 @@ function createToolbox(options = {}) {
       baseDir: rawCtx.baseDir || options.baseDir,
       sculta,
       mcp,
+      catalog: byName,
     };
     const args = validateArgs(tool.parameters, rawArgs || {});
 
@@ -751,6 +782,7 @@ function createToolbox(options = {}) {
 module.exports = {
   createToolbox,
   requiresApproval,
+  CATALOG_TOOLS,
   SKILL_TOOLS,
   OBSIDIAN_TOOLS,
   DOC_TOOLS,

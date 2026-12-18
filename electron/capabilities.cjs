@@ -49,6 +49,7 @@ const CAPABILITIES = Object.freeze({
 
   skill_list: read('files', { replay: true }),
   skill_read: read('files', { replay: true }),
+  tool_describe: read('files', { replay: true }),
 
   web_search: read('web', { network: true, replay: true }),
   web_fetch: read('web', { network: true, replay: true }),

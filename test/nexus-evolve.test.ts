@@ -383,6 +383,31 @@ describe('mesure et retrait des évolutions', () => {
   });
 });
 
+describe('catalogue d’outils à la demande', () => {
+  it('décrit un outil complet et compacte le prompt système', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    const root = tempDir('nexus-root-');
+    const settings = { allowedRoot: root, agentModel: 'modele-test', agentMaxSteps: 3, contextBudgetTokens: 4000 };
+    const toolbox = createToolbox({ dataDir, settings, approval: approvalModule.createApproval({ autoApprove: () => true }) });
+    const described = await toolbox.execute('tool_describe', { name: 'fs_write_text' }, { runId: 'catalog-1', settings });
+    expect(described).toMatchObject({ name: 'fs_write_text', flags: { readOnly: false, effect: 'write', scope: 'files' } });
+    expect(described.parameters.required).toContain('content');
+    await expect(toolbox.execute('tool_describe', { name: 'outil_inconnu' }, { runId: 'catalog-2', settings })).rejects.toThrow(/introuvable/i);
+    const seen: any[] = [];
+    const agent = createAgent({
+      dataDir,
+      getSettings: () => settings,
+      toolbox,
+      requests: { async chat(request: any) { seen.push(request.messages[0].content); return { content: 'ok', tokens: 2, costUsd: 0 }; } },
+    });
+    await agent.run({ prompt: 'Bonjour', runId: 'run-catalog' }, {});
+    expect(seen[0]).toContain('tool_describe');
+    expect(seen[0]).toContain('description courte');
+    expect(seen[0].length).toBeLessThan(14000);
+  });
+});
+
 describe('relevé par tour et compaction archivée', () => {
   it('replie le contexte avec un rapport et archive les messages retirés en clair interdit', async () => {
     const dataDir = tempDir('nexus-data-');
