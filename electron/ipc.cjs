@@ -21,6 +21,7 @@ const metrics = require('./metrics.cjs');
 const evolution = require('./evolution.cjs');
 const skills = require('./skills.cjs');
 const commands = require('./commands.cjs');
+const snapshots = require('./snapshots.cjs');
 const scheduler = require('./scheduler.cjs');
 const budget = require('./budget.cjs');
 const { routeStatus } = require('./requests.cjs');
@@ -402,6 +403,11 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
     const command = commands.importMarkdown(dataDir, fs.readFileSync(picked.filePaths[0], 'utf8'));
     return { canceled: false, command };
   });
+
+  // Snapshots chiffrés du dossier autorisé, annulables par l’utilisateur.
+  handle('snapshots:list', () => snapshots.list(dataDir));
+  handle('snapshots:preview', (payload) => snapshots.preview(dataDir, payload?.id));
+  handle('snapshots:restore', (payload) => snapshots.restore(dataDir, payload?.id, store.getSettings()));
 
   // Propositions à approuver.
   handle('proposals:list', () => proposals.list(dataDir, 100));

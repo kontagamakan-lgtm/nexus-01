@@ -12,6 +12,7 @@ const audit = require('./audit.cjs');
 const projectMemory = require('./project-memory.cjs');
 const skills = require('./skills.cjs');
 const commands = require('./commands.cjs');
+const snapshots = require('./snapshots.cjs');
 const memoryModule = require('./memory.cjs');
 const artifacts = require('./artifacts.cjs');
 
@@ -379,6 +380,8 @@ function createAgent(options = {}) {
       error: state.error || '',
       contextFolds: state.contextFolds,
       ledger,
+      snapshotId: state.snapshotId || '',
+      snapshotWarning: state.snapshotWarning || '',
     };
   }
 
@@ -623,6 +626,21 @@ function createAgent(options = {}) {
           let ok = true;
           let result = null;
           const toolStarted = Date.now();
+          const mutates = caps.effect === 'write' && ['files', 'shell', 'cad', 'mcp'].includes(caps.scope);
+          if (mutates && settings.allowedRoot && !state.snapshotId && !state.snapshotWarning) {
+            try {
+              const captured = snapshots.capture(dataDir, state.runId, settings.allowedRoot, `${call.name}`);
+              if (captured.ok) {
+                state.snapshotId = captured.snapshot.id;
+                emit('snapshot', { runId: state.runId, snapshotId: state.snapshotId, files: captured.snapshot.files });
+              } else {
+                state.snapshotWarning = captured.error || 'Snapshot indisponible.';
+              }
+            } catch {
+              state.snapshotWarning = 'Snapshot indisponible.';
+            }
+            persist(state);
+          }
           try {
             result = await toolbox.execute(call.name, call.arguments, {
               runId: state.runId,
@@ -768,6 +786,8 @@ function createAgent(options = {}) {
       calls: 0,
       toolCalls: 0,
       contextFolds: 0,
+      snapshotId: '',
+      snapshotWarning: '',
       ledger: [],
       recoveries: 0,
       toolErrors: {},

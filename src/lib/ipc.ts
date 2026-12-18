@@ -55,6 +55,8 @@ import type {
   SettingsView,
   SetupModelPreset,
   SkillDetail,
+  SnapshotPreview,
+  SnapshotSummary,
   SkillSummary,
   StatsPayload,
   StorageStatus,
@@ -205,6 +207,11 @@ interface NexusBridge {
     search: (query: string, limit?: number) => Promise<Envelope<DocResult[]>>;
     ocrStatus: () => Promise<Envelope<OcrStatus>>;
     ocr: (path: string) => Promise<Envelope<{ text: string; chars: number; truncated: boolean }>>;
+  };
+  snapshots: {
+    list: () => Promise<Envelope<SnapshotSummary[]>>;
+    preview: (id: string) => Promise<Envelope<SnapshotPreview>>;
+    restore: (id: string) => Promise<Envelope<{ ok: boolean; id: string; restored: number; deleted: number; complete: boolean }>>;
   };
   commands: {
     list: () => Promise<Envelope<CommandSummary[]>>;
@@ -448,6 +455,11 @@ export const api = {
     search: (query: string, limit?: number) => unwrap(bridge().documents.search(query, limit)),
     ocrStatus: () => unwrap(bridge().documents.ocrStatus()),
     ocr: (path: string) => unwrap(bridge().documents.ocr(path)),
+  },
+  snapshots: {
+    list: () => unwrap(bridge().snapshots.list()),
+    preview: (id: string) => unwrap(bridge().snapshots.preview(id)),
+    restore: (id: string) => unwrap(bridge().snapshots.restore(id)),
   },
   commands: {
     list: () => unwrap(bridge().commands.list()),

@@ -139,6 +139,7 @@ function create(dataDir, options = {}) {
     'sculta-library.json',
     'skills.json',
     'commands.json',
+    'snapshots.json',
     'proposals.json',
     'schedules.json',
     'metrics.jsonl',
@@ -155,6 +156,7 @@ function create(dataDir, options = {}) {
     'audit',
     'evolution',
     'context-archives',
+    'snapshots',
   ]) {
     const full = path.join(dir, item);
     if (fs.existsSync(full)) collectFiles(dir, files, full, excluded);

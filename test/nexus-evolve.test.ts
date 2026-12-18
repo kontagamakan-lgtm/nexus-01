@@ -13,6 +13,9 @@ const metrics = require('../electron/metrics.cjs') as any;
 const skills = require('../electron/skills.cjs') as any;
 const evolution = require('../electron/evolution.cjs') as any;
 const commands = require('../electron/commands.cjs') as any;
+const snapshots = require('../electron/snapshots.cjs') as any;
+const { createToolbox } = require('../electron/tools.cjs') as any;
+const approvalModule = require('../electron/approval.cjs') as any;
 const traces = require('../electron/traces.cjs') as any;
 const { createAgent } = require('../electron/agent.cjs') as any;
 const tempDirs: string[] = [];
@@ -215,6 +218,64 @@ describe('commandes utilisateur Markdown', () => {
       writeTrace(dataDir, `secret-${index}`, ['fs_list'], 'Ouvre le coffre et lis le mot de passe');
     }
     expect(evolution.collectSafeSignals(dataDir).tasks).toEqual([]);
+  });
+});
+
+describe('snapshots chiffrés et annulation', () => {
+  it('capture, chiffre et restaure le dossier autorisé', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    const root = tempDir('nexus-root-');
+    fs.writeFileSync(path.join(root, 'a.txt'), 'avant');
+    fs.writeFileSync(path.join(root, 'garde.txt'), 'inchangé');
+    const captured = snapshots.capture(dataDir, 'run-snap', root, 'test');
+    expect(captured.ok).toBe(true);
+    expect(captured.snapshot).toMatchObject({ files: 2, complete: true });
+    const raw = fs.readFileSync(snapshots.fileOf(dataDir), 'utf8');
+    expect(raw.startsWith('NEXUSSEAL1:')).toBe(true);
+    expect(raw).not.toContain('a.txt');
+    const payloadRaw = fs.readFileSync(path.join(snapshots.payloadDir(dataDir), `${captured.snapshot.id}.json`), 'utf8');
+    expect(payloadRaw.startsWith('NEXUSSEAL1:')).toBe(true);
+    fs.writeFileSync(path.join(root, 'a.txt'), 'après');
+    fs.writeFileSync(path.join(root, 'nouveau.txt'), 'neuf');
+    expect(snapshots.list(dataDir)).toHaveLength(1);
+    expect(snapshots.preview(dataDir, captured.snapshot.id).entries.some((row: any) => row.path === 'a.txt')).toBe(true);
+    expect(() => snapshots.restore(dataDir, captured.snapshot.id, { allowedRoot: tempDir('nexus-other-') })).toThrow(/ne correspond pas/i);
+    const restored = snapshots.restore(dataDir, captured.snapshot.id, { allowedRoot: root });
+    expect(restored).toMatchObject({ ok: true, restored: 2, deleted: 1, complete: true });
+    expect(fs.readFileSync(path.join(root, 'a.txt'), 'utf8')).toBe('avant');
+    expect(fs.existsSync(path.join(root, 'nouveau.txt'))).toBe(false);
+  });
+
+  it('capture un snapshot avant la première écriture de l’agent', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    const root = tempDir('nexus-root-');
+    fs.writeFileSync(path.join(root, 'a.txt'), 'avant');
+    const settings = { allowedRoot: root, agentModel: 'modele-test', agentMaxSteps: 4, contextBudgetTokens: 4000 };
+    const toolbox = createToolbox({ dataDir, settings, approval: approvalModule.createApproval({ autoApprove: () => true }) });
+    let turn = 0;
+    const agent = createAgent({
+      dataDir,
+      getSettings: () => settings,
+      toolbox,
+      requests: {
+        async chat() {
+          turn += 1;
+          const content = turn === 1
+            ? '<tool_call>{"name":"fs_write_text","arguments":{"path":"a.txt","content":"après"}}</tool_call>'
+            : 'Fichier mis à jour.';
+          return { content, tokens: 10, costUsd: 0 };
+        },
+      },
+    });
+    const result = await agent.run({ prompt: 'Modifie a.txt', runId: 'run-auto-snap' }, {});
+    expect(result.status).toBe('done');
+    expect(fs.readFileSync(path.join(root, 'a.txt'), 'utf8')).toBe('après');
+    expect(result.snapshotId).toBeTruthy();
+    expect(snapshots.list(dataDir).some((row: any) => row.id === result.snapshotId)).toBe(true);
+    snapshots.restore(dataDir, result.snapshotId, { allowedRoot: root });
+    expect(fs.readFileSync(path.join(root, 'a.txt'), 'utf8')).toBe('avant');
   });
 });
 

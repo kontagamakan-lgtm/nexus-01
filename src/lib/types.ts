@@ -607,6 +607,21 @@ export interface SkillDetail extends SkillSummary {
   versions: { version: number; name: string; title: string; description: string; status: string; savedAt: string }[];
 }
 
+export interface SnapshotSummary {
+  id: string;
+  runId: string;
+  root: string;
+  label: string;
+  createdAt: string;
+  files: number;
+  bytes: number;
+  complete: boolean;
+}
+
+export interface SnapshotPreview extends SnapshotSummary {
+  entries: { path: string; bytes: number }[];
+}
+
 export interface CommandSummary {
   id: string;
   name: string;
