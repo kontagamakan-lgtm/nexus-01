@@ -1,5 +1,6 @@
 const { app, BrowserWindow, Menu, dialog, safeStorage, screen, session, shell, Notification } = require('electron');
 const fs = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { init: initLog, log } = require('./logger.cjs');
@@ -187,6 +188,181 @@ function hardenNavigation(win) {
   });
 }
 
+function startLocalTestProvider() {
+  const sockets = new Set();
+  return new Promise((resolve) => {
+    const srv = http.createServer((req, res) => {
+      let raw = '';
+      req.setEncoding('utf8');
+      req.on('data', (chunk) => {
+        raw += chunk;
+      });
+      req.on('end', () => {
+        if (req.method === 'GET' && /\/models$/.test(String(req.url || ''))) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ data: [{ id: 'alpha' }, { id: 'beta' }, { id: 'gamma' }] }));
+          return;
+        }
+        let body = {};
+        try {
+          body = JSON.parse(raw || '{}');
+        } catch {
+          body = {};
+        }
+        const messages = Array.isArray(body.messages) ? body.messages : [];
+        const system = String(messages[0]?.content ?? '');
+        const user = String(messages[messages.length - 1]?.content ?? '');
+        let text;
+        if (system.includes('évaluateur impartial')) {
+          const count = Math.max(1, (user.match(/^### Réponse/gm) || []).length);
+          text = JSON.stringify({
+            scores: Array.from({ length: count }, (_, index) => ({
+              index: index + 1,
+              score: 80 - index * 5,
+            })),
+          });
+        } else {
+          text = `Réponse de ${body.model || 'modele'} : voici une synthèse claire et vérifiable.`;
+        }
+        if (body.stream === true) {
+          res.writeHead(200, {
+            'Content-Type': 'text/event-stream',
+            'Cache-Control': 'no-cache',
+            Connection: 'keep-alive',
+          });
+          for (const chunk of text.split(/(\s+)/).filter(Boolean)) {
+            res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: chunk } }] })}\n\n`);
+          }
+          res.write('data: [DONE]\n\n');
+          res.end();
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            choices: [{ message: { content: text } }],
+            usage: { total_tokens: 12 },
+          }),
+        );
+      });
+    });
+    srv.on('connection', (socket) => {
+      sockets.add(socket);
+      socket.on('close', () => sockets.delete(socket));
+    });
+    srv.listen(0, '127.0.0.1', () => {
+      resolve({
+        baseUrl: `http://127.0.0.1:${srv.address().port}/v1`,
+        close() {
+          for (const socket of sockets) {
+            try {
+              socket.destroy();
+            } catch {
+              /* socket déjà fermé */
+            }
+          }
+          sockets.clear();
+          try {
+            srv.close();
+          } catch {
+            /* serveur déjà fermé */
+          }
+        },
+      });
+    });
+  });
+}
+
+async function prepareCaptureData(win) {
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const js = (code) => win.webContents.executeJavaScript(code);
+  let screen = '';
+  for (let index = 0; index < 150 && !screen; index += 1) {
+    try {
+      screen = await js(`document.body.innerText.includes('Bienvenue dans NEXUS-01')
+        ? 'setup'
+        : (document.body.innerText.includes("Console d'orchestration") ? 'console' : '')`);
+    } catch {
+      /* interface en cours de chargement */
+    }
+    if (!screen) await wait(100);
+  }
+  if (screen === 'setup') {
+    const provider = await startLocalTestProvider();
+    try {
+      const setupPayload = {
+        settings: {
+          baseUrl: provider.baseUrl,
+          apiKey: 'cle-capture-locale',
+          onboardingDone: true,
+          maxParallel: 3,
+          autoJudge: false,
+          obsidianEnabled: false,
+          obsidianPrompted: true,
+          brainLimitMb: 500,
+        },
+        models: [
+          { name: 'Alpha', provider: 'Local', api_model: 'alpha', specialty: 'general', temperature: 0.4 },
+          { name: 'Beta', provider: 'Local', api_model: 'beta', specialty: 'code', temperature: 0.4 },
+          { name: 'Gamma', provider: 'Local', api_model: 'gamma', specialty: 'analyse', temperature: 0.4 },
+        ],
+      };
+      const setupResult = await js(
+        `window.nexus.settings.completeSetup(${JSON.stringify(setupPayload)})`,
+      );
+      if (!setupResult?.ok) {
+        throw new Error(`Configuration de capture en échec : ${JSON.stringify(setupResult?.error || null)}`);
+      }
+      win.reload();
+      let ready = false;
+      for (let index = 0; index < 150 && !ready; index += 1) {
+        try {
+          ready = await js(
+            `document.body.innerText.includes("Console d'orchestration") && Boolean(document.querySelector('#prompt'))`,
+          );
+        } catch {
+          /* rechargement en cours */
+        }
+        if (!ready) await wait(100);
+      }
+      if (!ready) throw new Error('Console indisponible après la configuration de capture.');
+      const taskResult = await js(
+        `window.nexus.tasks.run(${JSON.stringify('Préparer une synthèse sur les énergies renouvelables')}, 'capture-task-1')`,
+      );
+      if (!taskResult?.ok || !taskResult?.data?.task) {
+        throw new Error(`Tâche de capture en échec : ${JSON.stringify(taskResult?.error || null)}`);
+      }
+      const chatResult = await js(
+        `window.nexus.chat.send(${JSON.stringify('Comment choisis-tu la meilleure réponse ?')}, 'capture-chat-1')`,
+      );
+      if (!chatResult?.ok) {
+        throw new Error(`Chat de capture en échec : ${JSON.stringify(chatResult?.error || null)}`);
+      }
+      const evolutionResult = await js('window.nexus.evolve.run()');
+      if (!evolutionResult?.ok) {
+        throw new Error(`Cycle de capture en échec : ${JSON.stringify(evolutionResult?.error || null)}`);
+      }
+      await store.flush();
+    } finally {
+      provider.close();
+    }
+  } else if (screen !== 'console') {
+    throw new Error('Écran initial de capture introuvable.');
+  }
+  let ready = false;
+  for (let index = 0; index < 150 && !ready; index += 1) {
+    try {
+      ready = await js(
+        `Boolean(document.querySelector('#prompt')) && document.body.innerText.includes('Nouvelle tâche') && document.body.innerText.includes('Noyau prêt')`,
+      );
+    } catch {
+      /* interface en cours de chargement */
+    }
+    if (!ready) await wait(100);
+  }
+  if (!ready) throw new Error('Console de capture indisponible.');
+}
+
 async function capturePages(win) {
   fs.mkdirSync(captureDir, { recursive: true });
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -205,18 +381,8 @@ async function capturePages(win) {
     if (!win.webContents.isLoading()) return resolve();
     win.webContents.once('did-finish-load', resolve);
   });
+  await prepareCaptureData(win);
   await wait(1200);
-  await win.webContents.executeJavaScript(`(async () => {
-    for (let index = 0; index < 150; index += 1) {
-      const text = document.body.innerText;
-      if (document.querySelector('#prompt') && text.includes('Nouvelle tâche') && text.includes('Noyau prêt')) {
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        return true;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-    return false;
-  })()`);
   const pages = [
     ['console', '/console', '#prompt', "Console d'orchestration"],
     ['agent', '/agent', 'button[role="tab"]', 'Agent'],
@@ -410,21 +576,11 @@ function createWindow() {
 }
 
 async function runWipeTest(win) {
-  const http = require('node:http');
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const js = (code) => win.webContents.executeJavaScript(code);
   const result = { ok: false };
-  const sockets = new Set();
   let provider = null;
   const stopProvider = () => {
-    for (const socket of sockets) {
-      try {
-        socket.destroy();
-      } catch {
-        /* socket déjà fermé */
-      }
-    }
-    sockets.clear();
     try {
       provider?.close();
     } catch {
@@ -440,69 +596,8 @@ async function runWipeTest(win) {
       });
     });
     // Le test part d'une base vide : il crée ses données par les opérations réelles.
-    provider = await new Promise((resolve) => {
-      const srv = http.createServer((req, res) => {
-        let raw = '';
-        req.setEncoding('utf8');
-        req.on('data', (chunk) => {
-          raw += chunk;
-        });
-        req.on('end', () => {
-          if (req.method === 'GET' && /\/models$/.test(String(req.url || ''))) {
-            res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ data: [{ id: 'alpha' }, { id: 'beta' }, { id: 'gamma' }] }));
-            return;
-          }
-          let body = {};
-          try {
-            body = JSON.parse(raw || '{}');
-          } catch {
-            body = {};
-          }
-          const messages = Array.isArray(body.messages) ? body.messages : [];
-          const system = String(messages[0]?.content ?? '');
-          const user = String(messages[messages.length - 1]?.content ?? '');
-          let text;
-          if (system.includes('évaluateur impartial')) {
-            const count = Math.max(1, (user.match(/^### Réponse/gm) || []).length);
-            text = JSON.stringify({
-              scores: Array.from({ length: count }, (_, index) => ({
-                index: index + 1,
-                score: 80 - index * 5,
-              })),
-            });
-          } else {
-            text = `Réponse réelle de ${body.model || 'modele'} pour le test d’effacement.`;
-          }
-          if (body.stream === true) {
-            res.writeHead(200, {
-              'Content-Type': 'text/event-stream',
-              'Cache-Control': 'no-cache',
-              Connection: 'keep-alive',
-            });
-            for (const chunk of text.split(/(\s+)/).filter(Boolean)) {
-              res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: chunk } }] })}\n\n`);
-            }
-            res.write('data: [DONE]\n\n');
-            res.end();
-            return;
-          }
-          res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(
-            JSON.stringify({
-              choices: [{ message: { content: text } }],
-              usage: { total_tokens: 12 },
-            }),
-          );
-        });
-      });
-      srv.on('connection', (socket) => {
-        sockets.add(socket);
-        socket.on('close', () => sockets.delete(socket));
-      });
-      srv.listen(0, '127.0.0.1', () => resolve(srv));
-    });
-    const baseUrl = `http://127.0.0.1:${provider.address().port}/v1`;
+    provider = await startLocalTestProvider();
+    const baseUrl = provider.baseUrl;
     let setupReady = false;
     for (let index = 0; index < 120 && !setupReady; index += 1) {
       try {
