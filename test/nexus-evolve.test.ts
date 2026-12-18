@@ -12,6 +12,7 @@ const context = require('../electron/context.cjs') as any;
 const metrics = require('../electron/metrics.cjs') as any;
 const skills = require('../electron/skills.cjs') as any;
 const evolution = require('../electron/evolution.cjs') as any;
+const commands = require('../electron/commands.cjs') as any;
 const traces = require('../electron/traces.cjs') as any;
 const { createAgent } = require('../electron/agent.cjs') as any;
 const tempDirs: string[] = [];
@@ -147,6 +148,73 @@ describe('proposition de compétence par auto-évolution', () => {
       denials: 0, failures: 0, byTool: {}, runs: { total: 2, failed: 0, maxStepsStops: 0, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1,
     });
     expect(scan.created.some((row: any) => row.kind === 'propose_skill')).toBe(false);
+  });
+});
+
+describe('commandes utilisateur Markdown', () => {
+  it('versionne, archive et étend /nom avec $ARGUMENTS', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    const created = commands.create(dataDir, {
+      name: 'verifier',
+      description: 'Vérifie un document.',
+      template: 'Vérifie le document $ARGUMENTS et rends un compte court.',
+    });
+    expect(created).toMatchObject({ name: 'verifier', status: 'active', version: 1 });
+    const raw = fs.readFileSync(commands.fileOf(dataDir), 'utf8');
+    expect(raw.startsWith('NEXUSSEAL1:')).toBe(true);
+    expect(raw).not.toContain('Vérifie un document');
+    const expanded = commands.expandPrompt(dataDir, '/verifier rapport.pdf');
+    expect(expanded).toMatchObject({ matched: true, command: 'verifier' });
+    expect(expanded.prompt).toContain('rapport.pdf');
+    const updated = commands.update(dataDir, created.id, { template: 'Contrôle $ARGUMENTS.' });
+    expect(updated.version).toBe(2);
+    commands.archive(dataDir, created.id);
+    expect(commands.expandPrompt(dataDir, '/verifier test').matched).toBe(false);
+    const restored = commands.restoreVersion(dataDir, created.id, 1);
+    expect(restored.status).toBe('active');
+    expect(restored.template).toContain('$ARGUMENTS');
+    expect(commands.parseMarkdown('---\nname: importer\ndescription: Importe.\n---\nFaire $ARGUMENTS')).toMatchObject({ name: 'importer' });
+  });
+
+  it('étend une commande au lancement de l’agent et propose propose_command', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    commands.create(dataDir, { name: 'resume', description: 'Résume.', template: 'Résume $ARGUMENTS en trois points.' });
+    const seen: any[] = [];
+    const agent = createAgent({
+      dataDir,
+      getSettings: () => ({ allowedRoot: dataDir, agentModel: 'modele-test', agentMaxSteps: 4, contextBudgetTokens: 4000 }),
+      toolbox: fakeToolbox(),
+      requests: { async chat(request: any) { seen.push(request.messages.at(-1).content); return { content: 'ok', tokens: 2, costUsd: 0 }; } },
+    });
+    await agent.run({ prompt: '/resume notes.txt', runId: 'run-command' }, {});
+    expect(seen[0]).toContain('Résume notes.txt en trois points.');
+    expect(commands.list(dataDir)[0].usage.runs).toBe(1);
+
+    for (let index = 1; index <= 2; index += 1) {
+      writeTrace(dataDir, `task-${index}`, ['fs_list'], 'Relire les factures du mois avant validation');
+    }
+    const settings = { evolutionEnabled: true, evolutionMaxCyclesPerDay: 10 };
+    const extra = { denials: 0, failures: 0, byTool: {}, runs: { total: 2, failed: 0, maxStepsStops: 0, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1 };
+    const scan = evolution.scan(dataDir, settings, extra);
+    const proposal = scan.created.find((row: any) => row.kind === 'propose_command');
+    expect(proposal).toBeTruthy();
+    expect(proposal.action.type).toBe('propose_command');
+    const applied = await evolution.applyProposal(dataDir, settings, proposal.id, {});
+    expect(applied.proposal.status).toBe('applied');
+    const created = commands.get(dataDir, applied.outcome.commandId);
+    expect(created).toMatchObject({ status: 'active', source: 'evolution' });
+    expect(commands.expandPrompt(dataDir, `/${created.name}`).prompt).toContain('factures');
+  });
+
+  it('ignore les tâches répétées qui contiennent un mot sensible', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    for (let index = 1; index <= 2; index += 1) {
+      writeTrace(dataDir, `secret-${index}`, ['fs_list'], 'Ouvre le coffre et lis le mot de passe');
+    }
+    expect(evolution.collectSafeSignals(dataDir).tasks).toEqual([]);
   });
 });
 

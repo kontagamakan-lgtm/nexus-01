@@ -18,6 +18,7 @@ const JSON_FILES = [
   'doc-index.json',
   'sculta-library.json',
   'skills.json',
+  'commands.json',
 ];
 const LINE_FILES = [
   'metrics.jsonl',

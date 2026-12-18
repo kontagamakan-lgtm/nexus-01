@@ -20,6 +20,7 @@ const audit = require('./audit.cjs');
 const metrics = require('./metrics.cjs');
 const evolution = require('./evolution.cjs');
 const skills = require('./skills.cjs');
+const commands = require('./commands.cjs');
 const scheduler = require('./scheduler.cjs');
 const budget = require('./budget.cjs');
 const { routeStatus } = require('./requests.cjs');
@@ -378,6 +379,28 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
     const text = fs.readFileSync(picked.filePaths[0], 'utf8');
     const skill = skills.importMarkdown(dataDir, text, { source: 'import' });
     return { canceled: false, skill };
+  });
+
+  // Commandes utilisateur Markdown, sans droit supplémentaire.
+  handle('commands:list', () => commands.list(dataDir));
+  handle('commands:get', (payload) => commands.get(dataDir, payload?.id));
+  handle('commands:create', (payload) => commands.create(dataDir, payload || {}));
+  handle('commands:update', (payload) => commands.update(dataDir, payload?.id, payload || {}));
+  handle('commands:archive', (payload) => commands.archive(dataDir, payload?.id));
+  handle('commands:restore', (payload) => commands.restore(dataDir, payload?.id));
+  handle('commands:restore-version', (payload) => commands.restoreVersion(dataDir, payload?.id, payload?.version));
+  handle('commands:remove', (payload) => commands.remove(dataDir, payload?.id));
+  handle('commands:import-file', async () => {
+    const picked = await dialog.showOpenDialog({
+      title: 'Importer une commande Markdown',
+      properties: ['openFile'],
+      filters: [{ name: 'Commande Markdown', extensions: ['md', 'markdown', 'txt'] }],
+    });
+    if (picked.canceled || !picked.filePaths[0]) return { canceled: true };
+    const stat = fs.statSync(picked.filePaths[0]);
+    if (!stat.isFile() || stat.size > 20000) throw new ValidationError('Fichier trop volumineux (20 Ko maximum).');
+    const command = commands.importMarkdown(dataDir, fs.readFileSync(picked.filePaths[0], 'utf8'));
+    return { canceled: false, command };
   });
 
   // Propositions à approuver.

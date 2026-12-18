@@ -607,6 +607,23 @@ export interface SkillDetail extends SkillSummary {
   versions: { version: number; name: string; title: string; description: string; status: string; savedAt: string }[];
 }
 
+export interface CommandSummary {
+  id: string;
+  name: string;
+  description: string;
+  status: 'active' | 'archived';
+  version: number;
+  source: string;
+  usage: { runs: number; lastRunAt: string };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CommandDetail extends CommandSummary {
+  template: string;
+  versions: { version: number; name: string; description: string; status: string; savedAt: string }[];
+}
+
 export interface AgentEvent {
   type: string;
   runId?: string;

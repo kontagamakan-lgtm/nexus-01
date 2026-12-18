@@ -4,6 +4,7 @@ const { ValidationError } = require('./errors.cjs');
 const memory = require('./memory.cjs');
 const artifacts = require('./artifacts.cjs');
 const capabilities = require('./capabilities.cjs');
+const commands = require('./commands.cjs');
 const skills = require('./skills.cjs');
 
 const ALLOWED_SETTINGS = {
@@ -349,7 +350,35 @@ function buildSuggestions(settings, observations, signals = {}) {
       },
     });
   }
+  for (const signal of Array.isArray(signals.tasks) ? signals.tasks : []) {
+    const task = String(signal.task || '').replace(/\s+/g, ' ').trim();
+    if (task.length < 12 || task.length > 180 || task.startsWith('/')) continue;
+    if (/MASQU|mot de passe|secret|token|api[_-]?key|vault|coffre/i.test(task)) continue;
+    const name = commands.slugify(`routine-${task.split(/\s+/).slice(0, 4).join('-')}`).slice(0, 32) || 'routine';
+    const commandName = NAME_SAFE(name);
+    rows.push({
+      kind: 'propose_command',
+      dedupeKey: `commande:${commandName}`,
+      title: `Créer la commande /${commandName}`,
+      reason: `Tâche répétée ${Math.max(2, Number(signal.count) || 2)} fois dans des traces sans secret.`,
+      risk: 'low',
+      action: {
+        type: 'propose_command',
+        operation: 'create',
+        command: {
+          name: commandName,
+          description: `Routine réutilisable : ${task}`.slice(0, 240),
+          template: task,
+        },
+      },
+    });
+  }
   return rows.slice(0, 5);
+}
+
+function NAME_SAFE(value) {
+  const clean = String(value || '').toLowerCase().replace(/[^a-z0-9_-]/g, '-').replace(/^-+|-+$/g, '');
+  return clean.length >= 2 ? clean.slice(0, 32) : 'routine-1';
 }
 
 function bumpCycle(store, settings) {
@@ -417,6 +446,31 @@ async function applyProposal(dataDir, settings = {}, id, deps = {}) {
     if (typeof deps.applySetting !== 'function') throw new ValidationError('Application des réglages indisponible.');
     await deps.applySetting(action.key, value);
     outcome = { key: action.key, value };
+  } else if (action.type === 'propose_command') {
+    const operation = String(action.operation || 'create');
+    if (!['create', 'update', 'archive', 'restore'].includes(operation)) {
+      throw new ValidationError('Opération de commande non autorisée.');
+    }
+    const input = commands.safeProposalInput(action.command || {});
+    let saved;
+    if (operation === 'create') {
+      const existing = commands.list(dataDir).find((row) => row.name === input.name);
+      if (existing) {
+        saved = commands.update(dataDir, existing.id, input, { source: 'evolution' });
+      } else {
+        saved = commands.create(dataDir, input, { source: 'evolution' });
+      }
+      outcome = { commandId: saved.id, name: saved.name, version: saved.version, operation: existing ? 'update' : 'create' };
+    } else {
+      const ref = String(action.commandId || input.name || '').trim();
+      if (!ref) throw new ValidationError('Commande cible manquante.');
+      saved = operation === 'update'
+        ? commands.update(dataDir, ref, input, { source: 'evolution' })
+        : operation === 'archive'
+          ? commands.archive(dataDir, ref)
+          : commands.restore(dataDir, ref);
+      outcome = { commandId: saved.id, name: saved.name, version: saved.version, operation };
+    }
   } else if (action.type === 'propose_skill') {
     const operation = String(action.operation || 'create');
     if (!['create', 'update', 'archive', 'restore'].includes(operation)) {

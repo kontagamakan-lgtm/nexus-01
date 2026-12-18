@@ -11,6 +11,7 @@ const metrics = require('./metrics.cjs');
 const audit = require('./audit.cjs');
 const projectMemory = require('./project-memory.cjs');
 const skills = require('./skills.cjs');
+const commands = require('./commands.cjs');
 const memoryModule = require('./memory.cjs');
 const artifacts = require('./artifacts.cjs');
 
@@ -418,7 +419,7 @@ function createAgent(options = {}) {
     persist(state);
     emit('status', { runId: state.runId, status: 'running', resumed, steps: state.steps });
     try {
-      trace.start(dataDir, state.runId, { kind: state.kind || 'agent', task: state.prompt, model: state.model });
+      trace.start(dataDir, state.runId, { kind: state.kind || 'agent', task: state.prompt, model: state.model, input: { command: state.command || '' } });
       if (resumed && state.messages.length > 0) {
         const last = state.messages[state.messages.length - 1];
         if (last.role === 'assistant' && parseToolCalls(last.content).calls.length > 0) {
@@ -708,7 +709,19 @@ function createAgent(options = {}) {
   }
 
   async function run(input = {}, hooks = {}) {
-    const prompt = String(input.prompt || '').trim();
+    const rawPrompt = String(input.prompt || '').trim();
+    if (!rawPrompt) throw new ValidationError('La demande est obligatoire.');
+    let prompt = rawPrompt;
+    let commandName = '';
+    try {
+      const expanded = commands.expandPrompt(dataDir, rawPrompt);
+      if (expanded.matched) {
+        prompt = expanded.prompt;
+        commandName = expanded.command;
+      }
+    } catch {
+      prompt = rawPrompt;
+    }
     if (!prompt) throw new ValidationError('La demande est obligatoire.');
     if (prompt.length > 8000) throw new ValidationError('La demande dépasse 8000 caractères.');
     const settings = getSettings();
@@ -764,6 +777,7 @@ function createAgent(options = {}) {
       allowDangerous: Boolean(input.allowDangerous),
       kind: input.kind || (input.autonomy ? 'autonomy' : 'agent'),
       resumedCount: 0,
+      command: commandName,
     };
     persist(state);
     const ctl = makeController(runId);

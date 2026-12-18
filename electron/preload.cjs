@@ -135,6 +135,17 @@ contextBridge.exposeInMainWorld('nexus', {
     restoreVersion: (id, version) => invoke('skills:restore-version', { id, version }),
     importFile: () => invoke('skills:import-file'),
   },
+  commands: {
+    list: () => invoke('commands:list'),
+    get: (id) => invoke('commands:get', { id }),
+    create: (input) => invoke('commands:create', input),
+    update: (id, patch) => invoke('commands:update', { id, ...patch }),
+    archive: (id) => invoke('commands:archive', { id }),
+    restore: (id) => invoke('commands:restore', { id }),
+    restoreVersion: (id, version) => invoke('commands:restore-version', { id, version }),
+    remove: (id) => invoke('commands:remove', { id }),
+    importFile: () => invoke('commands:import-file'),
+  },
   proposals: {
     list: () => invoke('proposals:list'),
     create: (input) => invoke('proposals:create', input),
