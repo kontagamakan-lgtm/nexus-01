@@ -16,6 +16,7 @@ const snapshots = require('./snapshots.cjs');
 const instructions = require('./instructions.cjs');
 const hooksModule = require('./hooks.cjs');
 const connections = require('./connections.cjs');
+const suggestions = require('./suggestions.cjs');
 const memoryModule = require('./memory.cjs');
 const artifacts = require('./artifacts.cjs');
 
@@ -300,6 +301,28 @@ function createAgent(options = {}) {
   }
 
   async function finalize(state, ctl, emit, resumed) {
+    try {
+      const finishSettings = getSettings();
+      const kind = state.kind || 'agent';
+      if (kind === 'agent' && state.status === 'done' && state.reply && finishSettings.suggestionsEnabled) {
+        const result = await suggestions.generate(dataDir, requests, finishSettings, {
+          prompt: state.prompt,
+          reply: state.reply,
+          runId: state.runId,
+          model: state.model,
+        });
+        state.suggestions = result.items || [];
+        state.suggestionCostUsd = Number(result.costUsd) || 0;
+        emit('suggestions', {
+          runId: state.runId,
+          items: state.suggestions,
+          costUsd: state.suggestionCostUsd,
+          cached: Boolean(result.cached),
+        });
+      }
+    } catch {
+      // Les suggestions ne bloquent jamais la réponse.
+    }
     state.updatedAt = new Date().toISOString();
     try {
       await hooksModule.runEvent(dataDir, 'run_finish', {
@@ -394,6 +417,8 @@ function createAgent(options = {}) {
       costUsd: state.costUsd,
       contextFolds: state.contextFolds,
       ledger,
+      suggestions: Array.isArray(state.suggestions) ? state.suggestions : [],
+      suggestionCostUsd: Number(state.suggestionCostUsd) || 0,
     });
     return {
       runId: state.runId,
@@ -410,6 +435,8 @@ function createAgent(options = {}) {
       error: state.error || '',
       contextFolds: state.contextFolds,
       ledger,
+      suggestions: Array.isArray(state.suggestions) ? state.suggestions : [],
+      suggestionCostUsd: Number(state.suggestionCostUsd) || 0,
       snapshotId: state.snapshotId || '',
       snapshotWarning: state.snapshotWarning || '',
     };

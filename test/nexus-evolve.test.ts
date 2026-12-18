@@ -19,6 +19,7 @@ const approvalModule = require('../electron/approval.cjs') as any;
 const instructions = require('../electron/instructions.cjs') as any;
 const hooks = require('../electron/hooks.cjs') as any;
 const connections = require('../electron/connections.cjs') as any;
+const suggestions = require('../electron/suggestions.cjs') as any;
 const audit = require('../electron/audit.cjs') as any;
 const traces = require('../electron/traces.cjs') as any;
 const { createAgent } = require('../electron/agent.cjs') as any;
@@ -544,6 +545,55 @@ describe('connexions nommées', () => {
     expect(connections.list(dataDir)).toHaveLength(1);
     connections.remove(dataDir, profile.id);
     expect(connections.list(dataDir)).toHaveLength(0);
+  });
+});
+
+describe('suggestions de question suivante', () => {
+  it('appelle un modèle séparé sans outil, met en cache et affiche le coût', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    suggestions.clearCache();
+    const calls: any[] = [];
+    const base = { allowedRoot: dataDir, agentModel: 'modele-test', agentMaxSteps: 3, contextBudgetTokens: 4000, suggestionsEnabled: true };
+    const agent = createAgent({
+      dataDir,
+      getSettings: () => base,
+      toolbox: fakeToolbox(),
+      requests: {
+        async chat(request: any) {
+          calls.push(request);
+          if (request.kind === 'suggestion') {
+            return { content: '["Quels risques ?", "Comment vérifier ?", "Étape suivante ?", "Trop"]', tokens: 8, costUsd: 0.0004 };
+          }
+          return { content: 'Réponse principale.', tokens: 20, costUsd: 0.002 };
+        },
+      },
+    });
+    const first = await agent.run({ prompt: 'Explique le budget', runId: 'run-suggest-1' }, {});
+    expect(first.suggestions).toEqual(['Quels risques ?', 'Comment vérifier ?', 'Étape suivante ?']);
+    expect(first.suggestionCostUsd).toBe(0.0004);
+    expect(first.costUsd).toBe(0.002);
+    expect(calls.filter((row) => row.kind === 'suggestion')).toHaveLength(1);
+    const suggestCall = calls.find((row) => row.kind === 'suggestion');
+    expect(suggestCall.maxTokens).toBe(160);
+    expect(suggestCall.messages[0].content).toContain('JSON');
+    expect(JSON.stringify(suggestCall.messages)).not.toContain('fs_list');
+    const second = await agent.run({ prompt: 'Explique le budget', runId: 'run-suggest-2' }, {});
+    expect(second.suggestions).toEqual(first.suggestions);
+    expect(second.suggestionCostUsd).toBe(0);
+    expect(calls.filter((row) => row.kind === 'suggestion')).toHaveLength(1);
+    const disabledDir = tempDir('nexus-data-');
+    await initArtifacts(disabledDir);
+    let disabledCalls = 0;
+    const disabled = createAgent({
+      dataDir: disabledDir,
+      getSettings: () => ({ ...base, suggestionsEnabled: false }),
+      toolbox: fakeToolbox(),
+      requests: { async chat() { disabledCalls += 1; return { content: 'ok', tokens: 1, costUsd: 0 }; } },
+    });
+    const silent = await disabled.run({ prompt: 'Bonjour', runId: 'run-suggest-off' }, {});
+    expect(silent.suggestions).toEqual([]);
+    expect(disabledCalls).toBe(1);
   });
 });
 
