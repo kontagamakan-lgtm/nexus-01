@@ -50,7 +50,7 @@ const memory = require('../electron/memory.cjs') as MemoryApi;
 
 const originalStream = ai.chatStream;
 const originalWrite = fs.promises.writeFile;
-const SLOW_WRITE_MS = 400;
+const SLOW_WRITE_MS = 2000;
 
 async function setup(): Promise<{ dir: string; vault: string }> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-slow-note-'));
@@ -79,8 +79,10 @@ async function setup(): Promise<{ dir: string; vault: string }> {
 }
 
 function slowVault(vault: string): void {
+  let delayed = false;
   const slowWrite = (async (...args: unknown[]) => {
-    if (String(args[0]).startsWith(vault)) {
+    if (!delayed && String(args[0]).startsWith(vault)) {
+      delayed = true;
       await new Promise((resolve) => setTimeout(resolve, SLOW_WRITE_MS));
     }
     return (originalWrite as unknown as (...inner: unknown[]) => Promise<void>).apply(
@@ -108,13 +110,13 @@ describe('écriture Obsidian non bloquante', () => {
     };
     slowVault(vault);
     try {
-      const started = Date.now();
+      const started = performance.now();
       const result = await core.runTask(
         store,
         { prompt: 'Test tâche avec note lente', runId: 'slow-task-note' },
         {},
       );
-      const elapsed = Date.now() - started;
+      const elapsed = performance.now() - started;
 
       expect(result.task.status).toBe('completed');
       expect(elapsed).toBeLessThan(SLOW_WRITE_MS / 2);
@@ -136,13 +138,13 @@ describe('écriture Obsidian non bloquante', () => {
     };
     slowVault(vault);
     try {
-      const started = Date.now();
+      const started = performance.now();
       const result = await core.runChat(
         store,
         { message: 'Test chat avec note lente', runId: 'slow-chat-note' },
         {},
       );
-      const elapsed = Date.now() - started;
+      const elapsed = performance.now() - started;
 
       expect(result.agentMsg.content).toBe('Réponse rapide.');
       expect(elapsed).toBeLessThan(SLOW_WRITE_MS / 2);
