@@ -4,6 +4,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { ValidationError } = require('./errors.cjs');
 const artifacts = require('./artifacts.cjs');
+const store = require('./store.cjs');
 
 const MAX_BRAIN_BYTES = 100 * 1024 * 1024;
 
@@ -390,6 +391,8 @@ async function restore(dataDir, name, options = {}) {
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
     throw new ValidationError('Manifeste illisible.');
   }
+  // Attendre les écritures en attente pour qu'elles ne remplacent pas les fichiers restaurés.
+  await store.flush();
   // Copie de sécurité de l'état actuel avant remplacement.
   try {
     create(dir, { brainDir: options.brainDir || '' });

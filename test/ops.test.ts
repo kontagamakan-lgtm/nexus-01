@@ -707,6 +707,24 @@ describe('propositions, planning, mémoire projet, auto-évolution, autonomie et
     await expect(backup.restore(dataDir, created.name, { brainDir })).rejects.toThrow(/invalide/i);
   });
 
+  it('attend les écritures en attente avant de restaurer une sauvegarde complète', async () => {
+    const dir = tempDir('nexus-backup-flush-');
+    const bridge = createRealCrypto();
+    await store.init({ dir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
+    store.saveSettings({ agentModel: 'modele-avant' });
+    await store.flush();
+    const created = backup.create(dir, {});
+    expect(created.ok).toBe(true);
+
+    store.saveSettings({ agentModel: 'modele-apres' });
+    // Aucun flush préalable : backup.restore doit vider l'écriture en attente.
+    const restored = await backup.restore(dir, created.name, {});
+    expect(restored.ok).toBe(true);
+    await store.flush();
+    await store.init({ dir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
+    expect(store.getSettings().agentModel).toBe('modele-avant');
+  });
+
   it('refuse les chemins de manifeste qui sortent du dossier pendant le drill et la restauration', async () => {
     const root = tempDir('nexus-restore-root-');
     const dataDir = path.join(root, 'data');

@@ -2,8 +2,9 @@
  * Vérification réelle d'interface Electron du panneau « Moteur local Magnitude ».
  * Une fausse CLI Node lance un faux serveur Magnitude local sur 127.0.0.1.
  * Le parcours vérifie le badge absent puis prêt, le chargement d'un modèle,
- * la confirmation de suppression (annulation puis validation) et la copie
- * réelle du diagnostic dans le presse-papiers. Aucun appel externe.
+ * la confirmation de suppression (annulation puis validation), la copie
+ * réelle du diagnostic dans le presse-papiers, les champs mémoire/VRAM,
+ * la sélection GPU et les boutons d'épinglage. Aucun appel externe.
  *
  * Captures visuelles facultatives : définir NEXUS_MAGNITUDE_SHOTS vers un dossier.
  */
@@ -66,6 +67,7 @@ function writeFakeCli(scriptPath) {
     `const fs = require('node:fs');
 const http = require('node:http');
 const args = process.argv.slice(2);
+const NL = String.fromCharCode(10);
 const logFile = process.env.FAKE_MAGNITUDE_LOG || '';
 const stateFile = process.env.FAKE_MAGNITUDE_STATE || '';
 const serverLog = process.env.FAKE_MAGNITUDE_SERVER_LOG || '';
@@ -74,14 +76,52 @@ if (logFile) fs.appendFileSync(logFile, JSON.stringify(args) + '\\n');
 function logHttp(line) {
   if (serverLog) fs.appendFileSync(serverLog, line + '\\n');
 }
+function defaultState() {
+  return {
+    models: [{ id: 'qwen2.5-7b-instruct', size: '4.7 Go' }],
+    loadedModel: '',
+    pinnedVersion: '',
+    memory: {
+      mode: 'automatic',
+      limits: {},
+      pools: [
+        { pool: 'System memory', kind: 'System', physicalBytes: 34359738368, effectiveBytes: 34359738368, maxBytes: null, reserveBytes: null, mode: 'automatic' },
+        { pool: 'GPU 1', kind: 'PhysicalDevice', physicalBytes: 12884901888, effectiveBytes: 12884901888, maxBytes: null, reserveBytes: null, mode: 'automatic' },
+      ],
+    },
+    devices: {
+      mode: 'automatic',
+      interconnect: null,
+      devices: [
+        { index: 1, name: 'GPU test 1', vramBytes: 12884901888, backend: 'cuda', active: true },
+        { index: 2, name: 'GPU test 2', vramBytes: 12884901888, backend: 'cuda', active: true },
+      ],
+    },
+  };
+}
 function readState() {
   try {
     const value = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
-    if (value && Array.isArray(value.models)) return value;
+    if (value && Array.isArray(value.models)) {
+      const base = defaultState();
+      return {
+        ...base,
+        ...value,
+        memory: value.memory && typeof value.memory === 'object' ? value.memory : base.memory,
+        devices: value.devices && typeof value.devices === 'object' ? value.devices : base.devices,
+      };
+    }
   } catch {
     /* état initial */
   }
-  return { models: [{ id: 'qwen2.5-7b-instruct', size: '4.7 Go' }], loadedModel: '' };
+  return defaultState();
+}
+function parseSize(raw) {
+  if (String(raw).toLowerCase() === 'auto') return null;
+  const match = /^([0-9]+(?:[.][0-9]+)?)[ ]*([KMGT]?)(?:i?B)?$/i.exec(String(raw));
+  if (!match) fail('taille invalide : ' + raw);
+  const units = { '': 1, K: 1024, M: 1024 * 1024, G: 1024 * 1024 * 1024, T: 1024 * 1024 * 1024 * 1024 };
+  return Math.round(Number(match[1]) * units[match[2].toUpperCase()]);
 }
 function writeState(value) {
   if (stateFile) fs.writeFileSync(stateFile, JSON.stringify(value, null, 2));
@@ -111,7 +151,7 @@ async function main() {
       'Magnitude service',
       '  Runtime         ' + (ready ? 'Ready' : 'Stopped'),
       '  Owner           Headless',
-      '  Version         1.2.3',
+      '  Version         ' + (state.pinnedVersion ? '1.2.3 (pinned to ' + state.pinnedVersion + ')' : '1.2.3'),
       '  Address         127.0.0.1:' + port,
       '  Active model    ' + (state.loadedModel || '-'),
       '',
@@ -150,12 +190,61 @@ async function main() {
     const state = readState();
     if (args[1] === 'list') {
       if (!args.includes('--json')) fail('missing --json');
-      out(state.models.map((row) => ({
-        id: row.id,
-        size: row.size || '4.7 Go',
-        status: state.loadedModel === row.id ? 'loaded' : 'ready',
-        loaded: state.loadedModel === row.id,
-      })));
+      out({
+        initializing: false,
+        preparation: {
+          discovery: { complete: true, modelsFound: state.models.length },
+          assessment: { complete: true, settledModels: state.models.length, totalModels: state.models.length },
+          measurement: { _tag: 'Measured' },
+        },
+        models: state.models.map((row) => ({
+          modelId: row.id,
+          legacyAliases: [],
+          origin: { _tag: 'Added', repository: 'test/' + row.id, commit: 'test' },
+          presentation: {
+            displayName: row.id,
+            variantLabel: 'Q5_K_M',
+            description: '',
+            sourceLabel: 'Hugging Face',
+            developer: { lab: 'test', name: 'Test', country: 'FR' },
+            license: 'mit',
+            sourceUrls: [],
+          },
+          drafterPending: false,
+          drafterWithheld: false,
+          drafterChoice: { _tag: 'Auto' },
+          contextChoice: { _tag: 'Auto' },
+          storageBytes: 4700000000,
+          servingState: {
+            _tag: 'Assessed',
+            metadata: {
+              format: 'gguf',
+              architecture: 'test',
+              quantization: 'Q5_K - Medium',
+              quantizationName: '5-bit',
+              storageBytes: 4700000000,
+              maximumContextLength: 32768,
+            },
+            assessment: {
+              _tag: 'Fits',
+              profile: { contextLength: 32768 },
+              served: { contextLength: 32768 },
+              residency: { _tag: 'Resident' },
+              placement: { deviceBytes: 0, hostBytes: 0, diskBytes: 0, lookupDiskBytes: 0 },
+            },
+          },
+          acquisitionState: {
+            _tag: 'Installed',
+            installation: { installedBytes: 4700000000 },
+            residencyState: state.loadedModel === row.id
+              ? { _tag: 'Ready', allocation: { contextWindowTokens: 32768 } }
+              : { _tag: 'Unloaded' },
+          },
+        })),
+        unsupported: [],
+        hidden: [],
+        warnings: [],
+      });
       process.exit(0);
     }
     if (args[1] === 'load') {
@@ -163,7 +252,7 @@ async function main() {
       if (!state.models.some((row) => row.id === id)) fail('modèle absent : ' + id);
       state.loadedModel = id;
       writeState(state);
-      out({ ok: true, model: id });
+      out({ modelId: id });
       process.exit(0);
     }
     if (args[1] === 'rm') {
@@ -173,25 +262,130 @@ async function main() {
       if (state.models.length === before) fail('modèle absent : ' + id);
       if (state.loadedModel === id) state.loadedModel = '';
       writeState(state);
-      out({ ok: true, removed: id });
+      out({ modelId: id });
       process.exit(0);
     }
     if (args[1] === 'show') {
-      out({ id: args[2], size_gb: 4.7, speed: '35 tok/s', placement: 'GPU VRAM' });
+      out({ modelId: args[2], size_gb: 4.7, speed: '35 tok/s', placement: 'GPU VRAM' });
       process.exit(0);
     }
     if (args[1] === 'recommend') {
       out({ models: state.models.map((row) => row.id) });
       process.exit(0);
     }
+    if (args[1] === 'context' || args[1] === 'drafter') {
+      if (!state.models.some((row) => row.id === args[2])) fail('model_not_found');
+    }
     out({ ok: true, args });
     process.exit(0);
   }
   if (args[0] === 'hardware') { out({ hardware: {} }); process.exit(0); }
-  if (args[0] === 'memory') { out({ mode: 'automatic', limits: {}, pools: [] }); process.exit(0); }
-  if (args[0] === 'devices') { out({ mode: 'automatic', devices: [] }); process.exit(0); }
+  if (args[0] === 'memory') {
+    const state = readState();
+    if (args[1] === 'show') {
+      if (!args.includes('--json')) fail('missing --json');
+      out(state.memory);
+      process.exit(0);
+    }
+    if (args[1] === 'reset') {
+      if (!args.includes('--json')) fail('missing --json');
+      state.memory = defaultState().memory;
+      writeState(state);
+      out(state.memory);
+      process.exit(0);
+    }
+    if (args[1] === 'set') {
+      if (!args.includes('--json')) fail('missing --json');
+      const tokens = args.slice(2).filter((token) => token !== '--json');
+      const allowed = ['--ram-max', '--ram-reserve', '--vram-max', '--vram-reserve', '--device'];
+      const values = {};
+      for (let index = 0; index < tokens.length; index += 2) {
+        const flag = tokens[index];
+        if (!allowed.includes(flag)) fail("unknown option '" + flag + "'");
+        if (index + 1 >= tokens.length) fail('missing value for ' + flag);
+        values[flag] = tokens[index + 1];
+      }
+      if (Object.keys(values).length === 0) fail('no memory limit provided');
+      const limits = {};
+      if ('--ram-max' in values) limits.host = { ...(limits.host || {}), maxBytes: parseSize(values['--ram-max']) };
+      if ('--ram-reserve' in values) limits.host = { ...(limits.host || {}), reserveBytes: parseSize(values['--ram-reserve']) };
+      if ('--vram-max' in values) limits.vram = { ...(limits.vram || {}), maxBytes: parseSize(values['--vram-max']) };
+      if ('--vram-reserve' in values) limits.vram = { ...(limits.vram || {}), reserveBytes: parseSize(values['--vram-reserve']) };
+      if ('--device' in values) limits.vram = { ...(limits.vram || {}), device: values['--device'] };
+      const pools = defaultState().memory.pools.map((pool) => {
+        if (pool.kind === 'System') {
+          return { ...pool, maxBytes: limits.host?.maxBytes ?? null, reserveBytes: limits.host?.reserveBytes ?? null, effectiveBytes: limits.host?.maxBytes ?? pool.physicalBytes, mode: 'custom' };
+        }
+        return { ...pool, maxBytes: limits.vram?.maxBytes ?? null, reserveBytes: limits.vram?.reserveBytes ?? null, effectiveBytes: limits.vram?.maxBytes ?? pool.physicalBytes, mode: 'custom' };
+      });
+      state.memory = { mode: 'custom', limits, pools };
+      writeState(state);
+      out(state.memory);
+      process.exit(0);
+    }
+    out(state.memory);
+    process.exit(0);
+  }
+  if (args[0] === 'devices') {
+    const state = readState();
+    if (args[1] === 'list') {
+      if (!args.includes('--json')) fail('missing --json');
+      out(state.devices);
+      process.exit(0);
+    }
+    if (args[1] === 'set') {
+      if (!args.includes('--json')) fail('missing --json');
+      const tokens = args.slice(2).filter((token) => token !== '--json');
+      if (tokens.length === 0) fail('selection required');
+      const flag = tokens.find((token) => token.startsWith('-'));
+      if (flag) fail("unknown option '" + flag + "'");
+      const automatic = tokens.length === 1 && /^auto(?:matic)?$/i.test(tokens[0]);
+      if (!automatic && tokens.some((token) => !/^[0-9]+$/.test(token))) fail('invalid selection');
+      state.devices = {
+        mode: automatic ? 'automatic' : 'custom',
+        interconnect: null,
+        devices: defaultState().devices.devices.map((device) => ({
+          ...device,
+          active: automatic ? true : tokens.includes(String(device.index)),
+        })),
+      };
+      writeState(state);
+      out(state.devices);
+      process.exit(0);
+    }
+    out(state.devices);
+    process.exit(0);
+  }
   if (args[0] === 'hf') { out({ logged_in: false, user: null }); process.exit(0); }
-  if (args[0] === 'update') { process.stdout.write('Magnitude is up to date.\\n'); process.exit(0); }
+  if (args[0] === 'update') {
+    const state = readState();
+    const action = args[1] || 'install';
+    if (action === 'pin') {
+      if (args.length > 3) fail('too many version arguments');
+      const version = args[2] || '1.2.3';
+      state.pinnedVersion = version;
+      writeState(state);
+      process.stdout.write('Pinned to Magnitude ' + version + '. Automatic updates are paused.' + NL + 'Unpin: magnitude update unpin' + NL);
+      process.exit(0);
+    }
+    if (action === 'unpin') {
+      if (args.length > 2) fail("unknown option '" + args[2] + "'");
+      state.pinnedVersion = '';
+      writeState(state);
+      process.stdout.write('Unpinned Magnitude. Updates will follow the release channel again.' + NL);
+      process.exit(0);
+    }
+    if (action === 'check' || action === 'status') {
+      process.stdout.write('Magnitude is up to date.' + NL);
+      process.exit(0);
+    }
+    if (action === 'install') {
+      process.stdout.write('Magnitude 1.2.3 is already installed.' + NL);
+      process.exit(0);
+    }
+    process.stdout.write('Magnitude is up to date.' + NL);
+    process.exit(0);
+  }
   if (args[0] === 'app') { out({ opened: true }); process.exit(0); }
   out({ ok: true, args });
   process.exit(0);
@@ -258,7 +452,27 @@ app.whenReady().then(async () => {
     const stateFile = path.join(fakeDir, 'state.json');
     const httpLog = path.join(fakeDir, 'http.jsonl');
     writeFakeCli(fakeCli);
-    fs.writeFileSync(stateFile, JSON.stringify({ models: [{ id: MODEL_ID, size: '4.7 Go' }], loadedModel: '' }, null, 2));
+    fs.writeFileSync(stateFile, JSON.stringify({
+      models: [{ id: MODEL_ID, size: '4.7 Go' }],
+      loadedModel: '',
+      pinnedVersion: '',
+      memory: {
+        mode: 'automatic',
+        limits: {},
+        pools: [
+          { pool: 'System memory', kind: 'System', physicalBytes: 34359738368, effectiveBytes: 34359738368, maxBytes: null, reserveBytes: null, mode: 'automatic' },
+          { pool: 'GPU 1', kind: 'PhysicalDevice', physicalBytes: 12884901888, effectiveBytes: 12884901888, maxBytes: null, reserveBytes: null, mode: 'automatic' },
+        ],
+      },
+      devices: {
+        mode: 'automatic',
+        interconnect: null,
+        devices: [
+          { index: 1, name: 'GPU test 1', vramBytes: 12884901888, backend: 'cuda', active: true },
+          { index: 2, name: 'GPU test 2', vramBytes: 12884901888, backend: 'cuda', active: true },
+        ],
+      },
+    }, null, 2));
 
     const { encrypt, decrypt } = createRealCrypto('magnitude-ui');
     await store.init({ dir: dataDir, encrypt, decrypt });
@@ -399,6 +613,17 @@ app.whenReady().then(async () => {
       })()`);
       if (status !== 'clicked') throw new Error(`Bouton panneau « ${label} » : ${status}`);
     };
+    const waitPanelButtonEnabled = async (label) => {
+      await waitCheck(`bouton panneau « ${label} » actif`, () =>
+        js(`(() => {
+          const heading = [...document.querySelectorAll('h2')].find((el) => el.textContent.includes('Moteur local Magnitude'));
+          const section = heading?.closest('section');
+          if (!section) return false;
+          const target = [...section.querySelectorAll('button')].find((item) => item.textContent.includes(${JSON.stringify(label)}));
+          return Boolean(target && !target.disabled);
+        })()`),
+      );
+    };
     const clickDialogButton = async (label) => {
       const status = await js(`(() => {
         const dialog = document.querySelector('[role="dialog"]');
@@ -411,6 +636,18 @@ app.whenReady().then(async () => {
         return 'clicked';
       })()`);
       if (status !== 'clicked') throw new Error(`Bouton dialogue « ${label} » : ${status}`);
+    };
+    const setField = async (selector, value) => {
+      const status = await js(`(() => {
+        const el = document.querySelector(${JSON.stringify(selector)});
+        if (!el) return 'missing';
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+        setter.call(el, ${JSON.stringify(String(value))});
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+        return 'ok';
+      })()`);
+      if (status !== 'ok') throw new Error(`Champ introuvable : ${selector}`);
     };
     const readState = () => JSON.parse(fs.readFileSync(stateFile, 'utf8'));
     const readCallLog = () => {
@@ -465,9 +702,15 @@ app.whenReady().then(async () => {
 
     await clickPanelButton('Démarrer le moteur');
     await waitCheck('moteur prêt', async () => (await badgeText()) === 'Moteur Magnitude prêt', 20000);
-    await waitCheck('modèle listé', async () => (await panelText()).includes(MODEL_ID) && (await panelText()).includes('Charger le modèle'));
+    await waitCheck('modèle listé', async () => {
+      const text = await panelText();
+      return text.includes(MODEL_ID) && text.includes('Charger le modèle') && text.includes('Unloaded');
+    });
     checks.startedBadgeReady = true;
     checks.modelListed = true;
+    const selectedOption = await js(`document.querySelector('#magnitude-model-select')?.value || ''`);
+    checks.selectedModelId = selectedOption === MODEL_ID;
+    check(checks.selectedModelId, `Sélection initiale inattendue : ${selectedOption || '(vide)'}`);
     const callsAfterStart = readCallLog();
     checks.fakeServeLaunched = callsAfterStart.some((args) => args.length === 1 && args[0] === 'serve');
     check(checks.fakeServeLaunched, 'La CLI factice n’a pas reçu la commande serve seule.');
@@ -479,7 +722,7 @@ app.whenReady().then(async () => {
     await waitCheck('modèle chargé', async () => {
       const state = readState();
       const text = await panelText();
-      return state.loadedModel === MODEL_ID && text.includes(`Chargé(s) : ${MODEL_ID}`);
+      return state.loadedModel === MODEL_ID && text.includes(`Chargé(s) : ${MODEL_ID}`) && text.includes('Ready');
     });
     checks.modelLoaded = readState().loadedModel === MODEL_ID;
     check(checks.modelLoaded, 'Le modèle n’est pas chargé après le clic.');
@@ -488,6 +731,22 @@ app.whenReady().then(async () => {
     check(checks.modelLoadCommand, 'La commande models load n’a pas été reçue par la CLI factice.');
     await scrollToHeading('Moteur local Magnitude');
     await capture('02-magnitude-ready-loaded.png');
+
+    await setField('#magnitude-context', '48k');
+    await clickPanelButton('Régler');
+    await waitCheck('contexte réglé avec le modelId', () =>
+      readCallLog().some((args) => JSON.stringify(args) === JSON.stringify(['models', 'context', MODEL_ID, '48k', '--json'])),
+    );
+    checks.contextCommand = readCallLog().some((args) => JSON.stringify(args) === JSON.stringify(['models', 'context', MODEL_ID, '48k', '--json']));
+    check(checks.contextCommand, 'La commande models context n’a pas reçu le modelId réel.');
+
+    await setField('#magnitude-drafter', 'none');
+    await clickPanelButton('Appliquer');
+    await waitCheck('drafter réglé avec le modelId', () =>
+      readCallLog().some((args) => JSON.stringify(args) === JSON.stringify(['models', 'drafter', MODEL_ID, 'none', '--json'])),
+    );
+    checks.drafterCommand = readCallLog().some((args) => JSON.stringify(args) === JSON.stringify(['models', 'drafter', MODEL_ID, 'none', '--json']));
+    check(checks.drafterCommand, 'La commande models drafter n’a pas reçu le modelId réel.');
 
     await clickPanelButton('Supprimer');
     await waitCheck('confirmation de suppression', () =>
@@ -539,6 +798,77 @@ app.whenReady().then(async () => {
     check(checks.diagnosticCopied, `Diagnostic copié incomplet : ${copied.slice(0, 160)}`);
     result.copiedLength = copied.length;
     await capture('04-magnitude-diagnostic.png');
+
+    const detailsState = await js(`(() => {
+      const details = [...document.querySelectorAll('details')].find((el) =>
+        el.querySelector('summary')?.textContent.includes('Contrôle avancé mémoire, GPU et diagnostics'));
+      if (!details) return 'missing';
+      if (!details.open) details.querySelector('summary').click();
+      return details.open ? 'open' : 'closed';
+    })()`);
+    if (detailsState !== 'open') throw new Error(`Détails mémoire/GPU : ${detailsState}`);
+    await setField('#magnitude-ram-max', '44G');
+    await setField('#magnitude-ram-reserve', '8G');
+    await setField('#magnitude-vram-max', '16GiB');
+    await setField('#magnitude-vram-reserve', '2G');
+    await setField('#magnitude-memory-device', '1');
+    await clickPanelButton('Appliquer mémoire');
+    await waitCheck('limites mémoire appliquées', async () => {
+      const state = readState();
+      const text = await panelText();
+      return state.memory.mode === 'custom'
+        && state.memory.limits.host?.maxBytes === 47244640256
+        && state.memory.limits.host?.reserveBytes === 8589934592
+        && state.memory.limits.vram?.maxBytes === 17179869184
+        && state.memory.limits.vram?.reserveBytes === 2147483648
+        && state.memory.limits.vram?.device === '1'
+        && text.includes('"mode": "custom"')
+        && text.includes('"maxBytes": 47244640256');
+    });
+    const expectedMemory = ['memory', 'set', '--ram-max', '44G', '--ram-reserve', '8G', '--vram-max', '16GiB', '--vram-reserve', '2G', '--device', '1', '--json'];
+    checks.memorySetCommand = readCallLog().some((args) => JSON.stringify(args) === JSON.stringify(expectedMemory));
+    check(checks.memorySetCommand, 'La commande memory set complète n’a pas été reçue par la CLI factice.');
+
+    await setField('#magnitude-device-selection', '1 2');
+    await clickPanelButton('Appliquer la sélection GPU');
+    await waitCheck('sélection GPU appliquée', async () => {
+      const state = readState();
+      const text = await panelText();
+      return state.devices.mode === 'custom'
+        && state.devices.devices.filter((row) => row.active).length === 2
+        && text.includes('GPU test 2');
+    });
+    const expectedDevices = ['devices', 'set', '1', '2', '--json'];
+    checks.devicesSetCommand = readCallLog().some((args) => JSON.stringify(args) === JSON.stringify(expectedDevices));
+    check(checks.devicesSetCommand, 'La commande devices set 1 2 n’a pas été reçue par la CLI factice.');
+    await scrollToSubheading('Recommandations, mémoire et GPU');
+    await capture('05-magnitude-memory-gpu.png');
+
+    await scrollToSubheading('Mises à jour Magnitude');
+    await clickPanelButton('Épingler la version');
+    await waitCheck('version épinglée', async () => {
+      const settings = store.getSettings();
+      const text = await panelText();
+      return settings.magnitudePinnedVersion === '1.2.3' && text.includes('Désépingler 1.2.3');
+    });
+    checks.pinCommand = readCallLog().filter((args) => args[0] === 'update' && args[1] === 'pin').length === 1;
+    check(checks.pinCommand, 'La commande update pin n’a pas été reçue par la CLI factice.');
+    await scrollToSubheading('Mises à jour Magnitude');
+    await capture('06-magnitude-pinned.png');
+
+    await waitPanelButtonEnabled('Désépingler 1.2.3');
+    await clickPanelButton('Désépingler 1.2.3');
+    await waitCheck('version désépinglée', async () => {
+      const settings = store.getSettings();
+      const text = await panelText();
+      return settings.magnitudePinnedVersion === ''
+        && text.includes('Épingler la version')
+        && !text.includes('Désépingler 1.2.3');
+    });
+    checks.unpinCommand = readCallLog().filter((args) => args[0] === 'update' && args[1] === 'unpin').length === 1;
+    check(checks.unpinCommand, 'La commande update unpin n’a pas été reçue par la CLI factice.');
+    await scrollToSubheading('Mises à jour Magnitude');
+    await capture('07-magnitude-unpinned.png');
 
     checks.consoleErrors = consoleErrors.length === 0;
     check(checks.consoleErrors, `Erreurs console : ${JSON.stringify(consoleErrors)}`);

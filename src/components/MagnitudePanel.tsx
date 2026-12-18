@@ -62,7 +62,7 @@ function pretty(value: unknown): string {
   }
 }
 
-function rowId(row: Row, index: number, keys: string[] = ['id', 'name', 'model', 'path', 'repo_id']): string {
+function rowId(row: Row, index: number, keys: string[] = ['modelId', 'id', 'name', 'model', 'path', 'repo_id']): string {
   for (const key of keys) {
     const value = text(row[key]);
     if (value) return value;
@@ -70,11 +70,59 @@ function rowId(row: Row, index: number, keys: string[] = ['id', 'name', 'model',
   return `#${index + 1}`;
 }
 
+function tagOf(value: unknown): string {
+  const row = asRow(value);
+  return text(row._tag || row.tag);
+}
+
+function residencyStateOf(row: Row): Row {
+  return asRow(asRow(row.acquisitionState).residencyState);
+}
+
+function residencyTag(row: Row): string {
+  return tagOf(residencyStateOf(row));
+}
+
+function acquisitionTag(row: Row): string {
+  return tagOf(row.acquisitionState);
+}
+
 function isLoaded(row: Row): boolean {
-  return row.loaded === true || row.status === 'loaded' || row.state === 'loaded' || row.running === true;
+  const residency = residencyTag(row).toLowerCase();
+  const serving = tagOf(row.servingState).toLowerCase();
+  return row.loaded === true
+    || row.running === true
+    || row.status === 'loaded'
+    || row.state === 'loaded'
+    || residency === 'ready'
+    || residency === 'loaded'
+    || serving === 'ready';
+}
+
+function modelStateText(row: Row): string {
+  const residency = residencyStateOf(row);
+  const residencyLabel = tagOf(residency);
+  if (residencyLabel) {
+    if (residencyLabel.toLowerCase() === 'loading') {
+      const stage = text(residency.stage);
+      const fraction = progressValue(row);
+      const details = [stage, fraction !== null ? `${Math.round(fraction)} %` : ''].filter(Boolean).join(' ');
+      return details ? `${residencyLabel} (${details})` : residencyLabel;
+    }
+    return residencyLabel;
+  }
+  const acquisition = acquisitionTag(row);
+  if (acquisition) return acquisition;
+  return text(row.status || row.state || row.phase || (isLoaded(row) ? 'loaded' : ''));
 }
 
 function progressValue(row: Row): number | null {
+  const residency = residencyStateOf(row);
+  const acquisition = asRow(row.acquisitionState);
+  const fraction = row.fraction ?? residency.fraction ?? acquisition.fraction;
+  if (typeof fraction === 'number' && Number.isFinite(fraction)) {
+    return Math.max(0, Math.min(100, fraction <= 1 ? fraction * 100 : fraction));
+  }
   const raw = row.progress ?? row.percent ?? row.percentage;
   if (typeof raw === 'number' && Number.isFinite(raw)) {
     return Math.max(0, Math.min(100, raw <= 1 && row.progress !== undefined ? raw * 100 : raw));
@@ -186,7 +234,10 @@ export default function MagnitudePanel({
       const result = await api.magnitude.models();
       const rows = rowsFrom(result, ['models']);
       setModels(rows);
-      setSelectedModel((current) => current || rowId(rows[0] || {}, 0));
+      setSelectedModel((current) => {
+        const ids = rows.map((row, index) => rowId(row, index));
+        return current && ids.includes(current) ? current : (ids[0] || '');
+      });
     } catch {
       // Le moteur est peut-être absent : le statut affiche le diagnostic.
     }
@@ -447,9 +498,15 @@ export default function MagnitudePanel({
 
   const loaded = models.some(isLoaded);
   const downloads = models.filter((row) => {
+    const acquisition = acquisitionTag(row).toLowerCase();
+    const residency = residencyTag(row).toLowerCase();
     const state = text(row.state || row.status || row.phase).toLowerCase();
-    return row.downloading === true || state === 'downloading' || state === 'pulling' || state === 'queued'
-      || (progressValue(row) !== null && progressValue(row) !== 100);
+    const progress = progressValue(row);
+    return row.downloading === true
+      || ['downloading', 'pulling', 'queued', 'loading', 'preparing', 'optimizing'].includes(acquisition)
+      || residency === 'loading'
+      || ['downloading', 'pulling', 'queued'].includes(state)
+      || (progress !== null && progress !== 100);
   });
   const loadedList = models.filter(isLoaded);
   const pinned = status?.pinnedVersion || settings?.magnitudePinnedVersion || '';
@@ -610,7 +667,7 @@ export default function MagnitudePanel({
           <ul className="space-y-2">
             {models.map((row, index) => {
               const id = rowId(row, index);
-              const stateText = text(row.status || row.state || row.phase || (isLoaded(row) ? 'loaded' : ''));
+              const stateText = modelStateText(row);
               const facts = compactFacts(row);
               const active = row.enabled !== false && stateText !== 'disabled';
               return (
@@ -755,7 +812,7 @@ export default function MagnitudePanel({
                   <div className="flex items-center justify-between gap-2">
                     <span className="break-all font-mono text-[11px] text-ink">{id}</span>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] text-ink-dim">{percent !== null ? `${Math.round(percent)} %` : text(row.status || row.state || 'en cours')}</span>
+                      <span className="font-mono text-[11px] text-ink-dim">{percent !== null ? `${Math.round(percent)} %` : modelStateText(row) || 'en cours'}</span>
                       <button type="button" onClick={() => void modelAction('cancel', id, 'cancel')} disabled={Boolean(busy)} className={smallButton}>Annuler</button>
                     </div>
                   </div>
@@ -815,7 +872,7 @@ export default function MagnitudePanel({
               <ul className="space-y-2">
                 {recommendation.models.map((item, index) => {
                   const row = asRow(item);
-                  const id = rowId(row, index, ['id', 'model', 'name']);
+                  const id = rowId(row, index, ['modelId', 'id', 'model', 'name']);
                   const facts = compactFacts(row);
                   return (
                     <li key={`${id}-rec-${index}`} className="rounded-lg border border-line bg-panel p-2.5">
