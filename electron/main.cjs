@@ -187,61 +187,6 @@ function hardenNavigation(win) {
   });
 }
 
-function seedDemo() {
-  if (store.listModels().length > 0) return;
-  const now = new Date().toISOString();
-  store.saveSettings({ onboardingDone: true, apiKey: 'demonstration-locale', maxParallel: 3 });
-  const aria = store.createModel({
-    name: 'Aria', provider: 'OpenAI', api_model: 'gpt-4o', specialty: 'general', temperature: 0.7,
-  });
-  const atlas = store.createModel({
-    name: 'Atlas', provider: 'Mistral', api_model: 'mistral-large', specialty: 'code', temperature: 0.4,
-  });
-  const nova = store.createModel({
-    name: 'Nova', provider: 'Google', api_model: 'gemini-pro', specialty: 'analyse', temperature: 0.8,
-  });
-  const result = (model, score, chosen, output) => ({
-    model_id: model.id, name: model.name, provider: model.provider, color: model.color,
-    score, latency_ms: 2100 + score * 1000, tokens: 520 + Math.round(score * 200), output,
-    error: null, judge_model: nova.name, score_source: 'juge', chosen,
-  });
-  store.addTask({
-    id: 'demo-task-1',
-    prompt: 'Compare deux architectures pour un moteur de recherche local',
-    category: 'analyse',
-    status: 'completed',
-    best_model: aria.name,
-    consensus_response: 'Pour un moteur local, une architecture en trois couches reste le meilleur compromis.',
-    scores: [
-      result(aria, 0.93, true, 'Pour un moteur local, une architecture en trois couches reste le meilleur compromis.'),
-      result(atlas, 0.77, false, 'Un index inversé compact suffit pour moins de 100 000 documents.'),
-      { ...result(nova, 0, false, 'Début de réponse'), error: 'Connexion interrompue avec le fournisseur.', failed: true },
-    ],
-    duration_ms: 3120, generation: 1, judge_model: nova.name, score_source: 'juge',
-    error_count: 1, failures: [{ name: nova.name, error: 'Connexion interrompue avec le fournisseur.' }],
-    created_at: now,
-  });
-  store.addChat([
-    { id: 'demo-chat-1', conversation_id: 'main', role: 'user', author: 'Vous', content: 'Comment choisis-tu la meilleure réponse ?', created_at: now },
-    {
-      id: 'demo-chat-2', conversation_id: 'main', role: 'agent', author: 'NEXUS-01',
-      content: 'Je compare les réponses avec un modèle juge, choisi hors du lot noté. Le meilleur score est retenu, puis les poids des modèles sont ajustés.',
-      scores: [result(aria, 0.88, true, 'Je compare les réponses avec un modèle juge.'), result(atlas, 0.72, false, 'Un juge externe note chaque réponse.')],
-      judge_model: nova.name, score_source: 'juge', created_at: now,
-    },
-  ]);
-  store.addGeneration({
-    id: 'demo-gen-1', generation: 1, fitness: 78.4, population: 3,
-    mutations: [{ type: 'mutation', model: 'Atlas', detail: 'Poids de Atlas ajusté 1.00 → 1.18', impact: 0.18 }],
-    created_at: now,
-  });
-  store.addEvents([
-    { id: 'demo-event-1', type: 'generation', description: 'Cycle terminé : fitness 78,4 %', impact: 28.4, generation: 1, model: '', created_at: now },
-    { id: 'demo-event-2', type: 'mutation', description: 'Poids de Atlas ajusté 1.00 → 1.18', impact: 0.18, generation: 1, model: 'Atlas', created_at: now },
-  ]);
-  store.updateAgent({ tasks_processed: 3, fitness: 78.4 });
-}
-
 async function capturePages(win) {
   fs.mkdirSync(captureDir, { recursive: true });
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -465,9 +410,27 @@ function createWindow() {
 }
 
 async function runWipeTest(win) {
+  const http = require('node:http');
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const js = (code) => win.webContents.executeJavaScript(code);
   const result = { ok: false };
+  const sockets = new Set();
+  let provider = null;
+  const stopProvider = () => {
+    for (const socket of sockets) {
+      try {
+        socket.destroy();
+      } catch {
+        /* socket déjà fermé */
+      }
+    }
+    sockets.clear();
+    try {
+      provider?.close();
+    } catch {
+      /* serveur déjà fermé */
+    }
+  };
   try {
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('Délai de chargement dépassé.')), 20000);
@@ -476,15 +439,136 @@ async function runWipeTest(win) {
         resolve();
       });
     });
+    // Le test part d'une base vide : il crée ses données par les opérations réelles.
+    provider = await new Promise((resolve) => {
+      const srv = http.createServer((req, res) => {
+        let raw = '';
+        req.setEncoding('utf8');
+        req.on('data', (chunk) => {
+          raw += chunk;
+        });
+        req.on('end', () => {
+          if (req.method === 'GET' && /\/models$/.test(String(req.url || ''))) {
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ data: [{ id: 'alpha' }, { id: 'beta' }, { id: 'gamma' }] }));
+            return;
+          }
+          let body = {};
+          try {
+            body = JSON.parse(raw || '{}');
+          } catch {
+            body = {};
+          }
+          const messages = Array.isArray(body.messages) ? body.messages : [];
+          const system = String(messages[0]?.content ?? '');
+          const user = String(messages[messages.length - 1]?.content ?? '');
+          let text;
+          if (system.includes('évaluateur impartial')) {
+            const count = Math.max(1, (user.match(/^### Réponse/gm) || []).length);
+            text = JSON.stringify({
+              scores: Array.from({ length: count }, (_, index) => ({
+                index: index + 1,
+                score: 80 - index * 5,
+              })),
+            });
+          } else {
+            text = `Réponse réelle de ${body.model || 'modele'} pour le test d’effacement.`;
+          }
+          if (body.stream === true) {
+            res.writeHead(200, {
+              'Content-Type': 'text/event-stream',
+              'Cache-Control': 'no-cache',
+              Connection: 'keep-alive',
+            });
+            for (const chunk of text.split(/(\s+)/).filter(Boolean)) {
+              res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: chunk } }] })}\n\n`);
+            }
+            res.write('data: [DONE]\n\n');
+            res.end();
+            return;
+          }
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(
+            JSON.stringify({
+              choices: [{ message: { content: text } }],
+              usage: { total_tokens: 12 },
+            }),
+          );
+        });
+      });
+      srv.on('connection', (socket) => {
+        sockets.add(socket);
+        socket.on('close', () => sockets.delete(socket));
+      });
+      srv.listen(0, '127.0.0.1', () => resolve(srv));
+    });
+    const baseUrl = `http://127.0.0.1:${provider.address().port}/v1`;
+    let setupReady = false;
+    for (let index = 0; index < 120 && !setupReady; index += 1) {
+      try {
+        setupReady = await js(`document.body.innerText.includes('Bienvenue dans NEXUS-01')`);
+      } catch {
+        /* interface en cours de chargement */
+      }
+      if (!setupReady) await wait(100);
+    }
+    if (!setupReady) throw new Error('Écran de configuration initial introuvable.');
+    const setupPayload = {
+      settings: {
+        baseUrl,
+        apiKey: 'cle-wipe-reelle',
+        onboardingDone: true,
+        maxParallel: 3,
+        autoJudge: false,
+        obsidianEnabled: false,
+        obsidianPrompted: true,
+        brainLimitMb: 500,
+      },
+      models: [
+        { name: 'Alpha', provider: 'Local', api_model: 'alpha', specialty: 'general', temperature: 0.4 },
+        { name: 'Beta', provider: 'Local', api_model: 'beta', specialty: 'code', temperature: 0.4 },
+        { name: 'Gamma', provider: 'Local', api_model: 'gamma', specialty: 'analyse', temperature: 0.4 },
+      ],
+    };
+    const setupResult = await js(
+      `window.nexus.settings.completeSetup(${JSON.stringify(setupPayload)})`,
+    );
+    if (!setupResult?.ok) {
+      throw new Error(`Configuration réelle en échec : ${JSON.stringify(setupResult?.error || null)}`);
+    }
+    win.reload();
     // Attendre la console : en CI lente, l'interface peut finir de se monter apres le chargement.
     let booted = false;
     for (let index = 0; index < 120 && !booted; index += 1) {
       try {
-        booted = await js(`document.body.innerText.includes("Console d'orchestration")`);
+        booted = await js(
+          `document.body.innerText.includes("Console d'orchestration") && Boolean(document.querySelector('#prompt'))`,
+        );
       } catch {
         /* interface en cours de chargement */
       }
       if (!booted) await wait(100);
+    }
+    if (!booted) throw new Error('Console indisponible après la configuration réelle.');
+    const taskResult = await js(
+      `window.nexus.tasks.run(${JSON.stringify('Tâche réelle pour le test d’effacement')}, 'wipe-task-1')`,
+    );
+    if (!taskResult?.ok || !taskResult?.data?.task) {
+      throw new Error(`Tâche réelle en échec : ${JSON.stringify(taskResult?.error || null)}`);
+    }
+    const chatResult = await js(
+      `window.nexus.chat.send(${JSON.stringify('Bonjour réel pour le test d’effacement')}, 'wipe-chat-1')`,
+    );
+    if (!chatResult?.ok) {
+      throw new Error(`Chat réel en échec : ${JSON.stringify(chatResult?.error || null)}`);
+    }
+    await store.flush();
+    const createdStats = store.stats();
+    result.createdModels = createdStats.models.length;
+    result.createdTasks = createdStats.taskCount;
+    result.createdChat = createdStats.chatCount;
+    if (result.createdModels !== 3 || result.createdTasks !== 1 || result.createdChat < 2) {
+      throw new Error('Les données réelles n’ont pas été créées.');
     }
     // Une copie locale existe avant l'effacement : elle doit revenir depuis l'assistant.
     await store.flush();
@@ -603,6 +687,7 @@ async function runWipeTest(win) {
     const restoredStats = store.stats();
     result.restoredModels = restoredStats.models.length;
     result.restoredTasks = restoredStats.taskCount;
+    result.restoredChat = restoredStats.chatCount;
     result.restoredOnboarding = Boolean(restoredStats.settings.onboardingDone);
     result.restored = Boolean(
       restoreFound &&
@@ -612,6 +697,7 @@ async function runWipeTest(win) {
         restoredUi &&
         result.restoredModels === 3 &&
         result.restoredTasks === 1 &&
+        result.restoredChat >= 2 &&
         result.restoredOnboarding,
     );
 
@@ -636,6 +722,7 @@ async function runWipeTest(win) {
   } catch (err) {
     result.error = err.message;
   }
+  stopProvider();
   process.stdout.write(`WIPE ${JSON.stringify(result)}\n`);
   cleanupSmoke();
   app.exit(result.ok ? 0 : 1);
@@ -913,7 +1000,6 @@ if (!gotLock) {
       runtimeTimers.push(setTimeout(() => { void runEvolution(); }, 15000));
     }
     if (!isSmoke && !isCapture) buildMenu();
-    if (isCapture || isWipeTest) seedDemo();
 
     const win = createWindow();
     if (isCapture) {

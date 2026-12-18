@@ -14,6 +14,7 @@ const store = require('../electron/store.cjs');
 const ipc = require('../electron/ipc.cjs');
 const { createApproval } = require('../electron/approval.cjs');
 const artifacts = require('../electron/artifacts.cjs');
+const { createRealCrypto } = require('./e2e-crypto.cjs');
 
 const QUESTION = 'Question gardee apres arret du classement';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-chat-ui-'));
@@ -137,8 +138,7 @@ app
   .then(async () => {
     server = await startFakeProvider();
     const port = server.address().port;
-    const encrypt = (value) => Buffer.from(String(value), 'utf8').toString('base64');
-    const decrypt = (value) => Buffer.from(String(value), 'base64').toString('utf8');
+    const { encrypt, decrypt } = createRealCrypto('chat-ui');
     await store.init({ dir, encrypt, decrypt });
     const artifactsState = await artifacts.init({ dir, encrypt, decrypt });
     if (!artifactsState.ok) throw new Error('Chiffrement des artefacts indisponible.');

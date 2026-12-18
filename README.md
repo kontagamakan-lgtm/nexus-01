@@ -117,7 +117,7 @@ avant `npm run dist:win`.
 | `npm run build` | Vérification TypeScript puis build de l'interface |
 | `npm start` | Lance l'application déjà compilée |
 | `npm run smoke` | Test de démarrage sans fenêtre visible |
-| `npm run verify:wipe` | Efface les données de démonstration, vérifie l'assistant, puis restaure la copie locale |
+| `npm run verify:wipe` | Crée des données par les opérations réelles, vérifie l'effacement et l'assistant, puis restaure la copie locale |
 | `npm run verify:chat-ui` | Ouvre le chat dans Electron avec un faux fournisseur, arrête pendant le classement et vérifie l'affichage |
 | `npm run verify:agent-ui` | Ouvre la page Agent dans Electron et vérifie les 7 onglets, la confirmation, les réglages et l'audit |
 | `npm run test` | 134 tests unitaires, puis le scénario complet |

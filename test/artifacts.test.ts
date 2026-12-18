@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { createRealCrypto } from './helpers/backend-fixtures';
 
 const require = createRequire(import.meta.url);
 const artifacts = require('../electron/artifacts.cjs') as any;
@@ -25,22 +26,6 @@ function tempDir(prefix = 'nexus-art-'): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   tempDirs.push(dir);
   return dir;
-}
-
-function fakeCrypto() {
-  const seen: string[] = [];
-  return {
-    seen,
-    encrypt: async (value: string) => {
-      seen.push(value);
-      return Buffer.from(`enveloppe:${value}`, 'utf8').toString('base64');
-    },
-    decrypt: async (value: string) => {
-      const text = Buffer.from(value, 'base64').toString('utf8');
-      if (!text.startsWith('enveloppe:')) throw new Error('clé illisible');
-      return text.slice('enveloppe:'.length);
-    },
-  };
 }
 
 function rawFile(dir: string, name: string): string {
@@ -96,12 +81,13 @@ describe('chiffrement des artefacts de travail', () => {
   it('chiffre les fichiers de travail et garde les lectures et vérifications', { timeout: 20000 }, async () => {
     const dataDir = tempDir('nexus-data-');
     const root = tempDir('nexus-root-');
-    const bridge = fakeCrypto();
+    const bridge = createRealCrypto();
     const state = await artifacts.init({ dir: dataDir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
     expect(state).toMatchObject({ ok: true, created: true, mode: 'sealed' });
     const wrappedKey = rawFile(dataDir, 'nexus-key.enc');
     expect(wrappedKey).toContain('"format":"nexus-key"');
-    expect(wrappedKey).not.toContain(bridge.seen[0]);
+    expect(wrappedKey).not.toContain(bridge.plaintexts[0]);
+    expect(await bridge.decrypt(JSON.parse(wrappedKey).wrapped)).toBe(bridge.plaintexts[0]);
 
     audit.logEvent(dataDir, 'test_event', { tool: 'fs_read_text', note: 'marqueur-audit-unique' });
     expect(audit.verify(dataDir).ok).toBe(true);
@@ -207,7 +193,7 @@ describe('chiffrement des artefacts de travail', () => {
 
   it('relit la clé protégée et refuse d’écrire si elle est illisible', async () => {
     const dataDir = tempDir('nexus-data-');
-    const bridge = fakeCrypto();
+    const bridge = createRealCrypto();
     await artifacts.init({ dir: dataDir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
     const sealed = artifacts.sealText('bonjour');
     expect(sealed.startsWith('NEXUSSEAL1:')).toBe(true);
@@ -220,12 +206,11 @@ describe('chiffrement des artefacts de travail', () => {
     expect(again).toMatchObject({ ok: true, created: false, mode: 'sealed' });
     expect(artifacts.openText(sealed)).toBe('bonjour');
     artifacts.reset();
+    const otherAccount = createRealCrypto();
     const bad = await artifacts.init({
       dir: dataDir,
       encrypt: bridge.encrypt,
-      decrypt: async () => {
-        throw new Error('autre compte');
-      },
+      decrypt: otherAccount.decrypt,
     });
     expect(bad.ok).toBe(false);
     expect(bad.reason).toBe('decrypt');
@@ -240,7 +225,7 @@ describe('chiffrement des artefacts de travail', () => {
     fs.writeFileSync(path.join(root, 'note.txt'), 'La planète SaturneUnique est gazeuse.');
     // Fabrique des artefacts valides avec une clé temporaire, puis les remet en clair
     // comme le faisait l'ancienne version avant la migration.
-    const seed = fakeCrypto();
+    const seed = createRealCrypto();
     await artifacts.init({
       dir: tempDir('nexus-key-seed-'),
       encrypt: seed.encrypt,
@@ -301,7 +286,7 @@ describe('chiffrement des artefacts de travail', () => {
     const legacyBackup = backup.create(dataDir, {});
     expect(legacyBackup.ok).toBe(true);
 
-    const bridge = fakeCrypto();
+    const bridge = createRealCrypto();
     await artifacts.init({ dir: dataDir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
     const migrated = await artifacts.migrate(dataDir);
     expect(migrated.changed).toBeGreaterThan(0);

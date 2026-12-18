@@ -25,6 +25,7 @@ const proposals = require('../electron/proposals.cjs');
 const docIndex = require('../electron/doc-index.cjs');
 const audit = require('../electron/audit.cjs');
 const artifacts = require('../electron/artifacts.cjs');
+const { createRealCrypto } = require('./e2e-crypto.cjs');
 
 const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-agent-ui-'));
 const userDataDir = path.join(baseDir, 'user-data');
@@ -46,8 +47,7 @@ try {
   /* chemins système non modifiables */
 }
 
-const encrypt = (value) => Buffer.from(String(value), 'utf8').toString('base64');
-const decrypt = (value) => Buffer.from(String(value), 'base64').toString('utf8');
+const { encrypt, decrypt } = createRealCrypto('agent-ui');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let win = null;

@@ -30,6 +30,7 @@
     "verify:wipe": "electron . --wipe-test",
     "verify:chat-ui": "electron scripts/verify-chat-ui.cjs",
     "verify:agent-ui": "electron scripts/verify-agent-ui.cjs",
+    "verify:pages-ui": "electron scripts/verify-pages-ui.cjs",
     "capture": "electron . --capture=docs/screenshots",
     "dist:win": "npm run build && electron-builder --win"
   },

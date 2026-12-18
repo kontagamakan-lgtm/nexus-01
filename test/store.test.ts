@@ -3,9 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
+import { createFileBackedCrypto, createRealCrypto } from './helpers/backend-fixtures';
 
 const require = createRequire(import.meta.url);
 type DecryptReturn = string | { result: string; shouldReEncrypt?: boolean };
+const realCrypto = createRealCrypto();
 const store = require('../electron/store.cjs') as {
   init: (options: {
     dir: string;
@@ -81,9 +83,8 @@ const store = require('../electron/store.cjs') as {
   };
 };
 
-const encrypt = async (value: string) => `enc:${Buffer.from(value, 'utf8').toString('base64')}`;
-const decrypt = async (value: string) =>
-  Buffer.from(value.replace(/^enc:/, ''), 'base64').toString('utf8');
+const encrypt = realCrypto.encrypt;
+const decrypt = realCrypto.decrypt;
 
 function freshDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-test-'));
@@ -137,13 +138,11 @@ describe('store', () => {
 
   it('signale une écriture asynchrone en échec et permet de réessayer', async () => {
     const dir = await setup();
+    const file = path.join(dir, 'nexus-01-data.json');
     const reported: ({ message: string } | null)[] = [];
     store.setStatusListener((status) => reported.push(status.writeError));
-    const original = fs.promises.writeFile;
-    const failing = (async () => {
-      throw new Error('disque plein');
-    }) as unknown as typeof original;
-    (fs.promises as unknown as { writeFile: typeof original }).writeFile = failing;
+    // Un fichier réel protégé en lecture empêche le renommage atomique sous Windows.
+    fs.chmodSync(file, 0o444);
     try {
       store.addTask({
         id: 't-erreur-ecriture',
@@ -151,11 +150,12 @@ describe('store', () => {
         created_at: new Date().toISOString(),
       });
       await store.flush();
-      expect(store.storageStatus().writeError?.message).toBe('disque plein');
-      expect(store.stats().storage.writeError?.message).toBe('disque plein');
-      expect(reported.at(-1)?.message).toBe('disque plein');
+      const error = store.storageStatus().writeError?.message || '';
+      expect(error).toMatch(/EPERM|EACCES|permission/i);
+      expect(store.stats().storage.writeError?.message).toBe(error);
+      expect(reported.at(-1)?.message).toBe(error);
 
-      (fs.promises as unknown as { writeFile: typeof original }).writeFile = original;
+      fs.chmodSync(file, 0o666);
       store.retryWrite();
       await store.flush();
       expect(store.storageStatus().writeError).toBeNull();
@@ -166,7 +166,11 @@ describe('store', () => {
       expect(saved).toHaveLength(1);
       expect((saved[0] as { prompt: string }).prompt).toBe('a garder apres erreur');
     } finally {
-      (fs.promises as unknown as { writeFile: typeof original }).writeFile = original;
+      try {
+        fs.chmodSync(file, 0o666);
+      } catch {
+        // Fichier déjà supprimé.
+      }
       await store.flush();
       store.setStatusListener(null);
     }
@@ -223,11 +227,9 @@ describe('store', () => {
 
   it('réécrit les données avec le nouveau chiffrement quand Electron le demande', async () => {
     const dir = freshDir();
-    const encode = (value: string) => Buffer.from(value, 'utf8').toString('base64');
-    const decode = (value: string) => Buffer.from(value, 'base64').toString('utf8');
-    const oldEncrypt = async (value: string) => `old:${encode(value)}`;
-    const oldDecrypt = async (value: string) => decode(value.replace(/^old:/, ''));
-    await store.init({ dir, encrypt: oldEncrypt, decrypt: oldDecrypt });
+    const oldCrypto = createRealCrypto(undefined, 'rtold');
+    const newCrypto = createRealCrypto(undefined, 'rtnew');
+    await store.init({ dir, encrypt: oldCrypto.encrypt, decrypt: oldCrypto.decrypt });
     store.saveSettings({ apiKey: 'sk-secret-value' });
     store.addTask({
       id: 't-rotation',
@@ -238,16 +240,23 @@ describe('store', () => {
 
     const file = path.join(dir, 'nexus-01-data.json');
     const before = JSON.parse(fs.readFileSync(file, 'utf8')) as { payload: string };
-    expect(before.payload.startsWith('old:')).toBe(true);
+    expect(before.payload.startsWith('rtold.')).toBe(true);
 
-    const newEncrypt = async (value: string) => `new:${encode(value)}`;
     const decryptWithRotation = async (value: string) => {
-      const old = value.startsWith('old:');
-      if (!old && !value.startsWith('new:')) throw new Error('chiffrement inconnu');
-      return { result: decode(value.slice(4)), shouldReEncrypt: old };
+      if (value.startsWith('rtold.')) {
+        return { result: await oldCrypto.decrypt(value), shouldReEncrypt: true };
+      }
+      if (value.startsWith('rtnew.')) {
+        return { result: await newCrypto.decrypt(value), shouldReEncrypt: false };
+      }
+      throw new Error('chiffrement inconnu');
     };
 
-    const opened = await store.init({ dir, encrypt: newEncrypt, decrypt: decryptWithRotation });
+    const opened = await store.init({
+      dir,
+      encrypt: newCrypto.encrypt,
+      decrypt: decryptWithRotation,
+    });
     expect(opened.status).toBe('ready');
     expect(store.getSettings().apiKey).toBe('sk-secret-value');
     expect((store.listTasks(1)[0] as { prompt: string }).prompt).toBe('donnee-privee');
@@ -255,21 +264,22 @@ describe('store', () => {
     const raw = fs.readFileSync(file, 'utf8');
     const stored = JSON.parse(raw) as { format: string; payload: string };
     expect(stored.format).toBe('nexus-enc');
-    expect(stored.payload.startsWith('new:')).toBe(true);
-    const inner = JSON.parse(decode(stored.payload.slice(4))) as {
+    expect(stored.payload.startsWith('rtnew.')).toBe(true);
+    const inner = JSON.parse(await newCrypto.decrypt(stored.payload)) as {
       settings: { apiKey: string; apiKeyCipher: string };
     };
     expect(inner.settings.apiKey).toBe('');
-    expect(inner.settings.apiKeyCipher.startsWith('new:')).toBe(true);
+    expect(inner.settings.apiKeyCipher.startsWith('rtnew.')).toBe(true);
+    expect(await newCrypto.decrypt(inner.settings.apiKeyCipher)).toBe('sk-secret-value');
     expect(raw).not.toContain('sk-secret-value');
     expect(raw).not.toContain('donnee-privee');
 
     const reopened = await store.init({
       dir,
-      encrypt: newEncrypt,
+      encrypt: newCrypto.encrypt,
       decrypt: async (value) => {
-        if (!value.startsWith('new:')) throw new Error('ancien chiffrement');
-        return { result: decode(value.slice(4)), shouldReEncrypt: false };
+        if (!value.startsWith('rtnew.')) throw new Error('ancien chiffrement');
+        return { result: await newCrypto.decrypt(value), shouldReEncrypt: false };
       },
     });
     expect(reopened.status).toBe('ready');
@@ -526,17 +536,14 @@ describe('store', () => {
     const dir = await setup();
     const target = path.join(dir, 'export.json');
     fs.writeFileSync(target, 'ancien-export', 'utf8');
-    const original = fs.promises.writeFile;
-    const failing = (async () => {
-      throw new Error('disque plein');
-    }) as unknown as typeof original;
-    (fs.promises as unknown as { writeFile: typeof original }).writeFile = failing;
+    // Le fichier réel en lecture seule fait échouer le renommage atomique sous Windows.
+    fs.chmodSync(target, 0o444);
     try {
-      await expect(store.writeExport(target)).rejects.toThrow('disque plein');
+      await expect(store.writeExport(target)).rejects.toThrow(/EPERM|EACCES|permission/i);
       expect(fs.readFileSync(target, 'utf8')).toBe('ancien-export');
       expect(fs.readdirSync(dir).filter((name) => name.startsWith('export.json.tmp-'))).toEqual([]);
     } finally {
-      (fs.promises as unknown as { writeFile: typeof original }).writeFile = original;
+      fs.chmodSync(target, 0o666);
     }
   });
 
@@ -588,19 +595,16 @@ describe('store', () => {
 
   it('garde les données en mémoire et ne les écrit pas en clair si le chiffrement échoue', async () => {
     const dir = freshDir();
-    await store.init({ dir, encrypt, decrypt });
+    const keyFile = path.join(freshDir(), 'cle-chiffrement.bin');
+    const bridge = createFileBackedCrypto(keyFile);
+    await store.init({ dir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
     store.saveSettings({ apiKey: 'sk-secret-value' });
     store.createModel({ name: 'Avant', provider: 'Test', api_model: 'avant' });
     await store.flush();
     const file = path.join(dir, 'nexus-01-data.json');
     const before = fs.readFileSync(file, 'utf8');
 
-    let failing = true;
-    const flakyEncrypt = async (value: string) => {
-      if (failing) throw new Error('DPAPI indisponible');
-      return encrypt(value);
-    };
-    await store.init({ dir, encrypt: flakyEncrypt, decrypt });
+    bridge.removeKey();
     store.addTask({
       id: 't-echec-chiffrement',
       prompt: 'donnee-ne-doit-pas-fuiter',
@@ -615,8 +619,8 @@ describe('store', () => {
     expect(store.storageStatus().writeError?.message).toMatch(/clair/i);
     expect((store.listTasks(1)[0] as { prompt: string }).prompt).toBe('donnee-ne-doit-pas-fuiter');
 
-    // Le chiffrement revient : la donnée gardée en mémoire est enregistrée au nouvel essai.
-    failing = false;
+    // La clé réelle revient sur le disque : la donnée en mémoire est enregistrée au nouvel essai.
+    bridge.restoreKey();
     store.retryWrite();
     await store.flush();
     expect(store.storageStatus().writeError).toBeNull();
@@ -624,19 +628,19 @@ describe('store', () => {
     expect(raw).toContain('"format":"nexus-enc"');
     expect(raw).not.toContain('donnee-ne-doit-pas-fuiter');
 
-    await store.init({ dir, encrypt, decrypt });
+    await store.init({ dir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
     expect(store.listModels().map((model) => model.name)).toEqual(['Avant']);
     expect(store.listTasks(10)).toHaveLength(1);
   });
 
   it('démarre en mémoire et signale un échec de chiffrement au premier enregistrement', async () => {
     const dir = freshDir();
+    const bridge = createFileBackedCrypto(path.join(freshDir(), 'cle-absente.bin'));
+    bridge.removeKey();
     const opened = await store.init({
       dir,
-      encrypt: async () => {
-        throw new Error('DPAPI indisponible');
-      },
-      decrypt,
+      encrypt: bridge.encrypt,
+      decrypt: bridge.decrypt,
     });
     expect(opened.status).toBe('ready');
     expect(fs.existsSync(path.join(dir, 'nexus-01-data.json'))).toBe(false);
@@ -675,13 +679,12 @@ describe('store', () => {
     const file = path.join(dir, 'nexus-01-data.json');
     const before = fs.readFileSync(file);
 
-    // Simule un autre compte Windows : le dechiffrement echoue.
+    // Une autre clé réelle : l’authentification AES-GCM échoue.
+    const otherAccount = createRealCrypto();
     const opened = await store.init({
       dir,
       encrypt,
-      decrypt: () => {
-        throw new Error('DPAPI: autre compte');
-      },
+      decrypt: otherAccount.decrypt,
     });
     expect(opened.status).toBe('locked');
     expect(opened.reason).toBe('decrypt');
@@ -713,13 +716,12 @@ describe('store', () => {
       created_at: new Date().toISOString(),
     });
 
-    // Le compte ne peut plus lire le fichier : l'utilisateur démarre une base vide.
+    // Une autre clé réelle ne peut pas lire le fichier : l'utilisateur démarre une base vide.
+    const otherAccount = createRealCrypto();
     const locked = await store.init({
       dir,
       encrypt,
-      decrypt: () => {
-        throw new Error('DPAPI: autre compte');
-      },
+      decrypt: otherAccount.decrypt,
     });
     expect(locked.status).toBe('locked');
     const reset = await store.resetLocked();

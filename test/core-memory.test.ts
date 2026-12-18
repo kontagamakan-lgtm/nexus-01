@@ -1,8 +1,10 @@
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
+import { createRealCrypto, populateManyFiles } from './helpers/backend-fixtures';
 
 const require = createRequire(import.meta.url);
 
@@ -32,37 +34,103 @@ type CoreApi = {
   ) => Promise<{ agentMsg: { content: string } }>;
 };
 
-type AiApi = {
-  chatStream: (args: {
-    onDelta?: (delta: string) => void;
-  }) => Promise<{ content: string; tokens: number; latency_ms: number }>;
-};
-
 type MemoryApi = {
   ensureVault: (input: string) => Promise<string>;
   flush: () => Promise<void>;
 };
 
+type ProviderRequest = {
+  method: string;
+  url: string;
+  authorization: string;
+  body: {
+    model?: string;
+    stream?: boolean;
+    messages?: Array<{ role: string; content: string }>;
+  } | null;
+};
+
+type LocalProvider = {
+  baseUrl: string;
+  requests: ProviderRequest[];
+  close: () => Promise<void>;
+};
+
 const store = require('../electron/store.cjs') as StoreApi;
 const core = require('../electron/core.cjs') as CoreApi;
-const ai = require('../electron/ai.cjs') as AiApi;
 const memory = require('../electron/memory.cjs') as MemoryApi;
 
-const originalStream = ai.chatStream;
-const originalWrite = fs.promises.writeFile;
-const SLOW_WRITE_MS = 2000;
+const FAST_RESPONSE_MS = 1000;
+const SLOW_VAULT_FILES = 2500;
 
-async function setup(): Promise<{ dir: string; vault: string }> {
+async function startLocalProvider(): Promise<LocalProvider> {
+  const requests: ProviderRequest[] = [];
+  const server = http.createServer((req, res) => {
+    let raw = '';
+    req.setEncoding('utf8');
+    req.on('data', (chunk) => {
+      raw += String(chunk);
+    });
+    req.on('end', () => {
+      let body: ProviderRequest['body'] = null;
+      try {
+        body = raw ? (JSON.parse(raw) as ProviderRequest['body']) : null;
+      } catch {
+        body = null;
+      }
+      requests.push({
+        method: String(req.method || ''),
+        url: String(req.url || ''),
+        authorization: String(req.headers.authorization || ''),
+        body,
+      });
+      if (req.method !== 'POST' || req.url !== '/v1/chat/completions') {
+        res.writeHead(404, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: { message: 'Route inconnue' } }));
+        return;
+      }
+      res.writeHead(200, {
+        'content-type': 'text/event-stream; charset=utf-8',
+        'cache-control': 'no-cache',
+      });
+      res.write(
+        `data: ${JSON.stringify({ choices: [{ delta: { content: 'Réponse ' } }] })}\n\n`,
+      );
+      res.write(
+        `data: ${JSON.stringify({ choices: [{ delta: { content: 'rapide.' } }] })}\n\n`,
+      );
+      res.end('data: [DONE]\n\n');
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    throw new Error('Serveur local sans port.');
+  }
+  return {
+    baseUrl: `http://127.0.0.1:${address.port}/v1`,
+    requests,
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      }),
+  };
+}
+
+async function setup(baseUrl: string): Promise<{ dir: string; vault: string }> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-slow-note-'));
   const vault = path.join(dir, 'vault');
   await memory.ensureVault(vault);
+  const bridge = createRealCrypto();
   await store.init({
     dir: path.join(dir, 'data'),
-    encrypt: (value) => value,
-    decrypt: (value) => value,
+    encrypt: bridge.encrypt,
+    decrypt: bridge.decrypt,
   });
   store.saveSettings({
-    baseUrl: 'http://127.0.0.1:9/v1',
+    baseUrl,
     apiKey: 'cle-de-test',
     maxParallel: 1,
     autoJudge: false,
@@ -79,35 +147,20 @@ async function setup(): Promise<{ dir: string; vault: string }> {
 }
 
 function slowVault(vault: string): void {
-  let delayed = false;
-  const slowWrite = (async (...args: unknown[]) => {
-    if (!delayed && String(args[0]).startsWith(vault)) {
-      delayed = true;
-      await new Promise((resolve) => setTimeout(resolve, SLOW_WRITE_MS));
-    }
-    return (originalWrite as unknown as (...inner: unknown[]) => Promise<void>).apply(
-      fs.promises,
-      args,
-    );
-  }) as unknown as typeof originalWrite;
-  (fs.promises as unknown as { writeFile: typeof originalWrite }).writeFile = slowWrite;
+  // Un vrai vault volumineux ralentit réellement le calcul de taille en arrière-plan.
+  populateManyFiles(path.join(vault, '02_Knowledge'), SLOW_VAULT_FILES, '.md');
 }
 
 async function cleanup(dir: string): Promise<void> {
-  ai.chatStream = originalStream;
   await memory.flush();
-  (fs.promises as unknown as { writeFile: typeof originalWrite }).writeFile = originalWrite;
   await store.flush();
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
 describe('écriture Obsidian non bloquante', () => {
-  it('ne retarde pas la réponse d’une tâche quand la note est lente', async () => {
-    const { dir, vault } = await setup();
-    ai.chatStream = async ({ onDelta }) => {
-      onDelta?.('Réponse rapide.');
-      return { content: 'Réponse rapide.', tokens: 12, latency_ms: 1 };
-    };
+  it('ne retarde pas la réponse d’une tâche quand la note est lente', { timeout: 20000 }, async () => {
+    const provider = await startLocalProvider();
+    const { dir, vault } = await setup(provider.baseUrl);
     slowVault(vault);
     try {
       const started = performance.now();
@@ -119,23 +172,35 @@ describe('écriture Obsidian non bloquante', () => {
       const elapsed = performance.now() - started;
 
       expect(result.task.status).toBe('completed');
-      expect(elapsed).toBeLessThan(SLOW_WRITE_MS / 2);
+      expect(elapsed).toBeLessThan(FAST_RESPONSE_MS);
+      expect(provider.requests).toHaveLength(1);
+      expect(provider.requests[0]).toMatchObject({
+        method: 'POST',
+        url: '/v1/chat/completions',
+        authorization: 'Bearer cle-de-test',
+        body: { model: 'alpha', stream: true },
+      });
+      expect(provider.requests[0]?.body?.messages).toContainEqual({
+        role: 'user',
+        content: 'Test tâche avec note lente',
+      });
       // La réponse est partie avant la fin de l'écriture de la note.
       expect(fs.readdirSync(path.join(vault, '40_Taches'))).toHaveLength(0);
 
       await memory.flush();
       expect(fs.readdirSync(path.join(vault, '40_Taches'))).toHaveLength(1);
     } finally {
-      await cleanup(dir);
+      try {
+        await cleanup(dir);
+      } finally {
+        await provider.close();
+      }
     }
   });
 
-  it('ne retarde pas la réponse d’un chat quand la note est lente', async () => {
-    const { dir, vault } = await setup();
-    ai.chatStream = async ({ onDelta }) => {
-      onDelta?.('Réponse rapide.');
-      return { content: 'Réponse rapide.', tokens: 12, latency_ms: 1 };
-    };
+  it('ne retarde pas la réponse d’un chat quand la note est lente', { timeout: 20000 }, async () => {
+    const provider = await startLocalProvider();
+    const { dir, vault } = await setup(provider.baseUrl);
     slowVault(vault);
     try {
       const started = performance.now();
@@ -147,14 +212,29 @@ describe('écriture Obsidian non bloquante', () => {
       const elapsed = performance.now() - started;
 
       expect(result.agentMsg.content).toBe('Réponse rapide.');
-      expect(elapsed).toBeLessThan(SLOW_WRITE_MS / 2);
+      expect(elapsed).toBeLessThan(FAST_RESPONSE_MS);
+      expect(provider.requests).toHaveLength(1);
+      expect(provider.requests[0]).toMatchObject({
+        method: 'POST',
+        url: '/v1/chat/completions',
+        authorization: 'Bearer cle-de-test',
+        body: { model: 'alpha', stream: true },
+      });
+      expect(provider.requests[0]?.body?.messages?.at(-1)).toEqual({
+        role: 'user',
+        content: 'Test chat avec note lente',
+      });
       // La réponse est partie avant la fin de l'écriture de la note.
       expect(fs.readdirSync(path.join(vault, '50_Conversations'))).toHaveLength(0);
 
       await memory.flush();
       expect(fs.readdirSync(path.join(vault, '50_Conversations'))).toHaveLength(1);
     } finally {
-      await cleanup(dir);
+      try {
+        await cleanup(dir);
+      } finally {
+        await provider.close();
+      }
     }
   });
 });
