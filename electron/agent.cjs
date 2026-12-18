@@ -15,6 +15,7 @@ const commands = require('./commands.cjs');
 const snapshots = require('./snapshots.cjs');
 const instructions = require('./instructions.cjs');
 const hooksModule = require('./hooks.cjs');
+const connections = require('./connections.cjs');
 const memoryModule = require('./memory.cjs');
 const artifacts = require('./artifacts.cjs');
 
@@ -417,6 +418,7 @@ function createAgent(options = {}) {
   async function continueRun(state, ctl, hooks = {}, resumed = false) {
     activeRuns.set(state.runId, ctl);
     ctl.state = state;
+    const profile = state.connectionId ? connections.findRef(dataDir, state.connectionId) : null;
     const emit = (type, payload) => {
       const event = { type, ...payload, runId: state.runId, at: new Date().toISOString() };
       try {
@@ -430,7 +432,10 @@ function createAgent(options = {}) {
         // Interface absente.
       }
     };
-    const settingsNow = () => getSettings();
+    const settingsNow = () => {
+      const fresh = getSettings();
+      return profile ? connections.applyProfile(fresh, profile) : fresh;
+    };
     let settings = settingsNow();
     state.dataDir = dataDir;
     state.status = 'running';
@@ -561,7 +566,7 @@ function createAgent(options = {}) {
 
       while (true) {
         settings = settingsNow();
-        const maxSteps = Math.max(1, Math.min(20, Number(settings.agentMaxSteps) || 8));
+        const maxSteps = Math.max(1, Math.min(20, Number(state.maxStepsOverride) || Number(settings.agentMaxSteps) || 8));
         const stepLimit = maxSteps * (1 + state.resumedCount);
         if (state.steps >= stepLimit) {
           state.status = 'stopped';
@@ -628,7 +633,7 @@ function createAgent(options = {}) {
             settings,
             messages: trimmed,
             model: state.model,
-            temperature: 0.2,
+            temperature: Number.isFinite(Number(state.temperatureOverride)) ? Number(state.temperatureOverride) : 0.2,
             maxTokens: 1200,
             timeoutMs: Number(settings.timeoutMs) || 45000,
             signal: ctl.abort.signal,
@@ -883,8 +888,17 @@ function createAgent(options = {}) {
     }
     if (!prompt) throw new ValidationError('La demande est obligatoire.');
     if (prompt.length > 8000) throw new ValidationError('La demande dépasse 8000 caractères.');
-    const settings = getSettings();
-    const resolved = resolveModel(input, settings);
+    const baseSettings = getSettings();
+    const profile = input.connectionId || input.profileId
+      ? connections.get(dataDir, input.connectionId || input.profileId)
+      : null;
+    const settings = profile ? connections.applyProfile(baseSettings, profile) : baseSettings;
+    const provider = profile?.providerId
+      ? (Array.isArray(baseSettings.providers) ? baseSettings.providers : []).find((row) => row && row.id === profile.providerId) || null
+      : null;
+    const profileModel = profile ? connections.effectiveModel(profile, provider) : '';
+    if (profileModel) settings.agentModel = profileModel;
+    const resolved = resolveModel(profile ? { ...input, model: profileModel || settings.agentModel || '' } : input, settings);
     if (!resolved.apiModel) throw new ValidationError('Aucun modèle actif. Ajoutez un modèle dans le Hub.');
     const runId = input.runId && /^[a-zA-Z0-9_-]{1,80}$/.test(input.runId)
       ? input.runId
@@ -948,6 +962,10 @@ function createAgent(options = {}) {
       resumedCount: 0,
       command: commandName,
       projectInstructions,
+      connectionId: profile?.id || '',
+      connectionName: profile?.name || '',
+      maxStepsOverride: profile?.maxSteps || 0,
+      temperatureOverride: profile ? profile.temperature : undefined,
     };
     persist(state);
     const ctl = makeController(runId);

@@ -24,6 +24,7 @@ const commands = require('./commands.cjs');
 const snapshots = require('./snapshots.cjs');
 const instructions = require('./instructions.cjs');
 const hooks = require('./hooks.cjs');
+const connections = require('./connections.cjs');
 const scheduler = require('./scheduler.cjs');
 const budget = require('./budget.cjs');
 const { routeStatus } = require('./requests.cjs');
@@ -289,6 +290,7 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   handle('agent:run', (payload) => services.agent.run({
     prompt: payload?.prompt,
     modelId: payload?.modelId || '',
+    profileId: payload?.profileId || '',
     kind: 'agent',
   }));
   handle('agent:pause', (payload) => services.agent.pause(payload?.runId));
@@ -410,6 +412,12 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   handle('instructions:status', () => instructions.status(dataDir, store.getSettings()));
   handle('instructions:trust', (payload) => instructions.trust(dataDir, payload?.root || store.getSettings().allowedRoot));
   handle('instructions:untrust', (payload) => instructions.untrust(dataDir, payload?.root || store.getSettings().allowedRoot));
+
+  // Connexions nommées : profils de modèle sans identifiants stockés.
+  handle('connections:list', () => connections.list(dataDir));
+  handle('connections:create', (payload) => connections.create(dataDir, payload || {}, store.getSettings()));
+  handle('connections:update', (payload) => connections.update(dataDir, payload?.id, payload || {}, store.getSettings()));
+  handle('connections:remove', (payload) => connections.remove(dataDir, payload?.id));
 
   // Hooks utilisateur locaux, désactivés par défaut et jamais modifiables par l’agent.
   handle('hooks:list', () => hooks.list(dataDir));

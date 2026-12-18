@@ -44,6 +44,7 @@ import type {
   MemoryWriteError,
   MetricsPayload,
   ModelRow,
+  NamedConnection,
   NotificationItem,
   OcrStatus,
   ProjectNote,
@@ -154,7 +155,7 @@ interface NexusBridge {
     run: () => Promise<Envelope<{ generation: number; fitness: number; events: EventRow[]; genome: Record<string, unknown> }>>;
   };
   agent: {
-    run: (payload: { prompt: string; modelId?: string }) => Promise<Envelope<AgentRunResult>>;
+    run: (payload: { prompt: string; modelId?: string; profileId?: string }) => Promise<Envelope<AgentRunResult>>;
     pause: (runId: string) => Promise<Envelope<{ ok: boolean; status?: string }>>;
     resume: (runId: string) => Promise<Envelope<AgentRunResult | { ok: boolean; active?: boolean; status: string }>>;
     cancel: (runId: string) => Promise<Envelope<{ ok: boolean; status?: string }>>;
@@ -209,6 +210,12 @@ interface NexusBridge {
     search: (query: string, limit?: number) => Promise<Envelope<DocResult[]>>;
     ocrStatus: () => Promise<Envelope<OcrStatus>>;
     ocr: (path: string) => Promise<Envelope<{ text: string; chars: number; truncated: boolean }>>;
+  };
+  connections: {
+    list: () => Promise<Envelope<NamedConnection[]>>;
+    create: (input: { name: string; providerId?: string; model?: string; maxSteps?: number; temperature?: number; enabled?: boolean }) => Promise<Envelope<NamedConnection>>;
+    update: (id: string, patch: Partial<Pick<NamedConnection, 'name' | 'providerId' | 'model' | 'maxSteps' | 'temperature' | 'enabled'>>) => Promise<Envelope<NamedConnection>>;
+    remove: (id: string) => Promise<Envelope<{ ok: boolean }>>;
   };
   hooks: {
     list: () => Promise<Envelope<HookRow[]>>;
@@ -471,6 +478,12 @@ export const api = {
     search: (query: string, limit?: number) => unwrap(bridge().documents.search(query, limit)),
     ocrStatus: () => unwrap(bridge().documents.ocrStatus()),
     ocr: (path: string) => unwrap(bridge().documents.ocr(path)),
+  },
+  connections: {
+    list: () => unwrap(bridge().connections.list()),
+    create: (input: { name: string; providerId?: string; model?: string; maxSteps?: number; temperature?: number; enabled?: boolean }) => unwrap(bridge().connections.create(input)),
+    update: (id: string, patch: Partial<Pick<NamedConnection, 'name' | 'providerId' | 'model' | 'maxSteps' | 'temperature' | 'enabled'>>) => unwrap(bridge().connections.update(id, patch)),
+    remove: (id: string) => unwrap(bridge().connections.remove(id)),
   },
   hooks: {
     list: () => unwrap(bridge().hooks.list()),

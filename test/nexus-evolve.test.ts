@@ -18,6 +18,7 @@ const { createToolbox } = require('../electron/tools.cjs') as any;
 const approvalModule = require('../electron/approval.cjs') as any;
 const instructions = require('../electron/instructions.cjs') as any;
 const hooks = require('../electron/hooks.cjs') as any;
+const connections = require('../electron/connections.cjs') as any;
 const audit = require('../electron/audit.cjs') as any;
 const traces = require('../electron/traces.cjs') as any;
 const { createAgent } = require('../electron/agent.cjs') as any;
@@ -497,6 +498,52 @@ describe('pilotage du contexte de travail par outil', () => {
     expect(audit.listEvents(dataDir, 50).filter((row: any) => row.type === 'context_edit').length).toBeGreaterThanOrEqual(2);
     expect(traces.verifyAudit(dataDir).ok).toBe(true);
     expect(fs.readFileSync(traces.tracePath(dataDir, 'run-context'), 'utf8').startsWith('NEXUSSEAL1:')).toBe(true);
+  });
+});
+
+describe('connexions nommées', () => {
+  it('applique fournisseur, modèle et étapes sans stocker de clé', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    const root = tempDir('nexus-root-');
+    const baseSettings = {
+      allowedRoot: root,
+      agentModel: 'modele-principal',
+      agentMaxSteps: 8,
+      contextBudgetTokens: 4000,
+      baseUrl: 'https://principal.example/v1',
+      apiKey: 'cle-principale',
+      providers: [
+        { id: 'p1', name: 'Second', baseUrl: 'https://second.example/v1', apiKey: 'cle-secondaire', model: 'modele-second', enabled: true, priceInputPerM: 2, priceOutputPerM: 4 },
+      ],
+    };
+    expect(() => connections.create(dataDir, { name: 'Inconnue', providerId: 'absent' }, baseSettings)).toThrow(/fournisseur/i);
+    const profile = connections.create(dataDir, { name: 'Tâche rapide', providerId: 'p1', model: 'modele-profil', maxSteps: 3, temperature: 0.5 }, baseSettings);
+    expect(profile).toMatchObject({ name: 'Tâche rapide', providerId: 'p1', model: 'modele-profil', maxSteps: 3, temperature: 0.5 });
+    const raw = fs.readFileSync(connections.fileOf(dataDir), 'utf8');
+    expect(raw.startsWith('NEXUSSEAL1:')).toBe(true);
+    expect(raw).not.toContain('cle-secondaire');
+    expect(raw).not.toContain('cle-principale');
+    const seen: any[] = [];
+    const agent = createAgent({
+      dataDir,
+      getSettings: () => baseSettings,
+      toolbox: fakeToolbox(),
+      requests: { async chat(request: any) { seen.push(request); return { content: 'ok', tokens: 4, costUsd: 0 }; } },
+    });
+    const result = await agent.run({ prompt: 'Bonjour', runId: 'run-profile', profileId: profile.id }, {});
+    expect(result.status).toBe('done');
+    expect(result.model).toBe('modele-profil');
+    expect(seen[0].model).toBe('modele-profil');
+    expect(seen[0].temperature).toBe(0.5);
+    expect(seen[0].settings.baseUrl).toBe('https://second.example/v1');
+    expect(seen[0].settings.apiKey).toBe('cle-secondaire');
+    expect(seen[0].settings.priceInputPerM).toBe(2);
+    const updated = connections.update(dataDir, profile.id, { maxSteps: 5 }, baseSettings);
+    expect(updated.maxSteps).toBe(5);
+    expect(connections.list(dataDir)).toHaveLength(1);
+    connections.remove(dataDir, profile.id);
+    expect(connections.list(dataDir)).toHaveLength(0);
   });
 });
 

@@ -609,6 +609,18 @@ export interface SkillDetail extends SkillSummary {
   versions: { version: number; name: string; title: string; description: string; status: string; savedAt: string }[];
 }
 
+export interface NamedConnection {
+  id: string;
+  name: string;
+  providerId: string;
+  model: string;
+  maxSteps: number;
+  temperature: number;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface HookRow {
   id: string;
   name: string;

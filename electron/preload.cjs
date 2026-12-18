@@ -151,6 +151,12 @@ contextBridge.exposeInMainWorld('nexus', {
     trust: (root) => invoke('instructions:trust', { root }),
     untrust: (root) => invoke('instructions:untrust', { root }),
   },
+  connections: {
+    list: () => invoke('connections:list'),
+    create: (input) => invoke('connections:create', input),
+    update: (id, patch) => invoke('connections:update', { id, ...patch }),
+    remove: (id) => invoke('connections:remove', { id }),
+  },
   hooks: {
     list: () => invoke('hooks:list'),
     create: (input) => invoke('hooks:create', input),
