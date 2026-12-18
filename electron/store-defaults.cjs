@@ -53,6 +53,7 @@ function defaults() {
       agentModel: '',
       agentMaxSteps: 8,
       contextBudgetTokens: 6000,
+      contextControlEnabled: false,
       weeklyBudgetUsd: 0,
       monthlyBudgetUsd: 0,
       priceInputPerM: 0,

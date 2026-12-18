@@ -197,6 +197,7 @@ export interface SettingsView {
   agentModel: string;
   agentMaxSteps: number;
   contextBudgetTokens: number;
+  contextControlEnabled: boolean;
   weeklyBudgetUsd: number;
   monthlyBudgetUsd: number;
   priceInputPerM: number;
@@ -313,6 +314,7 @@ export interface SettingsPatch {
   agentModel?: string;
   agentMaxSteps?: number;
   contextBudgetTokens?: number;
+  contextControlEnabled?: boolean;
   weeklyBudgetUsd?: number;
   monthlyBudgetUsd?: number;
   priceInputPerM?: number;

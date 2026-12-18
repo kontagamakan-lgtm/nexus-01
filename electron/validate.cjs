@@ -205,7 +205,7 @@ function settingsPatch(input = {}) {
       patch.allowedRoot = root.slice(0, 500);
     }
   }
-  for (const key of ['webEnabled', 'browserEnabled', 'shellEnabled', 'evolutionEnabled', 'notifyDesktop', 'autonomyMode', 'autonomyAllowDangerous', 'magnitudeAutoStart', 'scultaEnabled', 'scultaPrintEnabled']) {
+  for (const key of ['webEnabled', 'browserEnabled', 'shellEnabled', 'evolutionEnabled', 'notifyDesktop', 'autonomyMode', 'autonomyAllowDangerous', 'magnitudeAutoStart', 'scultaEnabled', 'scultaPrintEnabled', 'contextControlEnabled']) {
     if (input[key] !== undefined) patch[key] = Boolean(input[key]);
   }
   if (input.scultaUnit !== undefined) {

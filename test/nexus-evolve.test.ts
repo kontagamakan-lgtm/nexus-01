@@ -456,6 +456,50 @@ describe('hooks utilisateur opt-in', () => {
   });
 });
 
+describe('pilotage du contexte de travail par outil', () => {
+  it('exige l’option, épingle une note et journalise les modifications sans toucher l’audit', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    const root = tempDir('nexus-root-');
+    const base = { allowedRoot: root, agentModel: 'modele-test', agentMaxSteps: 4, contextBudgetTokens: 1500 };
+    const offBox = createToolbox({ dataDir, settings: base, approval: approvalModule.createApproval({ autoApprove: () => true }) });
+    await expect(offBox.execute('context_manage', { action: 'pin', text: 'Test' }, { runId: 'ctx-off', settings: base, manageContext: async () => ({}) })).rejects.toThrow(/désactivé/i);
+    const settings = { ...base, contextControlEnabled: true };
+    const toolbox = createToolbox({ dataDir, settings, approval: approvalModule.createApproval({ autoApprove: () => true }) });
+    const seen: string[] = [];
+    const replies = [
+      '<tool_call>{"name":"context_manage","arguments":{"action":"pin","text":"Objectif : garder le cap"}}</tool_call>',
+      '<tool_call>{"name":"context_manage","arguments":{"action":"compact"}}</tool_call>',
+      'Réponse finale.',
+    ];
+    let turn = 0;
+    const agent = createAgent({
+      dataDir,
+      getSettings: () => settings,
+      toolbox,
+      requests: {
+        async chat(request: any) {
+          seen.push(request.messages[0].content);
+          const content = replies[turn] || 'Réponse finale.';
+          turn += 1;
+          return { content, tokens: 10, costUsd: 0 };
+        },
+      },
+    });
+    const result = await agent.run({ prompt: 'Travail long', runId: 'run-context' }, {});
+    expect(result.status).toBe('done');
+    expect(seen[1]).toContain('CONTEXTE ÉPINGLÉ');
+    expect(seen[1]).toContain('Objectif : garder le cap');
+    const trace = traces.get(dataDir, 'run-context');
+    const edits = trace.events.filter((event: any) => event.type === 'context_edit');
+    expect(edits.some((event: any) => event.action === 'pin')).toBe(true);
+    expect(edits.some((event: any) => event.action === 'compact')).toBe(true);
+    expect(audit.listEvents(dataDir, 50).filter((row: any) => row.type === 'context_edit').length).toBeGreaterThanOrEqual(2);
+    expect(traces.verifyAudit(dataDir).ok).toBe(true);
+    expect(fs.readFileSync(traces.tracePath(dataDir, 'run-context'), 'utf8').startsWith('NEXUSSEAL1:')).toBe(true);
+  });
+});
+
 describe('relevé par tour et compaction archivée', () => {
   it('replie le contexte avec un rapport et archive les messages retirés en clair interdit', async () => {
     const dataDir = tempDir('nexus-data-');

@@ -97,7 +97,7 @@ afterEach(async () => {
 });
 
 describe('contrat de sécurité et outils fichiers', () => {
-  it('valide les 61 outils et refuse la lecture hors dossier autorisé', async () => {
+  it('valide les 62 outils et refuse la lecture hors dossier autorisé', async () => {
     const dataDir = tempDir('nexus-data-');
     await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
@@ -107,7 +107,7 @@ describe('contrat de sécurité et outils fichiers', () => {
     const settings = baseSettings(root);
     const toolbox = createToolbox({ dataDir, settings, approval: autoApproval() });
     expect(capabilities.validateCapabilities(toolbox.tools)).toEqual([]);
-    expect(toolbox.tools.length).toBe(61);
+    expect(toolbox.tools.length).toBe(62);
     expect(toolbox.tools.some((tool: any) => tool.name === 'vault_generate_password')).toBe(false);
     const read = await toolbox.execute('fs_read_text', { path: 'note.txt' });
     expect(read.text).toBe('bonjour');

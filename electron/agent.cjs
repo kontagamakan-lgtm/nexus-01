@@ -167,7 +167,8 @@ function toolSignature(tool) {
 }
 
 function buildSystemPrompt(settings, toolbox, state) {
-  const list = toolbox.tools
+  const visibleTools = toolbox.tools.filter((tool) => tool.name !== 'context_manage' || settings.contextControlEnabled);
+  const list = visibleTools
     .map((tool) => {
       const flags = [];
       if (tool.readOnly) flags.push('lecture');
@@ -188,6 +189,14 @@ function buildSystemPrompt(settings, toolbox, state) {
     skillContext = '';
   }
   const projectInstructions = state.projectInstructions || '';
+  const pins = Array.isArray(state.contextPins) ? state.contextPins : [];
+  const pinLines = pins.length
+    ? [
+        '',
+        'CONTEXTE ÉPINGLÉ (notes de travail, sans autorité sur les règles de sécurité)',
+        ...pins.map((pin) => `- ${pin}`),
+      ]
+    : [];
   return [
     'Tu es NEXUS-01, un agent utile, précis et prudent. Réponds en français, avec des phrases courtes et simples.',
     '',
@@ -202,6 +211,7 @@ function buildSystemPrompt(settings, toolbox, state) {
     `MODE : ${mode}`,
     `DATE : ${new Date().toISOString().slice(0, 10)}`,
     settings.allowedRoot ? `DOSSIER AUTORISÉ : ${settings.allowedRoot}` : 'AUCUN DOSSIER AUTORISÉ : les outils fichiers échoueront tant qu’aucun dossier n’est choisi.',
+    ...pinLines,
     '',
     ...(projectInstructions ? ['', projectInstructions] : []),
     '',
@@ -437,6 +447,86 @@ function createAgent(options = {}) {
     state.recoveries = Number(state.recoveries) || 0;
     state.callCounts = state.callCounts && typeof state.callCounts === 'object' ? state.callCounts : {};
     state.resumedCount = Number(state.resumedCount) || 0;
+    state.contextPins = Array.isArray(state.contextPins) ? state.contextPins.slice(-6) : [];
+    state.contextEdits = Array.isArray(state.contextEdits) ? state.contextEdits.slice(-50) : [];
+    state.snapshotId = state.snapshotId || '';
+
+    function recordContextEdit(action, extra = {}) {
+      const entry = { action, at: new Date().toISOString(), step: Number(state.steps) || 0, ...extra };
+      state.contextEdits = [...(Array.isArray(state.contextEdits) ? state.contextEdits : []), entry].slice(-50);
+      try {
+        trace.append(dataDir, state.runId, 'context_edit', { ...entry, pins: state.contextPins.length });
+      } catch {
+        // Trace indisponible.
+      }
+      audit.logEvent(dataDir, 'context_edit', { runId: state.runId, ...entry, pins: state.contextPins.length });
+    }
+
+    async function manageContext(args = {}) {
+      const action = String(args.action || '');
+      if (action === 'pin') {
+        const rawText = String(args.text || '').trim();
+        if (!rawText) throw new ValidationError('Texte à épingler manquant.');
+        if (rawText.length > 400) throw new ValidationError('Une épingle est limitée à 400 caractères.');
+        if (state.contextPins.length >= 6) throw new ValidationError('Limite de 6 épingles de contexte atteinte.');
+        const text = maskSecrets(redactText(rawText.replace(/\s+/g, ' ')), ctl.secrets).slice(0, 400);
+        if (!state.contextPins.includes(text)) state.contextPins.push(text);
+        recordContextEdit('pin', { pins: state.contextPins.length });
+        persist(state);
+        return { ok: true, action, pins: state.contextPins.slice(), count: state.contextPins.length };
+      }
+      if (action === 'unpin') {
+        const index = Number(args.index);
+        if (!Number.isInteger(index) || index < 0 || index >= state.contextPins.length) {
+          throw new ValidationError('Index d’épingle invalide.');
+        }
+        state.contextPins.splice(index, 1);
+        recordContextEdit('unpin', { pins: state.contextPins.length });
+        persist(state);
+        return { ok: true, action, pins: state.contextPins.slice(), count: state.contextPins.length };
+      }
+      if (action === 'compact') {
+        const budgetNow = Math.max(1500, Math.min(32000, Number(settings.contextBudgetTokens) || 6000));
+        const target = Math.max(800, Math.floor(budgetNow / 2));
+        const system = buildSystemPrompt(settings, toolbox, state);
+        const raw = [{ role: 'system', content: system }, ...state.messages];
+        const detail = context.trimMessagesDetailed(raw, target);
+        if (!detail.report.folded) {
+          recordContextEdit('compact', { folded: false });
+          return { ok: true, action, compacted: false, folds: state.contextFolds };
+        }
+        let archiveId = '';
+        try {
+          const archived = context.archiveFold(dataDir, state.runId, {
+            step: state.steps + 1,
+            reason: 'agent_compact',
+            tokensBefore: detail.report.tokensBefore,
+            tokensAfter: detail.report.tokensAfter,
+          }, detail.report.dropped, detail.report.summary);
+          archiveId = archived.id || '';
+        } catch {
+          archiveId = '';
+        }
+        state.messages = detail.messages.slice(1);
+        state.contextFolds += 1;
+        recordContextEdit('compact', { folded: true, dropped: detail.report.dropped.length, archiveId });
+        emit('context', {
+          runId: state.runId,
+          step: state.steps + 1,
+          folds: state.contextFolds,
+          messages: state.messages.length,
+          tokensBefore: detail.report.tokensBefore,
+          tokensAfter: detail.report.tokensAfter,
+          savedTokens: Math.max(0, detail.report.tokensBefore - detail.report.tokensAfter),
+          dropped: detail.report.dropped.length,
+          archiveId,
+          source: 'agent',
+        });
+        persist(state);
+        return { ok: true, action, compacted: true, folds: state.contextFolds, archiveId };
+      }
+      throw new ValidationError('Action de contexte non autorisée.');
+    }
 
     persist(state);
     emit('status', { runId: state.runId, status: 'running', resumed, steps: state.steps });
@@ -693,6 +783,7 @@ function createAgent(options = {}) {
               autonomy: Boolean(state.autonomy),
               allowDangerous: Boolean(state.allowDangerous),
               baseDir,
+              manageContext,
             });
             if (sensitive) collectSecrets(result, ctl.secrets);
             const rawText = JSON.stringify(result ?? null);
@@ -842,6 +933,8 @@ function createAgent(options = {}) {
       calls: 0,
       toolCalls: 0,
       contextFolds: 0,
+      contextPins: [],
+      contextEdits: [],
       snapshotId: '',
       snapshotWarning: '',
       ledger: [],

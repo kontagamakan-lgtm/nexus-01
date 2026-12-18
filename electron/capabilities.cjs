@@ -2,7 +2,7 @@
  * Contrat central des capacités d'outils.
  * Un outil non classé, ou dont les drapeaux divergent, bloque le démarrage de l'agent.
  */
-const SCOPES = new Set(['files', 'vault', 'web', 'browser', 'shell', 'index', 'ocr', 'cad', 'mcp']);
+const SCOPES = new Set(['files', 'vault', 'web', 'browser', 'shell', 'index', 'ocr', 'cad', 'mcp', 'context']);
 
 function read(scope = 'files', options = {}) {
   return {
@@ -50,6 +50,7 @@ const CAPABILITIES = Object.freeze({
   skill_list: read('files', { replay: true }),
   skill_read: read('files', { replay: true }),
   tool_describe: read('files', { replay: true }),
+  context_manage: write('context'),
 
   web_search: read('web', { network: true, replay: true }),
   web_fetch: read('web', { network: true, replay: true }),

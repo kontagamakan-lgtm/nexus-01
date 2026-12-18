@@ -39,6 +39,29 @@ function exportPreview(settings, exported) {
   }
 }
 
+const CONTEXT_TOOLS = [
+  {
+    name: 'context_manage',
+    description: 'Gère le contexte de travail : épingler une note, retirer une épingle ou compacter les anciens messages (archivés).',
+    parameters: {
+      type: 'object', additionalProperties: false, required: ['action'],
+      properties: {
+        action: { type: 'string', enum: ['pin', 'unpin', 'compact'] },
+        text: { type: 'string', maxLength: 400 },
+        index: { type: 'integer', minimum: 0, maximum: 5 },
+      },
+    },
+    readOnly: false, dangerous: false, sensitive: false, network: false, replay: false, scope: 'context',
+    async execute(args, ctx) {
+      if (!ctx.settings?.contextControlEnabled) {
+        throw new ValidationError('Le pilotage du contexte est désactivé dans les réglages.');
+      }
+      if (typeof ctx.manageContext !== 'function') throw new ValidationError('Contexte de travail indisponible.');
+      return ctx.manageContext(args);
+    },
+  },
+];
+
 const CATALOG_TOOLS = [
   {
     name: 'tool_describe',
@@ -664,6 +687,7 @@ function createToolbox(options = {}) {
 
   const tools = [
     ...fsTools.tools,
+    ...CONTEXT_TOOLS,
     ...CATALOG_TOOLS,
     ...SKILL_TOOLS,
     ...OBSIDIAN_TOOLS,
@@ -782,6 +806,7 @@ function createToolbox(options = {}) {
 module.exports = {
   createToolbox,
   requiresApproval,
+  CONTEXT_TOOLS,
   CATALOG_TOOLS,
   SKILL_TOOLS,
   OBSIDIAN_TOOLS,
