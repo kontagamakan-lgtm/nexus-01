@@ -18,6 +18,7 @@ import type {
   EvolutionStatus,
   ExportResult,
   FullBackup,
+  HookRow,
   InstructionsStatus,
   MagnitudeAction,
   MagnitudeDiagnostic,
@@ -208,6 +209,13 @@ interface NexusBridge {
     search: (query: string, limit?: number) => Promise<Envelope<DocResult[]>>;
     ocrStatus: () => Promise<Envelope<OcrStatus>>;
     ocr: (path: string) => Promise<Envelope<{ text: string; chars: number; truncated: boolean }>>;
+  };
+  hooks: {
+    list: () => Promise<Envelope<HookRow[]>>;
+    create: (input: { name: string; event: HookRow['event']; command: string; args?: string[]; timeoutMs?: number; enabled?: boolean }) => Promise<Envelope<HookRow>>;
+    update: (id: string, patch: Partial<Pick<HookRow, 'name' | 'event' | 'command' | 'args' | 'timeoutMs' | 'enabled'>>) => Promise<Envelope<HookRow>>;
+    remove: (id: string) => Promise<Envelope<{ ok: boolean }>>;
+    toggle: (id: string, enabled: boolean) => Promise<Envelope<HookRow>>;
   };
   instructions: {
     status: () => Promise<Envelope<InstructionsStatus>>;
@@ -463,6 +471,13 @@ export const api = {
     search: (query: string, limit?: number) => unwrap(bridge().documents.search(query, limit)),
     ocrStatus: () => unwrap(bridge().documents.ocrStatus()),
     ocr: (path: string) => unwrap(bridge().documents.ocr(path)),
+  },
+  hooks: {
+    list: () => unwrap(bridge().hooks.list()),
+    create: (input: { name: string; event: HookRow['event']; command: string; args?: string[]; timeoutMs?: number; enabled?: boolean }) => unwrap(bridge().hooks.create(input)),
+    update: (id: string, patch: Partial<Pick<HookRow, 'name' | 'event' | 'command' | 'args' | 'timeoutMs' | 'enabled'>>) => unwrap(bridge().hooks.update(id, patch)),
+    remove: (id: string) => unwrap(bridge().hooks.remove(id)),
+    toggle: (id: string, enabled: boolean) => unwrap(bridge().hooks.toggle(id, enabled)),
   },
   instructions: {
     status: () => unwrap(bridge().instructions.status()),

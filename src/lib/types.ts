@@ -607,6 +607,18 @@ export interface SkillDetail extends SkillSummary {
   versions: { version: number; name: string; title: string; description: string; status: string; savedAt: string }[];
 }
 
+export interface HookRow {
+  id: string;
+  name: string;
+  event: 'run_start' | 'run_finish' | 'tool_before' | 'tool_after';
+  command: string;
+  args: string[];
+  timeoutMs: number;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface InstructionsStatus {
   allowedRoot: string;
   trusted: boolean;

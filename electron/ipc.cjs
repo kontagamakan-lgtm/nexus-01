@@ -23,6 +23,7 @@ const skills = require('./skills.cjs');
 const commands = require('./commands.cjs');
 const snapshots = require('./snapshots.cjs');
 const instructions = require('./instructions.cjs');
+const hooks = require('./hooks.cjs');
 const scheduler = require('./scheduler.cjs');
 const budget = require('./budget.cjs');
 const { routeStatus } = require('./requests.cjs');
@@ -409,6 +410,13 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   handle('instructions:status', () => instructions.status(dataDir, store.getSettings()));
   handle('instructions:trust', (payload) => instructions.trust(dataDir, payload?.root || store.getSettings().allowedRoot));
   handle('instructions:untrust', (payload) => instructions.untrust(dataDir, payload?.root || store.getSettings().allowedRoot));
+
+  // Hooks utilisateur locaux, désactivés par défaut et jamais modifiables par l’agent.
+  handle('hooks:list', () => hooks.list(dataDir));
+  handle('hooks:create', (payload) => hooks.create(dataDir, payload || {}));
+  handle('hooks:update', (payload) => hooks.update(dataDir, payload?.id, payload || {}));
+  handle('hooks:remove', (payload) => hooks.remove(dataDir, payload?.id));
+  handle('hooks:toggle', (payload) => hooks.toggle(dataDir, payload?.id, payload?.enabled));
 
   // Snapshots chiffrés du dossier autorisé, annulables par l’utilisateur.
   handle('snapshots:list', () => snapshots.list(dataDir));

@@ -21,6 +21,7 @@ const JSON_FILES = [
   'commands.json',
   'snapshots.json',
   'trusted-projects.json',
+  'hooks.json',
 ];
 const LINE_FILES = [
   'metrics.jsonl',

@@ -14,6 +14,7 @@ const skills = require('./skills.cjs');
 const commands = require('./commands.cjs');
 const snapshots = require('./snapshots.cjs');
 const instructions = require('./instructions.cjs');
+const hooksModule = require('./hooks.cjs');
 const memoryModule = require('./memory.cjs');
 const artifacts = require('./artifacts.cjs');
 
@@ -289,6 +290,18 @@ function createAgent(options = {}) {
 
   async function finalize(state, ctl, emit, resumed) {
     state.updatedAt = new Date().toISOString();
+    try {
+      await hooksModule.runEvent(dataDir, 'run_finish', {
+        runId: state.runId,
+        status: state.status,
+        stopReason: state.stopReason || '',
+        steps: state.steps,
+        tokens: state.tokens,
+        costUsd: state.costUsd,
+      });
+    } catch {
+      // Un hook ne bloque jamais la fin d’exécution.
+    }
     persist(state);
     try {
       trace.finish(dataDir, state.runId, {
@@ -437,6 +450,16 @@ function createAgent(options = {}) {
             content: '[Reprise] L’exécution précédente a été interrompue avant le résultat des outils. Vérifie l’état avant de continuer ou reformule les appels.',
           });
         }
+      }
+      try {
+        await hooksModule.runEvent(dataDir, 'run_start', {
+          runId: state.runId,
+          kind: state.kind || 'agent',
+          model: state.model,
+          autonomy: Boolean(state.autonomy),
+        });
+      } catch {
+        // Hook de démarrage non bloquant.
       }
       audit.logEvent(dataDir, 'agent_start', {
         runId: state.runId,
@@ -648,6 +671,22 @@ function createAgent(options = {}) {
             persist(state);
           }
           try {
+            try {
+              const beforeHook = await hooksModule.runEvent(dataDir, 'tool_before', {
+                runId: state.runId,
+                step: state.steps,
+                tool: call.name,
+                scope: caps.scope,
+                effect: caps.effect,
+                dangerous: Boolean(caps.dangerous),
+              });
+              if (beforeHook.blocked) {
+                audit.logEvent(dataDir, 'hook_blocked', { runId: state.runId, tool: call.name });
+                throw new ValidationError('Action bloquée par un hook utilisateur.');
+              }
+            } catch (hookErr) {
+              if (String(hookErr?.message || '').includes('hook utilisateur')) throw hookErr;
+            }
             result = await toolbox.execute(call.name, call.arguments, {
               runId: state.runId,
               settings,
@@ -662,6 +701,11 @@ function createAgent(options = {}) {
             ok = false;
             state.toolErrors[call.name] = (state.toolErrors[call.name] || 0) + 1;
             observation = `Erreur outil ${call.name} : ${String(err?.message || 'échec').slice(0, 500)}`;
+          }
+          try {
+            await hooksModule.runEvent(dataDir, 'tool_after', { runId: state.runId, step: state.steps, tool: call.name, ok });
+          } catch {
+            // Hook après outil non bloquant.
           }
           state.toolCalls += 1;
           const limit = Math.min(MAX_OBSERVATION_CHARS, Math.max(1500, budgetTokens * 2));

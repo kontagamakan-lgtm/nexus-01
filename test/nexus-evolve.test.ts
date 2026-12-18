@@ -17,6 +17,8 @@ const snapshots = require('../electron/snapshots.cjs') as any;
 const { createToolbox } = require('../electron/tools.cjs') as any;
 const approvalModule = require('../electron/approval.cjs') as any;
 const instructions = require('../electron/instructions.cjs') as any;
+const hooks = require('../electron/hooks.cjs') as any;
+const audit = require('../electron/audit.cjs') as any;
 const traces = require('../electron/traces.cjs') as any;
 const { createAgent } = require('../electron/agent.cjs') as any;
 const tempDirs: string[] = [];
@@ -405,6 +407,52 @@ describe('catalogue d’outils à la demande', () => {
     expect(seen[0]).toContain('tool_describe');
     expect(seen[0]).toContain('description courte');
     expect(seen[0].length).toBeLessThan(14000);
+  });
+});
+
+describe('hooks utilisateur opt-in', () => {
+  it('transmet un événement sans secret et bloque avant un outil si le code est non nul', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    const work = tempDir('nexus-hooks-');
+    const allowScript = path.join(work, 'allow.js');
+    const blockScript = path.join(work, 'block.js');
+    const output = path.join(work, 'input.json');
+    fs.writeFileSync(allowScript, "const fs=require('fs');let s='';process.stdin.on('data',c=>s+=c);process.stdin.on('end',()=>{fs.writeFileSync(process.argv[2],s);process.exit(0);});");
+    fs.writeFileSync(blockScript, "process.stdin.resume();process.stdin.on('end',()=>process.exit(2));");
+    expect(() => hooks.create(dataDir, { name: 'Relatif', event: 'tool_before', command: 'node' })).toThrow(/complet/i);
+    expect(() => hooks.create(dataDir, { name: 'Mauvais événement', event: 'click', command: process.execPath })).toThrow(/autorisé/i);
+    const allow = hooks.create(dataDir, { name: 'Journal', event: 'tool_before', command: process.execPath, args: [allowScript, output], enabled: true });
+    const raw = fs.readFileSync(hooks.fileOf(dataDir), 'utf8');
+    expect(raw.startsWith('NEXUSSEAL1:')).toBe(true);
+    const allowed = await hooks.runEvent(dataDir, 'tool_before', { runId: 'r1', tool: 'fs_list', token: 'secret', apiKey: 'sk-secret1234567890' });
+    expect(allowed.blocked).toBe(false);
+    const received = JSON.parse(fs.readFileSync(output, 'utf8'));
+    expect(received).toMatchObject({ event: 'tool_before', tool: 'fs_list' });
+    expect(JSON.stringify(received)).not.toContain('sk-secret1234567890');
+    hooks.remove(dataDir, allow.id);
+    hooks.create(dataDir, { name: 'Bloque', event: 'tool_before', command: process.execPath, args: [blockScript], enabled: true });
+    const blocked = await hooks.runEvent(dataDir, 'tool_before', { runId: 'r2', tool: 'fs_list' });
+    expect(blocked.blocked).toBe(true);
+    const root = tempDir('nexus-root-');
+    fs.writeFileSync(path.join(root, 'a.txt'), 'ok');
+    const settings = { allowedRoot: root, agentModel: 'modele-test', agentMaxSteps: 3, contextBudgetTokens: 4000 };
+    const toolbox = createToolbox({ dataDir, settings, approval: approvalModule.createApproval({ autoApprove: () => true }) });
+    let turn = 0;
+    const agent = createAgent({
+      dataDir,
+      getSettings: () => settings,
+      toolbox,
+      requests: {
+        async chat() {
+          turn += 1;
+          return { content: turn === 1 ? '<tool_call>{"name":"fs_list","arguments":{}}</tool_call>' : 'Terminé après refus du hook.', tokens: 5, costUsd: 0 };
+        },
+      },
+    });
+    const result = await agent.run({ prompt: 'Liste', runId: 'run-hook' }, {});
+    expect(result.toolErrors.fs_list).toBe(1);
+    expect(audit.listEvents(dataDir, 20).some((row: any) => row.type === 'hook_blocked' && row.tool === 'fs_list')).toBe(true);
   });
 });
 
