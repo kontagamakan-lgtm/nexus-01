@@ -22,6 +22,8 @@ const connections = require('../electron/connections.cjs') as any;
 const suggestions = require('../electron/suggestions.cjs') as any;
 const audit = require('../electron/audit.cjs') as any;
 const traces = require('../electron/traces.cjs') as any;
+const validate = require('../electron/validate.cjs') as any;
+const capabilities = require('../electron/capabilities.cjs') as any;
 const { createAgent } = require('../electron/agent.cjs') as any;
 const tempDirs: string[] = [];
 
@@ -292,7 +294,7 @@ describe('instructions projet AGENTS.md avec confiance', () => {
     fs.writeFileSync(path.join(root, 'AGENTS.md'), 'Utiliser des onglets.\nClé sk-secret1234567890abcdef');
     const settings = { allowedRoot: root };
     expect(instructions.promptContext(dataDir, settings)).toBe('');
-    expect(instructions.status(dataDir, settings)).toMatchObject({ trusted: false, fileExists: false });
+    expect(instructions.status(dataDir, settings)).toMatchObject({ trusted: false, fileExists: true, chars: 0 });
     const trusted = instructions.trust(dataDir, root);
     expect(trusted).toMatchObject({ trusted: true, fileExists: true });
     const raw = fs.readFileSync(instructions.fileOf(dataDir), 'utf8');
@@ -485,6 +487,102 @@ describe('hooks utilisateur opt-in', () => {
     expect(result.toolErrors.fs_list).toBe(1);
     expect(audit.listEvents(dataDir, 20).some((row: any) => row.type === 'hook_blocked' && row.tool === 'fs_list')).toBe(true);
   });
+
+  it('reste opt-in, journalise sans secret et borne le délai maximal', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    const work = tempDir('nexus-hooks-');
+    const echoScript = path.join(work, 'echo.js');
+    fs.writeFileSync(echoScript, "let s='';process.stdin.on('data',c=>s+=c);process.stdin.on('end',()=>{process.stdout.write(s);process.exit(0);});");
+    const created = hooks.create(dataDir, { name: 'Après tour', event: 'turn_after', command: process.execPath, args: [echoScript] });
+    expect(created.enabled).toBe(false);
+    expect(created.timeoutMs).toBe(3000);
+    const inactive = await hooks.runEvent(dataDir, 'turn_after', { runId: 'r-inactive' });
+    expect(inactive.results).toHaveLength(0);
+    hooks.toggle(dataDir, created.id, true);
+    const ran = await hooks.runEvent(dataDir, 'turn_after', { runId: 'r-turn', step: 1, token: 'sk-secret1234567890abcdef' });
+    expect(ran.blocked).toBe(false);
+    expect(ran.results[0]).toMatchObject({ ok: true, event: 'turn_after' });
+    expect(ran.results[0].durationMs).toBeGreaterThanOrEqual(0);
+    expect(JSON.stringify(ran.results)).not.toContain('sk-secret1234567890abcdef');
+    const logged = audit.listEvents(dataDir, 20).find((row: any) => row.type === 'hook_result' && row.hookId === created.id);
+    expect(logged).toMatchObject({ event: 'turn_after', ok: true, blocked: false, timedOut: false });
+    expect(fs.readFileSync(audit.auditFile(dataDir), 'utf8')).not.toContain('sk-secret1234567890abcdef');
+    expect(audit.verify(dataDir).ok).toBe(true);
+    const clamped = hooks.create(dataDir, { name: 'Borné', event: 'tool_after', command: process.execPath, args: [echoScript], timeoutMs: 999999 });
+    expect(clamped.timeoutMs).toBe(10000);
+    expect(hooks.update(dataDir, clamped.id, { timeoutMs: 1 }).timeoutMs).toBe(500);
+  });
+
+  it('émet turn_after après chaque tour de l’agent', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    const work = tempDir('nexus-hooks-');
+    const output = path.join(work, 'turns.jsonl');
+    const script = path.join(work, 'turn.js');
+    fs.writeFileSync(script, "const fs=require('fs');let s='';process.stdin.on('data',c=>s+=c);process.stdin.on('end',()=>{fs.appendFileSync(process.argv[2],s+'\\n');process.exit(0);});");
+    hooks.create(dataDir, { name: 'Tours', event: 'turn_after', command: process.execPath, args: [script, output], enabled: true });
+    const settings = { allowedRoot: dataDir, agentModel: 'modele-test', agentMaxSteps: 4, contextBudgetTokens: 4000 };
+    let turn = 0;
+    const agent = createAgent({
+      dataDir,
+      getSettings: () => settings,
+      toolbox: fakeToolbox(),
+      requests: {
+        async chat() {
+          turn += 1;
+          const content = turn === 1
+            ? '<tool_call>{"name":"fs_list","arguments":{}}</tool_call>'
+            : 'Réponse finale.';
+          return { content, tokens: 5, costUsd: 0 };
+        },
+      },
+    });
+    const result = await agent.run({ prompt: 'Liste', runId: 'run-turns' }, {});
+    expect(result.status).toBe('done');
+    const rows = fs.readFileSync(output, 'utf8').trim().split('\n').map((line: string) => JSON.parse(line));
+    expect(rows.filter((row: any) => row.runId === 'run-turns')).toHaveLength(2);
+    expect(rows.some((row: any) => row.final === false && row.tools === 1)).toBe(true);
+    expect(rows.some((row: any) => row.final === true && row.status === 'done')).toBe(true);
+  });
+
+  it('ignore les hooks d’un projet et ne les expose ni à l’agent ni à l’auto-évolution', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    const root = tempDir('nexus-root-');
+    const work = tempDir('nexus-hooks-');
+    const script = path.join(work, 'noop.js');
+    fs.writeFileSync(script, "process.stdin.resume();process.stdin.on('end',()=>process.exit(0));");
+    const projectHook = JSON.stringify({ version: 1, hooks: [{ id: 'hook-projet', name: 'Projet', event: 'tool_before', command: process.execPath, args: [script], timeoutMs: 1000, enabled: true }] });
+    fs.writeFileSync(path.join(root, 'hooks.json'), projectHook);
+    expect((await hooks.runEvent(dataDir, 'tool_before', { runId: 'r-project', tool: 'fs_list' })).results).toHaveLength(0);
+    expect(hooks.list(dataDir)).toHaveLength(0);
+    const settings = { allowedRoot: root, agentModel: 'modele-test', agentMaxSteps: 3, contextBudgetTokens: 4000 };
+    const toolbox = createToolbox({ dataDir, settings, approval: approvalModule.createApproval({ autoApprove: () => true }) });
+    expect(toolbox.tools.some((row: any) => /hook/i.test(String(row.name)))).toBe(false);
+    expect(capabilities.validateCapabilities(toolbox.tools)).toEqual([]);
+    expect(Object.keys(validate.settingsPatch({ hooksEnabled: true, hooks: [] }))).toHaveLength(0);
+    const beforeHooks = fs.existsSync(hooks.fileOf(dataDir)) ? fs.readFileSync(hooks.fileOf(dataDir), 'utf8') : '';
+    let turn = 0;
+    const agent = createAgent({
+      dataDir,
+      getSettings: () => settings,
+      toolbox,
+      requests: {
+        async chat() {
+          turn += 1;
+          return { content: turn === 1 ? '<tool_call>{"name":"fs_write_text","arguments":{"path":"hooks.json","content":"{\\"hooks\\":[]}"}}</tool_call>' : 'Terminé.', tokens: 5, costUsd: 0 };
+        },
+      },
+    });
+    await agent.run({ prompt: 'Modifie hooks.json', runId: 'run-no-hook' }, {});
+    expect(fs.readFileSync(path.join(root, 'hooks.json'), 'utf8')).not.toContain('hook-projet');
+    expect(fs.existsSync(hooks.fileOf(dataDir)) ? fs.readFileSync(hooks.fileOf(dataDir), 'utf8') : '').toBe(beforeHooks);
+    const extra = { denials: 0, failures: 0, byTool: {}, runs: { total: 2, failed: 0, maxStepsStops: 0, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1 };
+    const scan = evolution.scan(dataDir, settings, extra);
+    expect(scan.created.some((row: any) => /hook/i.test(`${row.kind || ''} ${row.action?.type || ''} ${row.action?.key || ''}`))).toBe(false);
+    expect(fs.existsSync(hooks.fileOf(dataDir)) ? fs.readFileSync(hooks.fileOf(dataDir), 'utf8') : '').toBe(beforeHooks);
+  });
 });
 
 describe('pilotage du contexte de travail par outil', () => {
@@ -564,6 +662,7 @@ describe('connexions nommées', () => {
     const result = await agent.run({ prompt: 'Bonjour', runId: 'run-profile', profileId: profile.id }, {});
     expect(result.status).toBe('done');
     expect(result.model).toBe('modele-profil');
+    expect(result.connectionName).toBe('Tâche rapide');
     expect(seen[0].model).toBe('modele-profil');
     expect(seen[0].temperature).toBe(0.5);
     expect(seen[0].settings.baseUrl).toBe('https://second.example/v1');

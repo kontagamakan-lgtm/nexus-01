@@ -105,8 +105,12 @@ le budget de contexte et les budgets d'appels sont bornés par les réglages.
   désactivées par défaut.
 - **Connexions nommées** : profils chiffrés choisissant fournisseur, modèle, étapes et température,
   sans stocker d’identifiant. La clé reste dans les réglages principaux.
-- **Hooks utilisateur** : programmes locaux configurés par vous, lancés sans shell sur
-  `run_start`, `run_finish`, `tool_before` et `tool_after`, avec chemin absolu et sans secrets.
+- **Hooks utilisateur opt-in** : programmes locaux configurés par vous uniquement, créés
+  inactifs puis activés explicitement, lancés sans shell sur `run_start`, `turn_after` (après
+  chaque tour), `tool_before`, `tool_after` et `run_finish`. Chemin absolu obligatoire, entrée
+  sans secret, sortie masquée, délai maximal de 10 000 ms et journal d’audit `hook_result`
+  sans secret. Seul un échec de `tool_before` bloque l’outil. Les hooks ne sont jamais lus dans
+  un projet et ne sont modifiables ni par l’agent ni par l’auto-évolution.
 
 ## CAO 3D avec Sculta
 

@@ -3,12 +3,16 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { ValidationError } = require('./errors.cjs');
-const { redactValue } = require('./security.cjs');
+const { redactText, redactValue } = require('./security.cjs');
 const artifacts = require('./artifacts.cjs');
+const audit = require('./audit.cjs');
 
-const EVENTS = ['run_start', 'run_finish', 'tool_before', 'tool_after'];
+const EVENTS = ['run_start', 'turn_after', 'tool_before', 'tool_after', 'run_finish'];
 const MAX_HOOKS = 10;
 const MAX_OUTPUT = 1000;
+const MIN_TIMEOUT = 500;
+const MAX_TIMEOUT = 10000;
+const DEFAULT_TIMEOUT = 3000;
 
 function fileOf(dataDir) {
   return path.join(path.resolve(dataDir), 'hooks.json');
@@ -58,8 +62,9 @@ function cleanInput(input = {}) {
       args.push(item);
     }
   }
-  const timeoutMs = Math.max(500, Math.min(10000, Number(input.timeoutMs) || 3000));
-  return { name, event, command, args, timeoutMs, enabled: input.enabled !== false };
+  const timeoutMs = Math.max(MIN_TIMEOUT, Math.min(MAX_TIMEOUT, Number(input.timeoutMs) || DEFAULT_TIMEOUT));
+  // Opt-in : un hook créé reste inactif tant que l’utilisateur ne l’active pas.
+  return { name, event, command, args, timeoutMs, enabled: input.enabled === true };
 }
 
 function list(dataDir) {
@@ -125,10 +130,20 @@ function runHook(hook, payload) {
     let stdout = '';
     let stderr = '';
     let child;
+    const started = Date.now();
     const finish = (result) => {
       if (settled) return;
       settled = true;
-      resolve({ ...result, hookId: hook.id, event: hook.event, stdout: stdout.slice(0, MAX_OUTPUT), stderr: stderr.slice(0, MAX_OUTPUT) });
+      resolve({
+        ...result,
+        error: result.error ? redactText(result.error).slice(0, 300) : '',
+        hookId: hook.id,
+        hookName: hook.name,
+        event: hook.event,
+        durationMs: Date.now() - started,
+        stdout: redactText(stdout).slice(0, MAX_OUTPUT),
+        stderr: redactText(stderr).slice(0, MAX_OUTPUT),
+      });
     };
     try {
       child = spawn(hook.command, hook.args || [], {
@@ -148,7 +163,7 @@ function runHook(hook, payload) {
         // Processus déjà arrêté.
       }
       finish({ ok: false, blocked: hook.event === 'tool_before', timedOut: true, error: 'Délai du hook dépassé.' });
-    }, Math.max(500, Math.min(10000, Number(hook.timeoutMs) || 3000)));
+    }, Math.max(MIN_TIMEOUT, Math.min(MAX_TIMEOUT, Number(hook.timeoutMs) || DEFAULT_TIMEOUT)));
     child.on('error', (err) => {
       clearTimeout(timer);
       finish({ ok: false, blocked: false, error: String(err?.message || 'Erreur du hook.') });
@@ -182,6 +197,24 @@ async function runEvent(dataDir, event, payload = {}) {
   for (const hook of hooks.slice(0, MAX_HOOKS)) {
     const result = await runHook(hook, { event, ...payload });
     results.push(result);
+    try {
+      // Journalisation sans secret : sortie déjà masquée puis tronquée.
+      audit.logEvent(dataDir, 'hook_result', {
+        hookId: hook.id,
+        hookName: hook.name,
+        event,
+        runId: String(payload.runId || '').slice(0, 80),
+        ok: Boolean(result.ok),
+        blocked: Boolean(result.blocked),
+        code: Number(result.code) || 0,
+        timedOut: Boolean(result.timedOut),
+        durationMs: Number(result.durationMs) || 0,
+        error: result.error || '',
+        output: String(result.stdout || '').trim().slice(0, 200),
+      });
+    } catch {
+      // Journal d’audit indisponible.
+    }
     if (result.blocked) return { results, blocked: true };
   }
   return { results, blocked: false };
@@ -190,6 +223,9 @@ async function runEvent(dataDir, event, payload = {}) {
 module.exports = {
   EVENTS,
   MAX_HOOKS,
+  MIN_TIMEOUT,
+  MAX_TIMEOUT,
+  DEFAULT_TIMEOUT,
   fileOf,
   list,
   create,

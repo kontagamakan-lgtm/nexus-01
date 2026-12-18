@@ -423,6 +423,7 @@ function createAgent(options = {}) {
       ledger,
       suggestions: Array.isArray(state.suggestions) ? state.suggestions : [],
       suggestionCostUsd: Number(state.suggestionCostUsd) || 0,
+      connectionName: state.connectionName || '',
     });
     return {
       runId: state.runId,
@@ -436,6 +437,7 @@ function createAgent(options = {}) {
       costUsd: state.costUsd,
       model: state.model,
       route: state.route || '',
+      connectionName: state.connectionName || '',
       error: state.error || '',
       contextFolds: state.contextFolds,
       ledger,
@@ -496,6 +498,13 @@ function createAgent(options = {}) {
         // Trace indisponible.
       }
       audit.logEvent(dataDir, 'context_edit', { runId: state.runId, ...entry, pins: state.contextPins.length });
+      emit('context_edit', {
+        runId: state.runId,
+        step: entry.step,
+        action,
+        detail: String(extra.detail || extra.archiveId || ''),
+        pins: state.contextPins.length,
+      });
     }
 
     async function manageContext(args = {}) {
@@ -732,6 +741,18 @@ function createAgent(options = {}) {
           state.status = 'done';
           state.stopReason = 'final';
           state.reply = (assistantVisible || answer.content || 'Tâche terminée.').trim();
+          try {
+            await hooksModule.runEvent(dataDir, 'turn_after', {
+              runId: state.runId,
+              step: state.steps,
+              kind: state.kind || 'agent',
+              tools: 0,
+              final: true,
+              status: state.status,
+            });
+          } catch {
+            // Hook après tour non bloquant.
+          }
           break;
         }
 
@@ -877,6 +898,18 @@ function createAgent(options = {}) {
           persist(state);
         }
         state.messages = compactMessages(state.messages);
+        try {
+          await hooksModule.runEvent(dataDir, 'turn_after', {
+            runId: state.runId,
+            step: state.steps,
+            kind: state.kind || 'agent',
+            tools: calls.length,
+            final: false,
+            status: antiLoopStop ? 'stopped' : 'running',
+          });
+        } catch {
+          // Hook après tour non bloquant.
+        }
         if (antiLoopStop) break;
         persist(state);
       }

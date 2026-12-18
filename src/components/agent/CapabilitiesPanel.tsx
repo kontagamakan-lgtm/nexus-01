@@ -19,6 +19,7 @@ import { useToast } from '../toast-context';
 import { api, errorMessage } from '../../lib/ipc';
 import { formatDate } from '../../lib/constants';
 import type {
+  CommandDetail,
   CommandSummary,
   HookRow,
   InstructionsStatus,
@@ -58,16 +59,19 @@ export default function CapabilitiesPanel() {
   const [skillDetail, setSkillDetail] = useState<SkillDetail | null>(null);
   const [skillForm, setSkillForm] = useState({ title: '', name: '', description: '', body: '' });
   const [commands, setCommands] = useState<CommandSummary[]>([]);
-  const [commandPreview, setCommandPreview] = useState<{ name: string; template: string } | null>(null);
+  const [commandPreview, setCommandPreview] = useState<CommandDetail | null>(null);
   const [commandForm, setCommandForm] = useState({ name: '', description: '', template: '' });
   const [instructions, setInstructions] = useState<InstructionsStatus | null>(null);
   const [snapshots, setSnapshots] = useState<SnapshotSummary[]>([]);
   const [snapshotPreview, setSnapshotPreview] = useState<SnapshotPreview | null>(null);
   const [restoreTarget, setRestoreTarget] = useState<SnapshotSummary | null>(null);
+  const [versionRestore, setVersionRestore] = useState<{ kind: 'skill' | 'command'; id: string; version: number; label: string } | null>(null);
   const [connections, setConnections] = useState<NamedConnection[]>([]);
   const [providers, setProviders] = useState<ProviderView[]>([]);
   const [connectionForm, setConnectionForm] = useState({ name: '', providerId: '', model: '', maxSteps: '8', temperature: '0.2' });
   const [hooks, setHooks] = useState<HookRow[]>([]);
+  const [hookDelays, setHookDelays] = useState<Record<string, string>>({});
+  const [hookOptIn, setHookOptIn] = useState(false);
   const [hookForm, setHookForm] = useState<{ name: string; event: HookRow['event']; command: string; args: string; timeoutMs: string }>({ name: '', event: 'tool_before', command: '', args: '', timeoutMs: '1500' });
 
   const refresh = useCallback(async () => {
@@ -85,6 +89,7 @@ export default function CapabilitiesPanel() {
     setSnapshots(snapshotRows);
     setConnections(connectionRows);
     setHooks(hookRows);
+    setHookDelays(Object.fromEntries(hookRows.map((row) => [row.id, String(row.timeoutMs)])));
   }, []);
 
   useEffect(() => {
@@ -123,7 +128,7 @@ export default function CapabilitiesPanel() {
     setBusy(`read-command-${id}`);
     try {
       const detail = await api.commands.get(id);
-      setCommandPreview({ name: detail.name, template: detail.template });
+      setCommandPreview(detail);
     } catch (err) {
       push(errorMessage(err), 'error');
     } finally {
@@ -182,10 +187,42 @@ export default function CapabilitiesPanel() {
       command: hookForm.command.trim(),
       args: hookForm.args.split(/\s+/).map((part) => part.trim()).filter(Boolean),
       timeoutMs: Math.round(Number(hookForm.timeoutMs) || 1500),
+      enabled: hookOptIn,
     });
     setHookForm({ name: '', event: 'tool_before', command: '', args: '', timeoutMs: '1500' });
+    setHookOptIn(false);
     await refresh();
   }, 'Hook enregistré.');
+
+  const restoreSkillVersion = async (id: string, version: number) => {
+    await run(`restore-skill-version-${id}-${version}`, async () => {
+      await api.skills.restoreVersion(id, version);
+      setVersionRestore(null);
+      await refresh();
+      setSkillDetail(await api.skills.get(id));
+    }, `Version ${version} de la compétence restaurée.`);
+  };
+
+  const restoreCommandVersion = async (id: string, version: number) => {
+    await run(`restore-command-version-${id}-${version}`, async () => {
+      await api.commands.restoreVersion(id, version);
+      setVersionRestore(null);
+      await refresh();
+      setCommandPreview(await api.commands.get(id));
+    }, `Version ${version} de la commande restaurée.`);
+  };
+
+  const saveHookDelay = async (row: HookRow) => {
+    const timeoutMs = Math.round(Number(hookDelays[row.id]));
+    if (!Number.isFinite(timeoutMs) || timeoutMs < 500 || timeoutMs > 10000) {
+      push('Le délai du hook doit être entre 500 et 10000 ms.', 'error');
+      return;
+    }
+    await run(`hook-delay-${row.id}`, async () => {
+      await api.hooks.update(row.id, { timeoutMs });
+      await refresh();
+    }, 'Délai du hook enregistré.');
+  };
 
   const restoreSnapshot = async (row: SnapshotSummary) => {
     await run(`restore-snapshot-${row.id}`, async () => {
@@ -242,7 +279,17 @@ export default function CapabilitiesPanel() {
                       <button type="button" onClick={() => setSkillDetail(null)} aria-label="Fermer le détail" className="text-ink-dim hover:text-ink"><X className="h-3.5 w-3.5" aria-hidden="true" /></button>
                     </div>
                     <pre className="max-h-48 overflow-auto whitespace-pre-wrap font-sans text-ink-dim">{skillDetail.body}</pre>
-                    {skillDetail.versions.length > 1 && <p className="mt-1 font-mono text-[10px] text-ink-dim">Versions : {skillDetail.versions.map((v) => `v${v.version}`).join(', ')}</p>}
+                    <p className="mt-2 font-mono text-[10px] text-ink-dim">Version actuelle : v{skillDetail.version}</p>
+                    {skillDetail.versions.length > 0 && (
+                      <ul className="mt-1 space-y-1">
+                        {skillDetail.versions.map((v) => (
+                          <li key={v.version} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line px-2 py-1">
+                            <span className="font-mono text-[10px] text-ink-dim">v{v.version} · {formatDate(v.savedAt)} · {v.status}</span>
+                            <button type="button" onClick={() => setVersionRestore({ kind: 'skill', id: row.id, version: v.version, label: `v${v.version} de « ${row.title} »` })} disabled={busy !== ''} className="rounded-md border border-amber-400/40 px-2 py-0.5 text-[11px] font-semibold text-amber-200 hover:bg-amber-400/10">Restaurer v{v.version}</button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                 )}
               </li>
@@ -282,8 +329,21 @@ export default function CapabilitiesPanel() {
                     <button type="button" onClick={() => void run(`command-remove-${row.id}`, async () => { await api.commands.remove(row.id); await refresh(); }, 'Commande supprimée.')} disabled={busy !== ''} aria-label={`Supprimer la commande ${row.name}`} className="rounded-lg border border-line px-2 py-1 text-xs text-rose-200 hover:bg-rose-500/10"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>
                   </div>
                 </div>
-                {commandPreview?.name === row.name && (
-                  <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-panel p-2 text-xs text-ink-dim">{commandPreview.template}</pre>
+                {commandPreview?.id === row.id && (
+                  <div className="mt-2 rounded-lg border border-line bg-panel p-2 text-xs">
+                    <pre className="max-h-40 overflow-auto whitespace-pre-wrap text-ink-dim">{commandPreview.template}</pre>
+                    <p className="mt-2 font-mono text-[10px] text-ink-dim">Version actuelle : v{commandPreview.version}</p>
+                    {commandPreview.versions.length > 0 && (
+                      <ul className="mt-1 space-y-1">
+                        {commandPreview.versions.map((v) => (
+                          <li key={v.version} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line px-2 py-1">
+                            <span className="font-mono text-[10px] text-ink-dim">v{v.version} · {formatDate(v.savedAt)} · {v.status}</span>
+                            <button type="button" onClick={() => setVersionRestore({ kind: 'command', id: row.id, version: v.version, label: `v${v.version} de /${row.name}` })} disabled={busy !== ''} className="rounded-md border border-amber-400/40 px-2 py-0.5 text-[11px] font-semibold text-amber-200 hover:bg-amber-400/10">Restaurer v{v.version}</button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 )}
               </li>
             ))}
@@ -297,7 +357,7 @@ export default function CapabilitiesPanel() {
           <div className="rounded-xl border border-line bg-panel-2 p-3 text-sm">
             <p className="font-mono text-xs text-ink-dim">{instructions.fileName || 'AGENTS.md'} · dossier {instructions.allowedRoot || '(aucun)'}</p>
             <p className="mt-1 text-xs text-ink-dim">
-              {instructions.fileExists ? `Fichier présent (${instructions.chars} caractères).` : 'Aucun fichier AGENTS.md dans ce dossier.'} Confiance : {instructions.trusted ? 'accordée' : 'non accordée'}.
+              {instructions.fileExists ? `Fichier présent${instructions.trusted ? ` (${instructions.chars} caractères)` : ''}.` : 'Aucun fichier AGENTS.md dans ce dossier.'} Confiance : {instructions.trusted ? 'accordée' : 'non accordée'}.
             </p>
             {instructions.allowedRoot && (
               <div className="mt-2">
@@ -376,30 +436,52 @@ export default function CapabilitiesPanel() {
       </section>
 
       <section className="rounded-2xl border border-line bg-panel p-5">
-        <SectionTitle icon={Webhook} title="Hooks utilisateur" note="Programmes locaux lancés sans shell sur les événements d’exécution. Chemin absolu obligatoire, sans secrets. Seul un échec de tool_before bloque l’outil." />
+        <SectionTitle icon={Webhook} title="Hooks utilisateur" note="Programmes locaux opt-in, lancés sans shell après un tour et avant/après un outil. Chemin absolu obligatoire, délai maximal 10 000 ms, exécutions journalisées sans secret. Seul un échec de tool_before bloque l’outil. Jamais lus dans un projet, jamais modifiables par l’agent ni l’auto-évolution." />
         <div className="mb-3 grid gap-2 sm:grid-cols-5">
           <input aria-label="Nom du hook" placeholder="Nom" value={hookForm.name} onChange={(event) => setHookForm({ ...hookForm, name: event.target.value })} className={inputClass()} />
           <select aria-label="Événement du hook" value={hookForm.event} onChange={(event) => setHookForm({ ...hookForm, event: event.target.value as HookRow['event'] })} className={inputClass()}>
             <option value="run_start">run_start</option>
+            <option value="turn_after">turn_after (après tour)</option>
+            <option value="tool_before">tool_before (avant outil)</option>
+            <option value="tool_after">tool_after (après outil)</option>
             <option value="run_finish">run_finish</option>
-            <option value="tool_before">tool_before</option>
-            <option value="tool_after">tool_after</option>
           </select>
           <input aria-label="Chemin absolu du hook" placeholder="C:/outils/hook.exe" value={hookForm.command} onChange={(event) => setHookForm({ ...hookForm, command: event.target.value })} className={`${inputClass()} sm:col-span-2`} />
           <input aria-label="Arguments du hook" placeholder="args séparés par espaces" value={hookForm.args} onChange={(event) => setHookForm({ ...hookForm, args: event.target.value })} className={inputClass()} />
         </div>
-        <button type="button" onClick={() => void createHook()} disabled={busy !== '' || hookForm.name.trim().length < 2 || !hookForm.command.trim()} className="mb-3 inline-flex items-center gap-1.5 rounded-lg border border-neon/50 bg-neon/10 px-3 py-1.5 text-xs font-semibold text-neon hover:bg-neon/20 disabled:opacity-40">
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Ajouter le hook
-        </button>
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <button type="button" onClick={() => void createHook()} disabled={busy !== '' || hookForm.name.trim().length < 2 || !hookForm.command.trim()} className="inline-flex items-center gap-1.5 rounded-lg border border-neon/50 bg-neon/10 px-3 py-1.5 text-xs font-semibold text-neon hover:bg-neon/20 disabled:opacity-40">
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Ajouter le hook
+          </button>
+          <label className="flex items-center gap-1.5 text-xs text-ink-dim">
+            <input type="checkbox" checked={hookOptIn} onChange={(event) => setHookOptIn(event.target.checked)} className="h-3.5 w-3.5 accent-neon" />
+            Activer ce hook dès sa création
+          </label>
+        </div>
         {hooks.length === 0 ? <p className="text-sm text-ink-dim">Aucun hook configuré.</p> : (
           <ul className="space-y-2">
             {hooks.map((row) => (
               <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-panel-2 p-3">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">{row.name} <span className={badge(row.enabled ? 'active' : 'archived')}>{row.enabled ? 'actif' : 'désactivé'}</span></p>
-                  <p className="break-all font-mono text-[10px] text-ink-dim">{row.event} · {row.command} {row.args.join(' ')} · {row.timeoutMs} ms</p>
+                  <p className="break-all font-mono text-[10px] text-ink-dim">{row.event} · {row.command} {row.args.join(' ')}</p>
                 </div>
-                <div className="flex gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <label className="flex items-center gap-1 text-[11px] text-ink-dim">
+                    Délai
+                    <input
+                      aria-label={`Délai du hook ${row.name} en millisecondes`}
+                      type="number"
+                      min={500}
+                      max={10000}
+                      step={100}
+                      value={hookDelays[row.id] ?? String(row.timeoutMs)}
+                      onChange={(event) => setHookDelays({ ...hookDelays, [row.id]: event.target.value })}
+                      className="w-20 rounded-lg border border-line bg-panel px-2 py-1 font-mono text-[11px] outline-none focus:border-neon/60"
+                    />
+                    ms
+                  </label>
+                  <button type="button" onClick={() => void saveHookDelay(row)} disabled={busy !== '' || (hookDelays[row.id] ?? String(row.timeoutMs)) === String(row.timeoutMs)} className="rounded-lg border border-line px-2 py-1 text-xs text-ink-dim hover:text-ink disabled:opacity-40">Enregistrer</button>
                   <button type="button" onClick={() => void run(`hook-toggle-${row.id}`, async () => { await api.hooks.toggle(row.id, !row.enabled); await refresh(); })} disabled={busy !== ''} className="rounded-lg border border-line px-2 py-1 text-xs text-ink-dim hover:text-ink">{row.enabled ? 'Désactiver' : 'Activer'}</button>
                   <button type="button" onClick={() => void run(`hook-remove-${row.id}`, async () => { await api.hooks.remove(row.id); await refresh(); }, 'Hook supprimé.')} disabled={busy !== ''} aria-label={`Supprimer le hook ${row.name}`} className="rounded-lg border border-line px-2 py-1 text-xs text-rose-200 hover:bg-rose-500/10"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>
                 </div>
@@ -424,6 +506,22 @@ export default function CapabilitiesPanel() {
         }}
         onCancel={() => {
           if (!busy) setRestoreTarget(null);
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(versionRestore)}
+        title="Restaurer cette version ?"
+        message={versionRestore ? `La version ${versionRestore.label} redeviendra la version active. La version actuelle reste dans l’historique.` : ''}
+        confirmLabel="Restaurer la version"
+        busy={Boolean(versionRestore && busy === `restore-${versionRestore.kind}-version-${versionRestore.id}-${versionRestore.version}`)}
+        onConfirm={() => {
+          if (!versionRestore) return;
+          if (versionRestore.kind === 'skill') void restoreSkillVersion(versionRestore.id, versionRestore.version);
+          else void restoreCommandVersion(versionRestore.id, versionRestore.version);
+        }}
+        onCancel={() => {
+          if (!busy) setVersionRestore(null);
         }}
       />
     </div>

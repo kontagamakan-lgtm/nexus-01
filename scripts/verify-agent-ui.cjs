@@ -6,6 +6,7 @@
  * Aucun appel externe n'est effectué.
  */
 const fs = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { app, BrowserWindow } = require('electron');
@@ -25,6 +26,13 @@ const proposals = require('../electron/proposals.cjs');
 const docIndex = require('../electron/doc-index.cjs');
 const audit = require('../electron/audit.cjs');
 const artifacts = require('../electron/artifacts.cjs');
+const skills = require('../electron/skills.cjs');
+const commands = require('../electron/commands.cjs');
+const snapshots = require('../electron/snapshots.cjs');
+const instructions = require('../electron/instructions.cjs');
+const hooks = require('../electron/hooks.cjs');
+const connections = require('../electron/connections.cjs');
+const traces = require('../electron/traces.cjs');
 const { createRealCrypto } = require('./e2e-crypto.cjs');
 
 const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-agent-ui-'));
@@ -52,6 +60,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let win = null;
 let toolboxRef = null;
+let mockServer = null;
 
 async function waitFor(check, timeoutMs = 8000, intervalMs = 100) {
   const deadline = Date.now() + timeoutMs;
@@ -87,6 +96,15 @@ function cleanup() {
     /* navigateur deja ferme */
   }
   try {
+    if (mockServer) {
+      if (typeof mockServer.closeAllConnections === 'function') mockServer.closeAllConnections();
+      mockServer.close();
+    }
+    mockServer = null;
+  } catch {
+    /* serveur deja ferme */
+  }
+  try {
     if (win && !win.isDestroyed()) win.destroy();
   } catch {
     /* fenetre deja fermee */
@@ -116,6 +134,8 @@ app.whenReady().then(async () => {
     tabActions: {},
     approval: {},
     settings: {},
+    capabilities: {},
+    agentFlow: {},
     errors: [],
   };
   const check = (condition, message) => {
@@ -175,6 +195,62 @@ app.whenReady().then(async () => {
       action: { type: 'note', title: 'Note UI', body: 'Contenu de test.' },
       runId: 'seed-ui',
     });
+
+    // Fournisseur local simulé pour le parcours contexte piloté, suggestions et connexion.
+    const mock = { baseUrl: '', sockets: new Set(), requests: [] };
+    mockServer = http.createServer((req, res) => {
+      let raw = '';
+      req.setEncoding('utf8');
+      req.on('data', (chunk) => {
+        raw += chunk;
+      });
+      req.on('end', () => {
+        const url = String(req.url || '');
+        if (req.method === 'GET' && /\/models$/.test(url)) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ data: [{ id: 'alpha' }] }));
+          return;
+        }
+        if (req.method !== 'POST' || !/\/chat\/completions$/.test(url)) {
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: { message: 'Route inconnue.' } }));
+          return;
+        }
+        let body = {};
+        try {
+          body = JSON.parse(raw || '{}');
+        } catch {
+          body = {};
+        }
+        const messages = Array.isArray(body.messages) ? body.messages : [];
+        const system = String(messages[0]?.content ?? '');
+        const model = String(body.model || '');
+        let text = '';
+        if (system.includes('questions courtes')) {
+          mock.requests.push({ kind: 'suggestion', model, messages });
+          text = JSON.stringify(['Quels risques ?', 'Comment vérifier ?', 'Étape suivante ?']);
+        } else {
+          mock.requests.push({ kind: 'main', model, messages });
+          const toolDone = messages.some((row) => String(row?.content || '').includes('[Résultat outil context_manage]'));
+          text = toolDone
+            ? `Réponse finale avec contexte épinglé (${model}).`
+            : '<tool_call>{"name":"context_manage","arguments":{"action":"pin","text":"Objectif : garder le cap"}}</tool_call>';
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            choices: [{ message: { content: text } }],
+            usage: { prompt_tokens: 12, completion_tokens: 8, total_tokens: 20 },
+          }),
+        );
+      });
+    });
+    mockServer.on('connection', (socket) => {
+      mock.sockets.add(socket);
+      socket.on('close', () => mock.sockets.delete(socket));
+    });
+    await new Promise((resolve) => mockServer.listen(0, '127.0.0.1', resolve));
+    mock.baseUrl = `http://127.0.0.1:${mockServer.address().port}/v1`;
 
     const approval = createApproval();
     approval.setHandler(async (request) => {
@@ -290,6 +366,63 @@ app.whenReady().then(async () => {
       await sleep(150);
       return clicked;
     };
+    const clickInSection = async (marker, text, exact = false) =>
+      js(`(() => {
+        const section = [...document.querySelectorAll('section')].find((el) =>
+          el.innerText.includes(${JSON.stringify(marker)}),
+        );
+        if (!section) return 'missing-section';
+        const button = [...section.querySelectorAll('button')].find((item) => {
+          const label = item.textContent.replace(/\\s+/g, ' ').trim();
+          return ${exact ? `label === ${JSON.stringify(text)}` : `label.includes(${JSON.stringify(text)})`};
+        });
+        if (!button) return 'missing-button';
+        if (button.disabled) return 'disabled-button';
+        button.click();
+        return 'clicked';
+      })()`);
+    const setAria = async (label, value) =>
+      js(`(() => {
+        const el = [...document.querySelectorAll('input,textarea,select')].find((item) =>
+          item.getAttribute('aria-label') === ${JSON.stringify(label)},
+        );
+        if (!el) return false;
+        const proto = el.tagName === 'TEXTAREA'
+          ? HTMLTextAreaElement.prototype
+          : el.tagName === 'SELECT'
+            ? HTMLSelectElement.prototype
+            : HTMLInputElement.prototype;
+        const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+        if (!setter) return false;
+        setter.call(el, ${JSON.stringify(value)});
+        el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+        return true;
+      })()`);
+    const clickRowButton = async (rowText, buttonText, exact = false) =>
+      js(`(() => {
+        const item = [...document.querySelectorAll('li')].find((row) =>
+          row.textContent.includes(${JSON.stringify(rowText)}),
+        );
+        if (!item) return 'missing-row';
+        const button = [...item.querySelectorAll('button')].find((el) => {
+          const label = el.textContent.replace(/\\s+/g, ' ').trim();
+          return ${exact ? `label === ${JSON.stringify(buttonText)}` : `label.includes(${JSON.stringify(buttonText)})`};
+        });
+        if (!button) return 'missing-button';
+        if (button.disabled) return 'disabled-button';
+        button.click();
+        return 'clicked';
+      })()`);
+    const clickByAria = async (label) =>
+      js(`(() => {
+        const button = [...document.querySelectorAll('button')].find((item) =>
+          item.getAttribute('aria-label') === ${JSON.stringify(label)},
+        );
+        if (!button) return 'missing-button';
+        if (button.disabled) return 'disabled-button';
+        button.click();
+        return 'clicked';
+      })()`);
 
     const ready = await waitFor(
       () =>
@@ -539,6 +672,330 @@ app.whenReady().then(async () => {
     );
     check(result.tabActions.proposals, 'Refus d’une proposition en échec.');
 
+    // 2b. Parcours complet de l'onglet Compétences et options.
+    const caps = {
+      agentsMd: {},
+      skill: {},
+      command: {},
+      snapshot: {},
+      hook: {},
+      connection: {},
+    };
+    fs.writeFileSync(
+      path.join(allowedRoot, 'AGENTS.md'),
+      'Utiliser des onglets.\nClé sk-secret1234567890abcdef\n',
+    );
+    await openTab('Compétences et options');
+    await waitFor(
+      () => js(`document.body.innerText.includes('Instructions du dossier (AGENTS.md)')`),
+      5000,
+    );
+
+    // Instructions AGENTS.md : confiance puis retrait.
+    const agentsLoaded = await waitFor(
+      () => js(`document.body.innerText.includes('Fichier présent') && document.body.innerText.includes('Confiance : non accordée')`),
+      5000,
+    );
+    const trustClick = await clickInSection('Instructions du dossier (AGENTS.md)', 'Faire confiance à ce dossier');
+    const trustedUi = await waitFor(() => js(`document.body.innerText.includes('Confiance : accordée')`), 5000);
+    const trustedStored = instructions.status(dataDir, store.getSettings()).trusted === true;
+    const untrustClick = await clickInSection('Instructions du dossier (AGENTS.md)', 'Retirer la confiance');
+    const untrustedUi = await waitFor(() => js(`document.body.innerText.includes('Confiance : non accordée')`), 5000);
+    const untrustedStored = instructions.status(dataDir, store.getSettings()).trusted === false;
+    caps.agentsMd = {
+      loaded: Boolean(agentsLoaded),
+      trustClick,
+      trusted: Boolean(trustedUi && trustedStored),
+      untrustClick,
+      untrusted: Boolean(untrustedUi && untrustedStored),
+    };
+    check(caps.agentsMd.loaded && caps.agentsMd.trustClick === 'clicked' && caps.agentsMd.trusted, 'Confiance AGENTS.md non accordée depuis l’onglet.');
+    check(caps.agentsMd.untrustClick === 'clicked' && caps.agentsMd.untrusted, 'Retrait de confiance AGENTS.md en échec.');
+
+    // Compétence : création, version, restauration, archivage.
+    await setAria('Titre de la compétence', 'Vérifier un devis');
+    await setAria('Nom de la compétence', 'verifier-devis');
+    await setAria('Description de la compétence', 'Contrôle les montants avant validation.');
+    await setAria('Corps de la compétence', '1. Relire les lignes.\n2. Comparer au total.');
+    await sleep(80);
+    const skillCreateClick = await clickInSection('Compétences', 'Créer', true);
+    const skillCreated = await waitFor(() => skills.list(dataDir).some((row) => row.name === 'verifier-devis'), 5000);
+    const seededSkill = skills.list(dataDir).find((row) => row.name === 'verifier-devis');
+    if (seededSkill) skills.update(dataDir, seededSkill.id, { body: 'Version 2 avec TVA.' });
+    const refreshClick = await clickInSection('Compétences', 'Actualiser', true);
+    const skillShown = await waitFor(
+      () => js(`document.body.innerText.includes('Vérifier un devis') && document.body.innerText.includes('v2 ·')`),
+      5000,
+    );
+    const readSkillClick = await clickRowButton('Vérifier un devis', 'Lire', true);
+    const skillDetailShown = await waitFor(
+      () => js(`document.body.innerText.includes('Version actuelle : v2') && document.body.innerText.includes('Version 2 avec TVA.') && document.body.innerText.includes('Restaurer v1')`),
+      5000,
+    );
+    const restoreSkillClick = await clickRowButton('Vérifier un devis', 'Restaurer v1', true);
+    const versionDialog = await waitFor(
+      () => js(`(() => { const d = document.querySelector('[role="dialog"]'); return !!d && d.innerText.includes('Restaurer cette version ?'); })()`),
+      3000,
+    );
+    const confirmVersionClick = await clickButton('Restaurer la version', true);
+    const skillRestored = await waitFor(() => {
+      const current = skills.list(dataDir).find((row) => row.name === 'verifier-devis');
+      return Boolean(current && current.version === 3 && skills.get(dataDir, current.id).body.includes('Relire les lignes'));
+    }, 5000);
+    const skillUiRestored = await waitFor(
+      () => js(`document.body.innerText.includes('Version actuelle : v3') && document.body.innerText.includes('Relire les lignes.')`),
+      5000,
+    );
+    const archiveSkillClick = await clickRowButton('Vérifier un devis', 'Archiver', true);
+    const skillArchived = await waitFor(
+      () => skills.list(dataDir).find((row) => row.name === 'verifier-devis')?.status === 'archived',
+      4000,
+    );
+    await waitFor(
+      () => js(`(() => {
+        const item = [...document.querySelectorAll('li')].find((row) => row.textContent.includes('Vérifier un devis'));
+        const button = item && [...item.querySelectorAll('button')].find((el) => el.textContent.trim() === 'Restaurer');
+        return !!button && !button.disabled;
+      })()`),
+      4000,
+    );
+    const restoreSkillStatusClick = await clickRowButton('Vérifier un devis', 'Restaurer', true);
+    const skillActive = await waitFor(
+      () => skills.list(dataDir).find((row) => row.name === 'verifier-devis')?.status === 'active',
+      4000,
+    );
+    caps.skill = {
+      createClick: skillCreateClick,
+      created: Boolean(skillCreated),
+      refreshClick,
+      shown: Boolean(skillShown),
+      readClick: readSkillClick,
+      detailShown: Boolean(skillDetailShown),
+      restoreClick: restoreSkillClick,
+      dialog: Boolean(versionDialog),
+      confirmClick: confirmVersionClick,
+      restored: Boolean(skillRestored && skillUiRestored),
+      archiveClick: archiveSkillClick,
+      archived: Boolean(skillArchived),
+      restoreStatusClick: restoreSkillStatusClick,
+      active: Boolean(skillActive),
+    };
+    check(Boolean(skillCreated) && skillCreateClick === 'clicked', 'Création de compétence en échec.');
+    check(Boolean(skillShown) && readSkillClick === 'clicked' && Boolean(skillDetailShown), 'Lecture de compétence en échec.');
+    check(
+      restoreSkillClick === 'clicked' && Boolean(versionDialog) && confirmVersionClick === 'clicked' && Boolean(skillRestored && skillUiRestored),
+      'Restauration de version de compétence en échec.',
+    );
+    check(archiveSkillClick === 'clicked' && Boolean(skillArchived), 'Archivage de compétence en échec.');
+    check(restoreSkillStatusClick === 'clicked' && Boolean(skillActive), 'Restauration de statut de compétence en échec.');
+
+    // Commande : création, version, restauration, archivage, suppression.
+    await setAria('Nom de la commande', 'resume');
+    await setAria('Description de la commande', 'Résume un texte.');
+    await setAria('Modèle de commande', 'Résume $ARGUMENTS en trois points.');
+    await sleep(80);
+    const commandCreateClick = await clickInSection('Commandes utilisateur', 'Créer', true);
+    const commandCreated = await waitFor(() => commands.list(dataDir).some((row) => row.name === 'resume'), 5000);
+    const seededCommand = commands.list(dataDir).find((row) => row.name === 'resume');
+    if (seededCommand) commands.update(dataDir, seededCommand.id, { template: 'Résume $ARGUMENTS en deux points.' });
+    await clickInSection('Compétences', 'Actualiser', true);
+    const commandShown = await waitFor(
+      () => js(`document.body.innerText.includes('/resume') && document.body.innerText.includes('v2 ·')`),
+      5000,
+    );
+    const readCommandClick = await clickRowButton('/resume', 'Voir', true);
+    const commandDetailShown = await waitFor(
+      () => js(`document.body.innerText.includes('Version actuelle : v2') && document.body.innerText.includes('Résume $ARGUMENTS en deux points.') && document.body.innerText.includes('Restaurer v1')`),
+      5000,
+    );
+    const restoreCommandClick = await clickRowButton('/resume', 'Restaurer v1', true);
+    const commandDialog = await waitFor(
+      () => js(`(() => { const d = document.querySelector('[role="dialog"]'); return !!d && d.innerText.includes('Restaurer cette version ?'); })()`),
+      3000,
+    );
+    const confirmCommandClick = await clickButton('Restaurer la version', true);
+    const commandRestored = await waitFor(() => {
+      const current = commands.list(dataDir).find((row) => row.name === 'resume');
+      return Boolean(current && current.version === 3 && commands.get(dataDir, current.id).template.includes('trois points'));
+    }, 5000);
+    const commandUiRestored = await waitFor(
+      () => js(`document.body.innerText.includes('Version actuelle : v3') && document.body.innerText.includes('Résume $ARGUMENTS en trois points.')`),
+      5000,
+    );
+    const archiveCommandClick = await clickRowButton('/resume', 'Archiver', true);
+    const commandArchived = await waitFor(
+      () => commands.list(dataDir).find((row) => row.name === 'resume')?.status === 'archived',
+      4000,
+    );
+    await waitFor(
+      () => js(`(() => {
+        const item = [...document.querySelectorAll('li')].find((row) => row.textContent.includes('/resume'));
+        const button = item && [...item.querySelectorAll('button')].find((el) => el.textContent.trim() === 'Restaurer');
+        return !!button && !button.disabled;
+      })()`),
+      4000,
+    );
+    const restoreCommandStatusClick = await clickRowButton('/resume', 'Restaurer', true);
+    const commandActive = await waitFor(
+      () => commands.list(dataDir).find((row) => row.name === 'resume')?.status === 'active',
+      4000,
+    );
+    await waitFor(
+      () => js(`(() => {
+        const button = [...document.querySelectorAll('button')].find((el) => el.getAttribute('aria-label') === 'Supprimer la commande resume');
+        return !!button && !button.disabled;
+      })()`),
+      4000,
+    );
+    const deleteCommandClick = await clickByAria('Supprimer la commande resume');
+    const commandDeleted = await waitFor(() => !commands.list(dataDir).some((row) => row.name === 'resume'), 4000);
+    caps.command = {
+      createClick: commandCreateClick,
+      created: Boolean(commandCreated),
+      shown: Boolean(commandShown),
+      readClick: readCommandClick,
+      detailShown: Boolean(commandDetailShown),
+      restoreClick: restoreCommandClick,
+      dialog: Boolean(commandDialog),
+      confirmClick: confirmCommandClick,
+      restored: Boolean(commandRestored && commandUiRestored),
+      archiveClick: archiveCommandClick,
+      archived: Boolean(commandArchived),
+      restoreStatusClick: restoreCommandStatusClick,
+      active: Boolean(commandActive),
+      deleteClick: deleteCommandClick,
+      deleted: Boolean(commandDeleted),
+    };
+    check(Boolean(commandCreated) && commandCreateClick === 'clicked', 'Création de commande en échec.');
+    check(
+      readCommandClick === 'clicked' && Boolean(commandDetailShown) && restoreCommandClick === 'clicked' && Boolean(commandDialog) && confirmCommandClick === 'clicked' && Boolean(commandRestored && commandUiRestored),
+      'Restauration de version de commande en échec.',
+    );
+    check(archiveCommandClick === 'clicked' && Boolean(commandArchived) && restoreCommandStatusClick === 'clicked' && Boolean(commandActive), 'Archivage ou restauration de commande en échec.');
+    check(deleteCommandClick === 'clicked' && Boolean(commandDeleted), 'Suppression de commande en échec.');
+
+    // Connexion nommée : création puis activation/désactivation.
+    await setAria('Nom de la connexion', 'Tâche rapide');
+    await setAria('Modèle de la connexion', 'modele-connexion');
+    await sleep(80);
+    const connectionCreateClick = await clickInSection('Connexions nommées', 'Créer la connexion');
+    const connectionCreated = await waitFor(() => connections.list(dataDir).some((row) => row.name === 'Tâche rapide'), 5000);
+    const connectionShown = await waitFor(
+      () => js(`document.body.innerText.includes('Tâche rapide') && document.body.innerText.includes('modele-connexion')`),
+      4000,
+    );
+    const connOffClick = await clickRowButton('Tâche rapide', 'Désactiver', true);
+    const connOff = await waitFor(
+      () => connections.list(dataDir).find((row) => row.name === 'Tâche rapide')?.enabled === false,
+      4000,
+    );
+    await waitFor(
+      () => js(`(() => {
+        const item = [...document.querySelectorAll('li')].find((row) => row.textContent.includes('Tâche rapide'));
+        const button = item && [...item.querySelectorAll('button')].find((el) => el.textContent.trim() === 'Activer');
+        return !!button && !button.disabled;
+      })()`),
+      4000,
+    );
+    const connOnClick = await clickRowButton('Tâche rapide', 'Activer', true);
+    const connOn = await waitFor(
+      () => connections.list(dataDir).find((row) => row.name === 'Tâche rapide')?.enabled === true,
+      4000,
+    );
+    caps.connection = {
+      createClick: connectionCreateClick,
+      created: Boolean(connectionCreated),
+      shown: Boolean(connectionShown),
+      disableClick: connOffClick,
+      disabled: Boolean(connOff),
+      enableClick: connOnClick,
+      enabled: Boolean(connOn),
+    };
+    check(Boolean(connectionCreated) && connectionCreateClick === 'clicked' && Boolean(connectionShown), 'Création de connexion nommée en échec.');
+    check(connOffClick === 'clicked' && Boolean(connOff) && connOnClick === 'clicked' && Boolean(connOn), 'Activation de connexion nommée en échec.');
+
+    // Hook utilisateur : création active, délai maximal modifiable.
+    const hookCmd = process.env.ComSpec || path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe');
+    await setAria('Nom du hook', 'Journal UI');
+    await setAria('Événement du hook', 'turn_after');
+    await setAria('Chemin absolu du hook', hookCmd);
+    await setAria('Arguments du hook', '/c exit 0');
+    const optInChecked = await js(`(() => {
+      const label = [...document.querySelectorAll('label')].find((item) => item.textContent.includes('Activer ce hook dès sa création'));
+      const box = label?.querySelector('input[type="checkbox"]');
+      if (!box) return false;
+      if (!box.checked) box.click();
+      return box.checked;
+    })()`);
+    await sleep(80);
+    const hookCreateClick = await clickInSection('Hooks utilisateur', 'Ajouter le hook');
+    const hookCreated = await waitFor(() => hooks.list(dataDir).some((row) => row.name === 'Journal UI'), 5000);
+    const createdHook = hooks.list(dataDir).find((row) => row.name === 'Journal UI');
+    const hookShown = await waitFor(
+      () => js(`document.body.innerText.includes('Journal UI') && document.body.innerText.includes('turn_after')`),
+      4000,
+    );
+    await setAria('Délai du hook Journal UI en millisecondes', '2500');
+    await sleep(80);
+    const hookDelayClick = await clickRowButton('Journal UI', 'Enregistrer', true);
+    const hookDelaySaved = await waitFor(
+      () => hooks.list(dataDir).find((row) => row.name === 'Journal UI')?.timeoutMs === 2500,
+      4000,
+    );
+    const hookDelayUi = await waitFor(
+      () => js(`(() => { const el = [...document.querySelectorAll('input')].find((item) => item.getAttribute('aria-label') === 'Délai du hook Journal UI en millisecondes'); return el?.value === '2500'; })()`),
+      3000,
+    );
+    caps.hook = {
+      id: createdHook?.id || '',
+      event: createdHook?.event || '',
+      optIn: Boolean(optInChecked),
+      createClick: hookCreateClick,
+      created: Boolean(hookCreated && createdHook?.enabled === true && createdHook?.event === 'turn_after'),
+      shown: Boolean(hookShown),
+      delayClick: hookDelayClick,
+      delaySaved: Boolean(hookDelaySaved && hookDelayUi),
+    };
+    check(Boolean(optInChecked) && Boolean(hookCreated) && createdHook?.enabled === true && createdHook?.event === 'turn_after', 'Création de hook opt-in en échec.');
+    check(hookDelayClick === 'clicked' && Boolean(hookDelaySaved && hookDelayUi), 'Modification du délai de hook en échec.');
+
+    // Snapshot : aperçu puis restauration après modification.
+    const snapFile = path.join(allowedRoot, 'snap-ui.txt');
+    fs.writeFileSync(snapFile, 'avant snapshot');
+    const captured = snapshots.capture(dataDir, 'run-snap-ui', allowedRoot, 'Préparation UI');
+    await clickInSection('Compétences', 'Actualiser', true);
+    const snapshotShown = await waitFor(
+      () => js(`document.body.innerText.includes('Préparation UI') && document.body.innerText.includes('Aperçu')`),
+      5000,
+    );
+    const snapshotPreviewClick = await clickRowButton('Préparation UI', 'Aperçu', true);
+    const snapshotPreviewShown = await waitFor(() => js(`document.body.innerText.includes('snap-ui.txt')`), 4000);
+    fs.writeFileSync(snapFile, 'après snapshot');
+    fs.writeFileSync(path.join(allowedRoot, 'snap-extra.txt'), 'créé après');
+    const snapshotRestoreClick = await clickRowButton('Préparation UI', 'Restaurer', true);
+    const snapshotDialog = await waitFor(
+      () => js(`(() => { const d = document.querySelector('[role="dialog"]'); return !!d && d.innerText.includes('Restaurer ce snapshot ?'); })()`),
+      3000,
+    );
+    const snapshotConfirmClick = await clickButton('Restaurer le snapshot', true);
+    const snapshotRestored = await waitFor(
+      () => fs.readFileSync(snapFile, 'utf8') === 'avant snapshot' && !fs.existsSync(path.join(allowedRoot, 'snap-extra.txt')),
+      6000,
+    );
+    caps.snapshot = {
+      captured: Boolean(captured.ok),
+      shown: Boolean(snapshotShown),
+      previewClick: snapshotPreviewClick,
+      previewShown: Boolean(snapshotPreviewShown),
+      restoreClick: snapshotRestoreClick,
+      dialog: Boolean(snapshotDialog),
+      confirmClick: snapshotConfirmClick,
+      restored: Boolean(snapshotRestored),
+    };
+    check(Boolean(captured.ok) && Boolean(snapshotShown) && snapshotPreviewClick === 'clicked' && Boolean(snapshotPreviewShown), 'Aperçu de snapshot en échec.');
+    check(snapshotRestoreClick === 'clicked' && Boolean(snapshotDialog) && snapshotConfirmClick === 'clicked' && Boolean(snapshotRestored), 'Restauration de snapshot en échec.');
+    result.capabilities = caps;
+
     // 3. Boîte de confirmation : accord, refus et file d'attente.
     const approvalSettings = store.getSettings();
     const callWrite = (args) =>
@@ -698,6 +1155,8 @@ app.whenReady().then(async () => {
         toggleByLabel('Activer le mode autonome', true),
         toggleByLabel('Autoriser les outils dangereux en autonome', true),
         toggleByLabel('Auto-évolution limitée', true),
+        toggleByLabel('Contexte piloté par l’outil', true),
+        toggleByLabel('Suggestions de question suivante', true),
       ].every(Boolean);
     })()`);
     check(filled, 'Les champs des réglages agent sont incomplets.');
@@ -745,6 +1204,8 @@ app.whenReady().then(async () => {
         savedSettings.priceOutputPerM === 3.4 &&
         savedSettings.evolutionEnabled === true &&
         savedSettings.evolutionMaxCyclesPerDay === 4 &&
+        savedSettings.contextControlEnabled === true &&
+        savedSettings.suggestionsEnabled === true &&
         savedSettings.notifyDesktop === false &&
         savedSettings.autonomyMode === true &&
         savedSettings.autonomyAllowDangerous === true &&
@@ -791,6 +1252,8 @@ app.whenReady().then(async () => {
       reloaded.agentMaxSteps === 9 &&
         reloaded.autonomyMode === true &&
         reloaded.autonomyAllowDangerous === true &&
+        reloaded.contextControlEnabled === true &&
+        reloaded.suggestionsEnabled === true &&
         reloaded.browserAllowedDomains === 'example.com,docs.python.org' &&
         reloaded.weeklyBudgetUsd === 2.5 &&
         reloaded.providers?.[0]?.apiKey === 'sk-test-123' &&
@@ -815,6 +1278,113 @@ app.whenReady().then(async () => {
     check(unrelatedKept, 'L’enregistrement des réglages agent a modifié d’autres réglages.');
     check(uiUpdated, 'L’interface n’est pas mise à jour après l’enregistrement.');
     check(persisted, 'Les réglages agent ne persistent pas après rechargement.');
+
+    // 4b. Parcours agent : contexte piloté, suggestions, connexion nommée et hook après tour.
+    const originalUrl = store.getSettings().baseUrl;
+    const originalKey = store.getSettings().apiKey;
+    store.saveSettings({ baseUrl: mock.baseUrl, apiKey: 'cle-mock' });
+    await js(`window.location.hash = '#/agent'; true`);
+    await waitFor(() => js(`document.querySelectorAll('[role="tab"]').length === 9`), 8000);
+    await openTab('Tâche et autonomie');
+    const connectionReady = await waitFor(() => js(`!!document.getElementById('agent-connection')`), 5000);
+    const connectionSelected = await js(`(() => {
+      const el = document.getElementById('agent-connection');
+      if (!el) return false;
+      const option = [...el.options].find((row) => row.textContent.includes('Tâche rapide'));
+      if (!option) return false;
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, option.value);
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    })()`);
+    const promptSet = await js(`(() => {
+      const el = document.getElementById('agent-prompt');
+      if (!el) return false;
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, 'Travail long avec contexte');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`);
+    await sleep(100);
+    const agentLaunchClick = await clickButton('Lancer l’agent');
+    const agentDone = await waitFor(
+      () => js(`document.body.innerText.includes('Résultat de l’agent') && document.body.innerText.includes('Réponse finale avec contexte épinglé')`),
+      20000,
+    );
+    const suggestionsUi = await waitFor(
+      () => js(`document.body.innerText.includes('Question suivante ?') && document.body.innerText.includes('Quels risques ?') && document.body.innerText.includes('Comment vérifier ?')`),
+      5000,
+    );
+    const suggestionCostUi = await waitFor(() => js(`document.body.innerText.includes('coût séparé')`), 3000);
+    const connectionMetaUi = await waitFor(() => js(`document.body.innerText.includes('connexion Tâche rapide')`), 3000);
+    const contextEventUi = await waitFor(() => js(`document.body.innerText.includes('Contexte modifié : pin')`), 3000);
+    const runRows = agent.listRuns(40);
+    const runRow = runRows.find((row) => row.prompt === 'Travail long avec contexte');
+    const runTrace = runRow ? traces.get(dataDir, runRow.runId) : null;
+    const contextTrace = Boolean(
+      runTrace && runTrace.events.some((event) => event.type === 'context_edit' && event.action === 'pin'),
+    );
+    const auditRowsAfter = audit.listEvents(dataDir, 300);
+    const hookRan = auditRowsAfter.some(
+      (row) => row.type === 'hook_result' && row.event === 'turn_after' && row.hookId === caps.hook?.id && row.ok === true,
+    );
+    const contextAudit = auditRowsAfter.some((row) => row.type === 'context_edit');
+    const mockMain = mock.requests.filter((row) => row.kind === 'main');
+    const mockSuggestion = mock.requests.filter((row) => row.kind === 'suggestion');
+    const connectionModelUsed = mockMain.some((row) => row.model === 'modele-connexion');
+    const suggestionIsolated =
+      mockSuggestion.length === 1 &&
+      mockSuggestion[0].messages.length === 2 &&
+      !JSON.stringify(mockSuggestion[0].messages).includes('fs_list');
+    result.agentFlow = {
+      connectionReady: Boolean(connectionReady && connectionSelected),
+      promptSet: Boolean(promptSet),
+      launchClick: agentLaunchClick,
+      done: Boolean(agentDone),
+      connectionMeta: Boolean(connectionMetaUi),
+      contextEventUi: Boolean(contextEventUi),
+      contextTrace,
+      contextAudit,
+      hookRan,
+      connectionModelUsed,
+      suggestionsUi: Boolean(suggestionsUi),
+      suggestionCostUi: Boolean(suggestionCostUi),
+      suggestionIsolated,
+      auditChain: audit.verify(dataDir).ok,
+    };
+    check(Boolean(connectionReady && connectionSelected) && Boolean(promptSet) && agentLaunchClick === 'clicked' && Boolean(agentDone), 'Exécution agent avec connexion nommée en échec.');
+    check(Boolean(connectionMetaUi) && connectionModelUsed, 'La connexion nommée n’est pas appliquée par l’agent.');
+    check(Boolean(contextEventUi) && contextTrace && contextAudit, 'Contexte piloté non appliqué ou non journalisé.');
+    check(Boolean(suggestionsUi) && Boolean(suggestionCostUi) && suggestionIsolated, 'Suggestions de question suivante en échec.');
+    check(hookRan, 'Hook turn_after non exécuté ou non journalisé.');
+    check(audit.verify(dataDir).ok, 'Chaîne d’audit modifiée après le parcours.');
+    store.saveSettings({ baseUrl: originalUrl, apiKey: originalKey });
+
+    // 4c. Nettoyage des hooks et connexions créés depuis l'interface.
+    await js(`window.location.hash = '#/parametres'; true`);
+    await sleep(120);
+    await js(`window.location.hash = '#/agent'; true`);
+    await waitFor(() => js(`document.querySelectorAll('[role="tab"]').length === 9`), 8000);
+    await openTab('Compétences et options');
+    await waitFor(() => js(`document.body.innerText.includes('Journal UI') && document.body.innerText.includes('Tâche rapide')`), 5000);
+    const hookRemoveClick = await clickByAria('Supprimer le hook Journal UI');
+    const hookRemoved = await waitFor(() => hooks.list(dataDir).length === 0, 4000);
+    await waitFor(
+      () => js(`(() => {
+        const button = [...document.querySelectorAll('button')].find((el) => el.getAttribute('aria-label') === 'Supprimer la connexion Tâche rapide');
+        return !!button && !button.disabled;
+      })()`),
+      5000,
+    );
+    const connectionRemoveClick = await clickByAria('Supprimer la connexion Tâche rapide');
+    const connectionRemoved = await waitFor(() => connections.list(dataDir).length === 0, 4000);
+    caps.cleanup = {
+      hookRemoveClick,
+      hookRemoved: Boolean(hookRemoved),
+      connectionRemoveClick,
+      connectionRemoved: Boolean(connectionRemoved),
+    };
+    check(hookRemoveClick === 'clicked' && Boolean(hookRemoved), 'Suppression de hook en échec.');
+    check(connectionRemoveClick === 'clicked' && Boolean(connectionRemoved), 'Suppression de connexion nommée en échec.');
+
     check(consoleErrors.length === 0, `Erreurs console : ${JSON.stringify(consoleErrors)}`);
 
     // 5. Aucun artefact de travail n'est écrit en clair.
@@ -846,6 +1416,12 @@ app.whenReady().then(async () => {
       'audit/chain.jsonl',
       'nexus-01.log',
       'doc-index.json',
+      'skills.json',
+      'commands.json',
+      'snapshots.json',
+      'hooks.json',
+      'connections.json',
+      'trusted-projects.json',
     ]) {
       checkSealedText(rel);
     }
@@ -854,6 +1430,8 @@ app.whenReady().then(async () => {
       ['agent-runs', 'text'],
       ['traces', 'text'],
       ['browser-shots', 'buffer'],
+      ['context-archives', 'text'],
+      ['snapshots', 'text'],
     ]) {
       const root = path.join(dataDir, folder);
       if (!fs.existsSync(root)) continue;

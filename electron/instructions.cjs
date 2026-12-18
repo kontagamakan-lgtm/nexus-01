@@ -94,13 +94,24 @@ function readTrusted(dataDir, settings = {}) {
 function status(dataDir, settings = {}) {
   const root = normalizeRoot(settings.allowedRoot);
   const trusted = Boolean(root && isTrusted(dataDir, root));
-  const file = readTrusted(dataDir, settings);
+  let fileExists = false;
+  if (root) {
+    try {
+      const target = resolveInside(root, FILE_NAME);
+      const stat = fs.lstatSync(target);
+      fileExists = stat.isFile() && !stat.isSymbolicLink() && stat.size <= MAX_READ_BYTES;
+    } catch {
+      fileExists = false;
+    }
+  }
+  // Le contenu n’est compté qu’après confiance explicite.
+  const chars = fileExists && trusted ? readTrusted(dataDir, settings).text.length : 0;
   return {
     allowedRoot: root,
     trusted,
-    fileExists: file.exists,
+    fileExists,
     fileName: FILE_NAME,
-    chars: file.text.length,
+    chars,
   };
 }
 
