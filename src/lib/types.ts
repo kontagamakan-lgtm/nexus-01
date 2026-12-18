@@ -778,7 +778,20 @@ export interface EvolutionProposal {
   title: string;
   reason: string;
   risk: string;
-  action: { type: string; key?: string; value?: number; title?: string; body?: string; tags?: string[] };
+  action: {
+    type: string;
+    key?: string;
+    value?: number;
+    title?: string;
+    body?: string;
+    tags?: string[];
+    operation?: string;
+    skillId?: string;
+    skill?: { name?: string; title?: string; description?: string; body?: string };
+    command?: { name?: string; description?: string; template?: string };
+  };
+  outcome?: Record<string, unknown>;
+  before?: Record<string, unknown>;
   status: string;
   createdAt: string;
   appliedAt?: string;

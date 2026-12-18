@@ -3,6 +3,8 @@ const path = require('node:path');
 const { ValidationError } = require('./errors.cjs');
 const memory = require('./memory.cjs');
 const artifacts = require('./artifacts.cjs');
+const capabilities = require('./capabilities.cjs');
+const skills = require('./skills.cjs');
 
 const ALLOWED_SETTINGS = {
   agentMaxSteps: { min: 2, max: 20, integer: true },
@@ -118,6 +120,82 @@ function collectTraces(dataDir) {
   return result;
 }
 
+function safeToolForSkill(name) {
+  try {
+    const caps = capabilities.capabilitiesFor(name);
+    if (caps.sensitive || caps.scope === 'vault' || caps.scope === 'mcp') return false;
+    if (name === 'shell_run' || name === 'evolution_run_skill' || name === 'skill_read' || name === 'skill_list') return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Extrait uniquement des noms d’outils et des tâches déjà masquées.
+ * Une trace touchant un outil sensible est ignorée en entier.
+ */
+function collectSafeSignals(dataDir) {
+  const result = { sequences: [], tasks: [] };
+  const dir = path.join(path.resolve(dataDir), 'traces');
+  let names = [];
+  try {
+    names = fs.readdirSync(dir).filter((name) => name.endsWith('.jsonl')).slice(-80);
+  } catch {
+    return result;
+  }
+  const sequenceCounts = new Map();
+  const taskCounts = new Map();
+  for (const name of names) {
+    try {
+      const events = [];
+      for (const line of artifacts.readLines(path.join(dir, name))) {
+        try {
+          events.push(JSON.parse(line));
+        } catch {
+          // Ligne incomplète ignorée.
+        }
+      }
+      const finished = [...events].reverse().find((event) => event.type === 'run_finished');
+      if (!finished || finished.status === 'error' || finished.status === 'failed') continue;
+      const started = events.find((event) => event.type === 'run_started') || {};
+      const tools = [];
+      let safe = true;
+      for (const event of events) {
+        if (event.type !== 'tool_call') continue;
+        if (event.sensitive || !safeToolForSkill(event.tool)) {
+          safe = false;
+          break;
+        }
+        tools.push(String(event.tool));
+      }
+      if (!safe) continue;
+      const sequence = tools.slice(0, 4);
+      if (sequence.length >= 2) {
+        const key = sequence.join('>');
+        sequenceCounts.set(key, (sequenceCounts.get(key) || 0) + 1);
+      }
+      const task = String(started.task || '').replace(/\s+/g, ' ').trim();
+      if (task.length >= 12 && task.length <= 180 && !/MASQU|mot de passe|secret|token|api[_-]?key|vault|coffre/i.test(task)) {
+        taskCounts.set(task, (taskCounts.get(task) || 0) + 1);
+      }
+    } catch {
+      // Trace illisible ignorée.
+    }
+  }
+  result.sequences = [...sequenceCounts.entries()]
+    .filter(([, count]) => count >= 2)
+    .map(([key, count]) => ({ tools: key.split('>'), count }))
+    .sort((a, b) => b.count - a.count || b.tools.length - a.tools.length)
+    .slice(0, 3);
+  result.tasks = [...taskCounts.entries()]
+    .filter(([, count]) => count >= 2)
+    .map(([task, count]) => ({ task, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 2);
+  return result;
+}
+
 function oldestBackupAgeDays(dataDir) {
   const dir = path.join(path.resolve(dataDir), 'backups');
   try {
@@ -151,7 +229,7 @@ function collectObservations(dataDir, settings, extra = {}) {
   };
 }
 
-function buildSuggestions(settings, observations) {
+function buildSuggestions(settings, observations, signals = {}) {
   const rows = [];
   const current = settingsSignature(settings);
   const byTool = observations.byTool || {};
@@ -240,6 +318,37 @@ function buildSuggestions(settings, observations) {
       },
     });
   }
+  for (const signal of Array.isArray(signals.sequences) ? signals.sequences : []) {
+    const toolsList = (signal.tools || []).filter(safeToolForSkill).slice(0, 4);
+    if (toolsList.length < 2) continue;
+    const name = skills.slugify(`sequence-${toolsList.join('-')}`).slice(0, skills.MAX_NAME);
+    const body = [
+      '# Méthode observée',
+      '',
+      `Séquence d’outils réussie : ${toolsList.join(' → ')}.`,
+      '',
+      ...toolsList.map((tool, index) => `${index + 1}. Utiliser l’outil ${tool} et vérifier son résultat.`),
+      '',
+      'Contrôler chaque résultat avant de continuer. Ne pas répéter un appel identique en cas d’échec.',
+    ].join('\n');
+    rows.push({
+      kind: 'propose_skill',
+      dedupeKey: `skill:${name}`,
+      title: `Créer la compétence ${name}`,
+      reason: `Séquence ${toolsList.join(' → ')} réussie ${Math.max(2, Number(signal.count) || 2)} fois sur des traces sans outil sensible.`,
+      risk: 'low',
+      action: {
+        type: 'propose_skill',
+        operation: 'create',
+        skill: {
+          name,
+          title: `Séquence ${toolsList.join(' → ')}`.slice(0, 100),
+          description: `Méthode réutilisable : ${toolsList.join(' puis ')}.`.slice(0, 300),
+          body,
+        },
+      },
+    });
+  }
   return rows.slice(0, 5);
 }
 
@@ -263,7 +372,8 @@ function scan(dataDir, settings = {}, extra = {}) {
     return { enabled: true, skipped: 'max_cycles', created: [], alreadyProposed: true, cyclesToday: store.cycles.count };
   }
   const observations = collectObservations(dataDir, settings, extra);
-  const suggestions = buildSuggestions(settings, observations);
+  const signals = collectSafeSignals(dataDir);
+  const suggestions = buildSuggestions(settings, observations, signals);
   const created = [];
   for (const suggestion of suggestions) {
     if (recentlyProposed(store, suggestion.dedupeKey)) continue;
@@ -307,6 +417,30 @@ async function applyProposal(dataDir, settings = {}, id, deps = {}) {
     if (typeof deps.applySetting !== 'function') throw new ValidationError('Application des réglages indisponible.');
     await deps.applySetting(action.key, value);
     outcome = { key: action.key, value };
+  } else if (action.type === 'propose_skill') {
+    const operation = String(action.operation || 'create');
+    if (!['create', 'update', 'archive', 'restore'].includes(operation)) {
+      throw new ValidationError('Opération de compétence non autorisée.');
+    }
+    const input = skills.safeProposalInput(action.skill || {});
+    let saved;
+    if (operation === 'create') {
+      if (!input.description || !input.body) throw new ValidationError('Compétence d’auto-évolution incomplète.');
+      const existing = skills.list(dataDir).find((row) => row.name === (input.name || skills.slugify(input.title)));
+      saved = existing
+        ? skills.update(dataDir, existing.id, input, { source: 'evolution' })
+        : skills.create(dataDir, input, { source: 'evolution' });
+      outcome = { skillId: saved.id, name: saved.name, version: saved.version, operation: existing ? 'update' : 'create' };
+    } else {
+      const ref = String(action.skillId || input.name || input.title || '').trim();
+      if (!ref) throw new ValidationError('Compétence cible manquante.');
+      saved = operation === 'update'
+        ? skills.update(dataDir, ref, input, { source: 'evolution' })
+        : operation === 'archive'
+          ? skills.archive(dataDir, ref)
+          : skills.restore(dataDir, ref);
+      outcome = { skillId: saved.id, name: saved.name, version: saved.version, operation };
+    }
   } else if (action.type === 'write_note') {
     const title = String(action.title || proposal.title || '').trim();
     const body = String(action.body || '').trim();
@@ -358,6 +492,7 @@ module.exports = {
   load,
   buildSuggestions,
   collectObservations,
+  collectSafeSignals,
   validateSetting,
   ALLOWED_SETTINGS,
   evolutionFile,

@@ -241,7 +241,11 @@ export default function ProposalsPanel() {
                     <p className="mt-1 font-mono text-[11px] text-ink">
                       {proposal.action.type === 'set_setting'
                         ? `Réglage ${proposal.action.key} → ${String(proposal.action.value)}`
-                        : `Note : ${proposal.action.title || ''}`}
+                        : proposal.action.type === 'propose_skill'
+                          ? `Compétence : ${proposal.action.skill?.name || proposal.action.skill?.title || ''} (${proposal.action.operation || 'create'})`
+                          : proposal.action.type === 'propose_command'
+                            ? `Commande : /${proposal.action.command?.name || ''} (${proposal.action.operation || 'create'})`
+                            : `Note : ${proposal.action.title || ''}`}
                     </p>
                   </div>
                   {proposal.status === 'proposed' && (

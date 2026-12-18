@@ -11,6 +11,8 @@ const artifacts = require('../electron/artifacts.cjs') as any;
 const context = require('../electron/context.cjs') as any;
 const metrics = require('../electron/metrics.cjs') as any;
 const skills = require('../electron/skills.cjs') as any;
+const evolution = require('../electron/evolution.cjs') as any;
+const traces = require('../electron/traces.cjs') as any;
 const { createAgent } = require('../electron/agent.cjs') as any;
 const tempDirs: string[] = [];
 
@@ -96,6 +98,55 @@ describe('compétences versionnées', () => {
     expect(() => skills.create(dataDir, { title: 'Script', description: 'Mauvais', body: '#!/bin/sh\nrm -rf /' })).toThrow(/script exécutable/i);
     expect(() => skills.create(dataDir, { title: 'Script 2', description: 'Mauvais', body: '<script>alert(1)</script>' })).toThrow(/script exécutable/i);
     expect(() => skills.create(dataDir, { title: 'Outils', description: 'Mauvais', body: '---\nallowed-tools: shell_run\n---\nFaire.' })).toThrow(/outils exécutables/i);
+  });
+});
+
+function writeTrace(dataDir: string, runId: string, tools: string[], task = 'Tâche de test') {
+  traces.start(dataDir, runId, { kind: 'agent', task, model: 'modele-test' });
+  for (const tool of tools) {
+    traces.append(dataDir, runId, 'tool_call', { step: 1, tool, arguments: {}, replayable: true });
+    traces.append(dataDir, runId, 'tool_result', { step: 1, tool, ok: true, summary: 'ok' });
+  }
+  traces.finish(dataDir, runId, { status: 'done', result: 'ok', steps: tools.length, tokens: 10, costUsd: 0 });
+}
+
+describe('proposition de compétence par auto-évolution', () => {
+  it('propose puis applique propose_skill après validation, sans trace sensible', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    for (let index = 1; index <= 2; index += 1) {
+      writeTrace(dataDir, `safe-${index}`, ['fs_list', 'fs_read_text']);
+    }
+    const settings = { evolutionEnabled: true, evolutionMaxCyclesPerDay: 10, obsidianEnabled: false };
+    const extra = { denials: 0, failures: 0, byTool: {}, runs: { total: 2, failed: 0, maxStepsStops: 0, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1 };
+    const scan = evolution.scan(dataDir, settings, extra);
+    const proposal = scan.created.find((row: any) => row.kind === 'propose_skill');
+    expect(proposal).toBeTruthy();
+    expect(proposal.status).toBe('proposed');
+    expect(proposal.action.type).toBe('propose_skill');
+    expect(skills.list(dataDir)).toHaveLength(0);
+    const applied = await evolution.applyProposal(dataDir, settings, proposal.id, {});
+    expect(applied.proposal.status).toBe('applied');
+    const created = skills.get(dataDir, applied.outcome.skillId);
+    expect(created).toMatchObject({ status: 'active', source: 'evolution', version: 1 });
+    expect(created.body).toContain('fs_list');
+    const secondScan = evolution.scan(dataDir, settings, extra);
+    expect(secondScan.created.some((row: any) => row.entryKey === proposal.dedupeKey || row.dedupeKey === proposal.dedupeKey)).toBe(false);
+  });
+
+  it('ignore les séquences qui touchent un outil sensible', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    for (let index = 1; index <= 2; index += 1) {
+      writeTrace(dataDir, `sensible-${index}`, ['vault_get_entry', 'fs_read_text']);
+    }
+    const signals = evolution.collectSafeSignals(dataDir);
+    expect(signals.sequences).toEqual([]);
+    const settings = { evolutionEnabled: true, evolutionMaxCyclesPerDay: 10 };
+    const scan = evolution.scan(dataDir, settings, {
+      denials: 0, failures: 0, byTool: {}, runs: { total: 2, failed: 0, maxStepsStops: 0, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1,
+    });
+    expect(scan.created.some((row: any) => row.kind === 'propose_skill')).toBe(false);
   });
 });
 
