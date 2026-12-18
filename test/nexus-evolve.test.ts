@@ -16,6 +16,7 @@ const commands = require('../electron/commands.cjs') as any;
 const snapshots = require('../electron/snapshots.cjs') as any;
 const { createToolbox } = require('../electron/tools.cjs') as any;
 const approvalModule = require('../electron/approval.cjs') as any;
+const instructions = require('../electron/instructions.cjs') as any;
 const traces = require('../electron/traces.cjs') as any;
 const { createAgent } = require('../electron/agent.cjs') as any;
 const tempDirs: string[] = [];
@@ -276,6 +277,39 @@ describe('snapshots chiffrés et annulation', () => {
     expect(snapshots.list(dataDir).some((row: any) => row.id === result.snapshotId)).toBe(true);
     snapshots.restore(dataDir, result.snapshotId, { allowedRoot: root });
     expect(fs.readFileSync(path.join(root, 'a.txt'), 'utf8')).toBe('avant');
+  });
+});
+
+describe('instructions projet AGENTS.md avec confiance', () => {
+  it('ne lit rien sans confiance, masque les secrets et respecte le dossier autorisé', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    const root = tempDir('nexus-root-');
+    fs.writeFileSync(path.join(root, 'AGENTS.md'), 'Utiliser des onglets.\nClé sk-secret1234567890abcdef');
+    const settings = { allowedRoot: root };
+    expect(instructions.promptContext(dataDir, settings)).toBe('');
+    expect(instructions.status(dataDir, settings)).toMatchObject({ trusted: false, fileExists: false });
+    const trusted = instructions.trust(dataDir, root);
+    expect(trusted).toMatchObject({ trusted: true, fileExists: true });
+    const raw = fs.readFileSync(instructions.fileOf(dataDir), 'utf8');
+    expect(raw.startsWith('NEXUSSEAL1:')).toBe(true);
+    const context = instructions.promptContext(dataDir, settings);
+    expect(context).toContain('Utiliser des onglets');
+    expect(context).toContain('données');
+    expect(context).not.toContain('sk-secret1234567890abcdef');
+    expect(instructions.promptContext(dataDir, { allowedRoot: tempDir('nexus-other-') })).toBe('');
+    const seen: any[] = [];
+    const agent = createAgent({
+      dataDir,
+      getSettings: () => ({ ...settings, agentModel: 'modele-test', agentMaxSteps: 3, contextBudgetTokens: 4000 }),
+      toolbox: fakeToolbox(),
+      requests: { async chat(request: any) { seen.push(request.messages[0].content); return { content: 'ok', tokens: 2, costUsd: 0 }; } },
+    });
+    await agent.run({ prompt: 'Bonjour', runId: 'run-agents-md' }, {});
+    expect(seen[0]).toContain('INSTRUCTIONS PROJET');
+    expect(seen[0]).toContain('Utiliser des onglets');
+    instructions.untrust(dataDir, root);
+    expect(instructions.promptContext(dataDir, settings)).toBe('');
   });
 });
 

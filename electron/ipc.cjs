@@ -22,6 +22,7 @@ const evolution = require('./evolution.cjs');
 const skills = require('./skills.cjs');
 const commands = require('./commands.cjs');
 const snapshots = require('./snapshots.cjs');
+const instructions = require('./instructions.cjs');
 const scheduler = require('./scheduler.cjs');
 const budget = require('./budget.cjs');
 const { routeStatus } = require('./requests.cjs');
@@ -403,6 +404,11 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
     const command = commands.importMarkdown(dataDir, fs.readFileSync(picked.filePaths[0], 'utf8'));
     return { canceled: false, command };
   });
+
+  // Instructions projet AGENTS.md : lecture seulement après confiance explicite.
+  handle('instructions:status', () => instructions.status(dataDir, store.getSettings()));
+  handle('instructions:trust', (payload) => instructions.trust(dataDir, payload?.root || store.getSettings().allowedRoot));
+  handle('instructions:untrust', (payload) => instructions.untrust(dataDir, payload?.root || store.getSettings().allowedRoot));
 
   // Snapshots chiffrés du dossier autorisé, annulables par l’utilisateur.
   handle('snapshots:list', () => snapshots.list(dataDir));

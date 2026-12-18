@@ -19,6 +19,7 @@ const WIPE_TARGETS = [
   'commands.json',
   'snapshots.json',
   'snapshots',
+  'trusted-projects.json',
   'schedules.json',
   'metrics.jsonl',
   'budget.json',

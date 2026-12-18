@@ -140,6 +140,7 @@ function create(dataDir, options = {}) {
     'skills.json',
     'commands.json',
     'snapshots.json',
+    'trusted-projects.json',
     'proposals.json',
     'schedules.json',
     'metrics.jsonl',

@@ -20,6 +20,7 @@ const JSON_FILES = [
   'skills.json',
   'commands.json',
   'snapshots.json',
+  'trusted-projects.json',
 ];
 const LINE_FILES = [
   'metrics.jsonl',

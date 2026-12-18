@@ -607,6 +607,14 @@ export interface SkillDetail extends SkillSummary {
   versions: { version: number; name: string; title: string; description: string; status: string; savedAt: string }[];
 }
 
+export interface InstructionsStatus {
+  allowedRoot: string;
+  trusted: boolean;
+  fileExists: boolean;
+  fileName: string;
+  chars: number;
+}
+
 export interface SnapshotSummary {
   id: string;
   runId: string;

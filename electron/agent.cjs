@@ -13,6 +13,7 @@ const projectMemory = require('./project-memory.cjs');
 const skills = require('./skills.cjs');
 const commands = require('./commands.cjs');
 const snapshots = require('./snapshots.cjs');
+const instructions = require('./instructions.cjs');
 const memoryModule = require('./memory.cjs');
 const artifacts = require('./artifacts.cjs');
 
@@ -184,6 +185,7 @@ function buildSystemPrompt(settings, toolbox, state) {
   } catch {
     skillContext = '';
   }
+  const projectInstructions = state.projectInstructions || '';
   return [
     'Tu es NEXUS-01, un agent utile, précis et prudent. Réponds en français, avec des phrases courtes et simples.',
     '',
@@ -198,10 +200,12 @@ function buildSystemPrompt(settings, toolbox, state) {
     `DATE : ${new Date().toISOString().slice(0, 10)}`,
     settings.allowedRoot ? `DOSSIER AUTORISÉ : ${settings.allowedRoot}` : 'AUCUN DOSSIER AUTORISÉ : les outils fichiers échoueront tant qu’aucun dossier n’est choisi.',
     '',
+    ...(projectInstructions ? ['', projectInstructions] : []),
+    '',
     'OUTILS DISPONIBLES',
     list,
     ...(skillContext ? ['', skillContext] : []),
-  ].join('\n').slice(0, 15500);
+  ].join('\n').slice(0, 17500);
 }
 
 function createAgent(options = {}) {
@@ -764,6 +768,12 @@ function createAgent(options = {}) {
         brainContext = '';
       }
     }
+    let projectInstructions = '';
+    try {
+      projectInstructions = instructions.promptContext(dataDir, settings);
+    } catch {
+      projectInstructions = '';
+    }
     const contentParts = [prompt];
     if (memoryContext) contentParts.push('', 'MÉMOIRE PROJET (faits validés)', memoryContext);
     if (brainContext) contentParts.push('', 'CERVEAU OBSIDIAN (extraits pertinents)', brainContext);
@@ -798,6 +808,7 @@ function createAgent(options = {}) {
       kind: input.kind || (input.autonomy ? 'autonomy' : 'agent'),
       resumedCount: 0,
       command: commandName,
+      projectInstructions,
     };
     persist(state);
     const ctl = makeController(runId);

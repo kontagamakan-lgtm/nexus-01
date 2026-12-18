@@ -18,6 +18,7 @@ import type {
   EvolutionStatus,
   ExportResult,
   FullBackup,
+  InstructionsStatus,
   MagnitudeAction,
   MagnitudeDiagnostic,
   MagnitudeLogLine,
@@ -207,6 +208,11 @@ interface NexusBridge {
     search: (query: string, limit?: number) => Promise<Envelope<DocResult[]>>;
     ocrStatus: () => Promise<Envelope<OcrStatus>>;
     ocr: (path: string) => Promise<Envelope<{ text: string; chars: number; truncated: boolean }>>;
+  };
+  instructions: {
+    status: () => Promise<Envelope<InstructionsStatus>>;
+    trust: (root?: string) => Promise<Envelope<InstructionsStatus>>;
+    untrust: (root?: string) => Promise<Envelope<InstructionsStatus>>;
   };
   snapshots: {
     list: () => Promise<Envelope<SnapshotSummary[]>>;
@@ -455,6 +461,11 @@ export const api = {
     search: (query: string, limit?: number) => unwrap(bridge().documents.search(query, limit)),
     ocrStatus: () => unwrap(bridge().documents.ocrStatus()),
     ocr: (path: string) => unwrap(bridge().documents.ocr(path)),
+  },
+  instructions: {
+    status: () => unwrap(bridge().instructions.status()),
+    trust: (root?: string) => unwrap(bridge().instructions.trust(root)),
+    untrust: (root?: string) => unwrap(bridge().instructions.untrust(root)),
   },
   snapshots: {
     list: () => unwrap(bridge().snapshots.list()),

@@ -146,6 +146,11 @@ contextBridge.exposeInMainWorld('nexus', {
     remove: (id) => invoke('commands:remove', { id }),
     importFile: () => invoke('commands:import-file'),
   },
+  instructions: {
+    status: () => invoke('instructions:status'),
+    trust: (root) => invoke('instructions:trust', { root }),
+    untrust: (root) => invoke('instructions:untrust', { root }),
+  },
   snapshots: {
     list: () => invoke('snapshots:list'),
     preview: (id) => invoke('snapshots:preview', { id }),
