@@ -179,6 +179,11 @@ export default function Chat() {
     }
   };
 
+  const comparisonLimit = Math.min(activeModels, Math.max(2, parallel));
+  const sendCount = comparison3d && scultaEnabled
+    ? Math.max(1, comparisonLimit)
+    : Math.max(1, Math.min(activeModels, parallel));
+
   return (
     <div className="flex h-[calc(100dvh-11rem)] min-h-[480px] flex-col overflow-hidden rounded-2xl border border-line bg-panel">
       <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
@@ -201,7 +206,7 @@ export default function Chat() {
             onClick={() => setComparison3d((value) => !value)}
             title={
               scultaEnabled
-                ? 'Chaque modèle actif produit un script Sculta-Pipe mesuré par Sculta'
+                ? `Jusqu’à ${comparisonLimit} modèle(s) actif(s) interrogé(s) (limite maxParallel, au moins 2 si disponibles)`
                 : 'Activez « CAO 3D avec Sculta » dans Paramètres'
             }
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
@@ -215,7 +220,10 @@ export default function Chat() {
             <span className="sm:hidden">3D</span>
           </button>
           <span className="hidden items-center gap-1.5 rounded-md border border-line bg-panel-2 px-3 py-1 font-mono text-[11px] text-ink-dim sm:inline-flex">
-            <Users className="h-3 w-3 text-neon" aria-hidden="true" /> {activeModels} actif(s)
+            <Users className="h-3 w-3 text-neon" aria-hidden="true" />{' '}
+            {comparison3d && scultaEnabled
+              ? `${comparisonLimit} interrogé(s) / ${activeModels} actif(s)`
+              : `${activeModels} actif(s)`}
           </span>
           <button
             type="button"
@@ -408,7 +416,7 @@ export default function Chat() {
               <p className="flex items-center gap-2 font-mono text-[11px] text-ink-dim">
                 <LoaderCircle className="h-3.5 w-3.5 animate-spin text-neon" aria-hidden="true" />
                 {live.length === 0
-                  ? `Envoi à ${Math.max(1, Math.min(activeModels, parallel))} modèle(s)…`
+                  ? `Envoi à ${sendCount} modèle(s)…`
                   : `${live.length} modèle(s) écrivent…`}
               </p>
               {live.map((answer) => (
@@ -482,8 +490,9 @@ export default function Chat() {
         {comparison3d && scultaEnabled && (
           <p className="mb-2 flex items-start gap-2 rounded-lg border border-neon/30 bg-neon/[0.06] px-3 py-1.5 text-[11px] text-ink-dim">
             <Box className="mt-0.5 h-3.5 w-3.5 shrink-0 text-neon" aria-hidden="true" />
-            Comparaison 3D : tous les modèles actifs produisent un script Sculta-Pipe ; Sculta mesure
-            étanchéité, dimensions et défauts pour retenir la meilleure réponse.
+            Comparaison 3D : {comparisonLimit} modèle(s) actif(s) interrogé(s) sur {activeModels}
+            (limite : maxParallel, au moins 2 si disponibles) ; chacun produit un script Sculta-Pipe
+            mesuré par Sculta (étanchéité, dimensions, défauts).
           </p>
         )}
         <div className="mb-2 flex flex-wrap gap-2">

@@ -72,6 +72,14 @@ const RANKING_NOTE =
 const COMPARISON_3D_NOTE =
   'Comparaison 3D : chaque script Sculta-Pipe est mesuré par Sculta (étanchéité, dimensions, défauts) ; la meilleure mesure géométrique est retenue.';
 
+const COMPARISON_3D_MIN_MODELS = 2;
+
+/** Plafonne les appels de comparaison 3D à maxParallel, avec au moins 2 modèles si disponibles. */
+function pickComparison3dModels(active, settings) {
+  const parallel = Math.max(1, Math.round(Number(settings.maxParallel) || 1));
+  return pickModels(active, Math.max(COMPARISON_3D_MIN_MODELS, parallel));
+}
+
 function requireSculta3d(settings, options) {
   if (settings.scultaEnabled !== true) {
     throw new AppError(
@@ -528,7 +536,7 @@ async function runTaskInner(store, input, options, runId, controller) {
   const started = Date.now();
   const category = estimateCategory(prompt);
   const chosen = comparison3d
-    ? pickModels(active, active.length)
+    ? pickComparison3dModels(active, settings)
     : pickModels(answerPool(active, settings.judgeModel), settings.maxParallel);
   const targetDimensions = comparison3d ? parseTargetDimensions(prompt, settings.scultaUnit) : null;
   assertBudget(store, settings, chosen.length + (!comparison3d && settings.autoJudge ? 1 : 0));
@@ -720,7 +728,7 @@ async function runChatInner(store, input, options, runId, controller) {
   const comparison3d = input.comparison3d === true;
   if (comparison3d) requireSculta3d(settings, options);
   const chosen = comparison3d
-    ? pickModels(active, active.length)
+    ? pickComparison3dModels(active, settings)
     : pickModels(answerPool(active, settings.judgeModel), settings.maxParallel);
   const targetDimensions = comparison3d ? parseTargetDimensions(message, settings.scultaUnit) : null;
   assertBudget(store, settings, chosen.length + (!comparison3d && settings.autoJudge ? 1 : 0));

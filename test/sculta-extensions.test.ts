@@ -587,6 +587,62 @@ describe('Sculta phase 2 et 3', () => {
     await store.flush();
   });
 
+  it('plafonne la comparaison 3D à maxParallel avec au moins deux modèles', async () => {
+    const engine = createEngine();
+    const dir = tempDir('nexus-compare3d-limit-');
+    const root = tempDir();
+    const bridge = createRealCrypto();
+    const store = storeModule;
+    await store.init({ dir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
+    store.saveSettings({
+      baseUrl: 'https://api.openai.com/v1',
+      apiKey: 'cle-de-test',
+      scultaEnabled: true,
+      scultaUnit: 'mm',
+      allowedRoot: root,
+      autoJudge: false,
+      maxParallel: 2,
+      obsidianEnabled: false,
+    });
+    for (const name of ['Alpha', 'Beta', 'Gamma', 'Delta']) {
+      store.createModel({ name, provider: 'Test', api_model: name.toLowerCase(), temperature: 0.4 });
+    }
+    const calls: string[] = [];
+    const requests = {
+      chat: async ({ model }: any) => {
+        calls.push(model);
+        return {
+          content: '```sculta\npiece = box(1, 1, 1)\n```',
+          latency_ms: 5,
+          tokens: 12,
+        };
+      },
+    };
+
+    const taskResult = await core.runTask(
+      store,
+      { prompt: 'Cube 1 × 1 × 1 mm', runId: 'cmp3d-limit-task', comparison3d: true },
+      { requests, sculta: engine },
+    );
+    expect(calls).toHaveLength(2);
+    expect(new Set(calls).size).toBe(2);
+    expect(taskResult.results).toHaveLength(2);
+    expect(taskResult.results.every((row: any) => row.score_source === 'geometrique')).toBe(true);
+
+    calls.length = 0;
+    store.saveSettings({ maxParallel: 1 });
+    const chatResult = await core.runChat(
+      store,
+      { message: 'Cube 1 × 1 × 1 mm', runId: 'cmp3d-limit-chat', comparison3d: true },
+      { requests, sculta: engine },
+    );
+    expect(calls).toHaveLength(2);
+    expect(new Set(calls).size).toBe(2);
+    expect(chatResult.results).toHaveLength(2);
+    expect(chatResult.results.every((row: any) => row.score_source === 'geometrique')).toBe(true);
+    await store.flush();
+  });
+
   it('configure et appelle un serveur MCP externe avec confirmation', async () => {
     const dataDir = tempDir();
     await initArtifacts(dataDir);

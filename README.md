@@ -120,8 +120,9 @@ note géométrique déterministe (étanchéité, arêtes non-manifold, maillage 
 La source affichée est « Mesuré par la géométrie Sculta ».
 
 **Mode de comparaison 3D** : dans **Console** ou **Chat**, activez « Comparaison 3D Sculta ».
-Tous les modèles actifs reçoivent la consigne de produire uniquement un script Sculta-Pipe
-complet dans un bloc balisé `sculta`. Sculta mesure ensuite chaque réponse : étanchéité,
+Sculta sélectionne au plus `maxParallel` modèles actifs, avec au moins 2 modèles si disponibles,
+et leur envoie la consigne de produire uniquement un script Sculta-Pipe complet dans un bloc
+balisé `sculta`. Sculta mesure ensuite chaque réponse : étanchéité,
 dimensions (L × l × H), volume et défauts (maillage ouvert, arêtes non-manifold, faces
 dégénérées, sommets invalides, avertissements). La meilleure mesure est retenue. Si la demande
 contient des dimensions cibles (`20 × 30 × 40 mm` ou `cube de 20 mm`), l'écart aux dimensions

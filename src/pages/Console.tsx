@@ -175,7 +175,10 @@ export default function Console() {
 
   const shown = result?.results ?? [];
   const answered = shown.filter((row) => !row.failed).length;
-  const batchSize = Math.max(1, Math.min(activeModels, parallel));
+  const comparisonLimit = Math.min(activeModels, Math.max(2, parallel));
+  const batchSize = comparison3d && scultaEnabled
+    ? Math.max(1, comparisonLimit)
+    : Math.max(1, Math.min(activeModels, parallel));
 
   return (
     <div className="space-y-6">
@@ -210,7 +213,7 @@ export default function Console() {
             onClick={() => setComparison3d((value) => !value)}
             title={
               scultaEnabled
-                ? 'Chaque modèle actif produit un script Sculta-Pipe mesuré par Sculta'
+                ? `Jusqu’à ${comparisonLimit} modèle(s) actif(s) interrogé(s) (limite maxParallel, au moins 2 si disponibles)`
                 : 'Activez « CAO 3D avec Sculta » dans Paramètres'
             }
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
@@ -221,12 +224,13 @@ export default function Console() {
           >
             <Box className="h-3.5 w-3.5" aria-hidden="true" /> Comparaison 3D Sculta
             <span className="ml-1 font-mono text-[10px] uppercase tracking-wider">
-              {comparison3d ? 'activée' : 'désactivée'}
+              {comparison3d ? `activée · ${comparisonLimit} interrogé(s)` : 'désactivée'}
             </span>
           </button>
-          <p className="text-[11px] text-ink-dim">
-            Tous les modèles actifs produisent un script Sculta-Pipe ; Sculta mesure étanchéité,
-            dimensions et défauts pour retenir la meilleure réponse.
+          <p className="text-[11px] text-ink-dim" data-comparison-limit={comparisonLimit}>
+            {comparisonLimit} modèle(s) actif(s) interrogé(s) sur {activeModels} (limite : maxParallel,
+            au moins 2 si disponibles) ; chacun produit un script Sculta-Pipe mesuré par Sculta
+            (étanchéité, dimensions, défauts).
           </p>
           {!scultaEnabled && (
             <Link to="/parametres" className="ml-auto text-[11px] font-semibold text-neon underline decoration-neon/40 underline-offset-2">

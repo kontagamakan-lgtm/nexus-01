@@ -707,10 +707,14 @@ app.whenReady().then(async () => {
     checks.mcpError = mcpFail.ok === false && mcpFail.isError === true;
     check(checks.mcpError, 'mcp_call_tool n’a pas remonté l’erreur d’outil.');
 
-    // Mode de comparaison 3D dans Console puis Chat avec deux modèles factices.
-    store.saveSettings({ obsidianEnabled: false });
+    // Mode de comparaison 3D dans Console puis Chat avec quatre modèles factices et maxParallel 2.
+    store.saveSettings({ obsidianEnabled: false, maxParallel: 2 });
     store.createModel({ name: 'Alpha', provider: 'Test', api_model: 'alpha', temperature: 0.4 });
     store.createModel({ name: 'Beta', provider: 'Test', api_model: 'beta', temperature: 0.4 });
+    store.createModel({ name: 'Gamma', provider: 'Test', api_model: 'gamma', temperature: 0.4 });
+    store.createModel({ name: 'Delta', provider: 'Test', api_model: 'delta', temperature: 0.4 });
+    const originalRandom = Math.random;
+    Math.random = () => 0;
     await js(`location.hash = '#/console'`);
     await waitCheck('console prête', () => js(`(() => {
       const button = document.querySelector('button[aria-label="Comparaison 3D Sculta"]');
@@ -723,7 +727,12 @@ app.whenReady().then(async () => {
       return 'clicked';
     })()`);
     check(consoleToggle === 'clicked', `Le mode 3D de la Console n’est pas activable : ${consoleToggle}`);
-    await waitCheck('mode 3D Console activé', () => js(`document.querySelector('button[aria-label="Comparaison 3D Sculta"]')?.getAttribute('aria-checked') === 'true'`));
+    await waitCheck('mode 3D Console activé', () => js(`(() => {
+      const text = document.body.innerText;
+      return document.querySelector('button[aria-label="Comparaison 3D Sculta"]')?.getAttribute('aria-checked') === 'true'
+        && text.includes('2 modèle(s) actif(s) interrogé(s) sur 4')
+        && text.includes('au moins 2 si disponibles');
+    })()`));
     await setInput('#prompt', 'Cube 1 × 1 × 1 cm');
     await clickButtonWithText('Exécuter');
     await waitCheck('comparaison 3D Console', () => js(`(() => {
@@ -759,7 +768,12 @@ app.whenReady().then(async () => {
       return 'clicked';
     })()`);
     check(chatToggle === 'clicked', `Le mode 3D du Chat n’est pas activable : ${chatToggle}`);
-    await waitCheck('mode 3D Chat activé', () => js(`document.querySelector('button[aria-label="Comparaison 3D Sculta"]')?.getAttribute('aria-checked') === 'true'`));
+    await waitCheck('mode 3D Chat activé', () => js(`(() => {
+      const text = document.body.innerText;
+      return document.querySelector('button[aria-label="Comparaison 3D Sculta"]')?.getAttribute('aria-checked') === 'true'
+        && text.includes('2 modèle(s) actif(s) interrogé(s) sur 4')
+        && text.includes('2 interrogé(s) / 4 actif(s)');
+    })()`));
     await setInput('#chat-input', 'Cube 1 × 1 × 1 cm');
     await waitCheck('envoi Chat 3D disponible', () => js(`(() => {
       const button = document.querySelector('button[aria-label="Envoyer le message"]');
@@ -772,6 +786,7 @@ app.whenReady().then(async () => {
       const chosen = [...document.querySelectorAll('li')].some((el) => el.textContent.includes('Alpha') && el.textContent.includes('retenue'));
       return chosen
         && text.includes('comparaison 3d · 2 réponse(s), 1 retenue')
+        && text.includes('2 interrogé(s) / 4 actif(s)')
         && text.includes('3d sculta')
         && text.includes('étanche : oui')
         && text.includes('dimensions : 1 × 1 × 1 cm')
@@ -780,6 +795,7 @@ app.whenReady().then(async () => {
     })()`), 20000);
     checks.comparison3dChat = comparisonCalls.length === 4;
     check(checks.comparison3dChat, 'Le Chat n’a pas envoyé la demande 3D aux modèles.');
+    Math.random = originalRandom;
     await capture('07-sculta-compare3d-chat.png');
 
     await js(`location.hash = '#/parametres'`);
