@@ -844,7 +844,23 @@ app.whenReady().then(async () => {
     await scrollToSubheading('Recommandations, mémoire et GPU');
     await capture('05-magnitude-memory-gpu.png');
 
+    await waitPanelButtonEnabled('Réinitialiser mémoire');
+    await clickPanelButton('Réinitialiser mémoire');
+    await waitCheck('mémoire réinitialisée en mode automatique', async () => {
+      const state = readState();
+      const text = await panelText();
+      return state.memory.mode === 'automatic'
+        && state.memory.limits.host === undefined
+        && state.memory.limits.vram === undefined
+        && text.includes('"mode": "automatic"');
+    });
+    checks.memoryResetCommand = readCallLog().some((args) => JSON.stringify(args) === JSON.stringify(['memory', 'reset', '--json']));
+    check(checks.memoryResetCommand, 'La commande memory reset --json n’a pas été reçue par la CLI factice.');
+    await scrollToSubheading('Recommandations, mémoire et GPU');
+    await capture('08-magnitude-memory-reset.png');
+
     await scrollToSubheading('Mises à jour Magnitude');
+    await waitPanelButtonEnabled('Épingler la version');
     await clickPanelButton('Épingler la version');
     await waitCheck('version épinglée', async () => {
       const settings = store.getSettings();
