@@ -5,27 +5,37 @@ import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 
 const require = createRequire(import.meta.url);
+type DecryptReturn = string | { result: string; shouldReEncrypt?: boolean };
 const store = require('../electron/store.cjs') as {
   init: (options: {
     dir: string;
-    encrypt?: (value: string) => string;
-    decrypt?: (value: string) => string;
-  }) => { status: 'ready' | 'locked'; reason?: string; file: string };
-  storageStatus: () => { locked: boolean; reason: string; file: string };
-  resetLocked: () => { ok: boolean; backup: string };
+    encrypt?: (value: string) => string | Promise<string>;
+    decrypt?: (value: string) => DecryptReturn | Promise<DecryptReturn>;
+  }) => Promise<{ status: 'ready' | 'locked'; reason?: string; file: string }>;
+  storageStatus: () => {
+    locked: boolean;
+    reason: string;
+    file: string | null;
+    writeError: { message: string; at: string } | null;
+  };
+  setStatusListener: (
+    listener: ((status: { writeError: { message: string; at: string } | null }) => void) | null,
+  ) => void;
+  retryWrite: () => { writeError: { message: string; at: string } | null };
+  resetLocked: () => Promise<{ ok: boolean; backup: string }>;
   listBackups: () => {
     file: string;
     name: string;
     size: number;
     createdAt: string;
   }[];
-  restoreBackup: (file: string) => {
+  restoreBackup: (file: string) => Promise<{
     ok: boolean;
     file: string;
     encrypted: boolean;
     models: number;
     tasks: number;
-  };
+  }>;
   createModel: (input: Record<string, unknown>) => { id: string; name: string };
   updateModel: (id: string, input: Record<string, unknown>) => { weight: number };
   deleteModel: (id: string) => { ok: boolean };
@@ -46,39 +56,124 @@ const store = require('../electron/store.cjs') as {
   listTasks: (limit?: number) => unknown[];
   saveSettings: (patch: Record<string, unknown>) => unknown;
   clearApiKey: () => unknown;
-  wipe: () => { ok: boolean };
+  wipe: (options?: { removeBackups?: boolean }) => Promise<{ ok: boolean; removed: string[]; failed: string[] }>;
+  beginRestore: () => void;
+  endRestore: () => void;
   getUsage: () => { date: string; calls: number; tokens: number };
   recordUsage: (usage: { calls?: number; tokens?: number }) => void;
-  restore: (payload: unknown) => { ok: boolean; models: number; tasks: number; skipped: number };
+  restore: (payload: unknown) => Promise<{ ok: boolean; models: number; tasks: number; skipped: number }>;
   getSettings: () => { apiKey: string; judgeModel: string };
   exportPayload: () => Record<string, unknown>;
+  writeExport: (file: string) => Promise<{ file: string; encrypted: boolean }>;
   dbFile: () => string;
-  stats: () => { models: unknown[]; taskCount: number };
+  flush: () => Promise<void>;
+  redactedSettings: () => {
+    brainLimitMb: number;
+    obsidianEnabled: boolean;
+    obsidianVault: string;
+    onboardingDone: boolean;
+  };
+  stats: () => {
+    models: unknown[];
+    taskCount: number;
+    settings: { brainLimitMb: number; obsidianVault: string };
+    storage: { writeError: { message: string; at: string } | null };
+  };
 };
 
-const encrypt = (value: string) => `enc:${Buffer.from(value, 'utf8').toString('base64')}`;
-const decrypt = (value: string) =>
+const encrypt = async (value: string) => `enc:${Buffer.from(value, 'utf8').toString('base64')}`;
+const decrypt = async (value: string) =>
   Buffer.from(value.replace(/^enc:/, ''), 'base64').toString('utf8');
 
 function freshDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-test-'));
 }
 
-function setup() {
+async function setup(): Promise<string> {
   const dir = freshDir();
-  store.init({ dir, encrypt, decrypt });
+  await store.init({ dir, encrypt, decrypt });
   return dir;
 }
 
 describe('store', () => {
-  it('crée un fichier de données au premier lancement', () => {
-    const dir = setup();
+  it('crée un fichier de données au premier lancement', async () => {
+    const dir = await setup();
     expect(fs.existsSync(path.join(dir, 'nexus-01-data.json'))).toBe(true);
     expect(store.stats().models).toEqual([]);
+    expect(store.redactedSettings().brainLimitMb).toBe(500);
   });
 
-  it('ajoute un modèle valide et refuse un doublon de nom', () => {
-    setup();
+  it('enregistre le dossier et la limite d’espace du cerveau', async () => {
+    const dir = await setup();
+    const vault = path.join(dir, 'cerveau');
+    store.saveSettings({
+      obsidianEnabled: true,
+      obsidianVault: vault,
+      brainLimitMb: 2048,
+    });
+    expect(store.redactedSettings().brainLimitMb).toBe(2048);
+    expect(store.redactedSettings().obsidianEnabled).toBe(true);
+    expect(store.redactedSettings().obsidianVault).toBe(vault);
+    expect(store.stats().settings.brainLimitMb).toBe(2048);
+
+    await store.flush();
+    await store.init({ dir, encrypt, decrypt });
+    expect(store.redactedSettings().brainLimitMb).toBe(2048);
+    expect(store.redactedSettings().obsidianVault).toBe(vault);
+  });
+
+  it('attend les écritures asynchrones avec flush sans laisser de fichier temporaire', async () => {
+    const dir = await setup();
+    store.addTask({
+      id: 't-flush',
+      prompt: 'ecriture differee',
+      created_at: new Date().toISOString(),
+    });
+    await store.flush();
+    expect(fs.readdirSync(dir).filter((name) => name.includes('.tmp-'))).toEqual([]);
+    await store.init({ dir, encrypt, decrypt });
+    expect(store.listTasks(10)).toHaveLength(1);
+  });
+
+  it('signale une écriture asynchrone en échec et permet de réessayer', async () => {
+    const dir = await setup();
+    const reported: ({ message: string } | null)[] = [];
+    store.setStatusListener((status) => reported.push(status.writeError));
+    const original = fs.promises.writeFile;
+    const failing = (async () => {
+      throw new Error('disque plein');
+    }) as unknown as typeof original;
+    (fs.promises as unknown as { writeFile: typeof original }).writeFile = failing;
+    try {
+      store.addTask({
+        id: 't-erreur-ecriture',
+        prompt: 'a garder apres erreur',
+        created_at: new Date().toISOString(),
+      });
+      await store.flush();
+      expect(store.storageStatus().writeError?.message).toBe('disque plein');
+      expect(store.stats().storage.writeError?.message).toBe('disque plein');
+      expect(reported.at(-1)?.message).toBe('disque plein');
+
+      (fs.promises as unknown as { writeFile: typeof original }).writeFile = original;
+      store.retryWrite();
+      await store.flush();
+      expect(store.storageStatus().writeError).toBeNull();
+      expect(reported.at(-1)).toBeNull();
+
+      await store.init({ dir, encrypt, decrypt });
+      const saved = store.listTasks(10);
+      expect(saved).toHaveLength(1);
+      expect((saved[0] as { prompt: string }).prompt).toBe('a garder apres erreur');
+    } finally {
+      (fs.promises as unknown as { writeFile: typeof original }).writeFile = original;
+      await store.flush();
+      store.setStatusListener(null);
+    }
+  });
+
+  it('ajoute un modèle valide et refuse un doublon de nom', async () => {
+    await setup();
     const model = store.createModel({
       name: 'Alpha',
       provider: 'Test',
@@ -92,8 +187,8 @@ describe('store', () => {
     expect(store.listModels()).toHaveLength(0);
   });
 
-  it('calcule la moyenne des scores de façon incrémentale', () => {
-    setup();
+  it('calcule la moyenne des scores de façon incrémentale', async () => {
+    await setup();
     const model = store.createModel({ name: 'Beta', provider: 'Test', api_model: 'beta' });
     store.bumpModelStats([{ model_id: model.id, score: 0.8, won: true }]);
     store.bumpModelStats([{ model_id: model.id, score: 0.4, won: false }]);
@@ -102,31 +197,87 @@ describe('store', () => {
     expect(row.avg_score).toBe(0.6);
   });
 
-  it('borne le poids lors d’une mise à jour', () => {
-    setup();
+  it('borne le poids lors d’une mise à jour', async () => {
+    await setup();
     const model = store.createModel({ name: 'Gamma', provider: 'Test', api_model: 'gamma' });
     expect(store.updateModel(model.id, { weight: 42 }).weight).toBe(3);
   });
 
-  it('chiffre tout le fichier et ne l’écrit jamais en clair', () => {
-    const dir = setup();
+  it('chiffre tout le fichier et ne l’écrit jamais en clair', async () => {
+    const dir = await setup();
     store.saveSettings({ apiKey: 'sk-secret-value' });
     store.addTask({
       id: 't-secret',
       prompt: 'donnee-privee',
       created_at: new Date().toISOString(),
     });
+    await store.flush();
     const raw = fs.readFileSync(path.join(dir, 'nexus-01-data.json'), 'utf8');
     expect(raw).not.toContain('sk-secret-value');
     expect(raw).not.toContain('donnee-privee');
     expect(raw).toContain('"format":"nexus-enc"');
-    store.init({ dir, encrypt, decrypt });
+    await store.init({ dir, encrypt, decrypt });
     expect(store.getSettings().apiKey).toBe('sk-secret-value');
     expect(JSON.stringify(store.listTasks(10))).toContain('donnee-privee');
   });
 
-  it('compte les appels du jour', () => {
-    setup();
+  it('réécrit les données avec le nouveau chiffrement quand Electron le demande', async () => {
+    const dir = freshDir();
+    const encode = (value: string) => Buffer.from(value, 'utf8').toString('base64');
+    const decode = (value: string) => Buffer.from(value, 'base64').toString('utf8');
+    const oldEncrypt = async (value: string) => `old:${encode(value)}`;
+    const oldDecrypt = async (value: string) => decode(value.replace(/^old:/, ''));
+    await store.init({ dir, encrypt: oldEncrypt, decrypt: oldDecrypt });
+    store.saveSettings({ apiKey: 'sk-secret-value' });
+    store.addTask({
+      id: 't-rotation',
+      prompt: 'donnee-privee',
+      created_at: new Date().toISOString(),
+    });
+    await store.flush();
+
+    const file = path.join(dir, 'nexus-01-data.json');
+    const before = JSON.parse(fs.readFileSync(file, 'utf8')) as { payload: string };
+    expect(before.payload.startsWith('old:')).toBe(true);
+
+    const newEncrypt = async (value: string) => `new:${encode(value)}`;
+    const decryptWithRotation = async (value: string) => {
+      const old = value.startsWith('old:');
+      if (!old && !value.startsWith('new:')) throw new Error('chiffrement inconnu');
+      return { result: decode(value.slice(4)), shouldReEncrypt: old };
+    };
+
+    const opened = await store.init({ dir, encrypt: newEncrypt, decrypt: decryptWithRotation });
+    expect(opened.status).toBe('ready');
+    expect(store.getSettings().apiKey).toBe('sk-secret-value');
+    expect((store.listTasks(1)[0] as { prompt: string }).prompt).toBe('donnee-privee');
+
+    const raw = fs.readFileSync(file, 'utf8');
+    const stored = JSON.parse(raw) as { format: string; payload: string };
+    expect(stored.format).toBe('nexus-enc');
+    expect(stored.payload.startsWith('new:')).toBe(true);
+    const inner = JSON.parse(decode(stored.payload.slice(4))) as {
+      settings: { apiKey: string; apiKeyCipher: string };
+    };
+    expect(inner.settings.apiKey).toBe('');
+    expect(inner.settings.apiKeyCipher.startsWith('new:')).toBe(true);
+    expect(raw).not.toContain('sk-secret-value');
+    expect(raw).not.toContain('donnee-privee');
+
+    const reopened = await store.init({
+      dir,
+      encrypt: newEncrypt,
+      decrypt: async (value) => {
+        if (!value.startsWith('new:')) throw new Error('ancien chiffrement');
+        return { result: decode(value.slice(4)), shouldReEncrypt: false };
+      },
+    });
+    expect(reopened.status).toBe('ready');
+    expect(store.getSettings().apiKey).toBe('sk-secret-value');
+  });
+
+  it('compte les appels du jour', async () => {
+    await setup();
     const before = store.getUsage();
     store.recordUsage({ calls: 3, tokens: 120 });
     const after = store.getUsage();
@@ -135,8 +286,8 @@ describe('store', () => {
     expect(after.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
-  it('restaure une sauvegarde sans reprendre la clé API', () => {
-    setup();
+  it('restaure une sauvegarde sans reprendre la clé API', async () => {
+    await setup();
     store.createModel({ name: 'Echo', provider: 'Test', api_model: 'echo' });
     store.addTask({
       id: 't-backup',
@@ -145,17 +296,17 @@ describe('store', () => {
     });
     const payload = store.exportPayload() as Record<string, unknown>;
     (payload.settings as Record<string, unknown>).apiKey = 'sk-secret-value';
-    store.wipe();
-    const result = store.restore(payload);
+    await store.wipe();
+    const result = await store.restore(payload);
     expect(result.ok).toBe(true);
     expect(store.listModels()).toHaveLength(1);
     expect(store.stats().taskCount).toBe(1);
     expect(store.getSettings().apiKey).toBe('');
-    expect(() => store.restore(null)).toThrow(/sauvegarde/i);
+    await expect(store.restore(null)).rejects.toThrow(/sauvegarde/i);
   });
 
-  it('ignore les modèles invalides et les lignes incomplètes d’une sauvegarde', () => {
-    setup();
+  it('ignore les modèles invalides et les lignes incomplètes d’une sauvegarde', async () => {
+    await setup();
     const now = new Date().toISOString();
     const base = store.exportPayload() as Record<string, unknown>;
     const payload = {
@@ -197,7 +348,7 @@ describe('store', () => {
       ],
     };
 
-    const result = store.restore(payload);
+    const result = await store.restore(payload);
     expect(result.ok).toBe(true);
     expect(result.models).toBe(2);
     expect(result.tasks).toBe(2);
@@ -217,11 +368,11 @@ describe('store', () => {
     expect(store.stats().taskCount).toBe(2);
     expect(store.getSettings().judgeModel).toBe('');
     expect(() => store.stats()).not.toThrow();
-    expect(() => store.restore({ foo: 'bar' })).toThrow(/sauvegarde/i);
+    await expect(store.restore({ foo: 'bar' })).rejects.toThrow(/sauvegarde/i);
   });
 
-  it('efface toutes les données sur demande', () => {
-    const dir = setup();
+  it('efface toutes les données sur demande', async () => {
+    const dir = await setup();
     store.createModel({ name: 'Delta', provider: 'Test', api_model: 'delta' });
     store.saveSettings({ apiKey: 'sk-secret-value' });
     store.addTask({
@@ -229,46 +380,284 @@ describe('store', () => {
       prompt: 'donnee-privee',
       created_at: new Date().toISOString(),
     });
-    expect(store.wipe().ok).toBe(true);
+    expect((await store.wipe()).ok).toBe(true);
     expect(store.listModels()).toEqual([]);
     expect(store.stats().taskCount).toBe(0);
     expect(store.getSettings().apiKey).toBe('');
     const raw = fs.readFileSync(path.join(dir, 'nexus-01-data.json'), 'utf8');
     expect(raw).not.toContain('sk-secret-value');
     expect(raw).not.toContain('donnee-privee');
-    store.init({ dir, encrypt, decrypt });
+    await store.init({ dir, encrypt, decrypt });
     expect(store.listModels()).toEqual([]);
   });
 
-  it('supprime la clé API sur demande', () => {
-    setup();
+  it('efface tous les artefacts et garde les copies de secours', async () => {
+    const dir = await setup();
+    store.createModel({ name: 'Echo', provider: 'Test', api_model: 'echo' });
+    await store.flush();
+    const dirs = ['agent-runs', 'traces', 'audit', 'backups', 'browser-shots', 'transactions'];
+    const files = [
+      'project-memory.json',
+      'proposals.json',
+      'schedules.json',
+      'metrics.jsonl',
+      'budget.json',
+      'evolution.json',
+      'autonomy.json',
+      'notifications.json',
+      'doc-index.sqlite',
+      'doc-index.sqlite-wal',
+      'doc-index.sqlite-shm',
+      'doc-index.json',
+      'vault.enc',
+      'vault-audit.jsonl',
+      'vault-backup-test.enc',
+      'nexus-01.log',
+      'nexus-01.log.old',
+      'proposals.json.tmp-123',
+      'nexus-01-data.json.tmp-123',
+    ];
+    for (const name of dirs) {
+      fs.mkdirSync(path.join(dir, name), { recursive: true });
+      fs.writeFileSync(path.join(dir, name, 'trace.txt'), 'donnee-privee');
+    }
+    for (const name of files) {
+      fs.writeFileSync(path.join(dir, name), 'donnee-privee');
+    }
+    const recovery = `${store.dbFile()}.sauvegarde-test`;
+    fs.copyFileSync(store.dbFile(), recovery);
+    const result = await store.wipe();
+    expect(result.ok).toBe(true);
+    expect(result.failed).toEqual([]);
+    expect(result.removed).toContain('nexus-01.log');
+    for (const name of [...dirs, ...files]) {
+      expect(fs.existsSync(path.join(dir, name))).toBe(false);
+    }
+    expect(store.listModels()).toEqual([]);
+    expect(fs.existsSync(recovery)).toBe(true);
+    const main = fs.readFileSync(path.join(dir, 'nexus-01-data.json'), 'utf8');
+    expect(main).not.toContain('Echo');
+  });
+
+  it('efface aussi les copies de secours locales sur demande', async () => {
+    const dir = await setup();
+    store.createModel({ name: 'Echo', provider: 'Test', api_model: 'echo' });
+    await store.flush();
+    const first = `${store.dbFile()}.sauvegarde-test-1`;
+    const second = `${store.dbFile()}.sauvegarde-test-2`;
+    fs.copyFileSync(store.dbFile(), first);
+    fs.copyFileSync(store.dbFile(), second);
+    const stranger = path.join(dir, 'autre-fichier-sauvegarde-test');
+    fs.writeFileSync(stranger, 'garder');
+    const result = await store.wipe({ removeBackups: true });
+    expect(result.ok).toBe(true);
+    expect(result.failed).toEqual([]);
+    expect(fs.existsSync(first)).toBe(false);
+    expect(fs.existsSync(second)).toBe(false);
+    expect(result.removed).toContain('nexus-01-data.json.sauvegarde-test-1');
+    expect(fs.existsSync(stranger)).toBe(true);
+    expect(store.listBackups()).toEqual([]);
+  });
+
+  it('ignore les écritures pendant une restauration', async () => {
+    const dir = await setup();
+    store.createModel({ name: 'Avant', provider: 'Test', api_model: 'avant' });
+    await store.flush();
+    store.beginRestore();
+    store.saveSettings({ apiKey: 'sk-pendant-restauration' });
+    store.addTask({
+      id: 't-pendant',
+      prompt: 'pendant',
+      created_at: new Date().toISOString(),
+    });
+    await store.flush();
+    store.endRestore();
+    await store.flush();
+    await store.init({ dir, encrypt, decrypt });
+    expect(store.getSettings().apiKey).toBe('');
+    expect(store.stats().taskCount).toBe(0);
+    expect(store.listModels().map((model) => model.name)).toEqual(['Avant']);
+  });
+
+  it('supprime la clé API sur demande', async () => {
+    await setup();
     store.saveSettings({ apiKey: 'sk-secret-value' });
     store.clearApiKey();
     expect(store.getSettings().apiKey).toBe('');
     expect(JSON.stringify(store.exportPayload())).not.toContain('sk-secret-value');
   });
 
-  it('retire la clé API d’un export', () => {
-    setup();
+  it('retire la clé API d’un export', async () => {
+    await setup();
     store.saveSettings({ apiKey: 'sk-secret-value' });
     const exported = JSON.stringify(store.exportPayload());
     expect(exported).not.toContain('sk-secret-value');
   });
 
-  it('limite la taille de l’historique des tâches', () => {
-    setup();
+  it('chiffre l’export, l’écrit de façon atomique et le restaure', async () => {
+    const dir = await setup();
+    store.saveSettings({ apiKey: 'sk-secret-value' });
+    store.createModel({ name: 'Exportee', provider: 'Test', api_model: 'exportee' });
+    store.addTask({
+      id: 't-export',
+      prompt: 'donnee-export-privee',
+      created_at: new Date().toISOString(),
+    });
+    await store.flush();
+    const target = path.join(dir, 'export.json');
+    const result = await store.writeExport(target);
+    expect(result).toMatchObject({ file: target, encrypted: true });
+    const raw = fs.readFileSync(target, 'utf8');
+    expect(raw).toContain('"format":"nexus-enc"');
+    expect(raw).not.toContain('sk-secret-value');
+    expect(raw).not.toContain('donnee-export-privee');
+    expect(raw).not.toContain('Exportee');
+    expect(fs.readdirSync(dir).filter((name) => name.startsWith('export.json.tmp-'))).toEqual([]);
+
+    await store.wipe();
+    const restored = await store.restore(JSON.parse(raw));
+    expect(restored).toMatchObject({ ok: true, models: 1, tasks: 1 });
+    expect(store.listModels().map((model) => model.name)).toEqual(['Exportee']);
+    expect(store.stats().taskCount).toBe(1);
+    expect(store.getSettings().apiKey).toBe('');
+  });
+
+  it('garde l’ancien export et nettoie le temporaire si l’écriture échoue', async () => {
+    const dir = await setup();
+    const target = path.join(dir, 'export.json');
+    fs.writeFileSync(target, 'ancien-export', 'utf8');
+    const original = fs.promises.writeFile;
+    const failing = (async () => {
+      throw new Error('disque plein');
+    }) as unknown as typeof original;
+    (fs.promises as unknown as { writeFile: typeof original }).writeFile = failing;
+    try {
+      await expect(store.writeExport(target)).rejects.toThrow('disque plein');
+      expect(fs.readFileSync(target, 'utf8')).toBe('ancien-export');
+      expect(fs.readdirSync(dir).filter((name) => name.startsWith('export.json.tmp-'))).toEqual([]);
+    } finally {
+      (fs.promises as unknown as { writeFile: typeof original }).writeFile = original;
+    }
+  });
+
+  it('refuse d’écrire le stockage et l’export en clair sans chiffrement', async () => {
+    const dir = freshDir();
+    const opened = await store.init({ dir });
+    expect(opened.status).toBe('ready');
+    store.saveSettings({ apiKey: 'sk-secret-value' });
+    store.createModel({ name: 'SansChiffrement', provider: 'Test', api_model: 'clair' });
+    await store.flush();
+    expect(fs.existsSync(path.join(dir, 'nexus-01-data.json'))).toBe(false);
+    expect(store.storageStatus().writeError?.message).toMatch(/chiffrement/i);
+    expect(store.getSettings().apiKey).toBe('sk-secret-value');
+    const target = path.join(dir, 'export-clair.json');
+    await expect(store.writeExport(target)).rejects.toThrow(/chiffrement/i);
+    expect(fs.existsSync(target)).toBe(false);
+  });
+
+  it('réécrit un ancien fichier en clair dès que le chiffrement est disponible', async () => {
+    const dir = freshDir();
+    const file = path.join(dir, 'nexus-01-data.json');
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        settings: { apiKey: 'sk-ancien-secret' },
+        tasks: [
+          {
+            id: 't-ancien',
+            prompt: 'ancienne-donnee-privee',
+            created_at: new Date().toISOString(),
+          },
+        ],
+        models: [],
+        chat: [],
+        events: [],
+        generations: [],
+      }),
+    );
+    const opened = await store.init({ dir, encrypt, decrypt });
+    expect(opened.status).toBe('ready');
+    const raw = fs.readFileSync(file, 'utf8');
+    expect(raw).toContain('"format":"nexus-enc"');
+    expect(raw).not.toContain('sk-ancien-secret');
+    expect(raw).not.toContain('ancienne-donnee-privee');
+    expect(store.getSettings().apiKey).toBe('sk-ancien-secret');
+    expect(store.listTasks(10)).toHaveLength(1);
+  });
+
+  it('garde les données en mémoire et ne les écrit pas en clair si le chiffrement échoue', async () => {
+    const dir = freshDir();
+    await store.init({ dir, encrypt, decrypt });
+    store.saveSettings({ apiKey: 'sk-secret-value' });
+    store.createModel({ name: 'Avant', provider: 'Test', api_model: 'avant' });
+    await store.flush();
+    const file = path.join(dir, 'nexus-01-data.json');
+    const before = fs.readFileSync(file, 'utf8');
+
+    let failing = true;
+    const flakyEncrypt = async (value: string) => {
+      if (failing) throw new Error('DPAPI indisponible');
+      return encrypt(value);
+    };
+    await store.init({ dir, encrypt: flakyEncrypt, decrypt });
+    store.addTask({
+      id: 't-echec-chiffrement',
+      prompt: 'donnee-ne-doit-pas-fuiter',
+      created_at: new Date().toISOString(),
+    });
+    await store.flush();
+
+    const after = fs.readFileSync(file, 'utf8');
+    expect(after).toBe(before);
+    expect(after).not.toContain('donnee-ne-doit-pas-fuiter');
+    expect(store.storageStatus().writeError?.message).toMatch(/chiffrement/i);
+    expect(store.storageStatus().writeError?.message).toMatch(/clair/i);
+    expect((store.listTasks(1)[0] as { prompt: string }).prompt).toBe('donnee-ne-doit-pas-fuiter');
+
+    // Le chiffrement revient : la donnée gardée en mémoire est enregistrée au nouvel essai.
+    failing = false;
+    store.retryWrite();
+    await store.flush();
+    expect(store.storageStatus().writeError).toBeNull();
+    const raw = fs.readFileSync(file, 'utf8');
+    expect(raw).toContain('"format":"nexus-enc"');
+    expect(raw).not.toContain('donnee-ne-doit-pas-fuiter');
+
+    await store.init({ dir, encrypt, decrypt });
+    expect(store.listModels().map((model) => model.name)).toEqual(['Avant']);
+    expect(store.listTasks(10)).toHaveLength(1);
+  });
+
+  it('démarre en mémoire et signale un échec de chiffrement au premier enregistrement', async () => {
+    const dir = freshDir();
+    const opened = await store.init({
+      dir,
+      encrypt: async () => {
+        throw new Error('DPAPI indisponible');
+      },
+      decrypt,
+    });
+    expect(opened.status).toBe('ready');
+    expect(fs.existsSync(path.join(dir, 'nexus-01-data.json'))).toBe(false);
+    expect(store.storageStatus().writeError?.message).toMatch(/chiffrement/i);
+    expect(store.storageStatus().writeError?.message).toMatch(/clair/i);
+  });
+
+  it('limite la taille de l’historique des tâches', async () => {
+    await setup();
     for (let index = 0; index < 305; index += 1) {
       store.addTask({ id: `t-${index}`, prompt: `p${index}`, created_at: new Date().toISOString() });
     }
     expect(store.listTasks(400)).toHaveLength(300);
   }, 60000);
 
-  it('garde un fichier corrompu et attend une décision', () => {
+  it('garde un fichier corrompu et attend une décision', async () => {
     const dir = freshDir();
     const file = path.join(dir, 'nexus-01-data.json');
     const broken = '{ceci nest pas du json';
     fs.writeFileSync(file, broken);
-    const opened = store.init({ dir, encrypt, decrypt });
+    const opened = await store.init({ dir, encrypt, decrypt });
     expect(opened.status).toBe('locked');
     expect(opened.reason).toBe('corrupt');
     expect(fs.readFileSync(file, 'utf8')).toBe(broken);
@@ -279,14 +668,15 @@ describe('store', () => {
     ).toThrow(/verrouill/);
   });
 
-  it('conserve le fichier chiffré quand un autre compte ne peut pas le lire', () => {
-    const dir = setup();
+  it('conserve le fichier chiffré quand un autre compte ne peut pas le lire', async () => {
+    const dir = await setup();
     store.createModel({ name: 'Alpha', provider: 'Test', api_model: 'alpha' });
+    await store.flush();
     const file = path.join(dir, 'nexus-01-data.json');
     const before = fs.readFileSync(file);
 
     // Simule un autre compte Windows : le dechiffrement echoue.
-    const opened = store.init({
+    const opened = await store.init({
       dir,
       encrypt,
       decrypt: () => {
@@ -300,7 +690,7 @@ describe('store', () => {
     expect(() => store.recordUsage({ calls: 1 })).toThrow(/verrouill/);
 
     // L'utilisateur choisit une base vide : une copie intacte est gardée.
-    const reset = store.resetLocked();
+    const reset = await store.resetLocked();
     expect(fs.existsSync(reset.backup)).toBe(true);
     expect(fs.readFileSync(reset.backup).equals(before)).toBe(true);
     expect(store.listModels()).toEqual([]);
@@ -308,13 +698,13 @@ describe('store', () => {
 
     // Retour au compte d'origine : la sauvegarde se recharge sans perte.
     fs.writeFileSync(file, fs.readFileSync(reset.backup));
-    const reopened = store.init({ dir, encrypt, decrypt });
+    const reopened = await store.init({ dir, encrypt, decrypt });
     expect(reopened.status).toBe('ready');
     expect(store.listModels()).toHaveLength(1);
   });
 
-  it('restaure la copie chiffrée depuis l’application après une base vide', () => {
-    const dir = setup();
+  it('restaure la copie chiffrée depuis l’application après une base vide', async () => {
+    const dir = await setup();
     store.saveSettings({ apiKey: 'sk-secret-value' });
     store.createModel({ name: 'Sauvee', provider: 'Test', api_model: 'sauvee' });
     store.addTask({
@@ -324,7 +714,7 @@ describe('store', () => {
     });
 
     // Le compte ne peut plus lire le fichier : l'utilisateur démarre une base vide.
-    const locked = store.init({
+    const locked = await store.init({
       dir,
       encrypt,
       decrypt: () => {
@@ -332,7 +722,7 @@ describe('store', () => {
       },
     });
     expect(locked.status).toBe('locked');
-    const reset = store.resetLocked();
+    const reset = await store.resetLocked();
     expect(store.listModels()).toEqual([]);
     const backups = store.listBackups();
     expect(backups).toHaveLength(1);
@@ -340,8 +730,8 @@ describe('store', () => {
     expect(backups[0].size).toBeGreaterThan(0);
 
     // Retour au compte d'origine : l'application restaure la copie elle-même.
-    store.init({ dir, encrypt, decrypt });
-    expect(store.restoreBackup(reset.backup)).toMatchObject({
+    await store.init({ dir, encrypt, decrypt });
+    expect(await store.restoreBackup(reset.backup)).toMatchObject({
       ok: true,
       encrypted: true,
       models: 1,
@@ -352,10 +742,10 @@ describe('store', () => {
     expect(store.getSettings().apiKey).toBe('sk-secret-value');
 
     // Le fichier principal garde la base restaurée après un redémarrage.
-    store.init({ dir, encrypt, decrypt });
+    await store.init({ dir, encrypt, decrypt });
     expect(store.listModels()).toHaveLength(1);
     expect(store.stats().taskCount).toBe(1);
-    expect(() => store.restoreBackup(path.join(dir, 'nexus-01-data.json'))).toThrow(
+    await expect(store.restoreBackup(path.join(dir, 'nexus-01-data.json'))).rejects.toThrow(
       /sauvegarde/i,
     );
   });

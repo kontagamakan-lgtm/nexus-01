@@ -3,6 +3,36 @@ const { log } = require('./logger.cjs');
 const { createSseReader } = require('./sse.cjs');
 
 const RETRY_DELAY_MS = 900;
+const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
+const MAX_CONTENT_CHARS = 200000;
+
+/** Lit le corps de la reponse avec un plafond : un fournisseur ne peut pas saturer la memoire. */
+async function readLimited(res, maxBytes) {
+  if (!res.body) return '';
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let total = 0;
+  let text = '';
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        throw new AppError('PROVIDER_TOO_LARGE', 'Réponse du fournisseur trop volumineuse.');
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    return text;
+  } finally {
+    try {
+      await reader.cancel();
+    } catch {
+      // Flux deja ferme.
+    }
+  }
+}
 
 function endpoint(baseUrl, suffix) {
   return `${String(baseUrl).replace(/\/+$/, '')}${suffix}`;
@@ -60,7 +90,7 @@ async function requestOnce({ url, apiKey, body, timeoutMs, signalLabel, signal }
       body: body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });
-    const raw = await res.text();
+    const raw = await readLimited(res, MAX_RESPONSE_BYTES);
     if (!res.ok) throw httpError(res.status, raw);
     try {
       return JSON.parse(raw);
@@ -120,7 +150,7 @@ async function chat({
   model,
   messages,
   temperature,
-  maxTokens = 900,
+  maxTokens = 1400,
   timeoutMs,
   signal,
 }) {
@@ -165,7 +195,7 @@ async function chatStream({
   topP,
   presencePenalty,
   frequencyPenalty,
-  maxTokens = 900,
+  maxTokens = 1400,
   timeoutMs,
   onDelta,
   signal,
@@ -213,7 +243,7 @@ async function chatStream({
     });
 
     if (!res.ok) {
-      const raw = await res.text().catch(() => '');
+      const raw = await readLimited(res, MAX_RESPONSE_BYTES).catch(() => '');
       throw httpError(res.status, raw);
     }
 
@@ -221,7 +251,13 @@ async function chatStream({
     const isEventStream = contentType.includes('text/event-stream') && res.body;
 
     if (!isEventStream) {
-      const data = await res.json().catch(() => null);
+      const raw = await readLimited(res, MAX_RESPONSE_BYTES);
+      let data = null;
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        data = null;
+      }
       const text = textOf(data?.choices?.[0]?.message);
       if (!text) throw new AppError('PROVIDER_EMPTY', `Réponse vide de ${model}.`);
       content = text;
@@ -240,12 +276,20 @@ async function chatStream({
         const delta = choice?.delta?.content;
         if (typeof delta === 'string' && delta) {
           content += delta;
+          if (content.length > MAX_CONTENT_CHARS) {
+            controller.abort();
+            throw new AppError('PROVIDER_TOO_LARGE', 'Réponse du fournisseur trop longue.');
+          }
           arm();
           onDelta?.(delta);
           return;
         }
         const full = choice?.message?.content;
         if (typeof full === 'string' && full && !content) {
+          if (full.length > MAX_CONTENT_CHARS) {
+            controller.abort();
+            throw new AppError('PROVIDER_TOO_LARGE', 'Réponse du fournisseur trop longue.');
+          }
           content = full;
           onDelta?.(full);
         }

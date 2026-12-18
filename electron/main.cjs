@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, dialog, safeStorage, screen, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, safeStorage, screen, session, shell, Notification } = require('electron');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -7,6 +7,15 @@ const { AppError } = require('./errors.cjs');
 const store = require('./store.cjs');
 const memory = require('./memory.cjs');
 const ipc = require('./ipc.cjs');
+const { createApproval } = require('./approval.cjs');
+const { createNotifier } = require('./notifications.cjs');
+const { createToolbox } = require('./tools.cjs');
+const { createRequests } = require('./requests.cjs');
+const { createAgent } = require('./agent.cjs');
+const { createAutonomy } = require('./autonomy.cjs');
+const scheduler = require('./scheduler.cjs');
+const evolution = require('./evolution.cjs');
+const artifacts = require('./artifacts.cjs');
 
 const APP_ID = 'com.nexus01.agent';
 const isSmoke = process.argv.includes('--smoke-test');
@@ -20,6 +29,18 @@ const devUrl = devArg ? devArg.slice('--dev-url='.length) : '';
 let mainWindow = null;
 let boundsTimer = null;
 let smokeDir = '';
+let runtime = null;
+let backgroundPaused = false;
+let scheduleBusy = false;
+const runtimeTimers = [];
+
+function broadcast(channel, payload) {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed() && !win.webContents.isDestroyed()) {
+      win.webContents.send(channel, payload);
+    }
+  }
+}
 
 // Les tests ne doivent pas toucher aux donnees reelles de l'utilisateur.
 if (isSmoke || isCapture || isWipeTest) {
@@ -30,20 +51,21 @@ if (isSmoke || isCapture || isWipeTest) {
 async function cryptoBridge() {
   let available = false;
   try {
-    available =
-      typeof safeStorage.isAsyncEncryptionAvailable === 'function'
-        ? await safeStorage.isAsyncEncryptionAvailable()
-        : safeStorage.isEncryptionAvailable();
+    available = await safeStorage.isAsyncEncryptionAvailable();
   } catch {
     available = false;
   }
   if (!available) {
-    log.warn('safeStorage indisponible : la clé API ne sera pas conservée sur disque.');
+    log.warn('safeStorage indisponible : les données ne seront pas enregistrées en clair sur disque.');
     return { encrypt: null, decrypt: null };
   }
   return {
-    encrypt: (value) => safeStorage.encryptString(value).toString('base64'),
-    decrypt: (value) => safeStorage.decryptString(Buffer.from(value, 'base64')),
+    encrypt: async (value) => (await safeStorage.encryptStringAsync(value)).toString('base64'),
+    decrypt: async (value) => {
+      const out = await safeStorage.decryptStringAsync(Buffer.from(value, 'base64'));
+      if (typeof out === 'string') return out;
+      return { result: out?.result ?? '', shouldReEncrypt: out?.shouldReEncrypt === true };
+    },
   };
 }
 
@@ -115,16 +137,30 @@ function hardenSession() {
   session.defaultSession.setPermissionCheckHandler(() => false);
 }
 
+/** Seuls http(s) et mailto sortent vers le systeme ; les autres schemas restent bloques. */
+function openExternalAllowed(url) {
+  if (typeof url !== 'string') return false;
+  if (/^https?:\/\//i.test(url)) {
+    shell.openExternal(url);
+    return true;
+  }
+  if (/^mailto:[^\s<>"']+$/i.test(url)) {
+    shell.openExternal(url);
+    return true;
+  }
+  return false;
+}
+
 function hardenNavigation(win) {
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+    openExternalAllowed(url);
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (event, url) => {
     const current = win.webContents.getURL();
     if (url !== current) {
       event.preventDefault();
-      if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+      openExternalAllowed(url);
     }
   });
   win.webContents.on('render-process-gone', async (_event, details) => {
@@ -225,8 +261,20 @@ async function capturePages(win) {
     win.webContents.once('did-finish-load', resolve);
   });
   await wait(1200);
+  await win.webContents.executeJavaScript(`(async () => {
+    for (let index = 0; index < 150; index += 1) {
+      const text = document.body.innerText;
+      if (document.querySelector('#prompt') && text.includes('Nouvelle tâche') && text.includes('Noyau prêt')) {
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        return true;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    return false;
+  })()`);
   const pages = [
     ['console', '/console', '#prompt', "Console d'orchestration"],
+    ['agent', '/agent', 'button[role="tab"]', 'Agent'],
     ['chat', '/chat', '#chat-input', 'Chat'],
     ['modeles', '/modeles', 'input[type="range"]', 'Hub des modèles'],
     ['evolution', '/evolution', 'main section', 'Optimisation des paramètres'],
@@ -236,7 +284,7 @@ async function capturePages(win) {
     ['conditions', '/conditions', 'main section', "Conditions d'utilisation"],
   ];
   for (const [name, route, selector, title] of pages) {
-    await win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'), { hash: route });
+    await win.webContents.executeJavaScript(`window.location.hash = ${JSON.stringify(route)};`);
     await until(selector, title);
     await wait(400);
     const image = await win.webContents.capturePage();
@@ -264,7 +312,15 @@ function buildMenu() {
         {
           label: 'Exporter les données…',
           click: async () => {
-            await exportData();
+            try {
+              await exportData();
+            } catch (err) {
+              log.warn('Export depuis le menu en echec', { message: err?.message });
+              dialog.showErrorBox(
+                'NEXUS-01',
+                `L’export a échoué.\n${err?.message || 'Erreur inconnue.'}`,
+              );
+            }
           },
         },
         {
@@ -339,8 +395,8 @@ async function exportData() {
     filters: [{ name: 'JSON', extensions: ['json'] }],
   });
   if (target.canceled || !target.filePath) return { canceled: true };
-  fs.writeFileSync(target.filePath, JSON.stringify(store.exportPayload(), null, 2), 'utf8');
-  log.info('Export des données', { file: target.filePath });
+  const result = await store.writeExport(target.filePath);
+  log.info('Export des données', { file: target.filePath, encrypted: result.encrypted });
   return { file: target.filePath };
 }
 
@@ -352,8 +408,8 @@ async function importData() {
   });
   if (picked.canceled || !picked.filePaths[0]) return { canceled: true };
   const file = picked.filePaths[0];
-  if (fs.statSync(file).size > 20 * 1024 * 1024) {
-    throw new AppError('BACKUP_TOO_LARGE', 'Fichier trop volumineux (20 Mo maximum).');
+  if (fs.statSync(file).size > 50 * 1024 * 1024) {
+    throw new AppError('BACKUP_TOO_LARGE', 'Fichier trop volumineux (50 Mo maximum).');
   }
   let raw;
   try {
@@ -361,61 +417,9 @@ async function importData() {
   } catch {
     throw new AppError('BACKUP_INVALID', 'Ce fichier n’est pas un JSON valide.');
   }
-  const result = store.restore(raw);
+  const result = await store.restore(raw);
   log.info('Restauration des données', { file, ...result });
   return { file, ...result };
-}
-
-async function offerMemory(win) {
-  try {
-    const settings = store.getSettings();
-    if (!settings.onboardingDone || settings.obsidianEnabled || settings.obsidianPrompted) return;
-    store.saveSettings({ obsidianPrompted: true });
-    const docs = app.getPath('documents');
-    const state = memory.status(settings, docs);
-    const answer = await dialog.showMessageBox(win, {
-      type: 'question',
-      title: 'Mémoire Obsidian',
-      message: state.installed
-        ? 'Créer le vault de mémoire Obsidian ?'
-        : 'Installer Obsidian pour la mémoire ?',
-      detail:
-        'NEXUS-01 peut écrire ses tâches et ses échanges en notes Markdown reliées. Les notes restent sur cet ordinateur, en clair dans le dossier choisi.',
-      buttons: [state.installed ? 'Créer le vault' : 'Installer Obsidian', 'Plus tard'],
-      defaultId: 0,
-      cancelId: 1,
-      noLink: true,
-    });
-    if (answer.response !== 0) return;
-    if (!state.installed) {
-      const result = await memory.installObsidian();
-      if (!result.installed) {
-        await dialog.showMessageBox(win, {
-          type: 'error',
-          title: 'Mémoire Obsidian',
-          message: 'Installation impossible',
-          detail:
-            result.error ||
-            'Installez Obsidian depuis obsidian.md, puis créez le vault dans Paramètres.',
-          buttons: ['OK'],
-          noLink: true,
-        });
-        return;
-      }
-    }
-    const vault = memory.ensureVault(settings.obsidianVault, docs);
-    store.saveSettings({ obsidianEnabled: true, obsidianVault: vault });
-    await dialog.showMessageBox(win, {
-      type: 'info',
-      title: 'Mémoire Obsidian',
-      message: 'Mémoire active',
-      detail: `Les prochaines tâches seront écrites ici :\n${vault}`,
-      buttons: ['OK'],
-      noLink: true,
-    });
-  } catch (err) {
-    log.warn('Configuration mémoire Obsidian ignorée', { message: err?.message });
-  }
 }
 
 function createWindow() {
@@ -472,14 +476,25 @@ async function runWipeTest(win) {
         resolve();
       });
     });
+    // Attendre la console : en CI lente, l'interface peut finir de se monter apres le chargement.
+    let booted = false;
+    for (let index = 0; index < 120 && !booted; index += 1) {
+      try {
+        booted = await js(`document.body.innerText.includes("Console d'orchestration")`);
+      } catch {
+        /* interface en cours de chargement */
+      }
+      if (!booted) await wait(100);
+    }
     // Une copie locale existe avant l'effacement : elle doit revenir depuis l'assistant.
+    await store.flush();
     const backupFile = `${store.dbFile()}.sauvegarde-e2e`;
     fs.copyFileSync(store.dbFile(), backupFile);
     await js(`location.hash = '#/parametres'`);
 
     const hasButton = `[...document.querySelectorAll('button')].some((button) => button.textContent.includes('Effacer toutes mes données'))`;
     let found = false;
-    for (let index = 0; index < 80 && !found; index += 1) {
+    for (let index = 0; index < 120 && !found; index += 1) {
       found = await js(hasButton);
       if (!found) await wait(100);
     }
@@ -643,6 +658,7 @@ async function runSmoke(win) {
     checks.streamApi = await win.webContents.executeJavaScript(
       'typeof window.nexus?.stream?.onDelta === "function" && typeof window.nexus?.tasks?.run === "function"',
     );
+    await store.flush();
     const stats = store.stats();
     checks.models = stats.models.length;
     checks.generation = stats.state.generation;
@@ -677,11 +693,44 @@ if (!gotLock) {
     log.error('Promesse rejetée', { message: err?.message });
   });
 
+  let quitFlushStarted = false;
+  app.on('before-quit', (event) => {
+    if (quitFlushStarted) return;
+    quitFlushStarted = true;
+    event.preventDefault();
+    for (const timer of runtimeTimers) clearInterval(timer);
+    try {
+      runtime?.toolbox?.close();
+    } catch {
+      // Navigateur déjà fermé.
+    }
+    const pending = [
+      Promise.resolve(store.flush()).catch((err) => {
+        log.warn('Écriture des données avant fermeture impossible', { message: err?.message });
+      }),
+      Promise.resolve(memory.flush()).catch((err) => {
+        log.warn('Écriture des notes avant fermeture impossible', { message: err?.message });
+      }),
+    ];
+    Promise.all(pending).finally(() => app.quit());
+  });
+
   app.whenReady().then(async () => {
-    initLog(app.getPath('userData'));
+    const startupDir = app.getPath('userData');
     const bridge = await cryptoBridge();
-    const opened = store.init({
-      dir: app.getPath('userData'),
+    const artifactsState = await artifacts.init({
+      dir: startupDir,
+      encrypt: bridge.encrypt,
+      decrypt: bridge.decrypt,
+    });
+    initLog(startupDir);
+    if (!artifactsState.ok) {
+      log.warn('Chiffrement des artefacts de travail indisponible.', { reason: artifactsState.reason });
+    }
+    store.setStatusListener((status) => broadcast('storage:status', status));
+    memory.setWriteErrorListener((error) => broadcast('memory:write-error', error));
+    const opened = await store.init({
+      dir: startupDir,
       encrypt: bridge.encrypt,
       decrypt: bridge.decrypt,
     });
@@ -707,7 +756,7 @@ if (!gotLock) {
       }
       let reset;
       try {
-        reset = store.resetLocked();
+        reset = await store.resetLocked();
       } catch (err) {
         dialog.showErrorBox(
           'NEXUS-01',
@@ -717,6 +766,17 @@ if (!gotLock) {
         return;
       }
       log.warn('Base vide creee, ancien fichier sauvegarde.', { backup: reset.backup });
+      try {
+        const rotated = await artifacts.init({
+          dir: startupDir,
+          encrypt: bridge.encrypt,
+          decrypt: bridge.decrypt,
+          rotate: true,
+        });
+        if (rotated.ok) log.info('Nouvelle clé de chiffrement des artefacts créée.');
+      } catch (err) {
+        log.warn('Nouvelle clé des artefacts impossible', { message: err?.message });
+      }
       dialog.showMessageBoxSync({
         type: 'info',
         title: 'NEXUS-01',
@@ -726,18 +786,145 @@ if (!gotLock) {
         noLink: true,
       });
     }
+    try {
+      const migrated = await artifacts.migrate(startupDir);
+      if (migrated.changed > 0) log.info('Anciens artefacts de travail chiffrés', migrated);
+    } catch (err) {
+      log.warn('Migration des artefacts de travail impossible', { message: err?.message });
+    }
     applyCsp();
     hardenSession();
     app.on('web-contents-created', (_event, contents) => {
       contents.on('will-attach-webview', (event) => event.preventDefault());
     });
-    ipc.register({ app, openLog, exportData, importData });
+    const dataDir = path.dirname(store.dbFile());
+    const approval = createApproval();
+    approval.setHandler(async (request) => {
+      broadcast('approval:request', request);
+      return undefined;
+    });
+    const notifier = createNotifier({ dataDir, broadcast, Notification });
+    const toolbox = createToolbox({
+      dataDir,
+      getSettings: store.getSettings,
+      approval,
+      BrowserWindow,
+      baseDir: app.getPath('documents'),
+    });
+    const requests = createRequests({ dataDir });
+    const agent = createAgent({
+      dataDir,
+      toolbox,
+      requests,
+      store,
+      approval,
+      baseDir: app.getPath('documents'),
+      notify: notifier.notify,
+      onEvent: (event) => broadcast('agent:event', event),
+    });
+    const autonomy = createAutonomy({
+      dataDir,
+      agent,
+      getSettings: store.getSettings,
+      notify: notifier.notify,
+      onEvent: (event) => broadcast('agent:event', event),
+    });
+    runtime = { toolbox, agent, autonomy, approval, notifier, dataDir };
+    // Arrete tout ce qui ecrit en fond avant une restauration complete.
+    const pauseBackground = async () => {
+      backgroundPaused = true;
+      try {
+        autonomy.cancel();
+      } catch {
+        // Autonomie deja arretee.
+      }
+      if (typeof agent.cancelAll === 'function') agent.cancelAll();
+      if (typeof autonomy.waitForIdle === 'function') await autonomy.waitForIdle();
+      if (typeof agent.waitForIdle === 'function') await agent.waitForIdle();
+      const started = Date.now();
+      while (scheduleBusy && Date.now() - started < 5000) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    };
+    const resumeBackground = () => {
+      backgroundPaused = false;
+    };
+    const services = {
+      dataDir,
+      toolbox,
+      agent,
+      autonomy,
+      approval,
+      notifier,
+      pauseBackground,
+      resumeBackground,
+      reloadStore: async () => {
+        await store.init({ dir: dataDir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
+        await artifacts.init({ dir: dataDir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
+      },
+    };
+    agent.markInterrupted();
+    autonomy.markInterrupted();
+    ipc.register({
+      app,
+      openLog,
+      exportData,
+      importData,
+      services,
+      devUrl,
+    });
+    if (!isSmoke && !isCapture && !isWipeTest) {
+      const tickSchedules = async () => {
+        if (backgroundPaused || scheduleBusy) return;
+        scheduleBusy = true;
+        try {
+          await scheduler.tick(dataDir, new Date(), async (task) => {
+            const settings = store.getSettings();
+            const autonomous = Boolean(task.autonomous && settings.autonomyMode);
+            return agent.run({
+              prompt: `Tâche planifiée : ${task.title}\n\n${task.prompt}`,
+              model: task.model || undefined,
+              autonomy: autonomous,
+              allowDangerous: Boolean(settings.autonomyAllowDangerous),
+              kind: 'scheduled',
+            });
+          });
+        } catch (err) {
+          log.warn('Tâches planifiées en échec', { message: err?.message });
+        } finally {
+          scheduleBusy = false;
+        }
+      };
+      const scheduleTimer = setInterval(() => { void tickSchedules(); }, 30000);
+      runtimeTimers.push(scheduleTimer);
+      runtimeTimers.push(setTimeout(() => { void tickSchedules(); }, 6000));
+      const runEvolution = async () => {
+        if (backgroundPaused) return;
+        const settings = store.getSettings();
+        if (!settings.evolutionEnabled) return;
+        try {
+          evolution.scan(dataDir, settings);
+        } catch (err) {
+          log.warn('Auto-évolution ignorée', { message: err?.message });
+        }
+      };
+      const evolutionTimer = setInterval(() => { void runEvolution(); }, 3600000);
+      runtimeTimers.push(evolutionTimer);
+      runtimeTimers.push(setTimeout(() => { void runEvolution(); }, 15000));
+    }
     if (!isSmoke && !isCapture) buildMenu();
     if (isCapture || isWipeTest) seedDemo();
 
     const win = createWindow();
-    if (!isSmoke && !isCapture && !isWipeTest) void offerMemory(win);
-    if (isCapture) await capturePages(win);
+    if (isCapture) {
+      try {
+        await capturePages(win);
+      } catch (err) {
+        log.error('Capture des captures en échec', { message: err?.message });
+        cleanupSmoke();
+        app.exit(1);
+      }
+    }
     if (isSmoke) await runSmoke(win);
     if (isWipeTest) await runWipeTest(win);
   });

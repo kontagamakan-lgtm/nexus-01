@@ -57,13 +57,19 @@ export function Privacy() {
         </li>
         <li>
           Clé API : chiffrée par Windows (DPAPI). Elle n'apparaît jamais dans l'interface et elle est
-          retirée des exports.
+          absente de l'export. Une sauvegarde complète contient la clé chiffrée.
         </li>
-        <li>Le fichier local est chiffré quand Windows le permet.</li>
         <li>
-          Journal technique : <code className="font-mono text-xs">nexus-01.log</code>. Il contient
-          des erreurs et des noms de modèles. Il ne contient pas volontairement le texte de vos
-          demandes.
+          Le fichier local est chiffré par Windows. Les artefacts de travail le sont aussi :
+          exécutions, traces, audit, index des documents, mémoire projet, propositions, plannings,
+          métriques, budget, auto-évolution, autonomie, notifications, transactions, captures,
+          journal du coffre et journal technique. Une clé locale aléatoire, elle-même protégée par
+          Windows, sert à les chiffrer.
+        </li>
+        <li>
+          Journal technique : <code className="font-mono text-xs">nexus-01.log</code>, chiffré.
+          Il contient des erreurs et des noms de modèles. Il ne contient pas volontairement le
+          texte de vos demandes. « Effacer toutes mes données » le supprime.
         </li>
       </ul>
       <h3 className="font-semibold text-ink">Requêtes vers votre fournisseur</h3>
@@ -71,6 +77,25 @@ export function Privacy() {
         Chaque demande part directement vers l'adresse que vous configurez (OpenAI, OpenRouter,
         Ollama local, etc.). Les règles de confidentialité de ce fournisseur s'appliquent à ces
         échanges. NEXUS-01 n'intercepte rien.
+      </p>
+      <h3 className="font-semibold text-ink">Exports et sauvegardes</h3>
+      <p>
+        L'export des données produit un fichier chiffré par Windows et sans la clé API. Seul
+        NEXUS-01, sur le compte Windows qui l'a créé, peut le relire.
+      </p>
+      <p>
+        Une sauvegarde complète copie le fichier de données chiffré, qui contient la clé API
+        chiffrée, le coffre chiffré, la clé locale des artefacts protégée par Windows et les
+        fichiers de travail chiffrés : traces, journal d'audit, journal du coffre, index, mémoire
+        projet, propositions, plannings, métriques, budget, auto-évolution, autonomie,
+        notifications, transactions, captures et exécutions de l'agent. Le manifeste de la
+        sauvegarde et, si la mémoire Obsidian est active, le cerveau Obsidian sont copiés en clair.
+        Le dossier de sauvegarde n'est pas chiffré en entier.
+      </p>
+      <p>
+        Restaurer une sauvegarde sur le même compte Windows remet la clé API. Sur un autre compte
+        ou un autre ordinateur, le fichier de données est illisible et la clé doit être saisie à
+        nouveau. Restaurer un export ne remet jamais la clé API.
       </p>
       <h3 className="font-semibold text-ink">Mémoire Obsidian (facultative)</h3>
       <p>
@@ -85,22 +110,46 @@ export function Privacy() {
         externe ne s'exécute dans l'interface.
       </p>
       <h3 className="font-semibold text-ink">Supprimer vos données</h3>
-      <p>
-        <HardDrive className="mr-1.5 inline h-4 w-4 align-text-bottom text-neon" aria-hidden="true" />
-        Paramètres → « Effacer toutes mes données » supprime les tâches, messages, modèles, réglages
-        et la clé. Le journal technique et le vault Obsidian restent. Vous pouvez aussi supprimer le
-        dossier{' '}
-        <code className="break-all font-mono text-xs">%APPDATA%\NEXUS-01</code>.
+      <p className="flex items-start gap-2">
+        <HardDrive className="mt-0.5 h-4 w-4 shrink-0 text-neon" aria-hidden="true" />
+        <span>Paramètres → « Effacer toutes mes données » applique la liste complète ci-dessous.</span>
       </p>
+      <ul className="list-disc space-y-1.5 pl-5">
+        <li>
+          <strong className="font-medium text-ink">Partent :</strong> tâches, messages, scores,
+          modèles, réglages, clé API, clé locale des artefacts, coffre, exécutions de l'agent,
+          traces, journal d'audit, index des documents, mémoire projet, propositions, plannings,
+          métriques, budget, auto-évolution, autonomie, notifications, transactions, captures du
+          navigateur, sauvegardes complètes et journal technique. Une nouvelle clé locale aléatoire
+          est recréée aussitôt, sans lien avec les données effacées.
+        </li>
+        <li>
+          <strong className="font-medium text-ink">Restent :</strong> les copies de secours locales
+          du fichier de données, qui contiennent les données chiffrées et la clé chiffrée, le dossier
+          Obsidian si vous l'avez activé, et le cache du navigateur intégré. La case{' '}
+          « Supprimer aussi les copies de secours locales » de la confirmation retire ces copies.
+          Supprimer le dossier{' '}
+          <code className="break-all font-mono text-xs">%APPDATA%\NEXUS-01</code> retire tous ces
+          restes.
+        </li>
+      </ul>
       <p className="flex items-start gap-2">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-neon-lime" aria-hidden="true" />
         Aucune donnée d'âge, de facturation ou de contact n'est demandée ni conservée.
       </p>
       <h3 className="font-semibold text-ink">Vos droits (RGPD)</h3>
       <ul className="list-disc space-y-1.5 pl-5">
-        <li>Accès et portabilité : le bouton d'export produit un JSON lisible.</li>
+        <li>
+          Accès et portabilité : le bouton d'export produit un fichier chiffré, lisible par
+          NEXUS-01 sur ce compte Windows.
+        </li>
         <li>Rectification : modifiez ou supprimez un modèle dans le Hub.</li>
-        <li>Effacement : « Effacer toutes mes données » retire tout, clé comprise.</li>
+        <li>
+          Effacement : « Effacer toutes mes données » retire tout ce qui est listé dans
+          « Supprimer vos données ». La case « Supprimer aussi les copies de secours locales »
+          retire aussi ces copies. Le dossier Obsidian et le cache du navigateur restent ;
+          supprimer le dossier %APPDATA%\NEXUS-01 retire tous ces restes.
+        </li>
         <li>
           Aucun profilage, aucune publicité, aucun transfert à l'éditeur. Comme il ne reçoit rien,
           il n'a aucune donnée personnelle à communiquer.
@@ -127,7 +176,13 @@ export function Terms() {
         <br />
         Adresse : J9J 2V2
         <br />
-        Contact : kojoapp98@gmail.com
+        Contact :{' '}
+        <a
+          href="mailto:kojoapp98@gmail.com"
+          className="text-neon underline decoration-neon/40 underline-offset-2 transition hover:text-ink"
+        >
+          kojoapp98@gmail.com
+        </a>
       </p>
       <h3 className="font-semibold text-ink">Coûts et remboursement</h3>
       <p>

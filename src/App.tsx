@@ -2,8 +2,11 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { LoaderCircle, MonitorX } from 'lucide-react';
 import ErrorBoundary from './components/ErrorBoundary';
+import StorageAlert from './components/StorageAlert';
+import ApprovalHost from './components/ApprovalHost';
 import ToastProvider from './components/Toast';
 import Layout from './components/Layout';
+import Agent from './pages/Agent';
 import Chat from './pages/Chat';
 import Console from './pages/Console';
 import Evolution from './pages/Evolution';
@@ -72,12 +75,15 @@ export default function App() {
   return (
     <ErrorBoundary>
       <ToastProvider>
+        <StorageAlert />
+        <ApprovalHost />
         <HashRouter>
           <Gate>
             <Layout>
               <Routes>
                 <Route path="/" element={<Navigate to="/console" replace />} />
                 <Route path="/console" element={<Console />} />
+                <Route path="/agent" element={<Agent />} />
                 <Route path="/chat" element={<Chat />} />
                 <Route path="/modeles" element={<Models />} />
                 <Route path="/evolution" element={<Evolution />} />

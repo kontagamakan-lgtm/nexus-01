@@ -5,8 +5,11 @@
   "private": true,
   "type": "module",
   "description": "NEXUS-01 : plusieurs modèles IA, une réponse retenue, sous Windows",
-  "author": "NEXUS-01",
+  "author": "Freedom K",
   "main": "electron/main.cjs",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "vite",
     "dev:app": "node scripts/dev.cjs",
@@ -16,18 +19,20 @@
     "lint": "eslint .",
     "test": "vitest run && node scripts/verify-local.cjs",
     "test:unit": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "check": "npm run lint && npm run typecheck && npm run typecheck:tests && npm test",
     "verify:local": "node scripts/verify-local.cjs",
     "verify:live": "node scripts/live-check.cjs",
     "stress": "node scripts/stress.cjs",
-    "icon": "node scripts/make-icon.cjs",
+    "icon": "electron scripts/make-icon.cjs",
     "start": "electron .",
     "smoke": "electron . --smoke-test",
     "verify:wipe": "electron . --wipe-test",
+    "verify:chat-ui": "electron scripts/verify-chat-ui.cjs",
+    "verify:agent-ui": "electron scripts/verify-agent-ui.cjs",
     "capture": "electron . --capture=docs/screenshots",
     "dist:win": "npm run build && electron-builder --win"
   },
-  "dependencies": {},
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@tailwindcss/vite": "^4.3.5",
@@ -35,27 +40,38 @@
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.3.1",
-    "framer-motion": "^15.0.2",
-    "lucide-react": "^1.91.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7",
+    "@vitest/coverage-v8": "^5.1.2",
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
+    "framer-motion": "^15.0.2",
     "globals": "^16.5.0",
+    "jsdom": "^31.3.0",
+    "lucide-react": "^1.91.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7",
     "tailwindcss": "^4.3.5",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.48.0",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
   },
+  "overrides": {
+    "@electron/asar": "4.3.4",
+    "@electron/universal": "3.0.6",
+    "glob": "14.0.9",
+    "tar": "8.1.8",
+    "app-builder-lib": {
+      "minimatch": "11.0.13"
+    }
+  },
   "build": {
     "appId": "com.nexus01.agent",
     "productName": "NEXUS-01",
-    "copyright": "NEXUS-01",
+    "copyright": "Freedom K",
     "directories": {
       "output": "release",
       "buildResources": "build"

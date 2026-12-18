@@ -53,7 +53,7 @@ export default function Models() {
   const [formError, setFormError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<ModelRow | null>(null);
   const [busyDelete, setBusyDelete] = useState(false);
-  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const timers = useRef<Record<string, number>>({});
   const pendingWeights = useRef<Record<string, number>>({});
 
   const fetchAll = useCallback(async () => {
@@ -237,6 +237,13 @@ export default function Models() {
             Paramètres
           </Link>
         </div>
+      )}
+
+      {settings && settings.expertMode !== false && (
+        <p className="rounded-xl border border-line bg-panel-2 px-4 py-3 text-xs text-ink-dim">
+          Mode expert : chaque modèle utilise sa température, y compris après une mutation
+          d'Évolution. La valeur s'applique au prochain appel.
+        </p>
       )}
 
       {loading ? (
@@ -509,6 +516,9 @@ export default function Models() {
                 }
                 className="mt-3 w-full"
               />
+              <p className="mt-1 text-[11px] text-ink-dim">
+                Utilisée telle quelle en mode expert.
+              </p>
             </div>
           </div>
           {formError && (

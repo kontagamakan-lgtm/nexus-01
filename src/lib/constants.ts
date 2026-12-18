@@ -55,6 +55,55 @@ export const SCORE_SOURCE_LABELS: Record<string, string> = {
   heuristique: 'Estimé par latence et longueur',
 };
 
+export const BRAIN_MIN_MB = 1;
+export const BRAIN_MAX_MB = 1048576;
+export const BRAIN_DEFAULT_MB = 500;
+export type BrainUnit = 'Mo' | 'Go';
+export const BRAIN_PRESETS: { mb: number; label: string; value: string; unit: BrainUnit }[] = [
+  { mb: 200, label: '200 Mo', value: '200', unit: 'Mo' },
+  { mb: 500, label: '500 Mo', value: '500', unit: 'Mo' },
+  { mb: 1024, label: '1 Go', value: '1', unit: 'Go' },
+  { mb: 2048, label: '2 Go', value: '2', unit: 'Go' },
+  { mb: 5120, label: '5 Go', value: '5', unit: 'Go' },
+];
+
+export function parseBrainSize(value: string, unit: BrainUnit): number | null {
+  const number = Number(String(value).trim().replace(',', '.'));
+  if (!Number.isFinite(number) || number <= 0) return null;
+  const mb = Math.round(number * (unit === 'Go' ? 1024 : 1));
+  if (mb < BRAIN_MIN_MB || mb > BRAIN_MAX_MB) return null;
+  return mb;
+}
+
+export function brainSizeParts(limitMb: number): { value: string; unit: BrainUnit } {
+  if (limitMb >= 1024 && limitMb % 1024 === 0) {
+    return { value: String(limitMb / 1024), unit: 'Go' };
+  }
+  return { value: String(limitMb), unit: 'Mo' };
+}
+
+export function formatBrainSize(limitMb: number): string {
+  if (!Number.isFinite(limitMb) || limitMb <= 0) return '0 Mo';
+  if (limitMb >= 1024) {
+    return `${(limitMb / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} Go`;
+  }
+  return `${Math.round(limitMb)} Mo`;
+}
+
+export function formatBytes(bytes: number): string {
+  const value = Math.max(0, Number(bytes) || 0);
+  if (value < 1024) return `${Math.round(value)} o`;
+  const units = ['Ko', 'Mo', 'Go', 'To'];
+  let size = value / 1024;
+  let index = 0;
+  while (size >= 1024 && index < units.length - 1) {
+    size /= 1024;
+    index += 1;
+  }
+  const digits = size >= 100 ? 0 : 1;
+  return `${size.toLocaleString('fr-FR', { maximumFractionDigits: digits })} ${units[index]}`;
+}
+
 export function formatDate(iso?: string): string {
   if (!iso) return '';
   const date = new Date(iso);

@@ -161,9 +161,9 @@ export default function Evolution() {
               d'optimisation
             </h2>
             <p className="mt-1 max-w-xl text-sm text-ink-dim">
-              Un cycle calcule la fitness pondérée, ajuste des poids et des températures, met en
-              quarantaine un modèle faible et fait dériver le génome. Chaque changement est écrit
-              dans les données.
+              Un cycle calcule la fitness pondérée, ajuste des poids et des températures (utilisées
+              même en mode expert), met en quarantaine un modèle faible et fait dériver le génome.
+              Chaque changement est écrit dans les données.
             </p>
             {scored.length === 0 && (
               <p className="mt-2 text-xs text-amber-200">

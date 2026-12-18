@@ -1,5 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { redactText } = require('./security.cjs');
+const artifacts = require('./artifacts.cjs');
 
 let logFile = null;
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -7,7 +9,8 @@ const MAX_BYTES = 2 * 1024 * 1024;
 function redact(value, depth = 0) {
   if (depth > 4) return '…';
   if (typeof value === 'string') {
-    return value.length > 500 ? `${value.slice(0, 500)}…` : value;
+    const clean = redactText(value);
+    return clean.length > 500 ? `${clean.slice(0, 500)}…` : clean;
   }
   if (Array.isArray(value)) return value.slice(0, 20).map((v) => redact(v, depth + 1));
   if (value && typeof value === 'object') {
@@ -38,12 +41,12 @@ function init(dir) {
 
 function write(level, message, extra) {
   const detail = extra ? ` ${JSON.stringify(redact(extra))}` : '';
-  const line = `${new Date().toISOString()} [${level}] ${message}${detail}`;
+  const line = `${new Date().toISOString()} [${level}] ${redactText(String(message))}${detail}`;
   if (level === 'error') process.stderr.write(`${line}\n`);
   else process.stdout.write(`${line}\n`);
   if (!logFile) return;
   try {
-    fs.appendFileSync(logFile, `${line}\n`);
+    artifacts.appendLine(logFile, line);
   } catch {
     /* disque plein ou verrou : on ne bloque pas l'application */
   }

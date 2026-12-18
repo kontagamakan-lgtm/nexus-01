@@ -10,8 +10,8 @@ import {
   Trash2,
   TriangleAlert,
   Users,
-  Waypoints,
 } from 'lucide-react';
+import BrandMark from '../components/BrandMark';
 import { ConfirmDialog } from '../components/Modal';
 import { useToast } from '../components/toast-context';
 import { formatDate } from '../lib/constants';
@@ -107,8 +107,16 @@ export default function Chat() {
       const result = (await api.chat.send(text, runId)) as { stopped?: boolean } | null;
       if (result?.stopped) {
         setLive([]);
-        setInput(text);
-        push('Message arrêté : le juge n’a pas classé les réponses.', 'info');
+        try {
+          const list = await api.chat.list();
+          setMessages(list);
+          const last = [...list].reverse().find((message) => message.role === 'agent');
+          if (last) setExpanded((current) => [...new Set([...current, last.id])]);
+        } catch {
+          /* le message est enregistré ; il reviendra au prochain chargement */
+        }
+        push('Message arrêté : les réponses sont gardées dans l’historique, sans juge.', 'info');
+        window.dispatchEvent(new Event('nexus:refresh'));
         return;
       }
       const list = await api.chat.list();
@@ -160,9 +168,7 @@ export default function Chat() {
     <div className="flex h-[calc(100dvh-11rem)] min-h-[480px] flex-col overflow-hidden rounded-2xl border border-line bg-panel">
       <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-neon">
-            <Waypoints className="h-4 w-4 text-void" aria-hidden="true" />
-          </span>
+          <BrandMark className="h-9 w-9 shrink-0" />
           <div className="min-w-0">
             <p className="text-sm font-bold">NEXUS-01</p>
             <p className="truncate font-mono text-[11px] uppercase tracking-widest text-ink-dim">
@@ -212,9 +218,7 @@ export default function Chat() {
               className={`flex items-start gap-3 ${isAgent ? '' : 'flex-row-reverse'}`}
             >
               {isAgent ? (
-                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neon">
-                  <Waypoints className="h-4 w-4 text-void" aria-hidden="true" />
-                </span>
+                <BrandMark className="mt-0.5 h-8 w-8 shrink-0" />
               ) : (
                 <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-panel-2 font-mono text-[11px] text-ink-dim">
                   VOUS
@@ -343,9 +347,7 @@ export default function Chat() {
 
         {thinking && (
           <div className="flex items-start gap-3">
-            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neon">
-              <Waypoints className="h-4 w-4 text-void" aria-hidden="true" />
-            </span>
+            <BrandMark className="mt-0.5 h-8 w-8 shrink-0" />
             <div className="min-w-0 flex-1 space-y-2">
               <p className="flex items-center gap-2 font-mono text-[11px] text-ink-dim">
                 <LoaderCircle className="h-3.5 w-3.5 animate-spin text-neon" aria-hidden="true" />

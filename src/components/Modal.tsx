@@ -125,6 +125,11 @@ interface ConfirmDialogProps {
   open: boolean;
   title: string;
   message: string;
+  checkbox?: {
+    label: string;
+    checked: boolean;
+    onChange: (checked: boolean) => void;
+  };
   confirmLabel?: string;
   busy?: boolean;
   tone?: 'danger' | 'primary';
@@ -136,6 +141,7 @@ export function ConfirmDialog({
   open,
   title,
   message,
+  checkbox,
   confirmLabel = 'Confirmer',
   busy = false,
   tone = 'danger',
@@ -171,6 +177,17 @@ export function ConfirmDialog({
       }
     >
       <p className="text-sm leading-relaxed text-ink-dim">{message}</p>
+      {checkbox && (
+        <label className="mt-3 flex cursor-pointer items-start gap-2 text-sm text-ink">
+          <input
+            type="checkbox"
+            checked={checkbox.checked}
+            onChange={(event) => checkbox.onChange(event.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-cyan-400"
+          />
+          <span>{checkbox.label}</span>
+        </label>
+      )}
     </Modal>
   );
 }

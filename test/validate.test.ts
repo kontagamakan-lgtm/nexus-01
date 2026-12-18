@@ -9,6 +9,7 @@ const validate = require('../electron/validate.cjs') as {
   assertUrl: (value: string) => string;
   assertPrompt: (value: string, label?: string) => string;
   assertSpecialty: (value: string) => string;
+  settingsPatch: (input: Record<string, unknown>) => Record<string, unknown>;
 };
 
 describe('clampNumber', () => {
@@ -87,7 +88,9 @@ describe('assertUrl', () => {
 
   it('accepte HTTP seulement en local', () => {
     expect(validate.assertUrl('http://127.0.0.1:11434/v1')).toBe('http://127.0.0.1:11434/v1');
+    expect(validate.assertUrl('http://[::1]:11434/v1/')).toBe('http://[::1]:11434/v1');
     expect(() => validate.assertUrl('http://exemple.com/v1')).toThrow(/localhost/);
+    expect(() => validate.assertUrl('http://[::2]:11434/v1')).toThrow(/localhost/);
   });
 
   it('refuse les schémas dangereux', () => {
@@ -106,5 +109,18 @@ describe('assertPrompt', () => {
 
   it('nettoie les espaces autour', () => {
     expect(validate.assertPrompt('  bonjour  ')).toBe('bonjour');
+  });
+});
+
+describe('settingsPatch', () => {
+  it('accepte une taille de cerveau valide', () => {
+    expect(validate.settingsPatch({ brainLimitMb: 1024 }).brainLimitMb).toBe(1024);
+    expect(validate.settingsPatch({ brainLimitMb: '500' }).brainLimitMb).toBe(500);
+  });
+
+  it('refuse une taille de cerveau invalide', () => {
+    expect(() => validate.settingsPatch({ brainLimitMb: 0 })).toThrow(/cerveau/);
+    expect(() => validate.settingsPatch({ brainLimitMb: 2000000 })).toThrow(/cerveau/);
+    expect(() => validate.settingsPatch({ brainLimitMb: 'abc' })).toThrow(/cerveau/);
   });
 });
