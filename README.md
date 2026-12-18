@@ -30,7 +30,7 @@ Autres captures dans `docs/screenshots/` : modèles, évolution, journal, param�
 - En mode expert, chaque modèle garde sa température ; top_p 0,9 et pénalités 0 s'ajoutent.
   La sortie monte à 4096 jetons en tâche et en chat ; hors mode expert, la limite est de
   1400 jetons. Le juge garde 500.
-- La page **Agent** ajoute une boucle ReAct avec 58 outils classés : fichiers, web,
+- La page **Agent** ajoute une boucle ReAct avec 62 outils classés : fichiers, web,
   navigateur, documents, OCR, coffre, shell, évolution, propositions, CAO 3D Sculta,
   impression 3D et serveurs MCP externes.
 - L'agent lit les fichiers et les images de votre dossier autorisé. Les documents et les
@@ -45,14 +45,14 @@ Autres captures dans `docs/screenshots/` : modèles, évolution, journal, param�
 
 ## Agent NEXUS-01
 
-La page **Agent** comporte 8 onglets : Tâche et autonomie, Planification, Mémoire projet,
-Coffre, Documents et OCR, Propositions, Traces et audit, Atelier 3D.
+La page **Agent** comporte 9 onglets : Tâche et autonomie, Planification, Mémoire projet,
+Coffre, Documents et OCR, Propositions, Compétences et options, Traces et audit, Atelier 3D.
 
 L'agent exécute une boucle ReAct : il choisit un outil, lit le résultat, puis poursuit jusqu'à
 la réponse finale. Une tâche peut être mise en pause, reprise ou arrêtée. Le nombre d'étapes,
 le budget de contexte et les budgets d'appels sont bornés par les réglages.
 
-- **58 outils classés** par `electron/capabilities.cjs` : fichiers du dossier autorisé (lister,
+- **62 outils classés** par `electron/capabilities.cjs` : fichiers du dossier autorisé (lister,
   lire, écrire, copier, déplacer, supprimer, renommer en lot, organiser, empreintes, doublons,
   espace disque), web (recherche, lecture de page, recherche puis lecture, recherche
   approfondie), navigateur (ouvrir, texte, liens, capture, formulaire, clic), documents (index
@@ -78,6 +78,35 @@ le budget de contexte et les budgets d'appels sont bornés par les réglages.
   anomalies.
 - **Sauvegardes** : copie complète des données, du coffre et du cerveau, avec test de
   restauration et empreintes SHA-256.
+- **Auto-évolution bornée** : seuls les propositions et les réglages autorisés changent le
+  comportement, après validation humaine. Les types de propositions sont `propose_skill` et
+  `propose_command`, en plus des notes et des réglages sûrs existants. Les 5 réglages actuels,
+  les notes, les cycles par jour, la déduplication sur 7 jours et la validation humaine sont
+  conservés. L’agent n’écrit jamais directement le prompt système, les hooks,
+  `capabilities.cjs`, les prix, les identifiants ou les compétences. Une compétence ne contient
+  aucun script exécutable.
+- **Compétences et commandes** : compétences versionnées en lecture/import `SKILL.md`, sans
+  script ; commandes utilisateur `/nom` avec `$ARGUMENTS`, versions et restauration. Un onglet
+  **Compétences et options** permet de les gérer, avec l’état de confiance `AGENTS.md`, les
+  snapshots, les connexions nommées et les hooks.
+- **Mesure et retrait** : chaque évolution appliquée est mesurée après au moins 4 exécutions à
+  partir des commandes utilisateur et du flux JSONL. Si la réussite baisse de plus de 25 points
+  ou si le coût monte anormalement (plus de ×1,5 avec au moins 0,001 $ de plus), une proposition
+  de retrait est créée. Le retrait reste soumis à validation humaine et réversible.
+- **Snapshots chiffrés** : avant la première action mutante d’une exécution, le dossier autorisé
+  est capturé (jusqu’à 250 fichiers et 8 Mo). L’aperçu et la restauration remettent les fichiers
+  dans leur état antérieur ; le journal d’audit reste immuable.
+- **Instructions `AGENTS.md`** : lues seulement après confiance explicite sur le dossier autorisé,
+  avec masquage des secrets et sans autorité sur les règles de sécurité.
+- **Export JSONL** : export déchiffré des traces (`schema: nexus-run-event-v1`).
+- **Contexte piloté et suggestions** : `context_manage` (désactivé par défaut) épingle, retire ou
+  compacte uniquement le contexte de travail, avec archives chiffrées. Les suggestions de
+  question suivante sont un appel séparé sans outil, mis en cache, au coût affiché à part, et
+  désactivées par défaut.
+- **Connexions nommées** : profils chiffrés choisissant fournisseur, modèle, étapes et température,
+  sans stocker d’identifiant. La clé reste dans les réglages principaux.
+- **Hooks utilisateur** : programmes locaux configurés par vous, lancés sans shell sur
+  `run_start`, `run_finish`, `tool_before` et `tool_after`, avec chemin absolu et sans secrets.
 
 ## CAO 3D avec Sculta
 
@@ -411,7 +440,16 @@ electron/              noyau (pas de dépendance externe, uniquement Node)
   project-memory.cjs   mémoire projet
   memory.cjs           cerveau Obsidian, sources, modèles 3D, journal, tâches, chats
   proposals.cjs        propositions (note, fichier, commande)
-  evolution.cjs        évolution et compétences
+  evolution.cjs        auto-évolution bornée, mesures et retrait
+  skills.cjs           compétences versionnées sans script
+  commands.cjs         commandes utilisateur /nom
+  context.cjs          compaction et archives chiffrées
+  snapshots.cjs        snapshots chiffrés du dossier autorisé
+  instructions.cjs     confiance AGENTS.md
+  hooks.cjs            hooks utilisateur locaux
+  connections.cjs      connexions nommées sans identifiants
+  suggestions.cjs      suggestions de question suivante
+  evolution.cjs        propositions, mesures et retrait
   budget.cjs           budgets et coûts
   notifications.cjs    notifications
   traces.cjs           traces des exécutions
@@ -430,7 +468,7 @@ electron/              noyau (pas de dépendance externe, uniquement Node)
   paths.cjs            confinement des chemins et adresses privées
   security.cjs         masquage des secrets
 src/                   interface React (pages, composants agent, pont IPC)
-  pages/Agent.tsx      page Agent à 7 onglets
+  pages/Agent.tsx      page Agent à 9 onglets
 scripts/               vérifications locales et tests Electron
 test/                  tests unitaires du noyau et de l'agent
 ```

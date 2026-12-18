@@ -109,7 +109,7 @@ describe('Sculta phase 2 et 3', () => {
       approval: autoApproval(approved),
     });
     expect(capabilities.validateCapabilities(toolbox.tools)).toEqual([]);
-    expect(toolbox.tools.length).toBe(58);
+    expect(toolbox.tools.length).toBe(62);
 
     const profiles = await toolbox.execute('sculta_print_profiles', {}, { runId: 'print', settings });
     expect(profiles.version).toBe('0.4.6');
@@ -660,7 +660,7 @@ describe('Sculta phase 2 et 3', () => {
       settings,
       approval: autoApproval(approved),
     });
-    expect(toolbox.tools.length).toBe(58);
+    expect(toolbox.tools.length).toBe(62);
     expect(capabilities.validateCapabilities(toolbox.tools)).toEqual([]);
     expect(toolsModule.requiresApproval('mcp_call_tool', capabilities.capabilitiesFor('mcp_call_tool'), settings, {})).toBe(true);
     expect(toolsModule.requiresApproval('mcp_list_tools', capabilities.capabilitiesFor('mcp_list_tools'), settings, {})).toBe(false);

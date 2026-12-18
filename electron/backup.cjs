@@ -362,7 +362,10 @@ async function drill(dataDir, name) {
         }
       }
     }
-    for (const name of ['evolution.json', 'proposals.json', 'schedules.json', 'budget.json', 'autonomy.json']) {
+    for (const name of [
+      'evolution.json', 'proposals.json', 'schedules.json', 'budget.json', 'autonomy.json',
+      'skills.json', 'commands.json', 'snapshots.json', 'trusted-projects.json', 'hooks.json', 'connections.json',
+    ]) {
       const file = path.join(temp, name);
       if (!fs.existsSync(file)) continue;
       try {

@@ -211,7 +211,7 @@ describe('Sculta externe', () => {
     expect(() => validate.settingsPatch({ scultaUnit: 'km' })).toThrow(/Unité Sculta invalide/);
   });
 
-  it('classe les 58 outils et protège les exports par confirmation', async () => {
+  it('classe les 62 outils et protège les exports par confirmation', async () => {
     const { engine } = createEngine();
     const root = tempDir();
     const dataDir = tempDir();
@@ -231,7 +231,7 @@ describe('Sculta externe', () => {
       approval: approvalModule.createApproval({ autoApprove: () => true }),
     });
     expect(capabilities.validateCapabilities(toolbox.tools)).toEqual([]);
-    expect(toolbox.tools.length).toBe(58);
+    expect(toolbox.tools.length).toBe(62);
     expect(capabilities.capabilitiesFor('sculta_export')).toMatchObject({ effect: 'write', scope: 'cad' });
     expect(toolsModule.requiresApproval('sculta_export', capabilities.capabilitiesFor('sculta_export'), settings, {})).toBe(true);
     expect(toolsModule.requiresApproval('sculta_eval', capabilities.capabilitiesFor('sculta_eval'), settings, {})).toBe(false);
