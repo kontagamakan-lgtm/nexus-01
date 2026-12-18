@@ -629,9 +629,25 @@ app.whenReady().then(async () => {
     check(store.getModel(gammaId)?.weight === 2.25, 'Le poids du modèle n’est pas enregistré.');
 
     await modelButton('Gamma Plus', 'Désactiver');
-    await waitCheck('modèle désactivé', () => store.getModel(gammaId)?.status === 'inactive');
+    await waitCheck('modèle désactivé', async () => {
+      if (store.getModel(gammaId)?.status !== 'inactive') return false;
+      return js(`(() => {
+        const card = [...document.querySelectorAll('article')].find((item) =>
+          item.textContent.includes('Gamma Plus'));
+        return Boolean(card && [...card.querySelectorAll('button')].some((item) =>
+          item.textContent.trim() === 'Activer'));
+      })()`);
+    });
     await modelButton('Gamma Plus', 'Activer');
-    await waitCheck('modèle réactivé', () => store.getModel(gammaId)?.status === 'active');
+    await waitCheck('modèle réactivé', async () => {
+      if (store.getModel(gammaId)?.status !== 'active') return false;
+      return js(`(() => {
+        const card = [...document.querySelectorAll('article')].find((item) =>
+          item.textContent.includes('Gamma Plus'));
+        return Boolean(card && [...card.querySelectorAll('button')].some((item) =>
+          item.textContent.trim() === 'Désactiver'));
+      })()`);
+    });
     check(store.getModel(gammaId)?.status === 'active', 'Le statut du modèle ne bascule pas.');
 
     await clickAria('Supprimer Gamma Plus');
@@ -678,18 +694,26 @@ app.whenReady().then(async () => {
     await clickButton('Enregistrer les paramètres');
     await waitCheck('paramètres enregistrés', async () => {
       const saved = store.getSettings();
-      return (
-        saved.maxParallel === 2 &&
-        saved.timeoutMs === 30000 &&
-        saved.dailyCallLimit === 100 &&
-        saved.dailyTokenLimit === 500000 &&
-        saved.autoJudge === false &&
-        saved.expertMode === false
-      );
+      if (
+        !(
+          saved.maxParallel === 2 &&
+          saved.timeoutMs === 30000 &&
+          saved.dailyCallLimit === 100 &&
+          saved.dailyTokenLimit === 500000 &&
+          saved.autoJudge === false &&
+          saved.expertMode === false
+        )
+      ) {
+        return false;
+      }
+      return js(`document.body.innerText.includes('Paramètres enregistrés.')`);
     });
     check(
       await js(`document.body.innerText.includes('Paramètres enregistrés.')`),
       'La notification d’enregistrement des paramètres est absente.',
+    );
+    await waitCheck('champ clé API vidé', () =>
+      js(`document.querySelector('#settings-key')?.value === ''`),
     );
     check(
       (await js(`document.querySelector('#settings-key')?.value`)) === '',
@@ -697,6 +721,7 @@ app.whenReady().then(async () => {
     );
 
     await store.flush();
+    // Échec d'écriture volontaire : le fichier est en lecture seule (EPERM attendu sous Windows).
     fs.chmodSync(store.dbFile(), 0o444);
     await setField('#settings-calls', '150');
     await clickButton('Enregistrer les paramètres');
@@ -733,13 +758,18 @@ app.whenReady().then(async () => {
 
     if (dialogsPatched) {
       await clickButton('Changer de dossier');
-      await waitCheck('dossier du cerveau changé', () => {
+      await waitCheck('dossier du cerveau changé', async () => {
         const current = store.getSettings();
-        return (
-          current.obsidianEnabled === true &&
-          path.resolve(current.obsidianVault).toLowerCase() === path.resolve(brainDir2).toLowerCase() &&
-          fs.existsSync(brainDir2)
-        );
+        if (
+          !(
+            current.obsidianEnabled === true &&
+            path.resolve(current.obsidianVault).toLowerCase() === path.resolve(brainDir2).toLowerCase() &&
+            fs.existsSync(brainDir2)
+          )
+        ) {
+          return false;
+        }
+        return js(`document.body.innerText.toLowerCase().includes(${JSON.stringify(brainDir2.toLowerCase())})`);
       });
       check(fs.existsSync(brainDir2), 'Le nouveau dossier du cerveau n’est pas créé.');
     }
@@ -758,7 +788,10 @@ app.whenReady().then(async () => {
       js(`document.body.innerText.includes('Créer le vault')`),
     );
     await clickButton('Créer le vault');
-    await waitCheck('vault réactivé', () => store.getSettings().obsidianEnabled === true);
+    await waitCheck('vault réactivé', async () => {
+      if (store.getSettings().obsidianEnabled !== true) return false;
+      return js(`Boolean([...document.querySelectorAll('button')].find((b) => b.textContent.includes('Ouvrir le dossier')))`);
+    });
     check(store.getSettings().brainLimitMb === 1024, 'La taille du cerveau n’est pas conservée.');
     if (shellPatched) {
       await clickButton('Ouvrir le dossier');
@@ -895,7 +928,11 @@ app.whenReady().then(async () => {
       cycles: store.listGenerations().length,
     };
     await clickButton('Déclencher un cycle');
-    await waitCheck('cycle terminé', () => store.listGenerations().length > beforeEvolution.cycles);
+    await waitCheck('cycle terminé', async () => {
+      if (store.listGenerations().length <= beforeEvolution.cycles) return false;
+      if (store.stats().state.generation <= beforeEvolution.generation) return false;
+      return js(`document.body.innerText.includes('GÉNÉRATION')`);
+    }, 30000);
     const latestGeneration = store.listGenerations().at(-1);
     checks.evolution =
       store.stats().state.generation > beforeEvolution.generation &&
