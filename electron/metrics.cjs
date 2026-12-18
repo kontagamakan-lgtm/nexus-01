@@ -36,6 +36,7 @@ function record(dataDir, entry = {}) {
     model: entry.model || '',
     duration_ms: Math.max(0, Math.round(Number(entry.duration_ms) || 0)),
     tokens: Math.max(0, Math.round(Number(entry.tokens) || 0)),
+    cost_usd: Math.max(0, Number(entry.cost_usd ?? entry.costUsd) || 0),
     calls: Math.max(0, Math.round(Number(entry.calls) || 0)),
     tool_calls: Math.max(0, Math.round(Number(entry.tool_calls) || 0)),
     tool_errors: entry.tool_errors && typeof entry.tool_errors === 'object' ? entry.tool_errors : {},
@@ -62,6 +63,7 @@ function summarize(rows) {
   const totals = rows.reduce(
     (acc, row) => {
       acc.tokens += row.tokens || 0;
+      acc.cost += Number(row.cost_usd) || 0;
       acc.calls += row.calls || 0;
       acc.duration += row.duration_ms || 0;
       acc.toolCalls += row.tool_calls || 0;
@@ -72,7 +74,7 @@ function summarize(rows) {
       }
       return acc;
     },
-    { tokens: 0, calls: 0, duration: 0, toolCalls: 0, tools: {} },
+    { tokens: 0, cost: 0, calls: 0, duration: 0, toolCalls: 0, tools: {} },
   );
   const toolStats = {};
   for (const row of rows) {
@@ -87,6 +89,8 @@ function summarize(rows) {
     failed,
     failureRate: total > 0 ? Math.round((failed / total) * 1000) / 1000 : 0,
     tokens: totals.tokens,
+    cost_usd: Math.round(totals.cost * 1e6) / 1e6,
+    avg_cost_usd: total > 0 ? Math.round((totals.cost / total) * 1e6) / 1e6 : 0,
     calls: totals.calls,
     tool_calls: totals.toolCalls,
     avg_duration_ms: total > 0 ? Math.round(totals.duration / total) : 0,

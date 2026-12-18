@@ -5,6 +5,7 @@ const { log } = require('./logger.cjs');
 /** Fichiers de travail supprimes par « Effacer toutes mes donnees ». */
 const WIPE_TARGETS = [
   'agent-runs',
+  'context-archives',
   'traces',
   'audit',
   'doc-index.sqlite',

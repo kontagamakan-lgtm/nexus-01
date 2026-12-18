@@ -152,6 +152,7 @@ function create(dataDir, options = {}) {
     'traces',
     'audit',
     'evolution',
+    'context-archives',
   ]) {
     const full = path.join(dir, item);
     if (fs.existsSync(full)) collectFiles(dir, files, full, excluded);

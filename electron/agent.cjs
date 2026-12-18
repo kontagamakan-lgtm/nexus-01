@@ -3,7 +3,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { ValidationError } = require('./errors.cjs');
 const { redactText, redactValue, safePreview } = require('./security.cjs');
-const { trimMessages } = require('./context.cjs');
+const context = require('./context.cjs');
 const { parseToolCalls } = require('./react-parser.cjs');
 const capabilities = require('./capabilities.cjs');
 const traces = require('./traces.cjs');
@@ -304,6 +304,7 @@ function createAgent(options = {}) {
         model: state.model,
         duration_ms: Date.now() - (Date.parse(state.startedAt) || Date.now()),
         tokens: state.tokens,
+        cost_usd: state.costUsd,
         calls: state.calls,
         tool_calls: state.toolCalls,
         tool_errors: state.toolErrors || {},
@@ -342,6 +343,7 @@ function createAgent(options = {}) {
         // Notification non bloquante.
       }
     }
+    const ledger = Array.isArray(state.ledger) ? state.ledger.slice(-50) : [];
     emit('final', {
       runId: state.runId,
       status: state.status,
@@ -350,6 +352,8 @@ function createAgent(options = {}) {
       steps: state.steps,
       tokens: state.tokens,
       costUsd: state.costUsd,
+      contextFolds: state.contextFolds,
+      ledger,
     });
     return {
       runId: state.runId,
@@ -364,6 +368,8 @@ function createAgent(options = {}) {
       model: state.model,
       route: state.route || '',
       error: state.error || '',
+      contextFolds: state.contextFolds,
+      ledger,
     };
   }
 
@@ -449,13 +455,43 @@ function createAgent(options = {}) {
         const budgetTokens = Math.max(1500, Math.min(32000, Number(settings.contextBudgetTokens) || 6000));
         const system = buildSystemPrompt(settings, toolbox, state);
         const rawMessages = [{ role: 'system', content: system }, ...state.messages];
-        const trimmed = trimMessages(rawMessages, budgetTokens);
-        if (trimmed.length < rawMessages.length) {
+        const detail = context.trimMessagesDetailed(rawMessages, budgetTokens);
+        const trimmed = detail.messages;
+        let archiveId = '';
+        if (detail.report.folded) {
           state.contextFolds += 1;
-          emit('context', { runId: state.runId, folds: state.contextFolds, messages: trimmed.length });
+          try {
+            const archived = context.archiveFold(
+              dataDir,
+              state.runId,
+              {
+                step: state.steps + 1,
+                reason: 'budget',
+                tokensBefore: detail.report.tokensBefore,
+                tokensAfter: detail.report.tokensAfter,
+              },
+              detail.report.dropped,
+              detail.report.summary,
+            );
+            archiveId = archived.id || '';
+          } catch {
+            archiveId = '';
+          }
+          emit('context', {
+            runId: state.runId,
+            step: state.steps + 1,
+            folds: state.contextFolds,
+            messages: trimmed.length,
+            tokensBefore: detail.report.tokensBefore,
+            tokensAfter: detail.report.tokensAfter,
+            savedTokens: Math.max(0, detail.report.tokensBefore - detail.report.tokensAfter),
+            dropped: detail.report.dropped.length,
+            archiveId,
+          });
         }
 
         let answer;
+        const callStarted = Date.now();
         try {
           answer = await requests.chat({
             settings,
@@ -490,6 +526,26 @@ function createAgent(options = {}) {
           }
         }
         state.steps += 1;
+        const meter = {
+          step: state.steps,
+          at: new Date().toISOString(),
+          inputTokens: Number(answer.promptTokens) || 0,
+          outputTokens: Number(answer.completionTokens) || 0,
+          tokens: Number(answer.tokens) || 0,
+          costUsd: Number(answer.costUsd) || 0,
+          durationMs: Date.now() - callStarted,
+          contextTokens: detail.report.tokensAfter,
+          contextBudgetTokens: budgetTokens,
+          contextFolds: state.contextFolds,
+          route: answer.route?.label || state.route || '',
+        };
+        state.ledger = [...(Array.isArray(state.ledger) ? state.ledger : []), meter].slice(-50);
+        try {
+          trace.append(dataDir, state.runId, 'meter', meter);
+        } catch {
+          // Trace indisponible : le relevé reste dans l’état de l’exécution.
+        }
+        emit('meter', { runId: state.runId, ...meter });
         const parsed = parseToolCalls(answer.content);
         const assistantVisible = maskSecrets(parsed.text || answer.content, ctl.secrets);
         state.messages.push({ role: 'assistant', content: String(answer.content || '').slice(0, 20000) });
@@ -691,6 +747,7 @@ function createAgent(options = {}) {
       calls: 0,
       toolCalls: 0,
       contextFolds: 0,
+      ledger: [],
       recoveries: 0,
       toolErrors: {},
       callCounts: {},
