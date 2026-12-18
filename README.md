@@ -201,6 +201,7 @@ avant `npm run dist:win`.
 | `npm run test` | Tests unitaires, puis le scénario complet |
 | `npm run test:unit` | Tests unitaires seuls |
 | `npm run test:coverage` | Tests unitaires avec couverture de `electron/` et `src/` (rapport texte et HTML dans `coverage/`) |
+| `npm run test:integration:sculta-print` | Test d’intégration optionnel avec un vrai binaire `sculta-print` : profils, 3MF multi-couleur et pièces modificateurs. Ignoré avec un message si `NEXUS_SCULTA_PRINT_BIN` et `sculta-print` sont absents |
 | `npm run verify:local` | Vérifie le noyau de bout en bout avec un faux fournisseur local |
 | `npm run verify:live` | Teste un vrai fournisseur : liste, flux, juge, mémoire, arrêt |
 | `npm run check` | Lint, types et tests locaux, sans Electron |
