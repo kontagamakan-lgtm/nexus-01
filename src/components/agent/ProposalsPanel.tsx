@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, Dna, Inbox, LoaderCircle, RefreshCw, X } from 'lucide-react';
+import { Check, Dna, Inbox, LoaderCircle, RefreshCw, RotateCcw, X } from 'lucide-react';
 import { ConfirmDialog } from '../Modal';
 import { useToast } from '../toast-context';
 import { api, errorMessage } from '../../lib/ipc';
@@ -37,6 +37,7 @@ export default function ProposalsPanel() {
   const [busy, setBusy] = useState('');
   const [confirmProposal, setConfirmProposal] = useState<Proposal | null>(null);
   const [confirmEvolution, setConfirmEvolution] = useState<EvolutionProposal | null>(null);
+  const [confirmRollback, setConfirmRollback] = useState<EvolutionProposal | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -120,6 +121,23 @@ export default function ProposalsPanel() {
     }
   };
 
+  const rollbackEvolution = async (proposal: EvolutionProposal) => {
+    setBusy(`rollback-${proposal.id}`);
+    try {
+      await api.evolution.rollback(proposal.id);
+      setConfirmRollback(null);
+      await refresh();
+      push('Évolution retirée.', 'success');
+      window.dispatchEvent(new Event('nexus:refresh'));
+    } catch (err) {
+      setConfirmRollback(null);
+      await refresh();
+      push(errorMessage(err), 'error');
+    } finally {
+      setBusy('');
+    }
+  };
+
   const rejectEvolution = async (proposal: EvolutionProposal) => {
     setBusy(`reject-${proposal.id}`);
     try {
@@ -134,6 +152,17 @@ export default function ProposalsPanel() {
   };
 
   const evolutionRows = evolution?.proposals || [];
+  const appliedRows = evolution?.applied || [];
+
+  const measurementText = (row: EvolutionProposal): string => {
+    type Snapshot = { okRate?: number; avgCostUsd?: number; count?: number };
+    const m = row.measurement as { before?: Snapshot; after?: Snapshot } | null | undefined;
+    if (!m || !m.before || !m.after) return 'Mesure en attente : 4 exécutions après application.';
+    const pct = (value: unknown) => Math.round((Number(value) || 0) * 100);
+    const base = m.before;
+    const after = m.after;
+    return `Avant : ${pct(base.okRate)} % de réussite, ${Number(base.avgCostUsd || 0).toFixed(4)} $ (${base.count} exéc.) → après : ${pct(after.okRate)} %, ${Number(after.avgCostUsd || 0).toFixed(4)} $ (${after.count} exéc.)`;
+  };
 
   return (
     <div className="space-y-6">
@@ -275,6 +304,58 @@ export default function ProposalsPanel() {
         )}
       </section>
 
+      <section className="rounded-2xl border border-line bg-panel p-5">
+        <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold">
+          <RotateCcw className="h-4 w-4 text-neon" aria-hidden="true" /> Évolutions appliquées et mesures
+        </h2>
+        <p className="mb-3 text-sm text-ink-dim">
+          Chaque évolution appliquée est mesurée sur les exécutions suivantes. Si la réussite baisse ou si le coût monte anormalement, une proposition de retrait est créée. Le retrait reste possible ici.
+        </p>
+        {appliedRows.length === 0 ? (
+          <p className="text-sm text-ink-dim">Aucune évolution appliquée.</p>
+        ) : (
+          <ul className="space-y-2">
+            {appliedRows.map((row) => (
+              <li key={row.id} className="rounded-xl border border-line bg-panel-2 p-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold">{row.title}</p>
+                    <p className="mt-1 text-xs text-ink-dim">{measurementText(row)}</p>
+                    <p className="mt-1 font-mono text-[10px] text-ink-dim">
+                      Appliquée le {formatDate(row.appliedAt || row.createdAt)}
+                      {row.rolledBackAt ? ` · retirée le ${formatDate(row.rolledBackAt)}` : ''}
+                    </p>
+                  </div>
+                  {!row.rolledBackAt && Boolean(row.before?.rollback) && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmRollback(row)}
+                      disabled={busy !== ''}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 px-2.5 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-400/10 disabled:opacity-40"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Retirer
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <ConfirmDialog
+        open={Boolean(confirmRollback)}
+        title="Retirer cette évolution ?"
+        message={confirmRollback ? `${confirmRollback.title}\n\nL’action inverse sera appliquée : réglage précédent restauré, compétence ou commande remise dans son état antérieur.` : ''}
+        confirmLabel="Retirer l’évolution"
+        busy={Boolean(confirmRollback && busy === `rollback-${confirmRollback.id}`)}
+        onConfirm={() => {
+          if (confirmRollback) void rollbackEvolution(confirmRollback);
+        }}
+        onCancel={() => {
+          if (!busy) setConfirmRollback(null);
+        }}
+      />
       <ConfirmDialog
         open={Boolean(confirmProposal)}
         title="Approuver cette proposition ?"

@@ -9,10 +9,11 @@ import TracesPanel from '../components/agent/TracesPanel';
 import StudioPanel from '../components/agent/StudioPanel';
 import VaultPanel from '../components/agent/VaultPanel';
 import { useToast } from '../components/toast-context';
+import CapabilitiesPanel from '../components/agent/CapabilitiesPanel';
 import { api, errorMessage } from '../lib/ipc';
 import type { ModelRow, SettingsView } from '../lib/types';
 
-type TabId = 'task' | 'schedule' | 'memory' | 'vault' | 'docs' | 'proposals' | 'traces' | 'studio';
+type TabId = 'task' | 'schedule' | 'memory' | 'vault' | 'docs' | 'proposals' | 'capabilities' | 'traces' | 'studio';
 
 const TABS: { id: TabId; label: string; icon: typeof Bot }[] = [
   { id: 'task', label: 'Tâche et autonomie', icon: Bot },
@@ -21,6 +22,7 @@ const TABS: { id: TabId; label: string; icon: typeof Bot }[] = [
   { id: 'vault', label: 'Coffre', icon: KeyRound },
   { id: 'docs', label: 'Documents et OCR', icon: Database },
   { id: 'proposals', label: 'Propositions', icon: Inbox },
+  { id: 'capabilities', label: 'Compétences et options', icon: BookMarked },
   { id: 'traces', label: 'Traces et audit', icon: Activity },
   { id: 'studio', label: 'Atelier 3D', icon: Box },
 ];
@@ -74,6 +76,7 @@ export default function Agent() {
       {tab === 'vault' && <VaultPanel />}
       {tab === 'docs' && <DocsPanel />}
       {tab === 'proposals' && <ProposalsPanel />}
+      {tab === 'capabilities' && <CapabilitiesPanel />}
       {tab === 'traces' && <TracesPanel />}
       {tab === 'studio' && <StudioPanel />}
     </div>

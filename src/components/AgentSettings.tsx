@@ -51,6 +51,8 @@ export default function AgentSettings() {
   const [autonomyMode, setAutonomyMode] = useState(false);
   const [autonomyAllowDangerous, setAutonomyAllowDangerous] = useState(false);
   const [autonomyMaxCyclesPerDay, setAutonomyMaxCyclesPerDay] = useState('5');
+  const [contextControlEnabled, setContextControlEnabled] = useState(false);
+  const [suggestionsEnabled, setSuggestionsEnabled] = useState(false);
   const [providers, setProviders] = useState<ProviderRow[]>([]);
 
   const applySettings = (config: SettingsView) => {
@@ -73,6 +75,8 @@ export default function AgentSettings() {
     setAutonomyMode(config.autonomyMode);
     setAutonomyAllowDangerous(config.autonomyAllowDangerous);
     setAutonomyMaxCyclesPerDay(String(config.autonomyMaxCyclesPerDay));
+    setContextControlEnabled(Boolean(config.contextControlEnabled));
+    setSuggestionsEnabled(Boolean(config.suggestionsEnabled));
     setProviders(
       (config.providers || []).map((row) => ({
         id: row.id,
@@ -196,6 +200,8 @@ export default function AgentSettings() {
         autonomyMode,
         autonomyAllowDangerous,
         autonomyMaxCyclesPerDay: Math.round(numberValue(autonomyMaxCyclesPerDay)),
+        contextControlEnabled,
+        suggestionsEnabled,
         providers: providerPayload,
       });
       applySettings(next);
@@ -326,6 +332,14 @@ export default function AgentSettings() {
             <label className="flex items-start gap-2.5 rounded-xl border border-line bg-panel-2 p-3 text-sm">
               <input type="checkbox" checked={evolutionEnabled} onChange={(event) => setEvolutionEnabled(event.target.checked)} className="mt-0.5 h-4 w-4 accent-cyan-400" />
               <span>Auto-évolution limitée<span className="mt-0.5 block text-xs text-ink-dim">Propose des notes ou réglages sûrs, jamais appliqués sans accord.</span></span>
+            </label>
+            <label className="flex items-start gap-2.5 rounded-xl border border-line bg-panel-2 p-3 text-sm">
+              <input type="checkbox" checked={contextControlEnabled} onChange={(event) => setContextControlEnabled(event.target.checked)} className="mt-0.5 h-4 w-4 accent-cyan-400" />
+              <span>Contexte piloté par l’outil<span className="mt-0.5 block text-xs text-ink-dim">Autorise context_manage : épingler, retirer ou compacter le contexte de travail uniquement.</span></span>
+            </label>
+            <label className="flex items-start gap-2.5 rounded-xl border border-line bg-panel-2 p-3 text-sm">
+              <input type="checkbox" checked={suggestionsEnabled} onChange={(event) => setSuggestionsEnabled(event.target.checked)} className="mt-0.5 h-4 w-4 accent-cyan-400" />
+              <span>Suggestions de question suivante<span className="mt-0.5 block text-xs text-ink-dim">Appel séparé sans outil, mis en cache ; le coût est affiché à part.</span></span>
             </label>
             <div className="grid grid-cols-2 gap-3">
               <div>

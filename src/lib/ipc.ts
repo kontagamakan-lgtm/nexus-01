@@ -423,7 +423,7 @@ export const api = {
     run: () => unwrap(bridge().evolve.run()),
   },
   agent: {
-    run: (payload: { prompt: string; modelId?: string }) => unwrap(bridge().agent.run(payload)),
+    run: (payload: { prompt: string; modelId?: string; profileId?: string }) => unwrap(bridge().agent.run(payload)),
     pause: (runId: string) => unwrap(bridge().agent.pause(runId)),
     resume: (runId: string) => unwrap(bridge().agent.resume(runId)),
     cancel: (runId: string) => unwrap(bridge().agent.cancel(runId)),

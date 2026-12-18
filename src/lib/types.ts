@@ -692,6 +692,12 @@ export interface AgentEvent {
   maxCycles?: number;
   folds?: number;
   autonomy?: boolean;
+  action?: string;
+  detail?: string;
+  pins?: number;
+  items?: string[];
+  costUsd?: number;
+  cached?: boolean;
   at?: string;
 }
 
@@ -727,6 +733,10 @@ export interface AgentRunResult {
   model: string;
   route: string;
   error: string;
+  suggestions?: string[];
+  suggestionCostUsd?: number;
+  connectionName?: string;
+  ledger?: { steps?: number; toolCalls?: number; tokens?: number; costUsd?: number; durationMs?: number } | null;
 }
 
 export interface ApprovalRequest {

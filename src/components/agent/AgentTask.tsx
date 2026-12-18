@@ -23,6 +23,7 @@ import type {
   AutonomyStatus,
   BudgetSummary,
   ModelRow,
+  NamedConnection,
   SettingsView,
 } from '../../lib/types';
 
@@ -42,6 +43,10 @@ function eventLabel(event: AgentEvent): string {
       return `${event.ok ? 'OK' : 'Échec'} ${event.tool || ''} : ${event.summary || ''}`;
     case 'context':
       return `Contexte replié (${event.folds ?? 1} fois)`;
+    case 'context_edit':
+      return `Contexte modifié : ${String(event.action || '')}${event.detail ? ` (${String(event.detail).slice(0, 80)})` : ''}`;
+    case 'suggestions':
+      return 'Suggestions prêtes.';
     case 'anti_loop':
       return `Anti-boucle : ${event.tool || 'outil'} répété, avertissement envoyé`;
     case 'autonomy':
@@ -65,6 +70,8 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
   const { push } = useToast();
   const [prompt, setPrompt] = useState('');
   const [modelId, setModelId] = useState('');
+  const [connections, setConnections] = useState<NamedConnection[]>([]);
+  const [connectionId, setConnectionId] = useState('');
   const [runs, setRuns] = useState<AgentRunSummary[]>([]);
   const [events, setEvents] = useState<AgentEvent[]>([]);
   const [liveRunId, setLiveRunId] = useState('');
@@ -107,6 +114,7 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
       void refreshRuns();
       void refreshBudget();
       void refreshAutonomy();
+      api.connections.list().then((rows) => setConnections(rows.filter((row) => row.enabled))).catch(() => undefined);
     }, 0);
     const stop = api.agent.onEvent((event) => {
       setEvents((rows) => [event, ...rows].slice(0, 80));
@@ -134,7 +142,7 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
     setResult(null);
     setEvents([]);
     try {
-      const outcome = await api.agent.run({ prompt: text, modelId: modelId || undefined });
+      const outcome = await api.agent.run({ prompt: text, modelId: modelId || undefined, profileId: connectionId || undefined });
       setResult(outcome);
       setLiveRunId(outcome.runId);
       await refreshRuns();
@@ -301,6 +309,19 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
               ))}
             </select>
           </div>
+          {connections.length > 0 && (
+            <div className="min-w-0 flex-1">
+              <label htmlFor="agent-connection" className="mb-1.5 block text-xs font-semibold text-ink-dim">Connexion nommée</label>
+              <select id="agent-connection" value={connectionId} onChange={(event) => setConnectionId(event.target.value)} className={inputClass()}>
+                <option value="">Aucune (réglages actuels)</option>
+                {connections.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.name}{row.model ? ` · ${row.model}` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <button
             type="button"
             onClick={() => void start()}
@@ -337,7 +358,28 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
           <p className="mt-2 font-mono text-[11px] text-ink-dim">
             Statut : {result.status} · {result.steps ?? 0} étape(s) · {result.tokens} jeton(s) · {Number(result.costUsd || 0).toFixed(4)} $ · {result.route || result.model || 'modèle automatique'}
             {result.stopReason ? ` · ${result.stopReason}` : ''}
+            {result.connectionName ? ` · connexion ${result.connectionName}` : ''}
+            {result.ledger?.durationMs !== undefined ? ` · ${Math.round(Number(result.ledger.durationMs) / 1000)} s` : ''}
           </p>
+          {Array.isArray(result.suggestions) && result.suggestions.length > 0 && (
+            <div className="mt-3">
+              <p className="mb-1.5 text-xs font-semibold text-ink-dim">
+                Question suivante ?{Number(result.suggestionCostUsd || 0) > 0 ? ` (coût séparé : ${Number(result.suggestionCostUsd).toFixed(4)} $)` : ''}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {result.suggestions.map((question) => (
+                  <button
+                    key={question}
+                    type="button"
+                    onClick={() => setPrompt(question)}
+                    className="rounded-lg border border-line bg-panel-2 px-2.5 py-1.5 text-left text-xs text-ink-dim transition hover:border-neon/50 hover:text-ink"
+                  >
+                    {question}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
       )}
 
