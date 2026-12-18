@@ -509,6 +509,18 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
       settings: store.getSettings(),
     }),
   } : {}));
+  handle('traces:export-jsonl', async (payload) => {
+    const runId = String(payload?.runId || '').slice(0, 80);
+    const text = traces.exportJsonl(dataDir, runId);
+    const picked = await dialog.showSaveDialog({
+      title: 'Exporter le flux JSONL de l’exécution',
+      defaultPath: `${runId}.jsonl`,
+      filters: [{ name: 'Flux JSONL', extensions: ['jsonl'] }],
+    });
+    if (picked.canceled || !picked.filePath) return { canceled: true, events: text.split('\n').filter(Boolean).length };
+    fs.writeFileSync(picked.filePath, text, 'utf8');
+    return { canceled: false, path: picked.filePath, events: text.split('\n').filter(Boolean).length };
+  });
   handle('traces:audit', () => audit.listEvents(dataDir, 150));
   handle('traces:verify', () => ({ audit: audit.verify(dataDir), chain: traces.verifyAudit(dataDir) }));
   handle('metrics:list', () => ({

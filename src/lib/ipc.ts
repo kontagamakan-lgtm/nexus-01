@@ -256,6 +256,7 @@ interface NexusBridge {
     list: () => Promise<Envelope<TraceSummary[]>>;
     get: (runId: string) => Promise<Envelope<TraceDetail>>;
     replay: (runId: string, execute?: boolean) => Promise<Envelope<{ runId: string; task: string; status: string; events: { type: string; [key: string]: unknown }[]; replayed: { tool: string; ok: boolean; observation?: unknown; error?: string }[]; skipped: { tool: string; reason: string }[] }>>;
+    exportJsonl: (runId: string) => Promise<Envelope<{ canceled: boolean; path?: string; events: number }>>;
     audit: () => Promise<Envelope<AuditEvent[]>>;
     verify: () => Promise<Envelope<{ audit: { ok: boolean; entries: number; problem: string }; chain: { ok: boolean; entries: number; problem: string } }>>;
     metrics: () => Promise<Envelope<MetricsPayload>>;
@@ -509,6 +510,7 @@ export const api = {
     list: () => unwrap(bridge().traces.list()),
     get: (runId: string) => unwrap(bridge().traces.get(runId)),
     replay: (runId: string, execute?: boolean) => unwrap(bridge().traces.replay(runId, execute)),
+    exportJsonl: (runId: string) => unwrap(bridge().traces.exportJsonl(runId)),
     audit: () => unwrap(bridge().traces.audit()),
     verify: () => unwrap(bridge().traces.verify()),
     metrics: () => unwrap(bridge().traces.metrics()),

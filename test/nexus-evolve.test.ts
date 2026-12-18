@@ -313,6 +313,21 @@ describe('instructions projet AGENTS.md avec confiance', () => {
   });
 });
 
+describe('flux JSONL stable', () => {
+  it('exporte des événements JSONL déchiffrés pour comparer avant et après', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    writeTrace(dataDir, 'run-export', ['fs_list']);
+    const text = traces.exportJsonl(dataDir, 'run-export');
+    const events = text.trim().split('\n').map((line: string) => JSON.parse(line));
+    expect(events.length).toBeGreaterThanOrEqual(4);
+    expect(events.every((row: any) => row.schema === 'nexus-run-event-v1' && row.runId === 'run-export')).toBe(true);
+    expect(events.some((row: any) => row.type === 'tool_call' && row.tool === 'fs_list')).toBe(true);
+    expect(events.some((row: any) => row.type === 'run_finished' && row.status === 'done')).toBe(true);
+    expect(fs.readFileSync(traces.tracePath(dataDir, 'run-export'), 'utf8').startsWith('NEXUSSEAL1:')).toBe(true);
+  });
+});
+
 describe('relevé par tour et compaction archivée', () => {
   it('replie le contexte avec un rapport et archive les messages retirés en clair interdit', async () => {
     const dataDir = tempDir('nexus-data-');

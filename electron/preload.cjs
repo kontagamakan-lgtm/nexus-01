@@ -172,6 +172,7 @@ contextBridge.exposeInMainWorld('nexus', {
     list: () => invoke('traces:list'),
     get: (runId) => invoke('traces:get', { runId }),
     replay: (runId, execute) => invoke('traces:replay', { runId, execute }),
+    exportJsonl: (runId) => invoke('traces:export-jsonl', { runId }),
     audit: () => invoke('traces:audit'),
     verify: () => invoke('traces:verify'),
     metrics: () => invoke('metrics:list'),
