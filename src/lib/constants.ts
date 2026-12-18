@@ -41,11 +41,17 @@ export const SELECTION_LABELS: Record<string, string> = {
 
 export const SPECIALTIES = ['code', 'math', 'analyse', 'creatif', 'general'] as const;
 
-export const PROVIDERS = [
+export const PROVIDERS: { label: string; baseUrl: string; local?: boolean; defaultKey?: string }[] = [
   { label: 'OpenAI', baseUrl: 'https://api.openai.com/v1' },
   { label: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1' },
   { label: 'Groq', baseUrl: 'https://api.groq.com/openai/v1' },
   { label: 'Mistral AI', baseUrl: 'https://api.mistral.ai/v1' },
+  {
+    label: 'Magnitude (local)',
+    baseUrl: 'http://127.0.0.1:10100/inference/v1',
+    local: true,
+    defaultKey: 'magnitude-local',
+  },
   { label: 'Ollama (local)', baseUrl: 'http://127.0.0.1:11434/v1' },
   { label: 'Autre service', baseUrl: '' },
 ];

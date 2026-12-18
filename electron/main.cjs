@@ -12,6 +12,7 @@ const { createApproval } = require('./approval.cjs');
 const { createNotifier } = require('./notifications.cjs');
 const { createToolbox } = require('./tools.cjs');
 const { createRequests } = require('./requests.cjs');
+const { createMagnitude, isMagnitudeEndpoint } = require('./magnitude.cjs');
 const { createAgent } = require('./agent.cjs');
 const { createAutonomy } = require('./autonomy.cjs');
 const scheduler = require('./scheduler.cjs');
@@ -886,6 +887,12 @@ if (!gotLock) {
     } catch {
       // Navigateur déjà fermé.
     }
+    try {
+      // Seul le processus Magnitude lancé par NEXUS-01 est arrêté ici.
+      runtime?.magnitude?.stopOwnedSync();
+    } catch {
+      // Moteur déjà arrêté ou externe.
+    }
     const pending = [
       Promise.resolve(store.flush()).catch((err) => {
         log.warn('Écriture des données avant fermeture impossible', { message: err?.message });
@@ -994,6 +1001,7 @@ if (!gotLock) {
       baseDir: app.getPath('documents'),
     });
     const requests = createRequests({ dataDir });
+    const magnitude = createMagnitude({ dataDir });
     const agent = createAgent({
       dataDir,
       toolbox,
@@ -1011,7 +1019,7 @@ if (!gotLock) {
       notify: notifier.notify,
       onEvent: (event) => broadcast('agent:event', event),
     });
-    runtime = { toolbox, agent, autonomy, approval, notifier, dataDir };
+    runtime = { toolbox, agent, autonomy, approval, notifier, dataDir, magnitude };
     // Arrete tout ce qui ecrit en fond avant une restauration complete.
     const pauseBackground = async () => {
       backgroundPaused = true;
@@ -1038,6 +1046,8 @@ if (!gotLock) {
       autonomy,
       approval,
       notifier,
+      requests,
+      magnitude,
       pauseBackground,
       resumeBackground,
       reloadStore: async () => {
@@ -1080,6 +1090,14 @@ if (!gotLock) {
       const scheduleTimer = setInterval(() => { void tickSchedules(); }, 30000);
       runtimeTimers.push(scheduleTimer);
       runtimeTimers.push(setTimeout(() => { void tickSchedules(); }, 6000));
+      const initSettings = store.getSettings();
+      const usesMagnitude = isMagnitudeEndpoint(initSettings.baseUrl)
+        || (Array.isArray(initSettings.providers) && initSettings.providers.some((row) => row && row.enabled !== false && isMagnitudeEndpoint(row.baseUrl)));
+      if (initSettings.magnitudeAutoStart !== false && usesMagnitude) {
+        void magnitude.ensureServe(initSettings).then((result) => {
+          if (!result.ready) log.warn('Moteur Magnitude indisponible au démarrage', { error: result.error || '' });
+        }).catch((err) => log.warn('Cycle de vie Magnitude en échec', { message: err?.message }));
+      }
       const runEvolution = async () => {
         if (backgroundPaused) return;
         const settings = store.getSettings();

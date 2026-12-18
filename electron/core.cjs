@@ -6,6 +6,7 @@ const { heuristicScores, parseJudge, judgePrompt } = require('./scoring.cjs');
 const { pickModels, estimateCategory } = require('./routing.cjs');
 const { buildChatMessages } = require('./history.cjs');
 const ai = require('./ai.cjs');
+const { routesFor } = require('./requests.cjs');
 const memory = require('./memory.cjs');
 
 const activeRuns = new Map();
@@ -77,13 +78,15 @@ function cancelRun(runId) {
 
 function ensureReady(store) {
   const settings = store.getSettings();
-  if (!settings.apiKey) {
+  const active = store.listModels().filter((m) => m.status === 'active');
+  const routeModel = active[0]?.api_model || settings.agentModel || '';
+  // Mode 100 % local : un fournisseur de secours Magnitude suffit, même sans clé cloud principale.
+  if (!settings.apiKey && routesFor(settings, routeModel).length === 0) {
     throw new AppError(
       'NOT_CONFIGURED',
-      'Aucune clé API. Ouvrez Paramètres et configurez un fournisseur.',
+      'Aucun fournisseur configuré. Ouvrez Paramètres et configurez une clé API ou Magnitude local.',
     );
   }
-  const active = store.listModels().filter((m) => m.status === 'active');
   if (active.length === 0) {
     throw new AppError(
       'NO_MODELS',
@@ -110,23 +113,36 @@ function assertBudget(store, settings, plannedCalls) {
   }
 }
 
-async function askModel(settings, model, messages, maxTokens, onDelta, signal) {
+async function askModel(settings, model, messages, maxTokens, onDelta, signal, requests = null) {
   try {
     const expert = settings.expertMode !== false;
     // Le mode expert garde la temperature de chaque modele, y compris apres une mutation.
     const temperature = Number(model.temperature) || 0.4;
-    const answer = await ai.chatStream({
-      baseUrl: settings.baseUrl,
-      apiKey: settings.apiKey,
-      model: model.api_model,
-      messages,
+    const options = {
       temperature,
       ...(expert ? { topP: 0.9, presencePenalty: 0, frequencyPenalty: 0 } : {}),
       maxTokens,
       timeoutMs: settings.timeoutMs,
       onDelta,
       signal,
-    });
+    };
+    // Le routeur tente le fournisseur principal puis Magnitude en secours.
+    // Sans routeur injecté (tests isolés), on garde l'appel direct historique.
+    const answer = requests && typeof requests.chat === 'function'
+      ? await requests.chat({
+          settings,
+          model: model.api_model,
+          messages,
+          ...options,
+          kind: 'orchestration',
+        })
+      : await ai.chatStream({
+          baseUrl: settings.baseUrl,
+          apiKey: settings.apiKey,
+          model: model.api_model,
+          messages,
+          ...options,
+        });
     return {
       model_id: model.id,
       name: model.name,
@@ -185,7 +201,7 @@ function isConcurrencyRefusal(answer) {
  * Envoie la demande aux modeles choisis. Un refus de concurrence (429) reduit
  * la limite et retente le modele, au lieu de le marquer en echec.
  */
-async function askModels(chosen, settings, messages, maxTokens, emit, signal) {
+async function askModels(chosen, settings, messages, maxTokens, emit, signal, requests = null) {
   const results = new Array(chosen.length);
   const attempts = new Array(chosen.length).fill(0);
   const initial = learnedParallelism > 0 ? learnedParallelism : chosen.length;
@@ -202,6 +218,7 @@ async function askModels(chosen, settings, messages, maxTokens, emit, signal) {
           maxTokens,
           emit(item.model),
           signal,
+          requests,
         );
       }
       break;
@@ -210,7 +227,7 @@ async function askModels(chosen, settings, messages, maxTokens, emit, signal) {
     const batch = queue.splice(0, limit);
     const answers = await Promise.all(
       batch.map((item) =>
-        askModel(settings, item.model, messages, maxTokens, emit(item.model), signal),
+        askModel(settings, item.model, messages, maxTokens, emit(item.model), signal, requests),
       ),
     );
 
@@ -285,16 +302,27 @@ async function rankResponses(store, prompt, candidates, options = {}) {
 
   const settings = store.getSettings();
   try {
-    const verdict = await ai.chat({
-      baseUrl: settings.baseUrl,
-      apiKey: settings.apiKey,
-      model: judge.api_model,
-      messages: judgePrompt(prompt, candidates),
-      temperature: 0,
-      maxTokens: 500,
-      timeoutMs: settings.timeoutMs,
-      signal: options.signal,
-    });
+    const verdict = options.requests && typeof options.requests.chat === 'function'
+      ? await options.requests.chat({
+          settings,
+          model: judge.api_model,
+          messages: judgePrompt(prompt, candidates),
+          temperature: 0,
+          maxTokens: 500,
+          timeoutMs: settings.timeoutMs,
+          signal: options.signal,
+          kind: 'judge',
+        })
+      : await ai.chat({
+          baseUrl: settings.baseUrl,
+          apiKey: settings.apiKey,
+          model: judge.api_model,
+          messages: judgePrompt(prompt, candidates),
+          temperature: 0,
+          maxTokens: 500,
+          timeoutMs: settings.timeoutMs,
+          signal: options.signal,
+        });
     const parsed = parseJudge(verdict.content, candidates.length);
     if (!parsed) {
       log.warn('Verdict du juge illisible, repli heuristique.', { judge: judge.name });
@@ -394,6 +422,7 @@ async function runTaskInner(store, input, options, runId, controller) {
     outputTokenLimit(settings, 'task'),
     emit,
     controller.signal,
+    options.requests || null,
   );
   const successes = answers.filter((a) => !a.error);
   if (successes.length === 0) {
@@ -440,7 +469,7 @@ async function runTaskInner(store, input, options, runId, controller) {
 
   let ranked;
   try {
-    ranked = await rankResponses(store, prompt, successes, { signal: controller.signal });
+    ranked = await rankResponses(store, prompt, successes, { signal: controller.signal, requests: options.requests || null });
   } catch (err) {
     if (err?.code !== 'RUN_CANCELLED') throw err;
     // Arret pendant le classement : les reponses completes restent, sans juge.
@@ -569,6 +598,7 @@ async function runChatInner(store, input, options, runId, controller) {
     outputTokenLimit(settings, 'chat'),
     emit,
     controller.signal,
+    options.requests || null,
   );
   const successes = answers.filter((a) => !a.error);
   if (successes.length === 0) {
@@ -578,7 +608,7 @@ async function runChatInner(store, input, options, runId, controller) {
 
   let ranked;
   try {
-    ranked = await rankResponses(store, message, successes, { signal: controller.signal });
+    ranked = await rankResponses(store, message, successes, { signal: controller.signal, requests: options.requests || null });
   } catch (err) {
     if (err?.code !== 'RUN_CANCELLED') throw err;
     // Arret pendant le classement : la question et les reponses deja recues restent.

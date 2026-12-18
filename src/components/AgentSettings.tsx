@@ -148,6 +148,23 @@ export default function AgentSettings() {
     ]);
   };
 
+  const addMagnitudeProvider = () => {
+    setProviders((rows) => [
+      ...rows,
+      {
+        id: '',
+        name: 'Magnitude (secours local)',
+        baseUrl: 'http://127.0.0.1:10100/inference/v1',
+        model: '',
+        enabled: true,
+        apiKey: 'magnitude-local',
+        hasKey: false,
+        keyHint: '',
+        clearKey: false,
+      },
+    ]);
+  };
+
   const save = async () => {
     setSaving(true);
     try {
@@ -329,7 +346,8 @@ export default function AgentSettings() {
           </h3>
           <p className="mb-3 text-xs text-ink-dim">
             Coût = jetons d’entrée × prix d’entrée / million + jetons de sortie × prix de sortie / million.
-            0 = pas de plafond hebdomadaire ou mensuel.
+            0 = pas de plafond hebdomadaire ou mensuel. Les routes locales Magnitude (et Ollama)
+            sont toujours facturées 0 $ et leurs jetons sont comptés à part.
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -359,6 +377,15 @@ export default function AgentSettings() {
                 Mois {budget.monthKey} : <span className="font-mono text-neon">{budget.monthUsd.toFixed(4)} $</span>
                 {budget.monthlyLimitUsd > 0 ? ` / ${budget.monthlyLimitUsd.toFixed(2)} $` : ' (sans plafond)'}
               </p>
+              {(budget.localTokensWeek !== undefined || budget.localTokensMonth !== undefined) && (
+                <p className="sm:col-span-2">
+                  Jetons locaux : semaine{' '}
+                  <span className="font-mono text-ink">{(budget.localTokensWeek ?? 0).toLocaleString('fr-FR')}</span>
+                  {' · '}mois{' '}
+                  <span className="font-mono text-ink">{(budget.localTokensMonth ?? 0).toLocaleString('fr-FR')}</span>
+                  {' · '}coût local 0,00 $
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -411,14 +438,24 @@ export default function AgentSettings() {
                 )}
               </div>
             ))}
-            <button
-              type="button"
-              onClick={addProvider}
-              disabled={providers.length >= 8}
-              className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-ink transition hover:bg-panel-2 disabled:opacity-40"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" /> Ajouter un fournisseur
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={addProvider}
+                disabled={providers.length >= 8}
+                className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-ink transition hover:bg-panel-2 disabled:opacity-40"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" /> Ajouter un fournisseur
+              </button>
+              <button
+                type="button"
+                onClick={addMagnitudeProvider}
+                disabled={providers.length >= 8}
+                className="inline-flex items-center gap-2 rounded-lg border border-neon/40 bg-neon/5 px-3 py-2 text-sm text-neon transition hover:bg-neon/10 disabled:opacity-40"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" /> Ajouter Magnitude (secours local)
+              </button>
+            </div>
           </div>
           {routes && (
             <p className="mt-3 font-mono text-[11px] text-ink-dim">

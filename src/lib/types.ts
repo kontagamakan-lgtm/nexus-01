@@ -126,6 +126,9 @@ export interface ProviderView {
   baseUrl: string;
   model: string;
   enabled: boolean;
+  local?: boolean;
+  priceInputPerM?: number;
+  priceOutputPerM?: number;
   hasKey: boolean;
   keyHint: string;
 }
@@ -136,6 +139,9 @@ export interface ProviderInput {
   baseUrl: string;
   model: string;
   enabled: boolean;
+  local?: boolean;
+  priceInputPerM?: number;
+  priceOutputPerM?: number;
   apiKey?: string;
   clearKey?: boolean;
 }
@@ -173,6 +179,11 @@ export interface SettingsView {
   autonomyAllowDangerous: boolean;
   autonomyMaxCyclesPerDay: number;
   providers: ProviderView[];
+  magnitudeBaseUrl: string;
+  magnitudeAutoStart: boolean;
+  hasMagnitudeKey: boolean;
+  magnitudeKeyHint: string;
+  magnitudePinnedVersion: string;
   usage: DailyUsage;
   onboardingDone: boolean;
 }
@@ -278,6 +289,11 @@ export interface SettingsPatch {
   autonomyAllowDangerous?: boolean;
   autonomyMaxCyclesPerDay?: number;
   providers?: ProviderInput[];
+  magnitudeBaseUrl?: string;
+  magnitudeAutoStart?: boolean;
+  magnitudeRemoteKey?: string;
+  clearMagnitudeKey?: boolean;
+  magnitudePinnedVersion?: string;
   onboardingDone?: boolean;
 }
 
@@ -292,6 +308,68 @@ export interface SetupModelPreset {
 export interface ConnectionTest {
   models: string[];
   warning?: string;
+}
+
+export interface MagnitudeLogLine {
+  at: string;
+  line: string;
+}
+
+export interface MagnitudeStatus {
+  installed: boolean;
+  engineReady: boolean;
+  healthStatus: number;
+  healthError: string;
+  owned: boolean;
+  pid: number | null;
+  baseUrl: string;
+  remote: boolean;
+  plainHttpRemote: boolean;
+  autoStart: boolean;
+  apiKeyHint: string;
+  models: string[];
+  modelsError: string;
+  cliStatus: Record<string, unknown> | null;
+  pinnedVersion: string;
+  logs: MagnitudeLogLine[];
+  lastError: string;
+}
+
+export interface MagnitudeMemorySetPayload {
+  ramMax?: string;
+  ramReserve?: string;
+  vramMax?: string;
+  vramReserve?: string;
+  device?: string;
+}
+
+export interface MagnitudeAction {
+  ok?: boolean;
+  data?: unknown;
+  output?: string;
+  command?: string[];
+  action?: { started?: boolean; ready?: boolean; owned?: boolean; error?: string; stopped?: boolean; reason?: string };
+}
+
+export interface MagnitudeParallel {
+  recommended: number;
+  vramGB: number | null;
+  ramGB: number | null;
+  reason: string;
+  warning: string;
+}
+
+export interface MagnitudeRecommendation {
+  ok: boolean;
+  raw: unknown;
+  models: unknown[];
+  parallel: MagnitudeParallel;
+  warning: string;
+}
+
+export interface MagnitudeDiagnostic {
+  text: string;
+  status: MagnitudeStatus;
 }
 
 export interface ExportResult {
@@ -596,6 +674,12 @@ export interface BudgetSummary {
   monthRemainingUsd: number | null;
   percentWeek: number;
   percentMonth: number;
+  localTokensWeek?: number;
+  localTokensMonth?: number;
+  localTokens?: {
+    week: { promptTokens: number; completionTokens: number; tokens: number };
+    month: { promptTokens: number; completionTokens: number; tokens: number };
+  };
   recent: { at: string; costUsd: number; providerId: string; model: string; kind: string }[];
 }
 

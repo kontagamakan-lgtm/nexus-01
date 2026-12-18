@@ -1,5 +1,5 @@
 const path = require('node:path');
-const { ipcMain, dialog, shell } = require('electron');
+const { ipcMain, dialog, shell, clipboard } = require('electron');
 const { AppError, toPublicError, ValidationError } = require('./errors.cjs');
 const { isTrustedIpcFrame } = require('./ipc-guard.cjs');
 const { log } = require('./logger.cjs');
@@ -21,12 +21,25 @@ const evolution = require('./evolution.cjs');
 const scheduler = require('./scheduler.cjs');
 const budget = require('./budget.cjs');
 const { routeStatus } = require('./requests.cjs');
+const { createMagnitude, isMagnitudeEndpoint, isLocalEndpoint: isMagnitudeLocal } = require('./magnitude.cjs');
 const { safePreview } = require('./security.cjs');
 const artifacts = require('./artifacts.cjs');
 
 function register({ app, openLog, exportData, importData, services = {}, devUrl = '' }) {
   const dataDir = services.dataDir || path.dirname(store.dbFile());
   const toolbox = services.toolbox;
+  const requests = services.requests || null;
+  const magnitude = services.magnitude || createMagnitude({ dataDir });
+  const usesMagnitude = (settings) =>
+    isMagnitudeEndpoint(settings.baseUrl)
+    || (Array.isArray(settings.providers) && settings.providers.some((row) => row && row.enabled !== false && isMagnitudeEndpoint(row.baseUrl)));
+  const maybeStartMagnitude = () => {
+    const settings = store.getSettings();
+    if (settings.magnitudeAutoStart === false || !usesMagnitude(settings)) return;
+    void magnitude.ensureServe(settings).catch((err) => {
+      log.warn('Démarrage Magnitude ignoré', { message: err?.message });
+    });
+  };
   const frameOptions = { devUrl: typeof devUrl === 'string' ? devUrl : '' };
   const denied = () => ({
     ok: false,
@@ -168,13 +181,19 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   handle('settings:save', (payload) => {
     const patch = settingsPatch(payload || {});
     if (payload?.onboardingDone !== undefined) patch.onboardingDone = Boolean(payload.onboardingDone);
-    return store.saveSettings(patch);
+    const saved = store.saveSettings(patch);
+    maybeStartMagnitude();
+    return saved;
   });
 
   handle('settings:test', async (payload) => {
     const current = store.getSettings();
     const baseUrl = assertUrl(payload?.baseUrl ? String(payload.baseUrl) : current.baseUrl);
-    const apiKey = payload?.apiKey ? assertApiKey(String(payload.apiKey)) : current.apiKey;
+    const apiKey = payload?.apiKey
+      ? assertApiKey(String(payload.apiKey))
+      : isMagnitudeEndpoint(baseUrl)
+        ? magnitude.effectiveBaseKey(current, baseUrl)
+        : current.apiKey;
     if (!apiKey) {
       return { models: [], warning: 'Aucune clé API à tester.' };
     }
@@ -203,6 +222,7 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
     }
     patch.onboardingDone = true;
     store.saveSettings(patch);
+    maybeStartMagnitude();
     const created = [];
     for (const preset of Array.isArray(payload?.models) ? payload.models : []) {
       try {
@@ -244,10 +264,10 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   handle('run:cancel', (payload) => core.cancelRun(payload?.runId));
 
   handle('tasks:list', () => store.listTasks(20));
-  handleStream('tasks:run', (payload, emit) => core.runTask(store, payload, { onDelta: emit }));
+  handleStream('tasks:run', (payload, emit) => core.runTask(store, payload, { onDelta: emit, requests }));
 
   handle('chat:list', () => store.listChat(200));
-  handleStream('chat:send', (payload, emit) => core.runChat(store, payload, { onDelta: emit }));
+  handleStream('chat:send', (payload, emit) => core.runChat(store, payload, { onDelta: emit, requests }));
   handle('chat:clear', () => {
     store.clearChat();
     return { ok: true };
@@ -381,7 +401,11 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
     return settings.obsidianEnabled && settings.obsidianVault ? settings.obsidianVault : '';
   };
   handle('backups:list', () => backup.list(dataDir));
-  handle('backups:create', () => backup.create(dataDir, { brainDir: brainDirOf() }));
+  handle('backups:create', async () => {
+    // Le fichier de donnees doit contenir les dernieres cles enregistrees avant la copie.
+    await store.flush();
+    return backup.create(dataDir, { brainDir: brainDirOf() });
+  });
   handle('backups:drill', (payload) => backup.drill(dataDir, payload?.name));
   handle('backups:restore', async (payload) => {
     docIndex.closeAll();
@@ -443,6 +467,112 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   handle('notifications:list', () => services.notifier.list(100));
   handle('budget:summary', () => budget.summary(dataDir, store.getSettings()));
   handle('routes:status', () => routeStatus(store.getSettings()));
+
+  // Moteur local Magnitude : statut, cycle de vie, diagnostic et commandes CLI.
+  handle('magnitude:status', (payload) => {
+    let settings = store.getSettings();
+    if (payload && typeof payload === 'object' && payload.baseUrl) {
+      const baseUrl = assertUrl(String(payload.baseUrl));
+      settings = {
+        ...settings,
+        baseUrl,
+        magnitudeBaseUrl: baseUrl,
+        magnitudeRemoteKey: payload.apiKey ? assertApiKey(String(payload.apiKey)) : settings.magnitudeRemoteKey,
+      };
+    }
+    return magnitude.status(settings);
+  });
+  handle('magnitude:start', async () => {
+    const action = await magnitude.ensureServe(store.getSettings());
+    return { ...(await magnitude.status(store.getSettings())), action };
+  });
+  handle('magnitude:stop', async () => {
+    const action = await magnitude.stopOwned();
+    return { ...(await magnitude.status(store.getSettings())), action };
+  });
+  handle('magnitude:diagnostic', () => magnitude.diagnostic(store.getSettings()));
+  handle('magnitude:copy-diagnostic', async () => {
+    const report = await magnitude.diagnostic(store.getSettings());
+    await clipboard.writeText(report.text);
+    return { ok: true, length: report.text.length };
+  });
+  handle('magnitude:logs', () => magnitude.logs());
+  handle('magnitude:save-remote', (payload) => {
+    const raw = payload && typeof payload === 'object' ? payload : {};
+    const remoteRaw = String(raw.baseUrl ?? store.getSettings().magnitudeBaseUrl ?? '').trim();
+    const baseUrl = remoteRaw ? assertUrl(remoteRaw) : 'http://127.0.0.1:10100/inference/v1';
+    const input = {
+      magnitudeBaseUrl: baseUrl,
+      magnitudeAutoStart: raw.autoStart !== false,
+    };
+    if (raw.apiKey !== undefined) input.magnitudeRemoteKey = String(raw.apiKey || '');
+    if (raw.clearKey) {
+      input.magnitudeRemoteKey = '';
+      input.clearMagnitudeKey = true;
+    }
+    const patch = settingsPatch(input);
+    if (raw.applyToPrimary !== false) {
+      patch.baseUrl = baseUrl;
+      const remoteMagnitude = !isMagnitudeLocal(baseUrl);
+      const keyProvided = raw.apiKey !== undefined && String(raw.apiKey || '').trim();
+      if (remoteMagnitude && !keyProvided && (raw.clearKey || !store.getSettings().magnitudeRemoteKey)) {
+        // Évite d'envoyer par erreur l'ancienne clé cloud vers un serveur Magnitude distant sans clé réseau.
+        patch.apiKey = 'magnitude-local';
+      }
+    }
+    const saved = store.saveSettings(patch);
+    maybeStartMagnitude();
+    return saved;
+  });
+  handle('magnitude:parallel', () => {
+    const active = store.listModels().filter((model) => model.status === 'active').length;
+    return magnitude.recommendParallel(store.getSettings(), Math.max(1, active || 3));
+  });
+  handle('magnitude:hardware', () => magnitude.hardware());
+  handle('magnitude:devices', () => magnitude.devicesList());
+  handle('magnitude:device-set', (payload) => magnitude.devicesSet(payload && typeof payload === 'object' && 'selection' in payload ? payload.selection : payload));
+  handle('magnitude:memory', () => magnitude.memoryShow());
+  handle('magnitude:memory-set', (payload) => magnitude.memorySet(payload || {}));
+  handle('magnitude:memory-reset', () => magnitude.memoryReset());
+  handle('magnitude:models', () => magnitude.models());
+  handle('magnitude:recommend', () => magnitude.recommendations());
+  handle('magnitude:model-show', (payload) => magnitude.modelsShow(payload?.id));
+  handle('magnitude:model-search', (payload) => magnitude.modelsSearch(payload?.query));
+  handle('magnitude:model-pull', (payload) => magnitude.modelsPull(payload?.id));
+  handle('magnitude:model-cancel', (payload) => magnitude.modelsCancel(payload?.id));
+  handle('magnitude:model-load', (payload) => magnitude.modelsLoad(payload?.id));
+  handle('magnitude:model-stop', (payload) => magnitude.modelsStop(payload?.id));
+  handle('magnitude:model-remove', (payload) => magnitude.modelsRm(payload?.id));
+  handle('magnitude:model-context', (payload) => magnitude.modelsContext(payload?.id, payload?.context ?? payload?.tokens));
+  handle('magnitude:model-drafter', (payload) => magnitude.modelsDrafter(payload?.id, payload?.drafter));
+  handle('magnitude:model-toggle', (payload) => magnitude.modelsToggle(payload?.id, payload?.action));
+  handle('magnitude:folders', () => magnitude.foldersList());
+  handle('magnitude:folder-add', (payload) => magnitude.foldersAdd(payload?.path));
+  handle('magnitude:folder-toggle', (payload) => magnitude.foldersToggle(payload?.target, payload?.action));
+  handle('magnitude:hf-status', () => magnitude.hfStatus());
+  handle('magnitude:update-check', () => magnitude.updateCheck());
+  handle('magnitude:update-status', () => magnitude.updateStatus());
+  handle('magnitude:update-install', () => magnitude.updateInstall());
+  handle('magnitude:update-pin', async (payload) => {
+    const result = await magnitude.updatePin(payload?.version);
+    let version = typeof result.pinnedVersion === 'string' ? result.pinnedVersion : '';
+    if (!version) {
+      try {
+        const current = await magnitude.status(store.getSettings());
+        version = String(current.cliStatus?.pinnedVersion || '');
+      } catch {
+        // Le texte de la commande update pin reste la source principale.
+      }
+    }
+    if (version) store.saveSettings({ magnitudePinnedVersion: version });
+    return { ...result, pinnedVersion: version };
+  });
+  handle('magnitude:update-unpin', async () => {
+    const result = await magnitude.updateUnpin();
+    store.saveSettings({ magnitudePinnedVersion: '' });
+    return { ...result, pinnedVersion: '' };
+  });
+  handle('magnitude:open-app', () => magnitude.appOpen());
   handle('debug:safe-preview', (payload) => safePreview(payload));
 }
 

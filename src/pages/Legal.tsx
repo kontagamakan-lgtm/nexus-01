@@ -56,8 +56,9 @@ export function Privacy() {
           .
         </li>
         <li>
-          Clé API : chiffrée par Windows (DPAPI). Elle n'apparaît jamais dans l'interface et elle est
-          absente de l'export. Une sauvegarde complète contient la clé chiffrée.
+          Clés API et clé réseau Magnitude : chiffrées par Windows (DPAPI). Elles n'apparaissent
+          jamais dans l'interface et elles sont absentes de l'export. Une sauvegarde complète
+          contient les clés chiffrées.
         </li>
         <li>
           Le fichier local est chiffré par Windows. Les artefacts de travail le sont aussi :
@@ -80,12 +81,13 @@ export function Privacy() {
       </p>
       <h3 className="font-semibold text-ink">Exports et sauvegardes</h3>
       <p>
-        L'export des données produit un fichier chiffré par Windows et sans la clé API. Seul
-        NEXUS-01, sur le compte Windows qui l'a créé, peut le relire.
+        L'export des données produit un fichier chiffré par Windows et sans les clés API ni la clé
+        réseau Magnitude. Seul NEXUS-01, sur le compte Windows qui l'a créé, peut le relire.
       </p>
       <p>
-        Une sauvegarde complète copie le fichier de données chiffré, qui contient la clé API
-        chiffrée, le coffre chiffré, la clé locale des artefacts protégée par Windows et les
+        Une sauvegarde complète copie le fichier de données chiffré, qui contient les clés API et
+        la clé réseau Magnitude chiffrées, le coffre chiffré, la clé locale des artefacts protégée
+        par Windows et les
         fichiers de travail chiffrés : traces, journal d'audit, journal du coffre, index, mémoire
         projet, propositions, plannings, métriques, budget, auto-évolution, autonomie,
         notifications, transactions, captures et exécutions de l'agent. Le manifeste de la
@@ -93,9 +95,9 @@ export function Privacy() {
         Le dossier de sauvegarde n'est pas chiffré en entier.
       </p>
       <p>
-        Restaurer une sauvegarde sur le même compte Windows remet la clé API. Sur un autre compte
-        ou un autre ordinateur, le fichier de données est illisible et la clé doit être saisie à
-        nouveau. Restaurer un export ne remet jamais la clé API.
+        Restaurer une sauvegarde sur le même compte Windows remet les clés API et la clé réseau
+        Magnitude. Sur un autre compte ou un autre ordinateur, le fichier de données est illisible
+        et les clés doivent être saisies à nouveau. Restaurer un export ne remet jamais les clés.
       </p>
       <h3 className="font-semibold text-ink">Mémoire Obsidian (facultative)</h3>
       <p>

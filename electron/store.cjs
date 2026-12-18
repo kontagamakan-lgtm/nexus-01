@@ -68,6 +68,12 @@ async function snapshotForDisk() {
   const providers = Array.isArray(source.settings.providers) ? source.settings.providers : [];
   source.settings.apiKey = '';
   source.settings.apiKeyCipher = mainKey ? await encryptSecret(mainKey) : mainCipher;
+  const magnitudeKey = source.settings.magnitudeRemoteKey || '';
+  const magnitudeCipher = source.settings.magnitudeRemoteKeyCipher || '';
+  source.settings.magnitudeRemoteKey = '';
+  source.settings.magnitudeRemoteKeyCipher = magnitudeKey
+    ? await encryptSecret(magnitudeKey)
+    : magnitudeCipher;
   const rows = [];
   for (const provider of providers) {
     const key = provider.apiKey || '';
@@ -78,6 +84,9 @@ async function snapshotForDisk() {
       baseUrl: provider.baseUrl || '',
       model: provider.model || '',
       enabled: provider.enabled !== false,
+      ...(provider.local === true ? { local: true } : {}),
+      ...(provider.priceInputPerM !== undefined ? { priceInputPerM: provider.priceInputPerM } : {}),
+      ...(provider.priceOutputPerM !== undefined ? { priceOutputPerM: provider.priceOutputPerM } : {}),
       apiKeyCipher: cipher,
     });
   }
@@ -287,6 +296,20 @@ async function hydrateSettings() {
       state.settings.apiKeyCipher = '';
     }
   }
+  const magnitudeCipher = typeof state.settings.magnitudeRemoteKeyCipher === 'string'
+    ? state.settings.magnitudeRemoteKeyCipher
+    : '';
+  if (magnitudeCipher && !state.settings.magnitudeRemoteKey) {
+    try {
+      state.settings.magnitudeRemoteKey = decodedSecret(await decrypt(magnitudeCipher));
+    } catch {
+      log.warn('Clé réseau Magnitude illisible (autre compte Windows ?).');
+      state.settings.magnitudeRemoteKey = '';
+      state.settings.magnitudeRemoteKeyCipher = '';
+    }
+  }
+  if (!state.settings.magnitudeRemoteKey) state.settings.magnitudeRemoteKey = '';
+  if (!state.settings.magnitudeRemoteKeyCipher) state.settings.magnitudeRemoteKeyCipher = '';
   const providers = Array.isArray(state.settings.providers) ? state.settings.providers : [];
   const rows = [];
   for (const provider of providers) {
@@ -300,6 +323,13 @@ async function hydrateSettings() {
       apiKey: '',
       apiKeyCipher: typeof provider.apiKeyCipher === 'string' ? provider.apiKeyCipher : '',
     };
+    if (provider.local === true) row.local = true;
+    if (Number.isFinite(Number(provider.priceInputPerM)) && provider.priceInputPerM !== '' && provider.priceInputPerM !== null && provider.priceInputPerM !== undefined) {
+      row.priceInputPerM = Number(provider.priceInputPerM);
+    }
+    if (Number.isFinite(Number(provider.priceOutputPerM)) && provider.priceOutputPerM !== '' && provider.priceOutputPerM !== null && provider.priceOutputPerM !== undefined) {
+      row.priceOutputPerM = Number(provider.priceOutputPerM);
+    }
     if (provider.apiKey) row.apiKey = provider.apiKey;
     else if (row.apiKeyCipher) {
       try {
@@ -474,10 +504,20 @@ function redactedSettings() {
         baseUrl: provider.baseUrl,
         model: provider.model,
         enabled: provider.enabled !== false,
+        local: provider.local === true,
+        priceInputPerM: provider.priceInputPerM,
+        priceOutputPerM: provider.priceOutputPerM,
         hasKey: Boolean(key),
         keyHint: key ? `••••${key.slice(-4)}` : '',
       };
     }),
+    magnitudeBaseUrl: state.settings.magnitudeBaseUrl || 'http://127.0.0.1:10100/inference/v1',
+    magnitudeAutoStart: state.settings.magnitudeAutoStart !== false,
+    hasMagnitudeKey: Boolean(state.settings.magnitudeRemoteKey),
+    magnitudeKeyHint: state.settings.magnitudeRemoteKey
+      ? `••••${state.settings.magnitudeRemoteKey.slice(-4)}`
+      : '',
+    magnitudePinnedVersion: state.settings.magnitudePinnedVersion || '',
     usage: getUsage(),
     onboardingDone: state.settings.onboardingDone,
   };
@@ -521,6 +561,12 @@ function mergeProviders(rows, existing) {
       apiKey: '',
       apiKeyCipher: '',
     };
+    if (row.local === true) entry.local = true;
+    for (const priceKey of ['priceInputPerM', 'priceOutputPerM']) {
+      if (row[priceKey] === undefined || row[priceKey] === null || row[priceKey] === '') continue;
+      const value = Number(row[priceKey]);
+      if (Number.isFinite(value) && value >= 0) entry[priceKey] = value;
+    }
     if (row.apiKey) {
       entry.apiKey = String(row.apiKey);
     } else if (!row.clearKey && previous?.apiKey) {
@@ -541,6 +587,18 @@ function saveSettings(patch) {
     if (key === 'apiKey') {
       next.apiKey = value;
       next.apiKeyCipher = '';
+      continue;
+    }
+    if (key === 'magnitudeRemoteKey') {
+      next.magnitudeRemoteKey = value;
+      next.magnitudeRemoteKeyCipher = '';
+      continue;
+    }
+    if (key === 'clearMagnitudeKey') {
+      if (value) {
+        next.magnitudeRemoteKey = '';
+        next.magnitudeRemoteKeyCipher = '';
+      }
       continue;
     }
     if (key === 'onboardingDone') {
@@ -776,6 +834,8 @@ async function restore(raw) {
       ...settings,
       apiKey: '',
       apiKeyCipher: '',
+      magnitudeRemoteKey: '',
+      magnitudeRemoteKeyCipher: '',
       onboardingDone: Boolean(source.onboardingDone),
       windowBounds:
         source.windowBounds && typeof source.windowBounds === 'object'
@@ -805,12 +865,17 @@ function exportPayload() {
   const copy = structuredClone(state);
   copy.settings.apiKey = '';
   copy.settings.apiKeyCipher = '';
+  copy.settings.magnitudeRemoteKey = '';
+  copy.settings.magnitudeRemoteKeyCipher = '';
   copy.settings.providers = (Array.isArray(copy.settings.providers) ? copy.settings.providers : []).map((provider) => ({
     id: provider.id,
     name: provider.name,
     baseUrl: provider.baseUrl,
     model: provider.model,
     enabled: provider.enabled !== false,
+    ...(provider.local === true ? { local: true } : {}),
+    ...(provider.priceInputPerM !== undefined ? { priceInputPerM: provider.priceInputPerM } : {}),
+    ...(provider.priceOutputPerM !== undefined ? { priceOutputPerM: provider.priceOutputPerM } : {}),
     apiKeyCipher: '',
   }));
   return copy;

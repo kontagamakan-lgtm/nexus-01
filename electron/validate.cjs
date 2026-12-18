@@ -71,8 +71,9 @@ function assertUrl(value) {
   }
   const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
   const local = ['localhost', '127.0.0.1', '::1'].includes(host);
-  if (url.protocol === 'http:' && !local) {
-    throw new ValidationError('Le HTTP simple est accepté seulement pour localhost.');
+  const magnitude = /\/inference\/v1$/i.test(url.pathname);
+  if (url.protocol === 'http:' && !local && !magnitude) {
+    throw new ValidationError('Le HTTP simple est accepté seulement pour localhost (ou une URL Magnitude /inference/v1, avec avertissement).');
   }
   return raw.replace(/\/+$/, '');
 }
@@ -204,8 +205,23 @@ function settingsPatch(input = {}) {
       patch.allowedRoot = root.slice(0, 500);
     }
   }
-  for (const key of ['webEnabled', 'browserEnabled', 'shellEnabled', 'evolutionEnabled', 'notifyDesktop', 'autonomyMode', 'autonomyAllowDangerous']) {
+  for (const key of ['webEnabled', 'browserEnabled', 'shellEnabled', 'evolutionEnabled', 'notifyDesktop', 'autonomyMode', 'autonomyAllowDangerous', 'magnitudeAutoStart']) {
     if (input[key] !== undefined) patch[key] = Boolean(input[key]);
+  }
+  if (input.magnitudeBaseUrl !== undefined) {
+    const raw = typeof input.magnitudeBaseUrl === 'string' ? input.magnitudeBaseUrl.trim() : '';
+    patch.magnitudeBaseUrl = raw
+      ? assertUrl(raw)
+      : 'http://127.0.0.1:10100/inference/v1';
+  }
+  if (input.magnitudeRemoteKey !== undefined) {
+    patch.magnitudeRemoteKey = assertApiKey(input.magnitudeRemoteKey);
+    patch.clearMagnitudeKey = Boolean(input.clearMagnitudeKey);
+  }
+  if (input.magnitudePinnedVersion !== undefined) {
+    patch.magnitudePinnedVersion = typeof input.magnitudePinnedVersion === 'string'
+      ? input.magnitudePinnedVersion.replace(/[^a-zA-Z0-9._+-]/g, '').slice(0, 60)
+      : '';
   }
   if (input.browserAllowedDomains !== undefined) {
     const rawList = Array.isArray(input.browserAllowedDomains)
@@ -269,12 +285,23 @@ function providersPatch(input) {
     const model = cleanString(row.model, 120);
     const apiKey = row.apiKey !== undefined ? assertApiKey(row.apiKey) : '';
     const id = typeof row.id === 'string' && /^[a-zA-Z0-9-]{1,60}$/.test(row.id) ? row.id : '';
+    const prices = {};
+    for (const key of ['priceInputPerM', 'priceOutputPerM']) {
+      if (row[key] === undefined || row[key] === '' || row[key] === null) continue;
+      const value = Number(row[key]);
+      if (!Number.isFinite(value) || value < 0 || value > 1000) {
+        throw new ValidationError(`${key} doit être un nombre entre 0 et 1000.`);
+      }
+      prices[key] = Math.round(value * 10000) / 10000;
+    }
     rows.push({
       id,
       name,
       baseUrl,
       model,
       enabled: row.enabled !== false,
+      ...(row.local === true ? { local: true } : {}),
+      ...prices,
       ...(apiKey ? { apiKey } : {}),
       clearKey: Boolean(row.clearKey),
     });

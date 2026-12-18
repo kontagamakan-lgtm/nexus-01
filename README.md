@@ -174,13 +174,15 @@ relire. L'export est refusé si le chiffrement Windows est indisponible : aucun 
 n'est produit. L'historique est borné (300 tâches, 400 messages, 600 événements) pour garder un
 fichier léger.
 
-**Paramètres → Sauvegarde complète** copie le fichier de données chiffré, qui contient la clé API
-chiffrée, le coffre chiffré, la clé locale des artefacts protégée par Windows et les fichiers de
+**Paramètres → Sauvegarde complète** copie le fichier de données chiffré, qui contient les clés API
+et la clé réseau Magnitude chiffrées, le coffre chiffré, la clé locale des artefacts protégée par
+Windows et les fichiers de
 travail chiffrés (traces, audit, journal du coffre, index, mémoire projet, propositions, plannings,
 métriques, budget, auto-évolution, autonomie, notifications, transactions, captures, exécutions).
 Le manifeste de la sauvegarde et le cerveau Obsidian en clair, s'il est activé, ne sont pas
 chiffrés. Le dossier de sauvegarde n'est pas chiffré en entier. Restaurer sur le même compte
-Windows remet la clé API ; sur un autre compte, le fichier de données est illisible.
+Windows remet les clés API et la clé réseau Magnitude ; sur un autre compte, le fichier de données
+est illisible.
 
 Au démarrage, un ancien fichier local en clair et les anciens artefacts de travail en clair
 (artefacts, journaux, index et anciennes sauvegardes complètes) sont réécrits chiffrés dès que le

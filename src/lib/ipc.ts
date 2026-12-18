@@ -16,6 +16,13 @@ import type {
   EvolutionStatus,
   ExportResult,
   FullBackup,
+  MagnitudeAction,
+  MagnitudeDiagnostic,
+  MagnitudeLogLine,
+  MagnitudeParallel,
+  MagnitudeRecommendation,
+  MagnitudeMemorySetPayload,
+  MagnitudeStatus,
   MemoryPickResult,
   MemoryStatus,
   MemoryWriteError,
@@ -215,6 +222,44 @@ interface NexusBridge {
   };
   budget: { summary: () => Promise<Envelope<BudgetSummary>> };
   routes: { status: () => Promise<Envelope<RouteStatus>> };
+  magnitude: {
+    status: (payload?: { baseUrl?: string; apiKey?: string }) => Promise<Envelope<MagnitudeStatus>>;
+    start: () => Promise<Envelope<MagnitudeStatus & MagnitudeAction>>;
+    stop: () => Promise<Envelope<MagnitudeAction & { status: MagnitudeStatus }>>;
+    diagnostic: () => Promise<Envelope<MagnitudeDiagnostic>>;
+    copyDiagnostic: () => Promise<Envelope<{ ok: boolean; length: number }>>;
+    logs: () => Promise<Envelope<MagnitudeLogLine[]>>;
+    saveRemote: (payload: { baseUrl: string; apiKey?: string; clearKey?: boolean; autoStart?: boolean; applyToPrimary?: boolean }) => Promise<Envelope<SettingsView>>;
+    parallel: () => Promise<Envelope<MagnitudeParallel>>;
+    hardware: () => Promise<Envelope<MagnitudeAction>>;
+    devices: () => Promise<Envelope<MagnitudeAction>>;
+    deviceSet: (selection: string | string[]) => Promise<Envelope<MagnitudeAction>>;
+    memory: () => Promise<Envelope<MagnitudeAction>>;
+    memorySet: (payload: MagnitudeMemorySetPayload) => Promise<Envelope<MagnitudeAction>>;
+    memoryReset: () => Promise<Envelope<MagnitudeAction>>;
+    models: () => Promise<Envelope<MagnitudeAction>>;
+    recommend: () => Promise<Envelope<MagnitudeRecommendation>>;
+    modelShow: (id: string) => Promise<Envelope<MagnitudeAction>>;
+    modelSearch: (query: string) => Promise<Envelope<MagnitudeAction>>;
+    modelPull: (id: string) => Promise<Envelope<MagnitudeAction>>;
+    modelCancel: (id: string) => Promise<Envelope<MagnitudeAction>>;
+    modelLoad: (id: string) => Promise<Envelope<MagnitudeAction>>;
+    modelStop: (id: string) => Promise<Envelope<MagnitudeAction>>;
+    modelRemove: (id: string) => Promise<Envelope<MagnitudeAction>>;
+    modelContext: (id: string, context: string | number) => Promise<Envelope<MagnitudeAction>>;
+    modelDrafter: (id: string, drafter: string) => Promise<Envelope<MagnitudeAction>>;
+    modelToggle: (id: string, action: 'enable' | 'disable') => Promise<Envelope<MagnitudeAction>>;
+    folders: () => Promise<Envelope<MagnitudeAction>>;
+    folderAdd: (path: string) => Promise<Envelope<MagnitudeAction>>;
+    folderToggle: (target: string, action: 'enable' | 'disable') => Promise<Envelope<MagnitudeAction>>;
+    hfStatus: () => Promise<Envelope<MagnitudeAction>>;
+    updateCheck: () => Promise<Envelope<MagnitudeAction>>;
+    updateStatus: () => Promise<Envelope<MagnitudeAction>>;
+    updateInstall: () => Promise<Envelope<MagnitudeAction>>;
+    updatePin: (version?: string) => Promise<Envelope<MagnitudeAction & { pinnedVersion: string }>>;
+    updateUnpin: () => Promise<Envelope<MagnitudeAction & { pinnedVersion: string }>>;
+    openApp: () => Promise<Envelope<MagnitudeAction>>;
+  };
 }
 
 declare global {
@@ -385,6 +430,44 @@ export const api = {
   },
   routes: {
     status: () => unwrap(bridge().routes.status()),
+  },
+  magnitude: {
+    status: (payload?: { baseUrl?: string; apiKey?: string }) => unwrap(bridge().magnitude.status(payload)),
+    start: () => unwrap(bridge().magnitude.start()),
+    stop: () => unwrap(bridge().magnitude.stop()),
+    diagnostic: () => unwrap(bridge().magnitude.diagnostic()),
+    copyDiagnostic: () => unwrap(bridge().magnitude.copyDiagnostic()),
+    logs: () => unwrap(bridge().magnitude.logs()),
+    saveRemote: (payload: { baseUrl: string; apiKey?: string; clearKey?: boolean; autoStart?: boolean; applyToPrimary?: boolean }) => unwrap(bridge().magnitude.saveRemote(payload)),
+    parallel: () => unwrap(bridge().magnitude.parallel()),
+    hardware: () => unwrap(bridge().magnitude.hardware()),
+    devices: () => unwrap(bridge().magnitude.devices()),
+    deviceSet: (selection: string | string[]) => unwrap(bridge().magnitude.deviceSet(selection)),
+    memory: () => unwrap(bridge().magnitude.memory()),
+    memorySet: (payload: MagnitudeMemorySetPayload) => unwrap(bridge().magnitude.memorySet(payload)),
+    memoryReset: () => unwrap(bridge().magnitude.memoryReset()),
+    models: () => unwrap(bridge().magnitude.models()),
+    recommend: () => unwrap(bridge().magnitude.recommend()),
+    modelShow: (id: string) => unwrap(bridge().magnitude.modelShow(id)),
+    modelSearch: (query: string) => unwrap(bridge().magnitude.modelSearch(query)),
+    modelPull: (id: string) => unwrap(bridge().magnitude.modelPull(id)),
+    modelCancel: (id: string) => unwrap(bridge().magnitude.modelCancel(id)),
+    modelLoad: (id: string) => unwrap(bridge().magnitude.modelLoad(id)),
+    modelStop: (id: string) => unwrap(bridge().magnitude.modelStop(id)),
+    modelRemove: (id: string) => unwrap(bridge().magnitude.modelRemove(id)),
+    modelContext: (id: string, context: string | number) => unwrap(bridge().magnitude.modelContext(id, context)),
+    modelDrafter: (id: string, drafter: string) => unwrap(bridge().magnitude.modelDrafter(id, drafter)),
+    modelToggle: (id: string, action: 'enable' | 'disable') => unwrap(bridge().magnitude.modelToggle(id, action)),
+    folders: () => unwrap(bridge().magnitude.folders()),
+    folderAdd: (path: string) => unwrap(bridge().magnitude.folderAdd(path)),
+    folderToggle: (target: string, action: 'enable' | 'disable') => unwrap(bridge().magnitude.folderToggle(target, action)),
+    hfStatus: () => unwrap(bridge().magnitude.hfStatus()),
+    updateCheck: () => unwrap(bridge().magnitude.updateCheck()),
+    updateStatus: () => unwrap(bridge().magnitude.updateStatus()),
+    updateInstall: () => unwrap(bridge().magnitude.updateInstall()),
+    updatePin: (version?: string) => unwrap(bridge().magnitude.updatePin(version)),
+    updateUnpin: () => unwrap(bridge().magnitude.updateUnpin()),
+    openApp: () => unwrap(bridge().magnitude.openApp()),
   },
 };
 

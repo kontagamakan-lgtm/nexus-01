@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   CircleAlert,
@@ -30,6 +30,10 @@ import type { MemoryStatus, Specialty } from '../lib/types';
 
 const MAX_MODELS = 6;
 
+function isMagnitudeBase(value: string): boolean {
+  return /\/inference\/v1\/?$/i.test(value.trim());
+}
+
 function providerLabel(baseUrl: string): string {
   const preset = PROVIDERS.find((p) => p.baseUrl && baseUrl.startsWith(p.baseUrl));
   if (preset) return preset.label;
@@ -46,6 +50,8 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
   const [apiKey, setApiKey] = useState('');
   const [testing, setTesting] = useState(false);
   const [testError, setTestError] = useState<string | null>(null);
+  const [engine, setEngine] = useState<{ ready: boolean; busy?: boolean; error?: string } | null>(null);
+  const [parallelHint, setParallelHint] = useState<number | null>(null);
   const [available, setAvailable] = useState<string[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [filter, setFilter] = useState('');
@@ -79,6 +85,49 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
       alive = false;
     };
   }, []);
+
+  const detectMagnitude = useCallback(async (url: string, key: string) => {
+    setEngine({ ready: false, busy: true });
+    try {
+      const status = await api.magnitude.status({
+        baseUrl: url,
+        ...(key ? { apiKey: key } : {}),
+      });
+      if (!status.engineReady) {
+        setEngine({ ready: false, error: status.healthError || 'absent' });
+        setAvailable([]);
+        return;
+      }
+      setEngine({ ready: true });
+      setAvailable(status.models);
+      setSelected((current) => {
+        const kept = current.filter((id) => status.models.includes(id));
+        if (kept.length > 0) return kept;
+        return status.models.slice(0, Math.min(4, status.models.length));
+      });
+      setTestError(
+        status.models.length === 0
+          ? 'Le service répond mais ne liste aucun modèle. Ajoutez un identifiant à la main.'
+          : null,
+      );
+      api.magnitude
+        .parallel()
+        .then((advice) => setParallelHint(advice.recommended))
+        .catch(() => {});
+    } catch (err) {
+      setEngine({ ready: false, error: errorMessage(err) });
+    }
+  }, []);
+
+  useEffect(() => {
+    const url = baseUrl.trim();
+    if (!isMagnitudeBase(url)) return;
+    const key = apiKey.trim();
+    const timer = window.setTimeout(() => {
+      void detectMagnitude(url, key);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [apiKey, baseUrl, detectMagnitude]);
 
   const applyBrainPreset = (value: string, unit: BrainUnit) => {
     setSizeValue(value);
@@ -178,7 +227,7 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
   const start = async () => {
     setError(null);
     if (!apiKey.trim()) {
-      setError('Saisissez une clé API. Pour Ollama, une valeur factice suffit.');
+      setError('Saisissez une clé API. Pour Magnitude ou Ollama, une valeur factice suffit.');
       return;
     }
     if (selected.length === 0) {
@@ -200,11 +249,22 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
     setSaving(true);
     try {
       const provider = providerLabel(baseUrl.trim());
+      const localParallel = parallelHint
+        ? Math.max(1, Math.min(parallelHint, selected.length))
+        : Math.min(4, selected.length);
+      const magnitudeBase = isMagnitudeBase(baseUrl);
+      const remoteMagnitudeKey = magnitudeBase && apiKey.trim() !== 'magnitude-local' ? apiKey.trim() : '';
       await api.settings.completeSetup({
         settings: {
           baseUrl: baseUrl.trim(),
           apiKey: apiKey.trim(),
-          maxParallel: Math.min(4, selected.length),
+          ...(magnitudeBase
+            ? {
+                magnitudeBaseUrl: baseUrl.trim(),
+                ...(remoteMagnitudeKey ? { magnitudeRemoteKey: remoteMagnitudeKey } : {}),
+              }
+            : {}),
+          maxParallel: localParallel,
           onboardingDone: true,
           obsidianEnabled: true,
           obsidianVault: vault,
@@ -259,7 +319,9 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
                 type="button"
                 onClick={() => {
                   setBaseUrl(provider.baseUrl);
+                  if (provider.defaultKey) setApiKey(provider.defaultKey);
                   setAvailable([]);
+                  setSelected([]);
                   setTestError(null);
                 }}
                 className={`rounded-lg border px-3 py-1.5 text-xs transition ${
@@ -272,6 +334,38 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
               </button>
             ))}
           </div>
+          {engine && isMagnitudeBase(baseUrl) && (
+            <div className="mb-3 space-y-1.5">
+              <p
+                role="status"
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+                  engine.ready
+                    ? 'border-neon-lime/30 bg-neon-lime/10 text-neon-lime'
+                    : 'border-amber-400/30 bg-amber-400/10 text-amber-300'
+                }`}
+              >
+                {engine.busy ? (
+                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : engine.ready ? (
+                  <CircleCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <CircleAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                {engine.busy
+                  ? 'Détection du moteur Magnitude…'
+                  : engine.ready
+                    ? 'Moteur Magnitude prêt'
+                    : 'Moteur Magnitude absent'}
+              </p>
+              {!engine.busy && engine.ready && (
+                <p className="text-xs text-ink-dim">
+                  {available.length} modèle(s) détecté(s) via /health et /inference/v1/models.
+                  Premier appel long si aucun modèle n’est chargé : chargez-le ensuite dans
+                  Paramètres → Moteur local.
+                </p>
+              )}
+            </div>
+          )}
           <label htmlFor="setup-base" className="mb-1.5 block text-xs font-semibold text-ink-dim">
             Adresse de l'API
           </label>

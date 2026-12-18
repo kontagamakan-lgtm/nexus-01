@@ -19,6 +19,7 @@ import {
   Upload,
 } from 'lucide-react';
 import AgentSettings from '../components/AgentSettings';
+import MagnitudePanel from '../components/MagnitudePanel';
 import FullBackups from '../components/FullBackups';
 import LocalBackups from '../components/LocalBackups';
 import { ConfirmDialog } from '../components/Modal';
@@ -369,7 +370,10 @@ export default function Settings() {
             <button
               key={provider.label}
               type="button"
-              onClick={() => setBaseUrl(provider.baseUrl)}
+              onClick={() => {
+                setBaseUrl(provider.baseUrl);
+                if (provider.defaultKey) setApiKey(provider.defaultKey);
+              }}
               className={`rounded-lg border px-3 py-1.5 text-xs transition ${
                 baseUrl === provider.baseUrl
                   ? 'border-neon/60 bg-neon/10 text-neon'
@@ -466,6 +470,15 @@ export default function Settings() {
           La clé est chiffrée par Windows (DPAPI) dans le dossier de l'application.
         </p>
       </section>
+
+      <MagnitudePanel
+        onSettingsUpdated={(next) => {
+          setSettings(next);
+          setBaseUrl(next.baseUrl);
+          setMaxParallel(next.maxParallel);
+        }}
+        onParallelUpdated={(value) => setMaxParallel(value)}
+      />
 
       <section className="rounded-2xl border border-line bg-panel p-5">
         <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold">
@@ -875,8 +888,8 @@ export default function Settings() {
         </div>
         <p className="mt-3 text-xs text-ink-dim">
           L’export est chiffré par Windows et ne contient pas la clé API. Seul NEXUS-01 sur ce
-          compte Windows peut le relire. Une sauvegarde complète, elle, contient la clé API
-          chiffrée.
+          compte Windows peut le relire. Une sauvegarde complète, elle, contient les clés API et la
+          clé réseau Magnitude chiffrées.
         </p>
         <p className="mt-1 text-xs text-ink-dim">
           Aucun serveur NEXUS-01 : les tâches, scores et messages restent sur ce disque.
