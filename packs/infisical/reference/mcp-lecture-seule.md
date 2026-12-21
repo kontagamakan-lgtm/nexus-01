@@ -73,3 +73,9 @@ l’environnement du processus enfant.
   que la version du paquet est 0.1.0 ; signaler l’incident sans recopier de valeur.
 - **Échec d’authentification** : vérifier l’identité machine, le projet et la permission
   de lecture ; les erreurs sont masquées avant journalisation.
+- **Artefact scellé illisible** : le chiffrement `safeStorage` de Windows est lié au
+  dossier de données NEXUS-01 (fichier `Local State`). Utiliser le bon dossier avec
+  `--data-dir` ou `NEXUS_DATA_DIR` ; ne pas déplacer `infisical.json` seul vers un autre
+  dossier.
+- **Version réelle testée** : la CLI 0.46.3 et le paquet `@infisical/mcp` 0.1.0 ont été
+  vérifiés le 21 décembre 2026 ; le détail et les limites sont dans `provenance.md`.

@@ -119,7 +119,7 @@ describe('synchronisation manuelle Infisical → pools de clés', () => {
       projectId: 'projet-1',
       environment: 'prod',
       secretPath: '/app',
-      recursive: true,
+      recursive: false,
       targetModel: 'modele-a',
       selectedSecrets: ['CLE_A', 'CLE_B'],
     });
@@ -143,7 +143,7 @@ describe('synchronisation manuelle Infisical → pools de clés', () => {
     expect(calls[0].file).toBe('infisical-test');
     expect(calls[0].args).toEqual([
       'secrets-manager', 'secrets', 'export', '--format=json',
-      '--projectId=projet-1', '--env=prod', '--path=/app', '--recursive',
+      '--projectId=projet-1', '--env=prod', '--path=/app',
     ]);
 
     const before = fs.readdirSync(dataDir).sort();
@@ -197,6 +197,34 @@ describe('synchronisation manuelle Infisical → pools de clés', () => {
     expect(keyPool.summary(dataDir, 'modele-b').total).toBe(1);
     expect(audit.listEvents(dataDir, 200).some((event: any) => event.type === 'infisical_sync')).toBe(true);
     expect(JSON.stringify(audit.listEvents(dataDir, 200))).not.toContain('sk-aaaa1111');
+  });
+
+  it('mode CLI récursif : utilise secrets get --output=json --recursive, accepté par la CLI 0.46.3', async () => {
+    infisical.saveConfig(dataDir, {
+      mode: 'cli',
+      cliPath: 'infisical-test',
+      projectId: 'projet-1',
+      environment: 'prod',
+      secretPath: '/app',
+      recursive: true,
+    });
+    const calls: any[] = [];
+    const runCli = vi.fn(async (file: string, args: string[]) => {
+      calls.push({ file, args });
+      return {
+        stdout: JSON.stringify([
+          { secretKey: 'CLE_RACINE', secretValue: 'sk-racine1111' },
+          { secretKey: 'CLE_ENFANT', secretValue: 'sk-enfant2222' },
+        ]),
+        stderr: '',
+      };
+    });
+    const names = await infisical.listSecretNames(dataDir, {}, { runCli });
+    expect(names.names).toEqual(['CLE_RACINE', 'CLE_ENFANT']);
+    expect(calls[0].args).toEqual([
+      'secrets-manager', 'secrets', 'get', '--output=json',
+      '--projectId=projet-1', '--env=prod', '--path=/app', '--recursive',
+    ]);
   });
 
   it('mode CLI : les erreurs et sorties de la CLI sont masquées', async () => {

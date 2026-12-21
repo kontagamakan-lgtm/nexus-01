@@ -80,7 +80,9 @@ La carte **Paramètres → Infisical** configure un artefact scellé `infisical.
 des réglages. Elle propose deux modes :
 
 - **Simple (CLI)** : exécute `infisical secrets-manager secrets export --format=json` avec
-  le projet, l’environnement et le dossier choisis.
+  le projet, l’environnement et le dossier choisis ; en mode récursif, utilise
+  `secrets-manager secrets get --output=json --recursive` car la CLI 0.46.3 refuse
+  `--recursive` sur `export`. Une session CLI connectée est nécessaire.
 - **Avancé (API v4)** : échange l’identifiant et le secret client d’une identité machine
   Universal Auth contre un jeton, puis lit les secrets par l’API v4.
 
@@ -98,6 +100,10 @@ avec `INFISICAL_ENABLED_TOOLS=list-projects,list-folders,list-secrets` et
 `INFISICAL_MASK_SECRET_VALUES=true`. La liste blanche de `electron/mcp-policy.cjs` refuse
 tout autre outil. Chaque appel passe par `mcp_list_tools` ou `mcp_call_tool` et reste
 confirmé par l’utilisateur et audité. Voir `reference/mcp-lecture-seule.md`.
+
+Vérification réelle du 21 décembre 2026 avec la CLI 0.46.3 et `@infisical/mcp` 0.1.0 :
+voir la section « Vérification réelle » de `provenance.md` pour les résultats et les
+limites (aucun projet Infisical réel ni identité machine disponibles dans l’environnement).
 
 ## Import manuel et sécurité
 

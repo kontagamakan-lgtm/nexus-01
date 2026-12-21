@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -137,6 +138,28 @@ describe('MCP Infisical en lecture seule et masqué', () => {
     const info = launcher.resolvePackageInfo(base);
     expect(info.version).toBe('0.1.0');
     expect(info.dir).toBe(pkgDir);
+  });
+
+  it('démarre un paquet qui exige require.main === module, comme @infisical/mcp 0.1.0', () => {
+    const base = tempDir();
+    const pkgDir = path.join(base, 'node_modules', '@infisical', 'mcp');
+    const dataDir = tempDir();
+    fs.mkdirSync(path.join(pkgDir, 'dist'), { recursive: true });
+    fs.writeFileSync(path.join(pkgDir, 'package.json'), JSON.stringify({ name: '@infisical/mcp', version: '0.1.0', main: 'dist/index.js' }));
+    fs.writeFileSync(
+      path.join(pkgDir, 'dist', 'index.js'),
+      "if (require.main === module) { process.stdout.write('PACKAGE_STARTED'); } else { process.stdout.write('PACKAGE_NOT_MAIN'); }\n",
+    );
+    fs.writeFileSync(path.join(dataDir, 'infisical.json'), JSON.stringify({
+      apiUrl: 'https://infisical.example.test', clientId: 'client-id', clientSecret: 'client-secret',
+    }));
+    const result = spawnSync(process.execPath, [
+      path.resolve(__dirname, '..', 'electron', 'infisical-mcp-launcher.cjs'),
+      '--data-dir', dataDir, '--package-dir', base,
+    ], { encoding: 'utf8', env: { ...process.env, NEXUS_INFISICAL_MCP_DIR: '' } });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('PACKAGE_STARTED');
+    expect(result.stdout).not.toContain('PACKAGE_NOT_MAIN');
   });
 
   it('ne contient aucun jeton ni secret en dur et n’ajoute aucun outil agent', () => {

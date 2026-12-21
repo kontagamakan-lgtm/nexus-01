@@ -379,17 +379,17 @@ function runCliDefault(cliPath, args, options = {}) {
 }
 
 function cliArgs(config) {
-  const args = [
-    'secrets-manager',
-    'secrets',
-    'export',
-    '--format=json',
+  const common = [
     `--projectId=${config.projectId}`,
     `--env=${config.environment}`,
     `--path=${config.secretPath}`,
   ];
-  if (config.recursive) args.push('--recursive');
-  return args;
+  // La CLI 0.46.3 n’accepte pas --recursive sur `secrets export` ; `secrets get`
+  // expose --recursive et le même format JSON exploitable par parseSecretsPayload.
+  if (config.recursive) {
+    return ['secrets-manager', 'secrets', 'get', '--output=json', ...common, '--recursive'];
+  }
+  return ['secrets-manager', 'secrets', 'export', '--format=json', ...common];
 }
 
 async function fetchCliSecrets(config, deps = {}) {

@@ -41,6 +41,17 @@ Ancienne syntaxe :
 infisical export --format=json --env=dev > <fichier-temporaire>
 ```
 
+Avec la CLI 0.46.3, `secrets-manager secrets export` refuse `--recursive`
+(`unknown flag: --recursive`). Pour inclure les sous-dossiers, utiliser
+`secrets-manager secrets get` avec `--output=json` et `--recursive` :
+
+```text
+infisical secrets-manager secrets get --output=json --projectId=<projet> --env=dev --path=/app --recursive
+```
+
+Sans session connectée, la CLI 0.46.3 lance un flux de connexion interactif puis échoue.
+Se connecter d’abord avec `infisical login` ou utiliser une identité machine en mode API.
+
 Le format JSON peut être un tableau d’objets `{ "key": "...", "value": "..." }` ou
 `{ "secretKey": "...", "secretValue": "..." }` selon la version, ou un objet associatif.
 NEXUS-01 accepte ces variantes et ne conserve jamais les valeurs en dehors du pool chiffré.

@@ -7,8 +7,8 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const Module = require('node:module');
 const { spawn } = require('node:child_process');
-const { pathToFileURL } = require('node:url');
 const { redactText } = require('./security.cjs');
 
 const REQUIRED_PACKAGE = '@infisical/mcp';
@@ -132,11 +132,15 @@ function resolveDataDir(explicit) {
 function runDecryptHelper() {
   // Processus Electron principal sans ELECTRON_RUN_AS_NODE : accès à safeStorage.
   const { app, safeStorage } = require('electron');
-  const tmp = path.join(os.tmpdir(), `nexus-infisical-helper-${process.pid}`);
-  try {
-    app.setPath('userData', tmp);
-  } catch {
-    /* chemin déjà défini */
+  const dataDir = process.env.NEXUS_INFISICAL_HELPER_DIR || '';
+  // Windows conserve la clé safeStorage dans le Local State du dossier userData
+  // de l’application : le helper doit utiliser le même dossier que NEXUS-01.
+  if (dataDir) {
+    try {
+      app.setPath('userData', dataDir);
+    } catch {
+      /* chemin déjà défini */
+    }
   }
   try {
     app.disableHardwareAcceleration();
@@ -144,14 +148,7 @@ function runDecryptHelper() {
     /* option indisponible */
   }
   const finish = (payload, code) => {
-    const write = () => {
-      try {
-        fs.rmSync(tmp, { recursive: true, force: true });
-      } catch {
-        /* dossier temporaire déjà supprimé */
-      }
-      app.exit(code);
-    };
+    const write = () => app.exit(code);
     try {
       process.stdout.write(`${JSON.stringify(payload)}\n`, write);
     } catch {
@@ -160,7 +157,6 @@ function runDecryptHelper() {
   };
   app.whenReady().then(async () => {
     try {
-      const dataDir = process.env.NEXUS_INFISICAL_HELPER_DIR || '';
       if (!dataDir) throw new Error('Dossier de données absent.');
       let available = false;
       try {
@@ -351,8 +347,11 @@ async function main(argv = process.argv.slice(2), options = {}) {
   const entry = resolveCliPath(parsed.packageDir);
   for (const [key, value] of Object.entries(env)) process.env[key] = value;
   process.argv = [process.execPath, entry];
-  await import(pathToFileURL(entry).href);
-  return { env, entry };
+  // Le paquet officiel 0.1.0 démarre son serveur seulement si `require.main === module`.
+  // Module._load avec isMain=true exécute le point d’entrée comme module principal
+  // sans lancer un second processus, ce qui préserve le stdio et l’arrêt de session.
+  const loaded = Module._load(entry, null, true);
+  return { env, entry, loaded };
 }
 
 if (IS_HELPER) {
