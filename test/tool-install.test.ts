@@ -1,5 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
@@ -226,5 +229,303 @@ describe('installation guidée des outils externes', () => {
     const result = await installer.install('snow-shot');
     expect(result).toMatchObject({ ok: false, installed: false });
     expect(result.message).toContain('Délai');
+  });
+
+  it('détecte les outils aux emplacements officiels sans détecteur personnalisé', () => {
+    const root = mkdtempSync(join(tmpdir(), 'nexus-tool-detect-'));
+    try {
+      const roaming = join(root, 'roaming');
+      const local = join(root, 'local');
+      const user = join(root, 'user');
+      const add = (base: string, ...parts: string[]) => {
+        const file = join(base, ...parts);
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, '');
+        return file;
+      };
+      const hex = add(roaming, 'hex', 'bin', 'hex.com');
+      const sculta = add(local, 'sculta', 'bin', 'sculta.exe');
+      const scultaPrint = add(local, 'sculta', 'bin', 'sculta-print.exe');
+      const snowShot = add(local, 'Programs', 'Snow Shot', 'snow-shot-mcp.exe');
+      const tesseract = add(local, 'Programs', 'Tesseract-OCR', 'tesseract.exe');
+      const magnitude = add(local, 'Programs', 'Magnitude CLI', 'magnitude.exe');
+      const markitdown = add(user, 'NEXUS-01-markitdown', '.venv', 'Scripts', 'markitdown.exe');
+      const infisical = add(local, 'Microsoft', 'WinGet', 'Links', 'infisical.exe');
+      const installer = tools.createToolInstaller({
+        platform: 'win32',
+        env: {
+          APPDATA: roaming,
+          LOCALAPPDATA: local,
+          USERPROFILE: user,
+          ProgramFiles: join(root, 'pf'),
+          'ProgramFiles(x86)': join(root, 'pf86'),
+          PATH: '',
+        },
+        dataDir: join(root, 'data'),
+        hasWinget: false,
+        hasRust: false,
+      });
+      const status = installer.status();
+      expect(status.allInstalled).toBe(true);
+      const byId = Object.fromEntries(status.items.map((item: any) => [item.id, item]));
+      expect(byId.hex.detail).toBe(hex);
+      expect(byId.sculta.detail).toBe(sculta);
+      expect(byId['sculta-print'].detail).toBe(scultaPrint);
+      expect(byId['snow-shot'].detail).toBe(snowShot);
+      expect(byId.tesseract.detail).toBe(tesseract);
+      expect(byId.magnitude.detail).toBe(magnitude);
+      expect(byId.markitdown.detail).toBe(markitdown);
+      expect(byId.infisical.detail).toBe(infisical);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('normalise les détecteurs personnalisés et refuse les chemins configurés absents', () => {
+    const root = mkdtempSync(join(tmpdir(), 'nexus-tool-override-'));
+    try {
+      const missing = (name: string) => join(root, `${name}.exe`);
+      const absent = tools.createToolInstaller({
+        platform: 'win32',
+        env: {
+          NEXUS_HEX: missing('hex'),
+          NEXUS_SCULTA_BIN: missing('sculta'),
+          NEXUS_SCULTA_PRINT_BIN: missing('sculta-print'),
+          NEXUS_SNOW_SHOT_BIN: missing('snow-shot'),
+          NEXUS_TESSERACT: missing('tesseract'),
+          NEXUS_MAGNITUDE_BIN: missing('magnitude'),
+          NEXUS_MARKITDOWN_BIN: missing('markitdown'),
+          NEXUS_INFISICAL_BIN: missing('infisical'),
+        },
+        dataDir: join(root, 'data'),
+        hasWinget: false,
+        hasRust: false,
+      });
+      const absentStatus = absent.status();
+      expect(absentStatus.missing).toBe(8);
+      expect(
+        absentStatus.items.every((item: any) => !item.installed && /introuvable/.test(item.detail)),
+      ).toBe(true);
+
+      const mapped = tools.createToolInstaller({
+        platform: 'win32',
+        env: { PATH: '' },
+        hasWinget: true,
+        detect: {
+          hex: () => true,
+          sculta: () => ({ found: true, path: 'C:/outils/sculta.exe' }),
+          'sculta-print': () => null,
+          'snow-shot': () => false,
+          tesseract: () => ({ installed: false, detail: 'non installé' }),
+          magnitude: () => 'invalide',
+          markitdown: () => ({ installed: true }),
+          infisical: () => ({ detail: '' }),
+        },
+      });
+      const byId = Object.fromEntries(mapped.status().items.map((item: any) => [item.id, item]));
+      expect(byId.hex).toMatchObject({ installed: true, detail: 'Installé.' });
+      expect(byId.sculta).toMatchObject({ installed: true, detail: 'C:/outils/sculta.exe' });
+      expect(byId.tesseract).toMatchObject({ installed: false, detail: 'non installé' });
+      expect(byId['sculta-print']).toMatchObject({ installed: false, installable: false });
+      expect(byId['sculta-print'].detail).toContain('Rust');
+      expect(byId.markitdown.installed).toBe(true);
+      expect(byId.infisical.installed).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('exécute un processus sans shell et gère sortie, erreur de lancement et délai', async () => {
+    const ok = await tools.defaultRunProcess(
+      process.execPath,
+      ['-e', 'process.stdout.write("bonjour"); process.stderr.write("erreur")'],
+      { timeoutMs: 5000 },
+    );
+    expect(ok).toMatchObject({ code: 0, timedOut: false, error: '' });
+    expect(ok.stdout).toContain('bonjour');
+    expect(ok.stderr).toContain('erreur');
+
+    const missing = await tools.defaultRunProcess(
+      join(tmpdir(), `nexus-absent-${process.pid}.exe`),
+      [],
+      { timeoutMs: 1500 },
+    );
+    expect(missing).toMatchObject({ code: -1, timedOut: false });
+    expect(missing.error).toContain('introuvable');
+
+    const slow = await tools.defaultRunProcess(
+      process.execPath,
+      ['-e', 'setTimeout(() => {}, 3000)'],
+      { timeoutMs: 1000 },
+    );
+    expect(slow).toMatchObject({ code: -1, timedOut: true, signal: 'TIMEOUT' });
+  });
+
+  it('télécharge un script HTTPS borné et refuse les sources invalides', async () => {
+    await expect(tools.defaultDownloadText('http://exemple.test/script.ps1')).rejects.toThrow('HTTPS');
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        url: 'https://exemple.test/script.ps1',
+        ok: true,
+        headers: { get: () => null },
+        text: async () => 'Write-Output ok',
+      })
+      .mockResolvedValueOnce({
+        url: 'https://exemple.test/gros.ps1',
+        ok: true,
+        headers: { get: () => '9999999' },
+        text: async () => '',
+      })
+      .mockResolvedValueOnce({
+        url: 'http://exemple.test/redirige.ps1',
+        ok: true,
+        headers: { get: () => null },
+        text: async () => '',
+      })
+      .mockResolvedValueOnce({
+        url: 'https://exemple.test/panne.ps1',
+        ok: false,
+        status: 503,
+        headers: { get: () => null },
+        text: async () => '',
+      });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      await expect(tools.defaultDownloadText('https://exemple.test/script.ps1')).resolves.toBe(
+        'Write-Output ok',
+      );
+      await expect(tools.defaultDownloadText('https://exemple.test/gros.ps1')).rejects.toThrow(
+        'trop volumineux',
+      );
+      await expect(tools.defaultDownloadText('https://exemple.test/redirige.ps1')).rejects.toThrow(
+        'Redirection non HTTPS',
+      );
+      await expect(tools.defaultDownloadText('https://exemple.test/panne.ps1')).rejects.toThrow(
+        'HTTP 503',
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('interrompt un téléchargement HTTPS trop lent', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, options: any) =>
+          new Promise((_resolve, reject) => {
+            options.signal.addEventListener('abort', () => {
+              const error = new Error('aborted');
+              error.name = 'AbortError';
+              reject(error);
+            });
+          }),
+      ),
+    );
+    try {
+      await expect(
+        tools.defaultDownloadText('https://exemple.test/lent.ps1', { timeoutMs: 1000 }),
+      ).rejects.toThrow('Délai de téléchargement dépassé');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('refuse hors Windows et sans winget, gère les échecs et mutualise une installation en cours', async () => {
+    const state = installedSet([]);
+    const linux = tools.createToolInstaller({
+      platform: 'linux',
+      env: {},
+      hasRust: false,
+      detect: state.detect,
+    });
+    await expect(linux.install('hex')).resolves.toMatchObject({
+      ok: false,
+      message: expect.stringContaining('Windows'),
+    });
+
+    const noWinget = tools.createToolInstaller({
+      platform: 'win32',
+      env: {},
+      hasWinget: false,
+      hasRust: false,
+      detect: state.detect,
+    });
+    await expect(noWinget.install('tesseract')).resolves.toMatchObject({
+      ok: false,
+      message: expect.stringContaining('winget'),
+    });
+
+    const base = {
+      platform: 'win32',
+      env: {},
+      dataDir: 'C:/data',
+      hasWinget: true,
+      hasRust: false,
+      detect: state.detect,
+    };
+    const emptyOutput = tools.createToolInstaller({
+      ...base,
+      runProcess: vi.fn(async () => ({ code: 2, stdout: '', stderr: '', timedOut: false, error: '' })),
+    });
+    await expect(emptyOutput.install('tesseract')).resolves.toMatchObject({
+      ok: false,
+      message: expect.stringContaining('code 2'),
+    });
+    const withError = tools.createToolInstaller({
+      ...base,
+      runProcess: vi.fn(async () => ({ code: 1, stdout: '', stderr: '', error: 'erreur test' })),
+    });
+    await expect(withError.install('tesseract')).resolves.toMatchObject({
+      ok: false,
+      message: expect.stringContaining('erreur test'),
+    });
+    const emptyScript = tools.createToolInstaller({
+      ...base,
+      downloadText: vi.fn(async () => '   '),
+      runProcess: vi.fn(),
+    });
+    await expect(emptyScript.install('hex')).resolves.toMatchObject({
+      ok: false,
+      message: expect.stringContaining('vide'),
+    });
+    const huge = 'x'.repeat(2 * 1024 * 1024 + 1);
+    const hugeScript = tools.createToolInstaller({
+      ...base,
+      downloadText: vi.fn(async () => huge),
+      runProcess: vi.fn(),
+    });
+    await expect(hugeScript.install('hex')).resolves.toMatchObject({
+      ok: false,
+      message: expect.stringContaining('trop volumineux'),
+    });
+
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const state2 = installedSet([]);
+    const runProcess = vi.fn(async () => {
+      await gate;
+      state2.installed.add('tesseract');
+      return { code: 0, stdout: 'ok', stderr: '', timedOut: false, error: '' };
+    });
+    const concurrent = tools.createToolInstaller({
+      platform: 'win32',
+      env: {},
+      dataDir: 'C:/data',
+      hasWinget: true,
+      hasRust: false,
+      detect: state2.detect,
+      runProcess,
+    });
+    const first = concurrent.install('tesseract');
+    const second = concurrent.install('tesseract');
+    release();
+    const [a, b] = await Promise.all([first, second]);
+    expect(a).toMatchObject({ id: 'tesseract', ok: true, installed: true });
+    expect(b).toMatchObject({ id: 'tesseract', ok: true, installed: true });
+    expect(runProcess).toHaveBeenCalledTimes(1);
   });
 });
