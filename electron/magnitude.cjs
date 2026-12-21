@@ -268,7 +268,8 @@ function modelSizeGb(model) {
 
 function createMagnitude(options = {}) {
   const env = { ...(options.env || process.env) };
-  const configuredBin = options.bin || env.NEXUS_MAGNITUDE_BIN || 'magnitude';
+  const localBin = env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'Programs', 'Magnitude CLI', 'magnitude.exe') : '';
+  const configuredBin = options.bin || env.NEXUS_MAGNITUDE_BIN || (localBin && fs.existsSync(localBin) ? localBin : 'magnitude');
   const defaultBaseUrl = cleanBase(options.baseUrl) || LOCAL_BASE_URL;
   const defaultHealthUrl = options.healthUrl || healthUrlFor(defaultBaseUrl);
   const waitMs = Math.max(1000, Number(options.waitMs) || 20000);

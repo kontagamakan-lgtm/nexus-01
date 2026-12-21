@@ -15,9 +15,11 @@ import {
   Trash2,
   TriangleAlert,
   Upload,
+  Wrench,
 } from 'lucide-react';
 import AgentSettings from '../components/AgentSettings';
 import BrainSettings from '../components/BrainSettings';
+import ExternalToolsSetup from '../components/ExternalToolsSetup';
 import MagnitudePanel from '../components/MagnitudePanel';
 import ScultaPanel from '../components/ScultaPanel';
 import McpPanel from '../components/McpPanel';
@@ -71,6 +73,7 @@ export default function Settings() {
   const [testError, setTestError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [memoryEnabled, setMemoryEnabled] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const providerOptions = useMemo(() => mergeProviderPresets(catalog), [catalog]);
   const matchedProvider = useMemo(
     () => providerOptions.find((p) => p.baseUrl && baseUrl.trim().startsWith(p.baseUrl.replace('{account_id}', ''))) || null,
@@ -631,6 +634,31 @@ export default function Settings() {
           setSettings((current) => (current ? { ...current, brainLimitMb: limitMb } : current))
         }
       />
+
+      <section className="rounded-2xl border border-line bg-panel p-5">
+        <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold">
+          <Wrench className="h-4 w-4 text-neon" aria-hidden="true" /> Assistant d’installation
+        </h2>
+        <p className="mb-3 text-sm text-ink-dim">
+          L’assistant détecte les outils externes et installe tous les outils manquants en un
+          clic. Vous pouvez le relancer même si le premier démarrage est terminé.
+        </p>
+        <button
+          type="button"
+          aria-expanded={toolsOpen}
+          aria-controls="settings-tools-assistant"
+          onClick={() => setToolsOpen((value) => !value)}
+          className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-ink transition hover:bg-panel-2"
+        >
+          <Wrench className="h-4 w-4" aria-hidden="true" />
+          {toolsOpen
+            ? 'Fermer l’assistant d’installation des outils externes'
+            : 'Relancer l’assistant d’installation des outils externes'}
+        </button>
+        <div id="settings-tools-assistant" hidden={!toolsOpen} className="mt-4">
+          {toolsOpen && <ExternalToolsSetup />}
+        </div>
+      </section>
 
       <section className="rounded-2xl border border-line bg-panel p-5">
         <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">

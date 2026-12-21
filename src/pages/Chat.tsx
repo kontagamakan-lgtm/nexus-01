@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronUp,
   LoaderCircle,
+  Cpu,
   MessagesSquare,
   Scale,
   Send,
@@ -23,7 +24,7 @@ import { formatDate } from '../lib/constants';
 import { api, errorMessage } from '../lib/ipc';
 import { newId } from '../lib/id';
 import { scrollToEnd } from '../lib/scroll';
-import type { ChatMessage, LiveAnswer, ScultaLibraryEntry, SkillSummary } from '../lib/types';
+import type { ChatMessage, LiveAnswer, ModelRow, ScultaLibraryEntry, SkillSummary } from '../lib/types';
 
 const SUGGESTIONS = [
   'Comment choisis-tu la meilleure réponse ?',
@@ -35,6 +36,8 @@ export default function Chat() {
   const { push } = useToast();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [activeModels, setActiveModels] = useState(0);
+  const [models, setModels] = useState<ModelRow[]>([]);
+  const [modelId, setModelId] = useState('');
   const [parallel, setParallel] = useState(4);
   const [scultaEnabled, setScultaEnabled] = useState(false);
   const [scultaUnit, setScultaUnit] = useState('mm');
@@ -72,7 +75,15 @@ export default function Chat() {
         setSkillId((current) =>
           activeSkills.some((skill) => skill.id === current) ? current : '',
         );
-        setActiveModels(stats.models.filter((m) => m.status === 'active').length);
+        const selectableModelList = stats.models.filter(
+          (m) => m.status === 'active' || m.status === 'inactive',
+        );
+        const activeModelList = selectableModelList.filter((m) => m.status === 'active');
+        setModels(selectableModelList);
+        setModelId((current) =>
+          selectableModelList.some((model) => model.id === current) ? current : '',
+        );
+        setActiveModels(activeModelList.length);
         setParallel(stats.settings.maxParallel);
         setScultaEnabled(stats.settings.scultaEnabled === true);
         setScultaUnit(stats.settings.scultaUnit || 'mm');
@@ -120,6 +131,9 @@ export default function Chat() {
   };
 
   const selectedSkill = skills.find((skill) => skill.id === skillId) || null;
+  const selectedModel = models.find((model) => model.id === modelId) || null;
+  const activeOptions = models.filter((model) => model.status === 'active');
+  const inactiveOptions = models.filter((model) => model.status === 'inactive');
 
   const send = async (raw?: string) => {
     const text = (raw ?? input).trim();
@@ -131,10 +145,11 @@ export default function Chat() {
     setInput('');
     setThinking(true);
     try {
-      const options: { comparison3d: boolean; skillId?: string } = {
-        comparison3d: comparison3d && scultaEnabled,
+      const options: { comparison3d: boolean; skillId?: string; modelId?: string } = {
+        comparison3d: comparison3d && scultaEnabled && !selectedModel,
       };
       if (selectedSkill) options.skillId = selectedSkill.id;
+      if (selectedModel) options.modelId = selectedModel.id;
       const result = (await api.chat.send(text, runId, options)) as { stopped?: boolean } | null;
       if (result?.stopped) {
         setLive([]);
@@ -196,9 +211,11 @@ export default function Chat() {
   };
 
   const comparisonLimit = Math.min(activeModels, Math.max(2, parallel));
-  const sendCount = comparison3d && scultaEnabled
-    ? Math.max(1, comparisonLimit)
-    : Math.max(1, Math.min(activeModels, parallel));
+  const sendCount = selectedModel
+    ? 1
+    : comparison3d && scultaEnabled
+      ? Math.max(1, comparisonLimit)
+      : Math.max(1, Math.min(activeModels, parallel));
 
   return (
     <div className="flex h-[calc(100dvh-11rem)] min-h-[480px] flex-col overflow-hidden rounded-2xl border border-line bg-panel">
@@ -219,7 +236,11 @@ export default function Chat() {
             aria-checked={comparison3d}
             aria-label="Comparaison 3D Sculta"
             disabled={!scultaEnabled || thinking}
-            onClick={() => setComparison3d((value) => !value)}
+            onClick={() => {
+              const next = !comparison3d;
+              setComparison3d(next);
+              if (next) setModelId('');
+            }}
             title={
               scultaEnabled
                 ? `Jusqu’à ${comparisonLimit} modèle(s) actif(s) interrogé(s) (limite maxParallel, au moins 2 si disponibles)`
@@ -239,7 +260,9 @@ export default function Chat() {
             <Users className="h-3 w-3 text-neon" aria-hidden="true" />{' '}
             {comparison3d && scultaEnabled
               ? `${comparisonLimit} interrogé(s) / ${activeModels} actif(s)`
-              : `${activeModels} actif(s)`}
+              : selectedModel
+                ? '1 modèle choisi'
+                : `${activeModels} actif(s)`}
           </span>
           <button
             type="button"
@@ -259,8 +282,8 @@ export default function Chat() {
             <MessagesSquare className="mb-3 h-9 w-9 text-neon/50" aria-hidden="true" />
             <p className="font-semibold">Démarrez la conversation</p>
             <p className="mt-1 max-w-sm text-sm text-ink-dim">
-              Chaque message part vers vos modèles actifs. La meilleure réponse est retenue et
-              affichée ici.
+              Chaque message part vers le modèle choisi, ou vers vos modèles actifs par défaut.
+              La meilleure réponse est retenue et affichée ici.
             </p>
             <p className="mt-2 max-w-sm text-xs text-ink-dim">
               Les 10 derniers messages accompagnent chaque question pour garder le fil.
@@ -397,6 +420,14 @@ export default function Chat() {
                 )}
 
                 <p className={`mt-1 flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-ink-dim ${isAgent ? '' : 'justify-end'}`}>
+                  {!isAgent && message.model_name && (
+                    <>
+                      <span className="rounded bg-neon/10 px-1.5 py-0.5 text-neon">
+                        Modèle : {message.model_name}
+                      </span>
+                      <span>·</span>
+                    </>
+                  )}
                   {!isAgent && (message.skill_title || message.skill_name) && (
                     <>
                       <span className="rounded bg-neon/10 px-1.5 py-0.5 text-neon">
@@ -553,6 +584,62 @@ export default function Chat() {
             mesuré par Sculta (étanchéité, dimensions, défauts).
           </p>
         )}
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <label
+            htmlFor="chat-model"
+            className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-ink-dim"
+          >
+            <Cpu className="h-3.5 w-3.5 text-neon" aria-hidden="true" />
+            Modèle
+          </label>
+          <select
+            id="chat-model"
+            aria-label="Modèle pour le chat"
+            value={selectedModel ? selectedModel.id : ''}
+            onChange={(event) => {
+              const next = event.target.value;
+              setModelId(next);
+              if (next) setComparison3d(false);
+            }}
+            disabled={thinking || models.length === 0}
+            className="max-w-full rounded-lg border border-line bg-panel-2 px-2.5 py-1.5 text-xs text-ink transition focus:border-neon/60 disabled:cursor-not-allowed disabled:opacity-50 sm:max-w-xs"
+          >
+            <option value="">
+              {models.length === 0
+                ? 'Aucun modèle actif'
+                : activeModels === 0
+                  ? 'Automatique (aucun modèle actif)'
+                  : 'Automatique (sélection par défaut)'}
+            </option>
+            {activeOptions.length > 0 && (
+              <optgroup label="Modèles actifs">
+                {activeOptions.map((model) => (
+                  <option key={model.id} value={model.id}>
+                    {model.name} · {model.provider}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {inactiveOptions.length > 0 && (
+              <optgroup label="Modèles inactifs (pour ce message uniquement)">
+                {inactiveOptions.map((model) => (
+                  <option key={model.id} value={model.id}>
+                    {model.name} · {model.provider} (inactif)
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+          <span className="text-[11px] text-ink-dim">
+            {selectedModel
+              ? selectedModel.status === 'inactive'
+                ? 'Modèle inactif : utilisé pour ce message uniquement, sans l’activer dans la page Modèles.'
+                : 'Les messages partent uniquement vers ce modèle.'
+              : activeModels === 0 && models.length > 0
+                ? 'Automatique impossible sans modèle actif. Choisissez un modèle inactif pour ce message.'
+                : 'Par défaut : NEXUS interroge les modèles actifs et retient la meilleure réponse.'}
+          </span>
+        </div>
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <label
             htmlFor="chat-skill"

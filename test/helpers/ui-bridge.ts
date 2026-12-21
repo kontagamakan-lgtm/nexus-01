@@ -221,6 +221,8 @@ export function sampleMemoryStatus(patch: Record<string, any> = {}): any {
 function defaultData(group: string, method: string, args: any[]): any {
   const key = `${group}.${method}`;
   switch (key) {
+    case 'tools.status': return sampleExternalToolsStatus();
+    case 'tools.install': return { id: args[0], ok: true, installed: true, alreadyInstalled: false, restartRequired: true, message: `${args[0]} installé.` };
     case 'settings.get': return sampleSettings();
     case 'settings.save': return sampleSettings(args[0] || {});
     case 'settings.clearKey': return sampleSettings({ hasKey: false, keyHint: '' });
@@ -661,6 +663,38 @@ export function sampleMagnitudeModels(): any[] {
       residencyState: { _tag: 'unloaded' }, fraction: 0,
     },
   ];
+}
+
+export function sampleExternalToolsStatus(patch: Record<string, any> = {}): any {
+  const make = (id: string, label: string, description: string, installed = true) => ({
+    id, label, description, installed, installable: false, method: 'script',
+    source: 'https://exemple.test/outil', note: 'Note d’installation.', detail: installed ? `C:/outils/${id}.exe` : '',
+  });
+  const defaults = [
+    make('hex', 'Hex', 'Dictée locale, réunions et sous-titres.'),
+    make('sculta', 'Sculta', 'CAO 3D en ligne de commande.'),
+    {
+      ...make('sculta-print', 'Sculta Print', 'Impression 3D et export 3MF.'),
+      method: 'cargo',
+      command: 'cargo install --git https://github.com/wrong-nebula/sculta sculta-print',
+      note: 'Avec Rust et cargo, NEXUS-01 installe Sculta Print automatiquement. Sinon, exécutez la commande officielle ci-dessous.',
+    },
+    make('snow-shot', 'Snow Shot', 'Captures d’écran et OCR local via MCP.'),
+    make('tesseract', 'Tesseract OCR', 'OCR local des images et des captures.'),
+    make('magnitude', 'Magnitude', 'Moteur de modèles locaux.'),
+    make('markitdown', 'MarkItDown', 'Conversion locale PPTX, XLS, MSG, EPUB et ZIP.'),
+    make('infisical', 'Infisical CLI', 'Synchronisation manuelle de secrets.'),
+  ];
+  const items = Array.isArray(patch.items) ? patch.items : defaults;
+  const missing = items.filter((item: any) => !item.installed).length;
+  return {
+    platform: 'win32',
+    missing,
+    installableMissing: items.filter((item: any) => item.installable).length,
+    allInstalled: missing === 0,
+    ...patch,
+    items,
+  };
 }
 
 export function sampleScultaStatus(patch: Record<string, any> = {}): any {

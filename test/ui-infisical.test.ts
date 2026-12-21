@@ -239,7 +239,7 @@ describe('Infisical dans l’interface', () => {
     mount(createElement(McpPanel));
     await flush(20);
     const text = document.body.textContent || '';
-    expect(text).toContain('Infisical MCP (optionnel avancé, externe, lecture seule et masqué)');
+    expect(text).toContain('Infisical MCP (avancé, externe, lecture seule et masqué)');
     expect(text).toContain('@infisical/mcp');
     expect(text).toContain('0.1.0');
     expect(text).toContain('Apache-2.0');

@@ -13,6 +13,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import BrandMark from '../components/BrandMark';
+import ExternalToolsSetup from '../components/ExternalToolsSetup';
 import LocalBackups from '../components/LocalBackups';
 import { useToast } from '../components/toast-context';
 import {
@@ -319,6 +320,10 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
             Quatre étapes, puis l'agent interroge vos vrais modèles.
           </p>
         </div>
+      </div>
+
+      <div className="mb-5">
+        <ExternalToolsSetup />
       </div>
 
       <div className="mb-5">

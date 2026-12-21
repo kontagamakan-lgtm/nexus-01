@@ -8,6 +8,10 @@ const subscribe = (channel, callback) => {
 };
 
 contextBridge.exposeInMainWorld('nexus', {
+  tools: {
+    status: () => invoke('tools:status'),
+    install: (id) => invoke('tools:install', { id }),
+  },
   app: {
     info: () => invoke('app:info'),
     openLog: () => invoke('app:open-log'),
@@ -68,11 +72,13 @@ contextBridge.exposeInMainWorld('nexus', {
     list: () => invoke('chat:list'),
     send: (message, runId, options) => {
       const skillId = typeof options?.skillId === 'string' ? options.skillId.trim().slice(0, 80) : '';
+      const modelId = typeof options?.modelId === 'string' ? options.modelId.trim().slice(0, 80) : '';
       return invoke('chat:send', {
         message,
         runId,
-        comparison3d: options?.comparison3d === true,
+        comparison3d: options?.comparison3d === true && !modelId,
         ...(skillId ? { skillId } : {}),
+        ...(modelId ? { modelId } : {}),
       });
     },
     clear: () => invoke('chat:clear'),

@@ -13,8 +13,9 @@
 | `npm run test` | Tests unitaires puis scénario complet |
 | `npm run check` | Lint, types, architecture et tests locaux |
 
-Les tests Electron réels (`verify:chat-ui`, `verify:agent-ui`, `verify:pages-ui`,
-`verify:magnitude-ui`, `verify:sculta-ui`, etc.) sont décrits dans `README.md`.
+Les tests Electron réels (`verify:chat-ui`, `verify:chat-model-ui`, `verify:agent-ui`,
+`verify:pages-ui`, `verify:magnitude-ui`, `verify:sculta-ui`, etc.) sont décrits dans
+`README.md`.
 
 ## Limite sous Windows
 
@@ -268,7 +269,9 @@ complète non évaluée.
 - `permissions: contents: read` et `timeout-minutes: 35` ;
 - `npm audit --audit-level=moderate` ;
 - `npm run verify:architecture` et `npm run test:a11y` ;
-- couverture publiée en artefact, build et tests Electron.
+- couverture publiée en artefact, build et tests Electron, dont le sélecteur de modèle du Chat
+  (`npm run verify:chat-model-ui`) : mode automatique sur les seuls modèles actifs, choix d’un
+  modèle inactif pour un message, badge sur le message et statut inchangé.
 
 `.github/workflows/rea-analysis.yml` utilise aussi des actions épinglées par SHA.
 

@@ -43,6 +43,22 @@ Autres captures dans `docs/screenshots/` : modèles, évolution, journal, param�
   l'extraction locale ou l'OCR.
 - Pas de clé API fournie : vous devez en saisir une.
 
+## Outils externes au premier démarrage
+
+Au premier démarrage, NEXUS-01 détecte les outils externes (Hex, Sculta, Snow Shot,
+Tesseract, Magnitude, MarkItDown, Infisical) et affiche leur statut. Le bouton « Installer les
+outils manquants » lance, après clic explicite et avec UAC si nécessaire, les installations
+suivantes : scripts PowerShell officiels en HTTPS pour Hex, Sculta et Magnitude, paquets winget
+pour Snow Shot, Tesseract et Infisical, environnement Python isolé avec la CLI MarkItDown.
+Sculta Print est installé automatiquement avec cargo quand Rust (`rustc`) et cargo sont
+détectés ; sinon l’assistant affiche clairement la commande officielle
+`cargo install --git https://github.com/wrong-nebula/sculta sculta-print` à exécuter. Obsidian
+n’est pas géré par cet assistant et garde son bouton distinct. Aucune installation silencieuse,
+aucun outil hors catalogue, aucun shell, sortie et délai bornés ; chaque outil peut être relancé
+individuellement en cas d’échec. Après le premier démarrage, le bouton « Relancer l’assistant
+d’installation des outils externes » dans **Paramètres** rouvre le même assistant pour vérifier
+les outils et installer ceux qui manquent. Vérifications : `npx vitest run test/tool-install.test.ts`.
+
 ## Agent NEXUS-01
 
 La page **Agent** comporte 12 onglets : Tâche et autonomie, Planification, Mémoire projet,
@@ -225,7 +241,7 @@ le budget de contexte et les budgets d'appels sont bornés par les réglages.
   gérer, avec l’état de confiance `AGENTS.md`, les snapshots, les connexions nommées et les
   hooks. Dans le **Chat**, le sélecteur « Compétence » permet de choisir manuellement une
   compétence active pour le message (ou « Aucune ») ; sa méthode est ajoutée au prompt
-  système et rappelée par un badge. Une compétence archivée est refusée. Quand l’agent
+  système et rappelée par un badge. Une compétence archivée est refusée. Un sélecteur « Modèle » dans la zone d’envoi permet de choisir le modèle utilisé pour chaque message parmi les modèles actifs et inactifs ; un modèle inactif choisi n’est pas activé dans la page Modèles. « Automatique (sélection par défaut) » garde le fonctionnement habituel sur les seuls modèles actifs (pool actif, `maxParallel`, juge et comparaison 3D). Le modèle choisi est inscrit par un badge sur le message. Quand l’agent
   applique automatiquement une commande, un petit indicateur affiche son nom dans
   l’activité en direct, le résultat et l’historique des exécutions.
 - **Mesure et retrait** : chaque évolution appliquée est mesurée après au moins 4 exécutions à
@@ -257,8 +273,8 @@ le budget de contexte et les budgets d'appels sont bornés par les réglages.
 ## CAO 3D avec Sculta
 
 NEXUS-01 peut utiliser [Sculta](https://github.com/wrong-nebula/sculta), un moteur de
-modélisation 3D en ligne de commande. Le binaire n'est pas fourni : installez la CLI Sculta
-séparément, puis définissez `NEXUS_SCULTA_BIN` si la commande `sculta` n'est pas dans le PATH.
+modélisation 3D en ligne de commande. Le binaire n'est pas fourni : l’assistant de premier démarrage
+peut installer la CLI Sculta en un clic ; sinon installez-la séparément et définissez `NEXUS_SCULTA_BIN` si la commande `sculta` n'est pas dans le PATH.
 Aucun port réseau n'est ouvert et aucun code Sculta n'est intégré à l'application. Sculta est
 un logiciel séparé, publié sous licence GPL-3.0-or-later.
 
@@ -350,10 +366,10 @@ capture longue, les exports et l’enregistrement, arrêt propre, redémarrage p
 crash), sans shell ; les fichiers `.cmd` et `.bat` sont refusés.
 Un serveur MCP Sculta (`sculta-mcp`) ou `sculta-print --mcp` peut être configuré ainsi.
 
-**Snow Shot (optionnel, externe)** : le bouton « Insérer le modèle Snow Shot » ajoute une entrée
+**Snow Shot (externe)** : le bouton « Insérer le modèle Snow Shot » ajoute une entrée
 d’exemple prête à adapter (`snow-shot`, chemin `snow-shot-mcp.exe`, `args: ["--launch-app"]` ou `[]`)
 à la configuration MCP existante, sans remplacer les autres serveurs et sans créer de doublon.
-Snow Shot reste un logiciel séparé : aucun code Snow Shot n’est intégré ni copié.
+Snow Shot reste un logiciel séparé : aucun code Snow Shot n’est intégré ni copié. L’assistant de premier démarrage peut l’installer via winget.
 
 - Liste blanche : par défaut, seuls statut, captures, documents/jobs/artefacts, annotations,
   épinglage et OCR local sont autorisés. Les outils sensibles (réglages, identifiants, mises à
@@ -377,7 +393,7 @@ Snow Shot reste un logiciel séparé : aucun code Snow Shot n’est intégré ni
   sans faux serveur MCP.
 - La configuration MCP et la liste blanche passent par la validation de structure ; l’auto-évolution peut modifier `mcpServers`.
 
-**Hex (optionnel, externe, lecture seule)** : NEXUS-01 ne l’installe jamais, ne le met pas à jour
+**Hex (externe, lecture seule)** : l’assistant de premier démarrage peut installer Hex via son script officiel, mais NEXUS-01 ne le met pas à jour
 et ne télécharge aucun modèle. Le bouton « Insérer le modèle Hex » ajoute une entrée d’exemple
 (`name: "hex"`, `command: "hex"`, `args: ["mcp"]`) à la configuration MCP existante dans
 **Serveurs MCP externes**, sans remplacer les autres serveurs et sans créer de doublon.
@@ -422,11 +438,11 @@ et ne télécharge aucun modèle. Le bouton « Insérer le modèle Hex » ajoute
   il est ignoré avec un message clair, sans faux binaire et sans installer Hex. Sans réunion
   disponible, seul le test d’export SRT est ignoré avec un message clair.
 
-**MarkItDown (optionnel, externe, stdio)** : le bouton « Insérer le modèle MarkItDown » ajoute
+**MarkItDown (externe, stdio)** : le bouton « Insérer le modèle MarkItDown » ajoute
 une entrée d’exemple (`name: "markitdown"`, `command: "markitdown-mcp"`, `args: []`,
 `allowedTools: ["convert_to_markdown"]`) à la configuration MCP existante, sans remplacer les
-autres serveurs et sans créer de doublon. NEXUS-01 n’installe ni Python ni MarkItDown et
-n’active rien par défaut. Prérequis : Python 3.10 à 3.14 et `pip install markitdown-mcp` ;
+autres serveurs et sans créer de doublon. L’assistant de premier démarrage peut installer la CLI MarkItDown et Python si besoin, mais pas le serveur MCP `markitdown-mcp` ; il
+n’active rien par défaut. Prérequis pour ce serveur MCP : Python 3.10 à 3.14 et `pip install markitdown-mcp` ;
 utilisez la commande `markitdown-mcp` ou le chemin complet de `markitdown-mcp.exe`. Mode stdio
 uniquement : n’ajoutez pas `--http` ni `--sse`. MarkItDown reste un serveur local séparé,
 licence MIT, Copyright Microsoft Corporation.
@@ -440,8 +456,8 @@ licence MIT, Copyright Microsoft Corporation.
   du dossier sont refusés. Le dossier autorisé doit être choisi dans l’onglet Agent.
 - Adaptateur local optionnel pour `fs_convert` et l’index documentaire : NEXUS-01 essaie dans
   cet ordre `NEXUS_MARKITDOWN_BIN` (chemin de `markitdown.exe` ou d’un script), l’adaptateur
-  Python si `NEXUS_MARKITDOWN_PYTHON` ou `NEXUS_MARKITDOWN_ENGINE` est défini, puis la commande
-  `markitdown` du PATH. **Application empaquetée** : le dossier `tools/` n’est pas embarqué.
+  Python si `NEXUS_MARKITDOWN_PYTHON` ou `NEXUS_MARKITDOWN_ENGINE` est défini, la CLI du venv géré par l’assistant
+  (`%USERPROFILE%\NEXUS-01-markitdown\.venv\Scripts\markitdown.exe`), puis la commande `markitdown` du PATH. **Application empaquetée** : le dossier `tools/` n’est pas embarqué.
   Utilisez la CLI `markitdown` du PATH (ou `NEXUS_MARKITDOWN_BIN`), ou copiez
   `markitdown_engine.py` hors de l’application et pointez `NEXUS_MARKITDOWN_ENGINE` vers ce
   fichier, avec `NEXUS_MARKITDOWN_PYTHON` vers le `python.exe` du venv. Depuis le dépôt source,
@@ -503,6 +519,7 @@ avant `npm run dist:win`.
 | `npm run smoke` | Test de démarrage sans fenêtre visible |
 | `npm run verify:wipe` | Crée des données par les opérations réelles, vérifie l'effacement et l'assistant, puis restaure la copie locale |
 | `npm run verify:chat-ui` | Ouvre le chat dans Electron avec un faux fournisseur, arrête pendant le classement et vérifie l'affichage |
+| `npm run verify:chat-model-ui` | Ouvre le chat dans Electron avec deux modèles actifs et un inactif : vérifie le mode automatique (modèles actifs seuls), le choix du modèle inactif pour un message, son badge et l’absence d’activation |
 | `npm run verify:agent-ui` | Ouvre la page Agent dans Electron et vérifie les 12 onglets (dont Instincts, Évaluations et Revue), l'installation de la bibliothèque libre, les 21 scénarios d'évaluation, l'import manuel des packs Enquête, AAS, Design DNA (6) et Stickman (7, 4 compétences et 3 commandes, /video-stickman) avec leurs épingles SHA-256, l'import réel de `ui-ux-pro-max`, de la commande `/design-plan` et de quatre fiches de données (`donnees-styles`, `donnees-palettes`, `donnees-typographie`, `donnees-ux`) par « Importer la sélection (4) » (source, contenus, 6 épingles SHA-256, audit `uiux_import`, expansion de `/design-plan` sans modèle réel, recherche BM25 réelle via `skill_read` avec `query` : résultat attendu en tête, limite de lignes, cas sans résultat, corps intact, 62 outils, auto-évolution intacte) et le contrôle du catalogue Pack UI UX Pro Max (18, 16 compétences et 2 commandes), le catalogue Pack API publiques (7, 5 compétences et 2 commandes) avec import réel des 7 éléments (source, contenus, 7 épingles SHA-256, audit `public_apis_import`, expansion de `/api-publique` et `/verifier-api`, recherche BM25 via `skill_read` avec `query`, 62 outils, 12 onglets, 21 scénarios, auto-évolution intacte), la confirmation, les réglages, le scan et l'alerte de mesure dégradée de l'auto-évolution (second scan après 4 échecs, `role="alert"`, toast, aucun retrait automatique), le retrait manuel de toutes les évolutions et l'audit, le bouton « Ajouter « Fidélité visuelle » » (sans ajout), l'ajout manuel idempotent du scénario « Stickman - Portes d'approbation » (21 scénarios par défaut intacts) et le panneau des passeports Design DNA (sans enregistrement) |
 | `npm run verify:pages-ui` | Ouvre Setup, Console, Modèles, Paramètres, Chat, Évolution et Journal dans Electron : synchronisation complète des modèles (ajout, doublon, nettoyage), trio de modèles, panneau MCP avec insertion du modèle MarkItDown (62 outils et 12 onglets Agent inchangés), carte 3D de l'évolution (repli WebGL), sauvegardes, restauration et audit |
 | `npm run verify:sculta-ui` | Ouvre Paramètres, Agent, Chat et Journal dans Electron avec de fausses CLI Sculta et sculta-print et un faux serveur MCP : panneau, Atelier 3D, visualiseur 3D local (repli PNG/SVG, WebGL 2, WebGPU/TSL), GLB temporaire borné (valide, optionnel, invalide ou trop gros rejeté, supprimé), GLB réel Draco + KTX2 Basis et GLB animé (AnimationMixer), clic souris Raycaster et glissement OrbitControls dans le canevas, bibliothèque, impression et outils |
@@ -528,8 +545,9 @@ Sans cette variable, les scripts coupent WebGL et vérifient le repli PNG/SVG.
 GitHub Actions (`.github/workflows/ci.yml`) exécute cette suite, mesure la couverture des
 tests unitaires (`npm run test:coverage`), publie le rapport HTML en artefact
 `couverture-html`, construit l'application, puis lance les tests
-Electron d'effacement (`npm run verify:wipe`), d'arrêt du chat (`npm run verify:chat-ui`), de
-la page Agent (`npm run verify:agent-ui`), des parcours des pages (`npm run verify:pages-ui`),
+Electron d'effacement (`npm run verify:wipe`), d'arrêt du chat (`npm run verify:chat-ui`), du
+sélecteur de modèle du chat (`npm run verify:chat-model-ui`), de la page Agent
+(`npm run verify:agent-ui`), des parcours des pages (`npm run verify:pages-ui`),
 du panneau Magnitude (`npm run verify:magnitude-ui`) et du panneau Sculta
 (`npm run verify:sculta-ui`).
 

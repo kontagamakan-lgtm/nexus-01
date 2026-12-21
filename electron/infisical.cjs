@@ -3,6 +3,7 @@
  * vers les pools de clés API des modèles. Aucune valeur de secret n’est renvoyée
  * à l’interface ni journalisée : seulement des compteurs et des indices masqués.
  */
+const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const artifacts = require('./artifacts.cjs');
@@ -315,15 +316,30 @@ function parseSecretsPayload(raw) {
   return secrets;
 }
 
+function resolveCli(cliPath, env = process.env) {
+  const raw = String(cliPath || 'infisical').trim() || 'infisical';
+  if (raw !== 'infisical') return raw;
+  if (process.platform === 'win32' && env?.LOCALAPPDATA) {
+    const candidate = path.join(String(env.LOCALAPPDATA), 'Microsoft', 'WinGet', 'Links', 'infisical.exe');
+    try {
+      if (fs.statSync(candidate).isFile()) return candidate;
+    } catch {
+      // Poursuite avec le PATH.
+    }
+  }
+  return raw;
+}
+
 function runCliDefault(cliPath, args, options = {}) {
   const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : DEFAULT_TIMEOUT_MS;
+  const env = options.env || process.env;
   return new Promise((resolve, reject) => {
     let child;
     try {
-      child = spawn(cliPath, args, {
+      child = spawn(resolveCli(cliPath, env), args, {
         windowsHide: true,
         stdio: ['ignore', 'pipe', 'pipe'],
-        env: options.env || process.env,
+        env,
       });
     } catch {
       reject(new AppError('INFISICAL_CLI', 'Impossible de lancer la CLI Infisical.'));

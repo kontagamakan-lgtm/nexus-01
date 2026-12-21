@@ -88,8 +88,20 @@ function readTemporaryGlb(filePath) {
 
 function createSculta(options = {}) {
   const env = { ...(options.env || process.env) };
-  const configuredBin = options.bin || env.NEXUS_SCULTA_BIN || 'sculta';
-  const configuredPrintBin = options.printBin || env.NEXUS_SCULTA_PRINT_BIN || 'sculta-print';
+  const localBin = env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'sculta', 'bin', 'sculta.exe') : '';
+  const localPrintBin = env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'sculta', 'bin', 'sculta-print.exe') : '';
+  const cargoPrintDir = env.CARGO_HOME
+    ? path.join(env.CARGO_HOME, 'bin')
+    : env.USERPROFILE
+      ? path.join(env.USERPROFILE, '.cargo', 'bin')
+      : '';
+  const cargoPrintCandidate = cargoPrintDir
+    ? path.join(cargoPrintDir, process.platform === 'win32' ? 'sculta-print.exe' : 'sculta-print')
+    : '';
+  const cargoPrintBin = cargoPrintCandidate && fs.existsSync(cargoPrintCandidate) ? cargoPrintCandidate : '';
+  const configuredBin = options.bin || env.NEXUS_SCULTA_BIN || (localBin && fs.existsSync(localBin) ? localBin : 'sculta');
+  const configuredPrintBin = options.printBin || env.NEXUS_SCULTA_PRINT_BIN ||
+    (localPrintBin && fs.existsSync(localPrintBin) ? localPrintBin : '') || cargoPrintBin || 'sculta-print';
   const ring = [];
   const sessions = new Map();
 

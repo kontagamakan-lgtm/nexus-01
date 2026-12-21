@@ -2,7 +2,17 @@
 
 Adaptateur Python optionnel pour NEXUS-01. Il utilise la bibliothèque
 [MarkItDown](https://github.com/microsoft/markitdown), licence MIT, Copyright Microsoft
-Corporation. NEXUS-01 ne l’installe pas et ne télécharge aucun paquet.
+Corporation. Par défaut, NEXUS-01 ne l’installe pas et ne télécharge aucun paquet ; l’assistant de premier démarrage peut toutefois installer la CLI MarkItDown dans un venv isolé (voir ci-dessous).
+
+## Installation automatique par l’assistant NEXUS-01
+
+Au premier démarrage, le bouton « Installer les outils manquants » installe la CLI MarkItDown
+si elle est absente : Python 3.10 à 3.14 est utilisé s’il est déjà présent, sinon
+`Python.Python.3.14` est installé avec winget (UAC possible). NEXUS-01 crée ensuite le venv
+`%USERPROFILE%\NEXUS-01-markitdown\.venv`, y installe
+`markitdown[pdf,docx,pptx,xlsx,xls,outlook]>=0.1.9,<0.2.0` et définit la variable utilisateur
+`NEXUS_MARKITDOWN_BIN` vers `Scripts\markitdown.exe`. Aucun serveur MCP (`markitdown-mcp`)
+n’est installé ni activé par cet assistant ; il reste à configurer manuellement.
 
 ## Installation opt-in
 
@@ -86,7 +96,8 @@ L’adaptateur est externe au processus Electron. Il cherche le moteur dans cet 
    Python vient de `NEXUS_MARKITDOWN_PYTHON`, puis de `NEXUS_PYTHON`, puis de `python`
    (Windows) ou `python3` (Linux/macOS). Le script vient de `NEXUS_MARKITDOWN_ENGINE`,
    sinon de `tools/markitdown-engine/markitdown_engine.py` (dépôt source seulement).
-3. CLI `markitdown` trouvée sur le PATH.
+3. CLI du venv géré par l’assistant : `%USERPROFILE%\NEXUS-01-markitdown\.venv\Scripts\markitdown.exe`.
+4. CLI `markitdown` trouvée sur le PATH.
 
 Depuis le dépôt source, `NEXUS_MARKITDOWN_PYTHON` avec le `python.exe` du venv suffit :
 NEXUS-01 utilise automatiquement `tools/markitdown-engine/markitdown_engine.py`.

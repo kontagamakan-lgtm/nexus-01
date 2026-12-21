@@ -17,6 +17,7 @@ import {
   sampleMemoryStatus,
   sampleModels,
   sampleModelSyncStatus,
+  sampleExternalToolsStatus,
   samplePrintProfiles,
   sampleScultaStatus,
   sampleSettings,
@@ -318,6 +319,89 @@ describe('Chat : flux, arrêt, reprise, erreurs et effacement', () => {
     expect(document.body.textContent).toContain('Conversation effacée');
   });
 
+  it('choisit un modèle actif ou inactif par message et garde le mode automatique par défaut', async () => {
+    const sample = sampleModels();
+    const models = [
+      { ...sample[0] },
+      { ...sample[1], id: 'm3', name: 'Gamma', provider: 'Fournisseur C', api_model: 'modele-c', status: 'active' },
+      { ...sample[1] },
+    ];
+    const history: any[] = [];
+    const sent: any[] = [];
+    const updateModel = vi.fn();
+    bridge.handlers['models.update'] = updateModel;
+    bridge.handlers['chat.list'] = vi.fn(async () => ok(history));
+    bridge.handlers['stats.get'] = vi.fn(async () =>
+      ok(sampleStats({ models, settings: sampleSettings({ scultaEnabled: true, maxParallel: 2 }) })),
+    );
+    bridge.handlers['sculta.library'] = vi.fn(async () => ok([]));
+    bridge.handlers['skills.list'] = vi.fn(async () => ok([]));
+    bridge.handlers['chat.send'] = vi.fn(async (text: string, _runId: string, options: any) => {
+      sent.push(options);
+      const stamp = '2026-12-21T10:00:00.000Z';
+      history.push(
+        {
+          id: `u${sent.length}`, role: 'user', author: 'Vous', content: text,
+          ...(options.modelId
+            ? { model_id: options.modelId, model_name: options.modelId === 'm2' ? 'Beta' : 'Alpha' }
+            : {}),
+          created_at: stamp,
+        },
+        { id: `a${sent.length}`, role: 'agent', author: 'NEXUS-01', content: 'Réponse', created_at: stamp },
+      );
+      return ok({ stopped: false });
+    });
+    mount(createElement(Chat));
+    await flush(25);
+
+    const select = document.getElementById('chat-model') as HTMLSelectElement;
+    expect(select).toBeTruthy();
+    expect(select.disabled).toBe(false);
+    expect(select.value).toBe('');
+    const options = Array.from(select.options).map((option) => option.textContent?.trim() || '');
+    expect(options[0]).toBe('Automatique (sélection par défaut)');
+    expect(options).toContain('Alpha · Fournisseur A');
+    expect(options).toContain('Gamma · Fournisseur C');
+    expect(options).toContain('Beta · Fournisseur B (inactif)');
+    const groups = Array.from(select.querySelectorAll('optgroup')).map((group) => group.label);
+    expect(groups).toEqual(['Modèles actifs', 'Modèles inactifs (pour ce message uniquement)']);
+    expect(document.body.textContent).toContain('2 actif(s)');
+
+    await setField(field('chat-input') as HTMLTextAreaElement, 'Message auto');
+    await click(buttonByAria('Envoyer le message'));
+    await flush(20);
+    expect(sent[0]).toEqual({ comparison3d: false });
+
+    await setField(select, 'm2');
+    expect(select.value).toBe('m2');
+    expect(document.body.textContent).toContain(
+      'Modèle inactif : utilisé pour ce message uniquement, sans l’activer dans la page Modèles.',
+    );
+    await setField(field('chat-input') as HTMLTextAreaElement, 'Message Beta');
+    await click(buttonByAria('Envoyer le message'));
+    await flush(20);
+    expect(sent[1]).toEqual({ comparison3d: false, modelId: 'm2' });
+    expect(document.body.textContent).toContain('Modèle : Beta');
+    expect(updateModel).not.toHaveBeenCalled();
+
+    const compare = buttonByAria('Comparaison 3D Sculta');
+    await click(compare);
+    expect(compare.getAttribute('aria-checked')).toBe('true');
+    await setField(select, 'm1');
+    expect(compare.getAttribute('aria-checked')).toBe('false');
+    expect(select.value).toBe('m1');
+    expect(document.body.textContent).toContain('Les messages partent uniquement vers ce modèle.');
+    await setField(field('chat-input') as HTMLTextAreaElement, 'Message Alpha');
+    await click(buttonByAria('Envoyer le message'));
+    await flush(20);
+    expect(sent[2]).toEqual({ comparison3d: false, modelId: 'm1' });
+    expect(document.body.textContent).toContain('Modèle : Alpha');
+
+    await click(compare);
+    expect(compare.getAttribute('aria-checked')).toBe('true');
+    expect(select.value).toBe('');
+  });
+
   it('choisit manuellement une compétence active, l’envoie puis revient au chat normal', async () => {
     const messages: any[] = [];
     const activeSkill = {
@@ -457,6 +541,89 @@ describe('Setup : validation, test, modèles, Obsidian et démarrage', () => {
     await flush(15);
     expect(complete).toHaveBeenCalled();
     expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Assistant outils externes au premier démarrage', () => {
+  it('liste les outils, installe les manquants en un clic et rafraîchit le statut', async () => {
+    const base = sampleExternalToolsStatus();
+    const missing = base.items.map((item: any) => {
+      if (item.id === 'hex' || item.id === 'tesseract') return { ...item, installed: false, installable: true, detail: '' };
+      if (item.id === 'sculta-print') return { ...item, installed: false, installable: false, detail: '' };
+      return item;
+    });
+    let statusCalls = 0;
+    bridge.handlers['tools.status'] = vi.fn(async () => ok(sampleExternalToolsStatus({
+      items: statusCalls++ === 0 ? missing : base.items,
+    })));
+    const install = vi.fn(async (id: string) => ok({
+      id, ok: true, installed: true, alreadyInstalled: false, restartRequired: true, message: `${id} installé.`,
+    }));
+    bridge.handlers['tools.install'] = install;
+    mount(createElement(Setup, { onComplete: vi.fn() }));
+    await flush(25);
+    expect(document.body.textContent).toContain('Outils externes');
+    expect(document.body.textContent).toContain('5/8 prêts');
+    expect(document.body.textContent).toContain('Sculta Print');
+    expect(document.body.textContent).toContain('Commande officielle à exécuter');
+    expect(document.body.textContent).toContain('cargo install --git https://github.com/wrong-nebula/sculta sculta-print');
+    expect(document.body.textContent).toContain('Manuel');
+    const start = buttonByText('Installer les outils manquants');
+    expect(start.disabled).toBe(false);
+    await click(start);
+    await flush(30);
+    expect(install.mock.calls.map((call: any[]) => call[0])).toEqual(['hex', 'tesseract']);
+    expect(document.body.textContent).toContain('2 outil(s) installé(s).');
+    expect(document.body.textContent).toContain('Redémarrez NEXUS-01');
+    expect(document.body.textContent).toContain('8/8 prêts');
+    expect(buttonByText('Installer les outils manquants').disabled).toBe(true);
+  });
+
+  it('affiche une erreur par outil et relance seulement les outils encore manquants', async () => {
+    const base = sampleExternalToolsStatus();
+    const missing = base.items.map((item: any) => (item.id === 'hex' || item.id === 'magnitude'
+      ? { ...item, installed: false, installable: true, detail: '' }
+      : item));
+    let done = false;
+    bridge.handlers['tools.status'] = vi.fn(async () => ok(sampleExternalToolsStatus({ items: done ? base.items : missing })));
+    bridge.handlers['tools.install'] = vi.fn(async (id: string) => {
+      if (id === 'hex') return { ok: false, error: { code: 'TOOL', message: 'Téléchargement refusé.' } };
+      done = true;
+      return ok({ id, ok: true, installed: true, alreadyInstalled: false, restartRequired: true, message: `${id} installé.` });
+    });
+    mount(createElement(Setup, { onComplete: vi.fn() }));
+    await flush(25);
+    await click(buttonByText('Installer les outils manquants'));
+    await flush(30);
+    expect(document.body.textContent).toContain('Téléchargement refusé.');
+    expect(document.body.textContent).toContain('1 outil(s) installé(s), 1 en échec.');
+    expect(document.body.textContent).toContain('8/8 prêts');
+    const section = document.querySelector('section[aria-labelledby="external-tools-heading"]');
+    expect(section?.textContent).toContain('Obsidian reste géré séparément');
+    expect(Array.from(section?.querySelectorAll('li') || []).some((item) => item.textContent?.includes('Installer Obsidian'))).toBe(false);
+  });
+
+  it('installe Sculta Print automatiquement quand Rust et cargo sont disponibles', async () => {
+    const base = sampleExternalToolsStatus();
+    const missingPrint = base.items.map((item: any) => (item.id === 'sculta-print'
+      ? { ...item, installed: false, installable: true, detail: '' }
+      : item));
+    bridge.handlers['tools.status'] = vi.fn()
+      .mockResolvedValueOnce(ok(sampleExternalToolsStatus({ items: missingPrint })))
+      .mockResolvedValue(ok(base));
+    const install = vi.fn(async (id: string) => ok({
+      id, ok: true, installed: true, alreadyInstalled: false, restartRequired: true, message: `${id} installé.`,
+    }));
+    bridge.handlers['tools.install'] = install;
+    mount(createElement(Setup, { onComplete: vi.fn() }));
+    await flush(25);
+    expect(document.body.textContent).toContain('Commande officielle à exécuter');
+    expect(document.body.textContent).toContain('cargo install --git https://github.com/wrong-nebula/sculta sculta-print');
+    expect(document.body.textContent).toContain('7/8 prêts');
+    await click(buttonByText('Installer les outils manquants'));
+    await flush(30);
+    expect(install).toHaveBeenCalledWith('sculta-print');
+    expect(document.body.textContent).toContain('8/8 prêts');
   });
 });
 

@@ -16,9 +16,9 @@ const defaultMemory = require('./memory.cjs');
 const { createHexLibrary } = require('./hex-library.cjs');
 
 const ABSENT_MESSAGE =
-  'Hex est absent ou introuvable dans PATH. NEXUS-01 ne l’installe pas et ne le met pas à jour.';
+  'Hex est absent ou introuvable dans PATH. Installez Hex depuis l’assistant de premier démarrage, ajoutez-le au PATH ou définissez NEXUS_HEX, puis relancez NEXUS-01.';
 const MODEL_MESSAGE =
-  'Modèle Hex manquant : ouvrez Hex et installez un modèle local. NEXUS-01 ne télécharge rien.';
+  'Modèle Hex manquant : ouvrez Hex, installez un modèle local, puis relancez la vérification du statut. NEXUS-01 ne télécharge rien.';
 const AUDIO_EXTENSIONS = new Set([
   '.wav', '.aiff', '.aif', '.caf', '.flac', '.mp3',
   '.ogg', '.oga', '.webm', '.mkv', '.mp4', '.m4a', '.mov',
@@ -94,6 +94,14 @@ function locateHex(env = process.env, platform = process.platform) {
   if (override) {
     try {
       if (fs.statSync(override).isFile()) return override;
+    } catch {
+      // Continue avec les emplacements standards.
+    }
+  }
+  if (platform === 'win32' && env?.APPDATA) {
+    const known = path.join(String(env.APPDATA), 'hex', 'bin', 'hex.com');
+    try {
+      if (fs.statSync(known).isFile()) return known;
     } catch {
       // Continue avec PATH.
     }

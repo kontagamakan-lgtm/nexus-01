@@ -635,14 +635,29 @@ function chosenSkillContext(input, options) {
 
 async function runChatInner(store, input, options, runId, controller) {
   const message = assertPrompt(input.message, 'Le message');
-  const { settings, active } = ensureReady(store);
-  const comparison3d = input.comparison3d === true;
+  const modelRef = typeof input.modelId === 'string' ? input.modelId.trim().slice(0, 80) : '';
+  const { settings, active } = ensureReady(store, { allowNoActive: Boolean(modelRef) });
+  const explicitModel = modelRef
+    ? store
+        .listModels()
+        .find(
+          (model) =>
+            model.id === modelRef &&
+            (model.status === 'active' || model.status === 'inactive'),
+        ) || null
+    : null;
+  if (modelRef && !explicitModel) {
+    throw new ValidationError('Le modèle choisi est introuvable ou en quarantaine.');
+  }
+  const comparison3d = input.comparison3d === true && !explicitModel;
   if (comparison3d) requireSculta3d(settings, options);
-  const chosen = comparison3d
-    ? pickComparison3dModels(active, settings)
-    : pickModels(answerPool(active, settings.judgeModel), settings.maxParallel);
+  const chosen = explicitModel
+    ? [explicitModel]
+    : comparison3d
+      ? pickComparison3dModels(active, settings)
+      : pickModels(answerPool(active, settings.judgeModel), settings.maxParallel);
   const targetDimensions = comparison3d ? parseTargetDimensions(message, settings.scultaUnit) : null;
-  assertBudget(store, settings, chosen.length + (!comparison3d && settings.autoJudge ? 1 : 0));
+  assertBudget(store, settings, chosen.length + (!comparison3d && !explicitModel && settings.autoJudge ? 1 : 0));
   const selectedSkill = chosenSkillContext(input, options);
   const emit = streamEmitter({ ...input, runId }, options);
   const memoryContext = await memory.recall(settings, message);
@@ -703,6 +718,9 @@ async function runChatInner(store, input, options, runId, controller) {
       ...(selectedSkill
         ? { skill_name: selectedSkill.name, skill_title: selectedSkill.title }
         : {}),
+      ...(explicitModel
+        ? { model_id: explicitModel.id, model_name: explicitModel.name }
+        : {}),
       created_at: now,
     };
     const agentMsg = {
@@ -750,6 +768,9 @@ async function runChatInner(store, input, options, runId, controller) {
     content: message,
     ...(selectedSkill
       ? { skill_name: selectedSkill.name, skill_title: selectedSkill.title }
+      : {}),
+    ...(explicitModel
+      ? { model_id: explicitModel.id, model_name: explicitModel.name }
       : {}),
     created_at: now,
   };

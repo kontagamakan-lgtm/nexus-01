@@ -91,7 +91,7 @@ function scultaPromptHint(settings, comparison3d, targetDimensions) {
     : '';
 }
 
-function ensureReady(store) {
+function ensureReady(store, options = {}) {
   const settings = { ...store.getSettings() };
   // Plafond réel par fournisseur, même si un ancien réglage dépasse (Groq : 2).
   settings.maxParallel = freeProviders.clampParallelForBaseUrl(settings.baseUrl, settings.maxParallel, 1);
@@ -106,7 +106,7 @@ function ensureReady(store) {
       'Aucun fournisseur configuré. Ouvrez Paramètres et configurez une clé API ou Magnitude local.',
     );
   }
-  if (active.length === 0) {
+  if (active.length === 0 && options.allowNoActive !== true) {
     throw new AppError(
       'NO_MODELS',
       'Aucun modèle actif. Ajoutez ou activez au moins un modèle dans le Hub.',

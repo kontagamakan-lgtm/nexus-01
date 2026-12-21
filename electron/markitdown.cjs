@@ -94,6 +94,16 @@ function resolveEngine(options = {}) {
   }
   const python = pythonEngine(env);
   if (python) return python;
+  const localBin = process.platform === 'win32' && env.USERPROFILE
+    ? path.join(env.USERPROFILE, 'NEXUS-01-markitdown', '.venv', 'Scripts', 'markitdown.exe')
+    : '';
+  if (localBin) {
+    try {
+      if (fs.statSync(localBin).isFile()) return inspectCommand(localBin, env, 'cli');
+    } catch {
+      // Pas encore installé par l’assistant.
+    }
+  }
   const found = findOnPath(env);
   return found ? inspectCommand(found, env, 'cli') : null;
 }

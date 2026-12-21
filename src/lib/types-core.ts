@@ -99,6 +99,8 @@ export interface ChatMessage {
   target_dimensions?: number[] | null;
   skill_name?: string;
   skill_title?: string;
+  model_id?: string;
+  model_name?: string;
   created_at: string;
 }
 

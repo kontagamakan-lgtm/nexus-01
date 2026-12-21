@@ -42,6 +42,8 @@ jobs:
         run: npm run verify:wipe
       - name: Vérifier l'arrêt du chat pendant le classement (interface)
         run: npm run verify:chat-ui
+      - name: Vérifier le sélecteur de modèle du Chat (interface)
+        run: npm run verify:chat-model-ui
       - name: Vérifier la page Agent, ses onglets et ses réglages (interface)
         run: npm run verify:agent-ui
       - name: Vérifier les parcours réels Setup, Console, Modèles, Paramètres, Chat, Évolution et Journal (interface)

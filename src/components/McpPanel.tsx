@@ -247,7 +247,7 @@ export default function McpPanel({
       </p>
       <div className="mb-3 rounded-xl border border-line bg-panel-2/50 p-3">
         <p className="text-xs text-ink-dim">
-          <strong className="font-semibold text-ink">Snow Shot (optionnel, externe)</strong> : session
+          <strong className="font-semibold text-ink">Snow Shot (externe)</strong> : session
           persistante, liste blanche appliquée (réglages, identifiants, mises à jour, import/export,
           historique, nettoyage, traduction et IA en ligne bloqués). Les images et artefacts restent
           locaux dans <code className="font-mono">&lt;dossier autorisé&gt;/Captures</code>. L’enregistrement
@@ -276,14 +276,14 @@ export default function McpPanel({
       <div className="mt-3 rounded-xl border border-line bg-panel-2/50 p-3 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <strong className="flex items-center gap-1.5 font-semibold text-ink">
-            <ShieldCheck className="h-3.5 w-3.5 text-neon" aria-hidden="true" /> Hex (optionnel, externe, lecture seule)
+            <ShieldCheck className="h-3.5 w-3.5 text-neon" aria-hidden="true" /> Hex (externe, lecture seule)
           </strong>
           <span className={`rounded border px-2 py-0.5 ${hexStatus?.ready ? 'border-neon-lime/30 bg-neon-lime/5 text-neon-lime' : 'border-amber-400/30 bg-amber-400/10 text-amber-100'}`}>
             {hexStatus ? hexStatus.label : 'Statut Hex indisponible'}
           </span>
         </div>
         <p className="mt-1 text-ink-dim">
-          {hexStatus?.message || 'Ouvrez Hex pour lire son statut. NEXUS-01 ne l’installe jamais et ne le met pas à jour.'}
+          {hexStatus?.message || 'Ouvrez Hex pour lire son statut. L’assistant de premier démarrage peut l’installer, mais NEXUS-01 ne le met pas à jour.'}
           {hexStatus?.version ? ` Version : ${hexStatus.version}.` : ''}
           {hexStatus?.model ? ` Modèle : ${hexStatus.model.name || hexStatus.model.id}${hexStatus.model.installed ? ' (installé)' : ' (manquant)'}.` : ''}
         </p>
@@ -301,11 +301,11 @@ export default function McpPanel({
       </div>
       <div className="mt-3 rounded-xl border border-line bg-panel-2/50 p-3 text-xs">
         <strong className="flex items-center gap-1.5 font-semibold text-ink">
-          <ShieldCheck className="h-3.5 w-3.5 text-neon" aria-hidden="true" /> MarkItDown (optionnel, externe, stdio)
+          <ShieldCheck className="h-3.5 w-3.5 text-neon" aria-hidden="true" /> MarkItDown (externe, stdio)
         </strong>
         <p className="mt-1 text-ink-dim">
           Prérequis : Python 3.10 à 3.14 et <code className="font-mono">pip install markitdown-mcp</code>.
-          NEXUS-01 ne l’installe pas et ne l’active pas par défaut. Utilisez la commande{' '}
+          L’assistant de premier démarrage peut installer la CLI MarkItDown, mais pas ce serveur MCP, qui reste inactif par défaut. Utilisez la commande{' '}
           <code className="font-mono">markitdown-mcp</code> ou le chemin complet de{' '}
           <code className="font-mono">markitdown-mcp.exe</code>. Mode stdio uniquement : n’ajoutez pas{' '}
           <code className="font-mono">--http</code> ni <code className="font-mono">--sse</code>.
@@ -330,7 +330,7 @@ export default function McpPanel({
       </div>
       <div className="mt-3 rounded-xl border border-line bg-panel-2/50 p-3 text-xs">
         <strong className="flex items-center gap-1.5 font-semibold text-ink">
-          <ShieldCheck className="h-3.5 w-3.5 text-neon" aria-hidden="true" /> Infisical MCP (optionnel avancé, externe, lecture seule et masqué)
+          <ShieldCheck className="h-3.5 w-3.5 text-neon" aria-hidden="true" /> Infisical MCP (avancé, externe, lecture seule et masqué)
         </strong>
         <p className="mt-1 text-ink-dim">
           Serveur officiel stdio <code className="font-mono">@infisical/mcp</code> version{' '}
@@ -357,7 +357,7 @@ export default function McpPanel({
       </div>
       <div className="mt-3 rounded-xl border border-line bg-panel-2/50 p-3 text-xs">
         <strong className="flex items-center gap-1.5 font-semibold text-ink">
-          <ShieldCheck className="h-3.5 w-3.5 text-neon" aria-hidden="true" /> Playwright MCP (optionnel, externe, stdio)
+          <ShieldCheck className="h-3.5 w-3.5 text-neon" aria-hidden="true" /> Playwright MCP (externe, stdio)
         </strong>
         <p className="mt-1 text-ink-dim">
           Serveur externe <code className="font-mono">@playwright/mcp</code> lancé par le lanceur local{' '}

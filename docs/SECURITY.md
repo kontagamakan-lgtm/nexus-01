@@ -163,7 +163,7 @@ contacter le mainteneur du dépôt en privé.
 
 - Aucun code MarkItDown n’est intégré au processus Electron. Le serveur `markitdown-mcp` et
   l’adaptateur Python restent des logiciels externes séparés, non fournis avec NEXUS-01, sous
-  licence MIT (Copyright Microsoft Corporation). L’utilisateur les installe et les configure.
+  licence MIT (Copyright Microsoft Corporation). L’assistant de premier démarrage peut installer la CLI MarkItDown et Python si besoin ; le serveur MCP `markitdown-mcp` et l’adaptateur Python restent à installer et configurer manuellement.
 - Serveur MCP : modèle « Insérer le modèle MarkItDown » dans **Serveurs MCP externes**, mode
   stdio uniquement (pas de `--http` ni `--sse`). Pour tout serveur MarkItDown détecté par nom,
   commande ou module, la liste blanche est forcée à `convert_to_markdown` seulement, même avec

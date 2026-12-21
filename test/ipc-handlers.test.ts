@@ -144,6 +144,10 @@ const services: any = {
   },
   magnitude,
   sculta,
+  toolInstaller: {
+    status: vi.fn(async () => ({ platform: 'win32', items: [], missing: 0, installableMissing: 0, allInstalled: true })),
+    install: vi.fn(async (id: string) => ({ id, ok: true, installed: true, alreadyInstalled: false, restartRequired: true, message: 'Outil installé.' })),
+  },
   agent: {
     run: vi.fn(async (input: any) => ({ runId: 'agent-1', status: 'completed', input })),
     pause: vi.fn(() => ({ ok: true, status: 'paused' })),
@@ -214,6 +218,18 @@ afterAll(async () => {
     // Stockage déjà fermé.
   }
   fs.rmSync(baseDir, { recursive: true, force: true });
+});
+
+describe('assistant outils externes', () => {
+  it('expose le statut et lance l’installation d’un outil du catalogue', async () => {
+    expect(dataOf(await invoke('tools:status'))).toMatchObject({ platform: 'win32', allInstalled: true });
+    expect(dataOf(await invoke('tools:install', { id: 'hex' }))).toMatchObject({ id: 'hex', ok: true });
+    expect(services.toolInstaller.install).toHaveBeenCalledWith('hex');
+    const invalid = await invoke('tools:install', { id: 42 });
+    expect(invalid.ok).toBe(false);
+    expect(invalid.error).toMatchObject({ code: 'INVALID_INPUT' });
+    expect(services.toolInstaller.install).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('garde et canaux système', () => {

@@ -9,6 +9,7 @@ import Settings from '../src/pages/Settings';
 import AgentSettings from '../src/components/AgentSettings';
 import {
   installUiBridge,
+  sampleExternalToolsStatus,
   sampleMemoryStatus,
   sampleSettings,
   type UiBridge,
@@ -281,6 +282,54 @@ describe('Page Paramètres : fournisseur, mémoire, sauvegarde et effacement', (
     await click(buttonByText('Changer de dossier'));
     await flush(15);
     expect(document.body.textContent).toContain('Choix impossible');
+  });
+
+  it('relance l’assistant des outils externes depuis Paramètres après le premier démarrage', async () => {
+    bridge.handlers['settings.get'] = vi.fn(async () => ok(sampleSettings({ onboardingDone: true })));
+    const base = sampleExternalToolsStatus();
+    const missing = base.items.map((item: any) => (item.id === 'hex'
+      ? { ...item, installed: false, installable: true, detail: '' }
+      : item));
+    const status = vi.fn()
+      .mockResolvedValueOnce(ok(sampleExternalToolsStatus({ items: missing })))
+      .mockResolvedValueOnce(ok(base))
+      .mockResolvedValue(ok(base));
+    bridge.handlers['tools.status'] = status;
+    const install = vi.fn(async (id: string) => ok({
+      id, ok: true, installed: true, alreadyInstalled: false, restartRequired: true, message: `${id} installé.`,
+    }));
+    bridge.handlers['tools.install'] = install;
+
+    mount(createElement(Settings));
+    await flush(25);
+
+    const launcher = buttonByText('Relancer l’assistant d’installation des outils externes');
+    expect(launcher.getAttribute('aria-expanded')).toBe('false');
+    expect(document.querySelector('section[aria-labelledby="external-tools-heading"]')).toBeNull();
+    expect(status).not.toHaveBeenCalled();
+
+    await click(launcher);
+    await flush(25);
+    expect(status).toHaveBeenCalledTimes(1);
+    expect(launcher.getAttribute('aria-expanded')).toBe('true');
+    expect(document.querySelector('section[aria-labelledby="external-tools-heading"]')).toBeTruthy();
+    expect(document.body.textContent).toContain('7/8 prêts');
+
+    await click(buttonByText('Installer les outils manquants'));
+    await flush(30);
+    expect(install).toHaveBeenCalledWith('hex');
+    expect(status).toHaveBeenCalledTimes(2);
+    expect(document.body.textContent).toContain('8/8 prêts');
+    expect(document.body.textContent).toContain('1 outil(s) installé(s).');
+    expect(document.body.textContent).toContain('Redémarrez NEXUS-01');
+
+    await click(buttonByText('Fermer l’assistant d’installation des outils externes'));
+    expect(document.querySelector('section[aria-labelledby="external-tools-heading"]')).toBeNull();
+
+    await click(buttonByText('Relancer l’assistant d’installation des outils externes'));
+    await flush(25);
+    expect(status).toHaveBeenCalledTimes(3);
+    expect(document.querySelector('section[aria-labelledby="external-tools-heading"]')).toBeTruthy();
   });
 });
 

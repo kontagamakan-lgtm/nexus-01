@@ -34,6 +34,7 @@
     "smoke": "electron . --smoke-test",
     "verify:wipe": "electron . --wipe-test",
     "verify:chat-ui": "electron scripts/verify-chat-ui.cjs",
+    "verify:chat-model-ui": "electron scripts/verify-chat-model-ui.cjs",
     "verify:agent-ui": "electron scripts/verify-agent-ui.cjs",
     "verify:pages-ui": "electron scripts/verify-pages-ui.cjs",
     "verify:magnitude-ui": "electron scripts/verify-magnitude-ui.cjs",

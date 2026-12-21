@@ -1,3 +1,4 @@
+import type { ExternalToolInstallResult, ExternalToolsStatus } from './types-tools';
 import type { AffineDoc, AffineDocInput, AffineDocsList } from './types-affine';
 import type {
   AgentEvent,
@@ -143,6 +144,10 @@ async function unwrap<T>(pending: Promise<Envelope<T>>): Promise<T> {
 }
 
 interface NexusBridge {
+  tools: {
+    status: () => Promise<Envelope<ExternalToolsStatus>>;
+    install: (id: string) => Promise<Envelope<ExternalToolInstallResult>>;
+  };
   app: {
     info: () => Promise<Envelope<AppInfo>>;
     openLog: () => Promise<Envelope<boolean>>;
@@ -197,7 +202,7 @@ interface NexusBridge {
   run: { cancel: (runId: string) => Promise<Envelope<{ ok: boolean }>> };
   chat: {
     list: () => Promise<Envelope<ChatMessage[]>>;
-    send: (message: string, runId: string, options?: { comparison3d?: boolean; skillId?: string }) => Promise<Envelope<unknown>>;
+    send: (message: string, runId: string, options?: { comparison3d?: boolean; skillId?: string; modelId?: string }) => Promise<Envelope<unknown>>;
     clear: () => Promise<Envelope<{ ok: boolean }>>;
   };
   memory: {
@@ -560,6 +565,10 @@ function bridge(): NexusBridge {
 }
 
 export const api = {
+  tools: {
+    status: () => unwrap(bridge().tools.status()),
+    install: (id: string) => unwrap(bridge().tools.install(id)),
+  },
   app: {
     info: () => unwrap(bridge().app.info()),
     openLog: () => unwrap(bridge().app.openLog()),
@@ -619,7 +628,7 @@ export const api = {
   },
   chat: {
     list: () => unwrap(bridge().chat.list()),
-    send: (message: string, runId: string, options?: { comparison3d?: boolean; skillId?: string }) =>
+    send: (message: string, runId: string, options?: { comparison3d?: boolean; skillId?: string; modelId?: string }) =>
       unwrap(bridge().chat.send(message, runId, options)),
     clear: () => unwrap(bridge().chat.clear()),
   },

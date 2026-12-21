@@ -31,6 +31,13 @@ Le script `scripts/verify-architecture.cjs` (commande `npm run verify:architectu
 - `contextBridge` ou `ipcRenderer` est utilisé hors de `electron/preload.cjs` ;
 - un module extrait listé ci-dessous ou `docs/ARCHITECTURE.md` manque.
 
+## Assistant d’installation des outils externes
+
+- Au premier démarrage et depuis **Paramètres** (bouton « Relancer l’assistant d’installation des
+  outils externes »), l’assistant guidé (`src/components/ExternalToolsSetup.tsx`) détecte les
+  outils externes (Hex, Sculta, Snow Shot, Tesseract, Magnitude, MarkItDown, Infisical)
+  et propose « Installer les outils manquants » en un clic, après accord explicite et UAC si nécessaire. Obsidian reste géré par son bouton séparé. Sculta Print est compilé avec `cargo` quand Rust (`rustc`) et cargo sont disponibles ; sinon la commande officielle `cargo install --git https://github.com/wrong-nebula/sculta sculta-print` est affichée. Le catalogue est fixe dans `electron/tool-install.cjs` : sources HTTPS officielles, winget, venv Python isolé ou cargo, aucun identifiant d’outil arbitraire, aucun shell, sorties et délais bornés. Les messages indiquent aussi la correction manuelle (ajout au PATH ou variable dédiée comme `NEXUS_HEX`).
+
 ## Modules extraits
 
 Pour garder des fichiers lisibles et testables, les responsabilités suivantes sont isolées :
@@ -57,6 +64,9 @@ Pour garder des fichiers lisibles et testables, les responsabilités suivantes s
 | `electron/markitdown.cjs` | Adaptateur MarkItDown local optionnel pour `fs_convert` et l’index : CLI ou Python, sans shell, plugins désactivés, délai et sortie bornés |
 | `electron/mcp-media.cjs` | Décodage base64 borné, contrôle du type réel, images et artefacts locaux sous `Captures/`, SHA-256 |
 | `electron/snow-shot.cjs` | Capture directe Snow Shot, OCR Tesseract par défaut, OCR local Snow Shot en choix manuel |
+| `electron/tool-install.cjs` | Catalogue fixe, détection et installation guidée des outils externes (sources officielles, winget, venv MarkItDown) |
+| `electron/ipc-tools.cjs` | Canaux IPC `tools:status` et `tools:install` validés |
+| `src/components/ExternalToolsSetup.tsx` | Assistant d’installation des outils externes (premier démarrage et Paramètres) : statut, installation en un clic, erreurs par outil |
 | `src/components/BrainSettings.tsx` | Section Cerveau et mémoire Obsidian des Paramètres |
 | `src/components/MagnitudeFooter.tsx` | Dossiers GGUF, compte HF, mises à jour et diagnostics Magnitude |
 | `src/components/MagnitudeShared.tsx` | Petits blocs et styles partagés du panneau Magnitude |
@@ -205,6 +215,15 @@ artefacts sont chiffrés (DPAPI / AES-256-GCM) ; sans chiffrement Windows dispon
   message utilisateur. Une compétence archivée ou absente est refusée. `Chat.tsx` charge
   `skills.list`, filtre les compétences actives et propose un sélecteur au-dessus de la zone
   d’envoi. Aucun droit supplémentaire, aucun outil agent ajouté.
+- Modèle manuel du chat : `chat:send` transporte aussi un `modelId` optionnel (préload et
+  `src/lib/ipc.ts`). `core.runChat` accepte un modèle actif ou inactif, l’utilise seul sans juge
+  ni comparaison 3D, l’enregistre en `model_id` / `model_name` sur le message utilisateur et
+  ne réserve qu’un appel au budget, sans changer son statut. Un modèle inconnu ou en
+  quarantaine est refusé. Sans `modelId`, la sélection automatique reste inchangée et
+  n’utilise que les modèles actifs (`pickModels`, `answerPool`, `maxParallel`, juge et
+  comparaison 3D). `Chat.tsx` charge les modèles actifs et inactifs depuis `stats.get` et
+  affiche un sélecteur « Modèle » groupé, avec « Automatique (sélection par défaut) » ; un
+  modèle inactif reste utilisable pour un message sans être activé.
 - Design DNA phase 2 : module `design-dna-scenario.cjs` (scénario utilisateur
   « Design DNA - Fidélité visuelle », ajout idempotent après clic, `mustContainAll`
   vérifié par `evals.cjs`, 21 scénarios par défaut intacts) ; module `design-passports.cjs`

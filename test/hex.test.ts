@@ -100,8 +100,13 @@ describe('Détection, statut et diagnostic Hex', () => {
     const { hex, run } = setup({ binary: '', run: vi.fn() });
     const status = await hex.status();
     expect(status).toMatchObject({ installed: false, ready: false, state: 'absent', label: 'Hex absent', readOnly: true, meetingControl: false });
+    expect(status.message).toContain('NEXUS_HEX');
     expect(run).not.toHaveBeenCalled();
     await expect(hex.listMeetings()).rejects.toMatchObject({ code: 'HEX_UNAVAILABLE' });
+    await expect(hex.dictationStart()).rejects.toMatchObject({
+      code: 'HEX_UNAVAILABLE',
+      message: expect.stringContaining('NEXUS_HEX'),
+    });
   });
 
   it('affiche Hex prêt, modèle manquant puis application arrêtée', async () => {
