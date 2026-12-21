@@ -1,0 +1,6 @@
+# Fins de ligne stables pour les fichiers dont l’empreinte SHA-256 est vérifiée.
+packs/**/*.md text eol=lf
+tools/**/*.py text eol=lf
+tools/**/*.txt text eol=lf
+tools/**/*.json text eol=lf
+tools/**/*.md text eol=lf

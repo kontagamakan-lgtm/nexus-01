@@ -18,6 +18,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
+for _stream in (sys.stdout, sys.stderr):
+    _reconfigure = getattr(_stream, "reconfigure", None)
+    if callable(_reconfigure):
+        _reconfigure(encoding="utf-8")
+
 VERSION = "1.0.0"
 ENGINE = "stickman-engine"
 MIN_PYTHON = (3, 10)

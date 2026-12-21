@@ -20,6 +20,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+for _stream in (sys.stdout, sys.stderr):
+    _reconfigure = getattr(_stream, "reconfigure", None)
+    if callable(_reconfigure):
+        _reconfigure(encoding="utf-8")
+
 VERSION = "1.0.0"
 MAX_JSON_BYTES = 2_000_000
 MAX_IMAGE_BYTES = 50_000_000

@@ -14,7 +14,9 @@ const MAX_ITEMS = 80;
 const MAX_PINS = 200;
 
 function sha256(text) {
-  return crypto.createHash('sha256').update(String(text ?? ''), 'utf8').digest('hex');
+  // Les fins de ligne CRLF/LF ne doivent pas changer l’empreinte d’un pack.
+  const normalized = String(text ?? '').replace(/\r\n/g, '\n');
+  return crypto.createHash('sha256').update(normalized, 'utf8').digest('hex');
 }
 
 function listMarkdown(dir) {

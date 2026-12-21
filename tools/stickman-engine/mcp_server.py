@@ -11,6 +11,11 @@ import json
 import sys
 from typing import Any
 
+for _stream in (sys.stdin, sys.stdout, sys.stderr):
+    _reconfigure = getattr(_stream, "reconfigure", None)
+    if callable(_reconfigure):
+        _reconfigure(encoding="utf-8")
+
 from stickman_engine import ENGINE, VERSION, EngineError, doctor_report, inventory_report
 
 PROTOCOL_VERSION = "2024-11-05"
