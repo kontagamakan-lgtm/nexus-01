@@ -24,7 +24,7 @@ function meta() {
   return {
     id: 'public-apis',
     title: 'Pack API publiques',
-    version: '1.1.0',
+    version: '1.6.0',
     license: 'MIT',
     attribution: ATTRIBUTION,
   };

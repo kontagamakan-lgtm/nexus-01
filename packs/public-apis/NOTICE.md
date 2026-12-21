@@ -9,8 +9,12 @@ Snapshot du README source : 21 décembre 2026. Le README source recense 51 caté
 
 ## Adaptations
 
-- Sélection de 87 API respectant Auth=No et HTTPS=Yes dans la source, réparties en trois
-  fiches : développement et données (26), science et société (29), vie quotidienne (32).
+- Sélection de 74 API respectant Auth=No et HTTPS=Yes dans la source, après test
+  `web_fetch` du 21 décembre 2026 : 13 API en échec ou non exploitables retirées,
+  19 API auparavant bloquées par `robots.txt` remises après suppression de ce contrôle, et
+  DuckDuckGo Instant Answer exploitée après autorisation du type `application/x-javascript`
+  pour un JSON valide.
+  Répartition : développement et données (23), science et société (24), vie quotidienne (27).
 - Descriptions réécrites en français, colonnes nom, lien vers la documentation, description,
   Auth, HTTPS, CORS et remarque.
 - Deux méthodes originales rédigées pour NEXUS-01 : `methode-api-publique` et

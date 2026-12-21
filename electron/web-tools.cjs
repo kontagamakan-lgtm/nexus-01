@@ -12,7 +12,6 @@ const MAX_PAGE_BYTES = 1500000;
 const DEFAULT_TIMEOUT = 15000;
 const MAX_REDIRECTS = 5;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
-const robotoCache = new Map();
 
 function decodeEntities(text) {
   return String(text || '')
@@ -403,11 +402,21 @@ async function fetchText(fetchImpl, url, options = {}) {
         throw new ValidationError(`Le site a répondu ${res.status}.`);
       }
       const type = res.headers?.get?.('content-type') || '';
-      if (type && !/text\/|json|xml|html/i.test(type)) {
+      const scriptType = /^(?:application|text)\/(?:x-)?javascript\b/i.test(type);
+      if (type && !scriptType && !/text\/|json|xml|html/i.test(type)) {
         discardResponse(res);
         throwsNotText(type);
       }
       const raw = await res.text();
+      if (scriptType) {
+        let parsed;
+        try {
+          parsed = JSON.parse(raw);
+        } catch {
+          parsed = null;
+        }
+        if (!parsed || typeof parsed !== 'object') throwsNotText(type);
+      }
       if (raw.length > MAX_PAGE_BYTES) return raw.slice(0, MAX_PAGE_BYTES);
       return raw;
     }
@@ -423,37 +432,6 @@ async function fetchText(fetchImpl, url, options = {}) {
 
 function throwsNotText(type) {
   throw new ValidationError(`Contenu non textuel refusé (${type.slice(0, 60)}).`);
-}
-
-async function robotsAllows(fetchImpl, url, options = {}) {
-  if (options.respectRobots === false) return true;
-  try {
-    const parsed = new URL(url);
-    const key = parsed.origin;
-    let rules = robotoCache.get(key);
-    if (!rules) {
-      const raw = await fetchText(fetchImpl, `${parsed.origin}/robots.txt`, {
-        timeoutMs: 4000,
-        guard: options.guard,
-      });
-      rules = [];
-      let applies = false;
-      for (const line of raw.split(/\r?\n/)) {
-        const clean = line.replace(/#.*$/, '').trim();
-        if (!clean) continue;
-        const [rawKey, ...rest] = clean.split(':');
-        const value = rest.join(':').trim();
-        const field = String(rawKey || '').toLowerCase();
-        if (field === 'user-agent') applies = value === '*';
-        else if (applies && field === 'disallow' && value) rules.push(value);
-      }
-      robotoCache.set(key, rules);
-    }
-    const pathAndQuery = `${parsed.pathname}${parsed.search}`;
-    return !rules.some((prefix) => pathAndQuery.startsWith(prefix));
-  } catch {
-    return true;
-  }
 }
 
 async function searchWeb(query, options = {}) {
@@ -485,9 +463,6 @@ async function fetchPage(rawUrl, options = {}) {
   const url = validatePublicUrl(rawUrl, options).toString();
   const fetchImpl = options.fetchImpl || pinnedFetch;
   const guard = async (raw) => resolvePublicTarget(raw, options);
-  if (!(await robotsAllows(fetchImpl, url, { ...options, guard }))) {
-    throw new ValidationError('Cette page est interdite par robots.txt.');
-  }
   const raw = await fetchText(fetchImpl, url, { ...options, guard });
   const maxChars = Math.max(500, Math.min(20000, Number(options.maxChars) || 6000));
   const extracted = extractHtml(raw, maxChars);
@@ -501,7 +476,6 @@ function createWebTools(options = {}) {
   const fetchImpl = options.fetchImpl || pinnedFetch;
   const shared = {
     fetchImpl,
-    respectRobots: options.respectRobots,
     allowLocal: options.allowLocal,
     lookup: options.lookup,
   };

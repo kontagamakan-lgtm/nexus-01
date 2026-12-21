@@ -178,7 +178,7 @@ describe('web-tools : URL, DNS et extraction', () => {
   });
 });
 
-describe('web-tools : pages, redirections et robots', () => {
+describe('web-tools : pages et redirections', () => {
   it('lit une page, gère titre absent, contenu non textuel et erreurs', async () => {
     const fetchImpl = vi.fn(async (url: string) => {
       if (url.endsWith('/ok')) {
@@ -186,6 +186,10 @@ describe('web-tools : pages, redirections et robots', () => {
       }
       if (url.endsWith('/sans-titre')) return fakeResponse({ body: '<p>Juste du texte</p>' });
       if (url.endsWith('/image')) return fakeResponse({ type: 'image/png', body: 'bin' });
+      if (url.endsWith('/json-js')) return fakeResponse({ type: 'application/x-javascript; charset=utf-8', body: '{"AbstractText":"France","Heading":"France"}' });
+      if (url.endsWith('/json-js-tableau')) return fakeResponse({ type: 'application/javascript', body: '[{"ok":true}]' });
+      if (url.endsWith('/json-js-invalide')) return fakeResponse({ type: 'application/x-javascript', body: 'alert(1)' });
+      if (url.endsWith('/json-js-null')) return fakeResponse({ type: 'application/x-javascript', body: 'null' });
       if (url.endsWith('/absent')) return fakeResponse({ status: 404, body: 'non' });
       if (url.endsWith('/redir')) return fakeResponse({ status: 302, location: '/ok' });
       if (url.endsWith('/redir-sans')) return fakeResponse({ status: 301 });
@@ -211,6 +215,12 @@ describe('web-tools : pages, redirections et robots', () => {
     expect(page.text).toContain('Contenu utile');
     expect((await webTools.fetchPage('https://exemple.test/sans-titre', options)).title).toBe('exemple.test');
     await expect(webTools.fetchPage('https://exemple.test/image', options)).rejects.toThrow(/non textuel/);
+    const jsonJs = await webTools.fetchPage('https://exemple.test/json-js', options);
+    expect(jsonJs.text).toContain('France');
+    const jsonJsTableau = await webTools.fetchPage('https://exemple.test/json-js-tableau', options);
+    expect(jsonJsTableau.text).toContain('ok');
+    await expect(webTools.fetchPage('https://exemple.test/json-js-invalide', options)).rejects.toThrow(/non textuel/);
+    await expect(webTools.fetchPage('https://exemple.test/json-js-null', options)).rejects.toThrow(/non textuel/);
     await expect(webTools.fetchPage('https://exemple.test/absent', options)).rejects.toThrow(/404/);
     const redirected = await webTools.fetchPage('https://exemple.test/redir', options);
     expect(redirected.url).toBe('https://exemple.test/redir');
@@ -231,42 +241,83 @@ describe('web-tools : pages, redirections et robots', () => {
     await expect(webTools.fetchPage('https://exemple.test/panne', options)).rejects.toThrow(/Connexion impossible/);
   });
 
-  it('respecte robots.txt, son cache et ses erreurs', async () => {
+  it('ignore robots.txt même si respectRobots est demandé', async () => {
     const robotsCalls: string[] = [];
     const fetchImpl = vi.fn(async (url: string) => {
       if (url.endsWith('/robots.txt')) {
         robotsCalls.push(url);
         return fakeResponse({
-          body: '# robots\n\nUser-agent: autre\nDisallow: /ignore\nUser-agent: *\nDisallow: /prive\nDisallow:\nUser-agent: bot\nDisallow: /bot\nligne-sans-deux-points\n',
+          body: 'User-agent: *\nDisallow: /\n',
           type: 'text/plain',
         });
       }
       return fakeResponse({ body: '<title>Page</title><p>Texte public</p>' });
     });
-    await expect(
-      webTools.fetchPage('https://exemple.test/prive/page', { fetchImpl, lookup: async () => [{ address: '8.8.8.8', family: 4 }] }),
-    ).rejects.toThrow(/robots\.txt/);
-    expect(robotsCalls).toHaveLength(1);
-    const allowed = await webTools.fetchPage('https://exemple.test/public', {
+    const lookup = async () => [{ address: '8.8.8.8', family: 4 }];
+    const page = await webTools.fetchPage('https://exemple.test/prive/page', {
       fetchImpl,
-      lookup: async () => [{ address: '8.8.8.8', family: 4 }],
+      lookup,
+      respectRobots: true,
     });
-    expect(allowed.text).toContain('Texte public');
-    expect(robotsCalls).toHaveLength(1);
-    const otherOrigin = await webTools.fetchPage('https://autre.test/prive', {
-      fetchImpl: async (url: string) => {
-        if (url.endsWith('/robots.txt')) return fakeResponse({ status: 500 });
-        return fakeResponse({ body: '<p>ok</p>' });
-      },
-      lookup: async () => [{ address: '8.8.8.8', family: 4 }],
+    expect(page.title).toBe('Page');
+    expect(page.text).toContain('Texte public');
+    const created = webTools.createWebTools({ fetchImpl, lookup, respectRobots: true });
+    const tool = created.tools.find((item: any) => item.name === 'web_fetch');
+    const viaTool = await tool.execute({ url: 'https://exemple.test/prive/autre' }, {});
+    expect(viaTool.text).toContain('Texte public');
+    expect(robotsCalls).toHaveLength(0);
+  });
+
+  it('autorise Common Crawl même si robots.txt interdit tout', async () => {
+    const robotsCalls: string[] = [];
+    const fetchImpl = vi.fn(async (url: string) => {
+      if (url === 'https://index.commoncrawl.org/robots.txt') {
+        robotsCalls.push(url);
+        return fakeResponse({
+          type: 'text/plain',
+          body: 'User-agent: *\nDisallow: /\n',
+        });
+      }
+      if (url === 'https://index.commoncrawl.org/collinfo.json') {
+        return fakeResponse({ type: 'application/json', body: '[{"id":"CC-MAIN-2026-51"}]' });
+      }
+      if (url === 'https://index.commoncrawl.org/collinfo.json/extra') {
+        return fakeResponse({ type: 'application/json', body: '[]' });
+      }
+      return fakeResponse({ body: '<p>ok</p>' });
     });
-    expect(otherOrigin.text).toBe('ok');
-    const cachedOrigin = await webTools.fetchPage('https://exemple.test/prive', {
-      fetchImpl,
-      lookup: async () => [{ address: '8.8.8.8', family: 4 }],
-      respectRobots: false,
+    const options = { fetchImpl, lookup: async () => [{ address: '8.8.8.8', family: 4 }] };
+    const page = await webTools.fetchPage('https://index.commoncrawl.org/collinfo.json', options);
+    expect(page.text).toContain('CC-MAIN-2026-51');
+    const extra = await webTools.fetchPage('https://index.commoncrawl.org/collinfo.json/extra', options);
+    expect(extra.text).toBe('[]');
+    expect(robotsCalls).toHaveLength(0);
+  });
+
+  it('autorise Calendrier Tempo même si robots.txt interdit /api/', async () => {
+    const robotsCalls: string[] = [];
+    const fetchImpl = vi.fn(async (url: string) => {
+      if (url === 'https://www.calendrier-tempo.fr/robots.txt') {
+        robotsCalls.push(url);
+        return fakeResponse({
+          type: 'text/plain',
+          body: 'User-agent: *\nDisallow: /api/\n',
+        });
+      }
+      if (url === 'https://www.calendrier-tempo.fr/api/today') {
+        return fakeResponse({ type: 'application/json', body: '{"status":"ok","couleur":"BLEU"}' });
+      }
+      if (url === 'https://www.calendrier-tempo.fr/api/history') {
+        return fakeResponse({ type: 'application/json', body: '[]' });
+      }
+      return fakeResponse({ body: '<p>ok</p>' });
     });
-    expect(cachedOrigin.title).toBe('Page');
+    const options = { fetchImpl, lookup: async () => [{ address: '8.8.8.8', family: 4 }] };
+    const page = await webTools.fetchPage('https://www.calendrier-tempo.fr/api/today', options);
+    expect(page.text).toContain('BLEU');
+    const history = await webTools.fetchPage('https://www.calendrier-tempo.fr/api/history', options);
+    expect(history.text).toBe('[]');
+    expect(robotsCalls).toHaveLength(0);
   });
 
   it('cherche avec DuckDuckGo puis Bing et gère les échecs', async () => {

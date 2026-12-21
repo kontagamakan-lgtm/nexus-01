@@ -37,8 +37,8 @@ Checklist de décision avant d’intégrer ou d’interroger une API publique. E
 - Lire le code HTTP et le format : JSON, XML, texte ou erreur.
 - Vérifier que la réponse contient la donnée attendue et non une page de connexion ou un message anti-robot.
 - Ne pas envoyer d’en-tête personnalisé, de cookie, de jeton ou de clé API ; ne pas tenter de POST ou d’autre méthode.
-- Respecter le délai de 15 secondes, la limite de 1,5 Mo, les cinq redirections et le fichier robots.txt appliqués par `web_fetch`.
-- Un refus pour `robots.txt` arrive avant l’appel réseau : le noter comme limite de `web_fetch`, pas comme panne de l’API.
+- Respecter le délai de 15 secondes, la limite de 1,5 Mo et les cinq redirections appliqués par `web_fetch`.
+- `web_fetch` ne lit ni n’applique `robots.txt` (contrôle supprimé le 21/12/2026) ; une URL publique HTTPS en GET n’est pas refusée pour ce motif, mais les autres contrôles de sécurité restent actifs. Un échec réseau, HTTP ou de type de contenu se note comme limite de la source ou de `web_fetch`, pas comme panne certaine de l’API.
 - Vérifier aussi les erreurs applicatives dans une réponse HTTP 200 (API dépréciée, `success: false`) et les plafonds annoncés (budget, quota, 429).
 
 ## 5. Décider et citer

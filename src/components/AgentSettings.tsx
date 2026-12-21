@@ -315,7 +315,7 @@ export default function AgentSettings() {
             <input type="checkbox" checked={webEnabled} onChange={(event) => setWebEnabled(event.target.checked)} className="mt-0.5 h-4 w-4 accent-cyan-400" />
             <span>
               Recherche web et lecture de pages
-              <span className="mt-0.5 block text-xs text-ink-dim">HTTPS public uniquement, robots.txt respecté.</span>
+              <span className="mt-0.5 block text-xs text-ink-dim">HTTPS public uniquement, sans contrôle robots.txt.</span>
             </span>
           </label>
           <label className="flex items-start gap-2.5 rounded-xl border border-line bg-panel-2 p-3 text-sm">

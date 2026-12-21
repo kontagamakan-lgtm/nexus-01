@@ -681,7 +681,6 @@ function createToolbox(options = {}) {
   const fsTools = fsToolsFactory.createFsTools({ dataDir });
   const webTools = webToolsFactory.createWebTools({
     fetchImpl: options.fetchImpl,
-    respectRobots: options.respectRobots,
     allowLocal: options.allowLocal,
     lookup: options.lookup,
   });

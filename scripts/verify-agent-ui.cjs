@@ -2402,7 +2402,7 @@ app.whenReady().then(async () => {
       row.errors.length === 0,
     );
     const publicApisExpanded = commands.expandPrompt(dataDir, '/api-publique API météo sans clé pour Paris');
-    const publicApisVerifyExpanded = commands.expandPrompt(dataDir, '/verifier-api Open-Meteo');
+    const publicApisVerifyExpanded = commands.expandPrompt(dataDir, '/verifier-api wttr.in');
     const publicApisApiExpansionOk = Boolean(
       publicApisExpanded.matched &&
         publicApisExpanded.command === 'api-publique' &&
@@ -2413,7 +2413,7 @@ app.whenReady().then(async () => {
     const publicApisVerifyExpansionOk = Boolean(
       publicApisVerifyExpanded.matched &&
         publicApisVerifyExpanded.command === 'verifier-api' &&
-        publicApisVerifyExpanded.prompt.includes('Open-Meteo') &&
+        publicApisVerifyExpanded.prompt.includes('wttr.in') &&
         publicApisVerifyExpanded.prompt.includes('Contrôles obligatoires') &&
         !publicApisVerifyExpanded.prompt.includes('{{prompt}}'),
     );
@@ -2421,7 +2421,7 @@ app.whenReady().then(async () => {
     const publicApisStoredBefore = publicApisStoredSummary ? skills.get(dataDir, publicApisStoredSummary.id) : null;
     const publicApisSearchResult = await toolbox.execute(
       'skill_read',
-      { name: 'api-publiques-quotidien', query: 'prévisions météo Open-Meteo', limit: 3 },
+      { name: 'api-publiques-quotidien', query: 'wttr.in', limit: 3 },
       { runId: 'public-apis-search', settings: store.getSettings() },
     );
     const publicApisSearchHits = Array.isArray(publicApisSearchResult.search?.hits) ? publicApisSearchResult.search.hits : [];
@@ -2436,7 +2436,7 @@ app.whenReady().then(async () => {
         publicApisSearchResult.source === 'public-apis' &&
         publicApisSearchResult.body === undefined &&
         Number(publicApisSearchResult.bodyChars) > 0 &&
-        publicApisSearchResult.search?.query === 'prévisions météo Open-Meteo' &&
+        publicApisSearchResult.search?.query === 'wttr.in' &&
         publicApisSearchHits.length > 0 &&
         publicApisSearchHits.length <= 3 &&
         publicApisSearchHits.every((hit) =>
@@ -2447,7 +2447,7 @@ app.whenReady().then(async () => {
             Number.isFinite(hit.score) &&
             Number.isInteger(hit.matchedTerms) && hit.matchedTerms > 0,
         ) &&
-        (publicApisSearchHits[0]?.excerpt || '').includes('Open-Meteo') &&
+        (publicApisSearchHits[0]?.excerpt || '').includes('wttr.in') &&
         publicApisSearchMiss.body === undefined &&
         Array.isArray(publicApisSearchMiss.search?.hits) && publicApisSearchMiss.search.hits.length === 0 &&
         String(publicApisSearchMiss.search?.message || '').includes('Aucune ligne') &&

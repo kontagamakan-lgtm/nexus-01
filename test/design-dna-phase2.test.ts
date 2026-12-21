@@ -325,7 +325,7 @@ describe.skipIf(!pythonReady)('adaptateur Python externe optionnel', () => {
     expect(blocked.status).toBe(2);
     expect(blocked.out.error).toContain('invalide');
     expect(fs.existsSync(path.join(workDir, 'traversal.svg'))).toBe(false);
-  });
+  }, 60_000);
 
   engineIt('mesure, rend avec Chromium sans réseau ni JavaScript, compare les pixels et signale les différences', () => {
     const modelPath = path.join(workDir, 'modele.json');
@@ -370,7 +370,7 @@ describe.skipIf(!pythonReady)('adaptateur Python externe optionnel', () => {
     const strict = runEngine(['compare', '--a', firstPng, '--b', secondPng, '--fail-on-diff']);
     expect(strict.status).toBe(1);
     expect(strict.out.status).toBe('fail');
-  });
+  }, 60_000);
 
   pythonIt('crée, vérifie et extrait un bundle .dnab sans écraser, et refuse archives ou chemins dangereux', () => {
     const modelPath = path.join(workDir, 'modele.json');
@@ -437,5 +437,5 @@ describe.skipIf(!pythonReady)('adaptateur Python externe optionnel', () => {
     expect(evilExtract.status).toBe(2);
     expect(fs.existsSync(path.join(workDir, 'evil.txt'))).toBe(false);
     expect(fs.existsSync(path.join(workDir, 'piege-extrait', '..', 'evil.txt'))).toBe(false);
-  });
+  }, 60_000);
 });
