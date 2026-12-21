@@ -1,0 +1,65 @@
+{
+  "manifestVersion": 1,
+  "packVersion": "1.0.0",
+  "id": "design-dna",
+  "title": "Pack Design DNA adapté",
+  "license": "MIT",
+  "attribution": "Adapté de Design DNA (github.com/OzyAcc/design-dna), Copyright (c) 2026 OzyAcc, licence MIT. Textes français réécrits pour NEXUS-01.",
+  "items": [
+    {
+      "kind": "skill",
+      "file": "skills/adaptation-sans-derive.md",
+      "name": "adaptation-sans-derive",
+      "title": "Adapter sans dérive",
+      "description": "Modifier seulement ce qui est demandé : changer un texte, une couleur, une image, déplacer, verrouiller, conserver le reste, signaler un conflit et revenir en arrière.",
+      "chars": 3608,
+      "sha256": "b20d18a1f5cf3a12e75dfe1f59ab47ead1aeb9e326e80a7df93bc3124ee2809d"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/cycle-vie-modele-design.md",
+      "name": "cycle-vie-modele-design",
+      "title": "Cycle de vie d’un modèle de design",
+      "description": "Conserver un modèle dans le temps : passeport, maturité, règle de rendu épinglée, migration explicite, stockage chiffré et concept de bundle portable .dnab.",
+      "chars": 4015,
+      "sha256": "dc0c9df121f021cd09d3c64a7d771da66c210bda7dfa82c06e0e2327344f03e6"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/modele-scene-design.md",
+      "name": "modele-scene-design",
+      "title": "Décrire un modèle de scène de design",
+      "description": "Décrire un design comme un modèle éditable : canvas, nœuds, rôles de couleurs, polices, images, contraintes, verrous, provenance et passeport. Sans moteur de rendu.",
+      "chars": 4197,
+      "sha256": "6c529263dbae146de345a8b5b0b175e68f6465028398f1cc4c50cd940768bffc"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/scan-design-preuve.md",
+      "name": "scan-design-preuve",
+      "title": "Scanner un design avec preuves",
+      "description": "Analyser une affiche, une capture ou une image : cadrer, inventorier les éléments, relever grille, couleurs, typographie, ombres et traitements. Chaque constat porte un statut de preuve.",
+      "chars": 3809,
+      "sha256": "4acd6a1034a3b6ac815d555afbd3f7642e5faeab36b14138d9016cef1394f9c7"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/verification-fidelite-visuelle.md",
+      "name": "verification-fidelite-visuelle",
+      "title": "Vérifier la fidélité visuelle",
+      "description": "Séparer cinq niveaux de preuve : identité des octets, identité des pixels, reconstruction éditable, fidélité d’adaptation et fidélité du message, avec pass, fail, unknown et incomplete.",
+      "chars": 3878,
+      "sha256": "fa6d29aa96ef23384c55002ec50ee969dac7fcf0a65b4c3529cc1bff473b8573"
+    },
+    {
+      "kind": "command",
+      "file": "commands/design-dna.md",
+      "name": "design-dna",
+      "title": "/design-dna",
+      "description": "Cadrer une demande de design graphique : affiche, visuel, image de référence, ressources, mode (scan, vérification, adaptation) et limites.",
+      "chars": 1247,
+      "sha256": "cbe2b5ab0a97257960e0395f735644b4f8e649f47cb8db2494d92e93b9619395"
+    }
+  ],
+  "count": 6
+}

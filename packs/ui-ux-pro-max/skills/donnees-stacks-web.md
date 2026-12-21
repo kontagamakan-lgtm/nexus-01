@@ -1,0 +1,748 @@
+---
+name: donnees-stacks-web
+title: Données : règles par stack web
+description: Fiches distillées des règles UI UX Pro Max pour les stacks web : React, Next.js, Vue, Nuxt, Svelte, Astro, Angular, Laravel, Tailwind, shadcn et Three.js.
+tags: donnees, ui-ux-pro-max, donnees-stacks-web
+related: ui-ux-pro-max
+---
+
+# # Données : règles par stack web
+
+Fiches distillées des règles par technologie. Chaque ligne indique la catégorie, la règle, le geste à faire, le geste à éviter et la gravité. Les règles non actives et les URL de documentation sont omises.
+
+Règles de lecture : vérifier la version réelle de la technologie dans le projet avant d’appliquer une règle. En cas de conflit entre une règle générale et la convention du projet, suivre la convention du projet et signaler l’écart. Ces fiches ne lancent aucune commande et n’installent aucun paquet.
+
+## angular (50 règles actives)
+
+- [Components] Use standalone components — Faire : Standalone components for all new code ; Éviter : NgModule-based components for new projects (High).
+- [Components] Use signals for state — Faire : Signals for component state over class properties ; Éviter : Mutable class properties without signals (High).
+- [Components] Use @if/@for/@switch control flow — Faire : @if and @for in templates ; Éviter : *ngIf and *ngFor structural directives (High).
+- [Components] Use input() and output() component APIs — Faire : input() and output() for new component APIs ; Éviter : Decorator-based inputs and outputs in new compo... (High).
+- [Components] Use content projection — Faire : ng-content with select for named slots ; Éviter : Rigid templates that can't be customized (Medium).
+- [Components] Keep components small — Faire : Extract sub-components when template exceeds 50... ; Éviter : Monolithic components handling multiple concerns (Medium).
+- [Components] Use OnPush where subtree skipping fits — Faire : OnPush for stable input-driven components ; Éviter : Applying OnPush without understanding mutable i... (High).
+- [Components] Avoid direct DOM manipulation — Faire : Template bindings and Angular directives ; Éviter : Direct document.querySelector or innerHTML (High).
+- [Routing] Lazy load feature routes — Faire : loadComponent() for all feature routes ; Éviter : Eager-loaded routes in app config (High).
+- [Routing] Use route guards with functional API — Faire : Functional guards returning boolean or UrlTree ; Éviter : Class-based guards with CanActivate interface (High).
+- [Routing] Use route resolvers for data — Faire : ResolveFn for route data ; Éviter : Fetching data in ngOnInit causing flash of empt... (Medium).
+- [Routing] Type route params with inject — Faire : Typed route params via ActivatedRoute ; Éviter : Untyped route.snapshot.params string access (Medium).
+- [Routing] Use nested routes for layouts — Faire : Nested routes with shared layout components ; Éviter : Duplicating layout code across routes (Medium).
+- [Routing] Configure preloading strategies — Faire : PreloadAllModules or custom strategy ; Éviter : No preloading causing delayed navigation (Low).
+- [State] Use signals for local state — Faire : signal() for component-local reactive state ; Éviter : BehaviorSubject for simple local state (High).
+- [State] Use computed() for derived state — Faire : computed() for values derived from other signals ; Éviter : Duplicated state or manual sync (High).
+- [State] Use effect() carefully — Faire : effect() for side effects like logging or local... ; Éviter : effect() for deriving state (use computed instead) (Medium).
+- [State] Use NgRx Signal Store for complex state — Faire : @ngrx/signals SignalStore for feature state ; Éviter : Full NgRx reducer/action/effect boilerplate for... (Medium).
+- [State] Inject services for shared state — Faire : Injectable service with signals for cross-compo... ; Éviter : Prop drilling or @Input chains for shared state (Medium).
+- [State] Avoid mixing RxJS and signals unnecessarily — Faire : toSignal() to convert observable to signal at c... ; Éviter : Subscribing in components and storing in signal... (Medium).
+- [Forms] Use typed reactive forms — Faire : FormBuilder with typed controls ; Éviter : Untyped FormControl or any casts (High).
+- [Forms] Use reactive forms over template-driven — Faire : ReactiveFormsModule for all non-trivial forms ; Éviter : FormsModule with ngModel for complex forms (Medium).
+- [Forms] Write custom validators as functions — Faire : ValidatorFn functions for custom validation ; Éviter : Class-based validators implementing Validator i... (Medium).
+- [Forms] Use updateOn for performance — Faire : updateOn: 'blur' or 'submit' for expensive vali... ; Éviter : Default updateOn: 'change' for async validators (Low).
+- [Forms] Use FormArray for dynamic fields — Faire : FormArray for add/remove field scenarios ; Éviter : Manually tracking index-based controls (Medium).
+- [Forms] Display validation errors clearly — Faire : Show errors after field is touched ; Éviter : Show all errors on page load (Medium).
+- [Performance] Prepare components for zoneless change detection — Faire : Notification-driven state updates ; Éviter : Depending on ZoneJS to notice arbitrary state m... (High).
+- [Performance] Use trackBy in @for blocks — Faire : track item.id in @for ; Éviter : track $index for dynamic data (High).
+- [Performance] Use @defer for below-the-fold content — Faire : @defer with on viewport for non-critical UI ; Éviter : Eagerly loading all components at startup (High).
+- [Performance] Use NgOptimizedImage — Faire : NgOptimizedImage for all img tags ; Éviter : Plain img tags for CMS or user content (High).
+- [Performance] Tree-shake unused Angular features — Faire : Import specific Angular modules needed ; Éviter : Import BrowserAnimationsModule when not using a... (Medium).
+- [Performance] Avoid subscribe in components — Faire : toSignal() or async pipe instead of manual subs... ; Éviter : Manual subscribe without unsubscribe in ngOnDes... (High).
+- [Performance] Use @angular/ssr for hybrid rendering — Faire : Configure SSR or prerender per route ; Éviter : Pure CSR for SEO-critical pages (Medium).
+- [Performance] Minimize bundle with standalone APIs — Faire : provideRouter() and provideHttpClient() in app.... ; Éviter : Root AppModule with all imports (Medium).
+- [Testing] Use TestBed for component tests — Faire : TestBed.configureTestingModule for component tests ; Éviter : Instantiate components with new keyword (High).
+- [Testing] Use Angular CDK component harnesses — Faire : MatButtonHarness and custom HarnessLoader ; Éviter : Direct native element queries that break on tem... (Medium).
+- [Testing] Use Spectator for less boilerplate — Faire : Spectator for unit tests ; Éviter : Raw TestBed for every test (Low).
+- [Testing] Mock services with jasmine.createSpyObj — Faire : SpyObj or jest.fn() mocks for services ; Éviter : Real HTTP calls in unit tests (High).
+- [Testing] Write integration tests for routes — Faire : RouterTestingHarness for route integration tests ; Éviter : Mock all routing behavior in unit tests (Medium).
+- [Testing] Test signal-based components — Faire : Read signal value directly in test assertions ; Éviter : TestBed.tick() or fakeAsync for signal reads (Medium).
+- [Styling] Use ViewEncapsulation.Emulated — Faire : Emulated or None for intentional global styles ; Éviter : ViewEncapsulation.None for component-specific s... (Medium).
+- [Styling] Use :host selector — Faire : :host for host element styles ; Éviter : Adding wrapper div just for styling (Medium).
+- [Styling] Use CSS custom properties for theming — Faire : CSS custom properties for colors and spacing ; Éviter : Hardcoded hex values in component styles (Medium).
+- [Styling] Integrate Tailwind with Angular — Faire : Add Tailwind in styles.css and use utility clas... ; Éviter : Custom CSS for layout that Tailwind already han... (Low).
+- [Styling] Use Angular Material theming tokens — Faire : M3 token-based theming for Angular Material ; Éviter : Overriding Angular Material CSS with deep selec... (Medium).
+- [Architecture] Use injection tokens for config — Faire : InjectionToken for environment-specific values ; Éviter : Importing environment.ts directly in services (Medium).
+- [Architecture] Use HTTP interceptors — Faire : Functional interceptors with withInterceptors() ; Éviter : Service-level header management in every request (High).
+- [Architecture] Organize by feature not type — Faire : Feature folders with collocated component servi... ; Éviter : Flat folders: all-components/ all-services/ (Medium).
+- [Architecture] Use environment configurations — Faire : angular.json fileReplacements for env configs ; Éviter : Hardcoded API URLs or feature flags in source (High).
+- [Architecture] Prefer inject() over constructor DI — Faire : inject() for dependency injection ; Éviter : Constructor parameters for new code (Medium).
+
+## astro (53 règles actives)
+
+- [Architecture] Use Islands Architecture — Faire : Interactive components with client directives ; Éviter : Hydrate entire page like traditional SPA (High).
+- [Architecture] Default to zero JS — Faire : Static components without client directive ; Éviter : Add client:load to everything (High).
+- [Architecture] Choose right client directive — Faire : client:visible for below-fold client:idle for n... ; Éviter : client:load for everything (Medium).
+- [Architecture] Use content collections — Faire : Content collections for structured content ; Éviter : Loose markdown files without schema (High).
+- [Architecture] Define collection schemas — Faire : Schema with required fields and types ; Éviter : No schema validation (High).
+- [Routing] Use file-based routing — Faire : pages/ directory for routes ; Éviter : Manual route configuration (Medium).
+- [Routing] Dynamic routes with brackets — Faire : Bracket notation for params ; Éviter : Query strings for dynamic content (Medium).
+- [Routing] Use getStaticPaths for SSG — Faire : getStaticPaths for known dynamic routes ; Éviter : Fetch at runtime for static content (High).
+- [Routing] Enable on-demand rendering when needed — Faire : export const prerender = false on selected routes ; Éviter : Use removed output: 'hybrid' (Medium).
+- [Components] Keep .astro for static — Faire : Astro components for layout structure ; Éviter : React/Vue for static markup (High).
+- [Components] Use framework components for interactivity — Faire : Framework component with client directive ; Éviter : Astro component with inline scripts (Medium).
+- [Components] Pass data via props — Faire : Astro.props for component data ; Éviter : Global state for simple data (Low).
+- [Components] Use slots for composition — Faire : <slot /> for child content ; Éviter : Props for HTML content (Medium).
+- [Components] Colocate component styles — Faire : <style> in same .astro file ; Éviter : Separate CSS files for component styles (Low).
+- [Styling] Use scoped styles by default — Faire : <style> for component-specific styles ; Éviter : Global styles for everything (Medium).
+- [Styling] Use is:global sparingly — Faire : is:global for base styles or overrides ; Éviter : is:global for component styles (Medium).
+- [Styling] Integrate Tailwind 4 through Vite — Faire : Use astro add tailwind or configure @tailwindcs... ; Éviter : Add the deprecated @astrojs/tailwind integration (Low).
+- [Styling] Use CSS variables for theming — Faire : CSS custom properties for themes ; Éviter : Hardcoded colors everywhere (Medium).
+- [Data] Fetch in frontmatter — Faire : Top-level await in frontmatter ; Éviter : useEffect for initial data (High).
+- [Data] Use Astro.glob for local files — Faire : Astro.glob for markdown/data files ; Éviter : Manual imports for each file (Medium).
+- [Data] Prefer content collections over glob — Faire : getCollection() for blog/docs ; Éviter : Astro.glob for structured content (High).
+- [Data] Use environment variables correctly — Faire : PUBLIC_ prefix for client vars ; Éviter : Expose secrets to client (High).
+- [Performance] Preload critical assets — Faire : Preload fonts above-fold images ; Éviter : No preload hints (Medium).
+- [Performance] Optimize images with astro:assets — Faire : <Image /> component for optimization ; Éviter : <img> for local images (High).
+- [Performance] Use picture for responsive images — Faire : <Picture /> for art direction ; Éviter : Single image size for all screens (Medium).
+- [Performance] Lazy load below-fold content — Faire : loading=lazy for images client:visible for comp... ; Éviter : Load everything immediately (Medium).
+- [Performance] Minimize client directives — Faire : Audit client: usage regularly ; Éviter : Sprinkle client:load everywhere (High).
+- [ViewTransitions] Use ClientRouter for client-side transitions — Faire : <ClientRouter /> in the shared head ; Éviter : Use removed <ViewTransitions /> (Medium).
+- [ViewTransitions] Use transition:name — Faire : transition:name for persistent elements ; Éviter : Unnamed transitions (Low).
+- [ViewTransitions] Handle transition:persist — Faire : transition:persist for media players ; Éviter : Re-initialize on every navigation (Medium).
+- [ViewTransitions] Add fallback for no-JS — Faire : Content works without JS ; Éviter : Require ClientRouter for basic navigation (High).
+- [SEO] Use a shared head component — Faire : Reusable project Head component or explicit hea... ; Éviter : No metadata or an undocumented built-in SEO API (High).
+- [SEO] Generate sitemap — Faire : @astrojs/sitemap integration ; Éviter : Manual sitemap maintenance (Medium).
+- [SEO] Add RSS feed for content — Faire : @astrojs/rss for feed generation ; Éviter : No RSS feed (Low).
+- [SEO] Use canonical URLs — Faire : Astro.url for canonical generation ; Éviter : No canonical tags (Medium).
+- [Integrations] Use official integrations — Faire : npx astro add for integrations ; Éviter : Manual configuration (Medium).
+- [Integrations] Configure integrations in astro.config — Faire : Supported integrations in the integrations array ; Éviter : Scattered configuration (Low).
+- [Integrations] Use adapter for deployment — Faire : Correct adapter for host ; Éviter : Wrong or no adapter (High).
+- [TypeScript] Enable TypeScript — Faire : tsconfig.json with astro types ; Éviter : No TypeScript (Medium).
+- [TypeScript] Type component props — Faire : Props interface in frontmatter ; Éviter : Untyped props (Medium).
+- [TypeScript] Use strict mode — Faire : strict: true in tsconfig ; Éviter : Loose TypeScript config (Low).
+- [Markdown] Use MDX for components — Faire : @astrojs/mdx for interactive docs ; Éviter : Plain markdown with workarounds (Medium).
+- [Markdown] Configure markdown plugins — Faire : remarkPlugins rehypePlugins in config ; Éviter : Manual HTML for features (Low).
+- [Markdown] Use frontmatter for metadata — Faire : Frontmatter with typed schema ; Éviter : Inline metadata (Medium).
+- [API] Use API routes for endpoints — Faire : pages/api/[endpoint].ts for APIs ; Éviter : External API for simple endpoints (Medium).
+- [API] Return proper responses — Faire : new Response() with headers ; Éviter : Plain objects (Medium).
+- [API] Handle methods correctly — Faire : export GET POST handlers ; Éviter : Single default export (Low).
+- [Security] Sanitize user content — Faire : set:html only for trusted or sanitized content ; Éviter : set:html with user input (High).
+- [Security] Use HTTPS in production — Faire : HTTPS for all production sites ; Éviter : HTTP in production (High).
+- [Security] Validate API input — Faire : Schema validation for endpoint input ; Éviter : Trust all input (High).
+- [Build] Mix prerendered and on-demand routes — Faire : Keep static output and set prerender false per... ; Éviter : Use removed output: 'hybrid' (Medium).
+- [Build] Analyze bundle size — Faire : Build output shows bundle sizes ; Éviter : Ignore bundle growth (Medium).
+- [Build] Configure built-in prefetch — Faire : Set prefetch true or use data-astro-prefetch ; Éviter : Install the removed prefetch integration (Low).
+
+## html-tailwind (58 règles actives, 1 non actives omises)
+
+- [Animation] Use Tailwind animate utilities — Faire : Use animate-pulse animate-spin animate-ping ; Éviter : Custom @keyframes for simple effects (Medium).
+- [Animation] Limit bounce animations — Faire : Use animate-bounce sparingly and add motion-red... ; Éviter : Multiple unbounded bounce animations (High).
+- [Animation] Transition duration — Faire : duration-150 to duration-300 for UI ; Éviter : duration-1000 or longer for UI elements (Medium).
+- [Animation] Hover transitions — Faire : Add transition class with hover states ; Éviter : Instant hover changes without transition (Low).
+- [Z-Index] Use Tailwind z-* scale — Faire : z-0 z-10 z-20 z-30 z-40 z-50 ; Éviter : Arbitrary z-index values (Medium).
+- [Z-Index] Fixed elements z-index — Faire : Use documented z-* tokens for the application l... ; Éviter : Rely only on DOM order for stacking (High).
+- [Z-Index] Negative z-index for backgrounds — Faire : z-[-1] for background elements ; Éviter : Positive z-index for backgrounds (Low).
+- [Layout] Container max-width — Faire : max-w-7xl mx-auto for main content ; Éviter : Full-width content on large screens (Medium).
+- [Layout] Responsive padding — Faire : px-4 md:px-6 lg:px-8 ; Éviter : Same padding all sizes (Medium).
+- [Layout] Grid gaps — Faire : gap-4 gap-6 gap-8 ; Éviter : Margins on individual items (Medium).
+- [Layout] Flexbox alignment — Faire : items-center justify-between ; Éviter : Multiple nested wrappers (Low).
+- [Images] Aspect ratio — Faire : aspect-video aspect-square ; Éviter : No aspect ratio on containers (Medium).
+- [Images] Object fit — Faire : object-cover object-contain ; Éviter : Stretched distorted images (Medium).
+- [Images] Reserve image space — Faire : aspect-video or explicit dimensions ; Éviter : Let images determine layout after load (High).
+- [Images] Responsive image layout — Faire : w-full md:w-1/2 ; Éviter : Use a fixed desktop width at every viewport (High).
+- [Typography] Prose plugin — Faire : prose prose-lg for article content ; Éviter : Custom styles for markdown (Medium).
+- [Typography] Line height — Faire : leading-relaxed for body text ; Éviter : Default tight line height (Medium).
+- [Typography] Font size scale — Faire : text-sm text-base text-lg text-xl ; Éviter : Arbitrary font sizes (Low).
+- [Typography] Text truncation — Faire : truncate or line-clamp-* ; Éviter : Overflow breaking layout (Medium).
+- [Colors] Opacity utilities — Faire : bg-black/50 text-white/80 ; Éviter : Separate opacity class (Low).
+- [Colors] Dark mode — Faire : dark:bg-gray-900 dark:text-white ; Éviter : No dark mode support (Medium).
+- [Colors] Semantic colors — Faire : Declare --color-primary and related tokens in @... ; Éviter : Repeat palette utilities in components (Medium).
+- [Spacing] Consistent spacing scale — Faire : p-4 m-6 gap-8 ; Éviter : Arbitrary pixel values (Low).
+- [Spacing] Negative margins — Faire : -mt-4 for overlapping elements ; Éviter : Negative margins for layout fixing (Medium).
+- [Spacing] Space between — Faire : space-y-4 on flex/grid column ; Éviter : Margin on each child (Low).
+- [Forms] Focus states — Faire : focus:ring-2 focus:ring-blue-500 ; Éviter : Remove focus outline (High).
+- [Forms] Input sizing — Faire : h-10 px-3 for inputs ; Éviter : Inconsistent input heights (Medium).
+- [Forms] Disabled states — Faire : disabled:opacity-50 disabled:cursor-not-allowed ; Éviter : No disabled indication (Medium).
+- [Forms] Placeholder styling — Faire : placeholder:text-gray-400 ; Éviter : Dark placeholder text (Low).
+- [Responsive] Mobile-first approach — Faire : Default mobile + md: lg: xl: ; Éviter : Desktop-first approach (Medium).
+- [Responsive] Breakpoint testing — Faire : Test below at and above configured breakpoints ; Éviter : Only test on development device (High).
+- [Responsive] Hidden/shown utilities — Faire : hidden md:block ; Éviter : Different content per breakpoint (Low).
+- [Buttons] Button sizing — Faire : px-4 py-2 or px-6 py-3 ; Éviter : Inconsistent button sizes (Medium).
+- [Buttons] Touch targets — Faire : min-h-11 min-w-11 on mobile ; Éviter : Small buttons on mobile (High).
+- [Buttons] Loading states — Faire : Disable the action and expose busy state ; Éviter : Leave button clickable during loading (High).
+- [Buttons] Icon buttons — Faire : aria-label on icon buttons ; Éviter : Icon button without label (High).
+- [Cards] Card structure — Faire : rounded-lg shadow-md p-6 ; Éviter : Inconsistent card styles (Low).
+- [Cards] Card hover states — Faire : hover:shadow-lg transition-shadow ; Éviter : No hover on clickable cards (Medium).
+- [Cards] Card spacing — Faire : space-y-4 for card content ; Éviter : Inconsistent internal spacing (Low).
+- [Accessibility] Screen reader text — Faire : sr-only for hidden labels ; Éviter : Missing context for icons (High).
+- [Accessibility] Focus visible — Faire : focus-visible:ring-2 ; Éviter : Focus on all interactions (Medium).
+- [Accessibility] Reduced motion — Faire : motion-reduce:animate-none ; Éviter : Ignore motion preferences (High).
+- [Performance] Declare non-detected sources — Faire : @source '../node_modules/@acme/ui' ; Éviter : Maintain a legacy content array for ordinary v4... (High).
+- [Performance] Avoid @apply bloat — Faire : Direct utilities in HTML ; Éviter : Heavy @apply usage (Low).
+- [Plugins] Official plugins — Faire : @tailwindcss/forms or @tailwindcss/typography ; Éviter : Install legacy aspect-ratio or container-query... (Medium).
+- [Plugins] Custom utilities — Faire : @utility content-auto { content-visibility: aut... ; Éviter : Repeat complex arbitrary values (Medium).
+- [Layout] Container queries — Faire : @container with @lg variants and @container-siz... ; Éviter : Install the retired container-query plugin (Medium).
+- [Interactivity] Group and Peer — Faire : group-hover peer-checked ; Éviter : JS for simple state interactions (Low).
+- [Customization] Arbitrary Values — Faire : w-[350px] for specific needs ; Éviter : Creating config for single use (Low).
+- [Colors] Theme color variables — Faire : @theme { --color-primary: oklch(...); } ; Éviter : Use arbitrary CSS-variable utilities for regist... (Medium).
+- [Colors] Use bg-linear-to-* for gradients — Faire : bg-linear-to-r bg-linear-to-b ; Éviter : bg-gradient-to-* (deprecated in v4) (Medium).
+- [Layout] Use shrink-0 shorthand — Faire : shrink-0 shrink ; Éviter : flex-shrink-0 flex-shrink (Low).
+- [Layout] Use size-* for square dimensions — Faire : size-4 size-8 size-12 ; Éviter : Separate h-* w-* for squares (Low).
+- [Images] SVG explicit dimensions — Faire : <svg class='size-6' width='24' height='24'> ; Éviter : SVG without intrinsic dimensions (High).
+- [Performance] Use complete class tokens — Faire : Map variants to complete tokens like colorMap[c... ; Éviter : Construct partial tokens with interpolation (High).
+- [Typography] Balanced heading wrapping — Faire : Use text-balance with a readable max-width and... ; Éviter : Insert hardcoded br tags or blanket nonbreaking... (Medium).
+- [Typography] Long token resilience — Faire : Use wrap-anywhere on unpredictable text and min... ; Éviter : Use break-all globally or keep the flex child a... (High).
+- [Layout] Compact label layout — Faire : Use flex flex-wrap gap-2 for collections; for o... ; Éviter : Clip a fixed-height row let labels wrap inside... (High).
+
+## laravel (50 règles actives)
+
+- [Blade Templates] Use Blade components for reusable UI — Faire : Use x-* components with @props for all reusable UI ; Éviter : Duplicate HTML blocks across views (High).
+- [Blade Templates] Use layouts with @extends and @section — Faire : @extends layout with named @section blocks ; Éviter : Duplicate header/footer HTML in every view (High).
+- [Blade Templates] Use @props for component type-safety — Faire : @props with defaults to document component API ; Éviter : Pass arbitrary variables without declaration (Medium).
+- [Blade Templates] Use conditional CSS classes with @class — Faire : @class directive for conditional class binding ; Éviter : String concatenation or nested ternaries (Medium).
+- [Blade Templates] Use named slots for flexible layouts — Faire : @slot('header') and $slot for flexible componen... ; Éviter : Hard-code all sub-sections inside components (Medium).
+- [Blade Templates] Use Blade directives instead of raw PHP — Faire : @if @foreach @forelse @empty instead of <?php ?> ; Éviter : Raw PHP tags inside Blade templates (High).
+- [Blade Templates] Escape output with {{ }} — Faire : {{ }} for all user-supplied or dynamic text ; Éviter : {!! !!} for untrusted data (High).
+- [Blade Templates] Use @vite for asset loading — Faire : @vite(['resources/css/app.css' 'resources/js/ap... ; Éviter : Manual script/link tags with hardcoded paths (High).
+- [Livewire] Bind inputs with wire:model — Faire : wire:model for all form inputs managed by Livewire ; Éviter : Manual JavaScript listeners syncing to component (High).
+- [Livewire] Use wire:model.live for real-time validation — Faire : wire:model.live + #[Validate] for instant feedback ; Éviter : Only validate on form submit (Medium).
+- [Livewire] Use wire:click for actions — Faire : wire:click for buttons and interactive elements ; Éviter : JavaScript fetch calls replicating Livewire act... (High).
+- [Livewire] Use lifecycle hooks appropriately — Faire : mount() for initialization updatedFoo() for pro... ; Éviter : Heavy logic in render() or __construct() (Medium).
+- [Livewire] Use lazy loading for heavy components — Faire : wire:init or lazy attribute on components ; Éviter : Load all Livewire components on page load (Medium).
+- [Livewire] Integrate Alpine.js for local UI state — Faire : x-data / x-show / x-transition for tooltips dro... ; Éviter : Livewire server calls for purely visual toggle... (Medium).
+- [Livewire] Use wire:loading for feedback — Faire : wire:loading.attr="disabled" and wire:loading e... ; Éviter : Provide no feedback while Livewire request is i... (High).
+- [Livewire] Handle file uploads with WithFileUploads — Faire : WithFileUploads trait + wire:model for file inputs ; Éviter : Manual multipart form submissions for Livewire... (Medium).
+- [Inertia.js] Use Inertia page components as route endpoints — Faire : Inertia::render('Dashboard' ['data' => $data])... ; Éviter : Return JSON and fetch from JavaScript (High).
+- [Inertia.js] Share global data via HandleInertiaRequests — Faire : Share auth/flash in HandleInertiaRequests middl... ; Éviter : Pass auth to every Inertia::render() call (High).
+- [Inertia.js] Use <Link> for client-side navigation — Faire : <Link href="/dashboard"> instead of <a href> ; Éviter : Regular <a> tags for internal navigation (High).
+- [Inertia.js] Use useForm for form state and submission — Faire : useForm for all page-level forms, form.post() f... ; Éviter : Axios/fetch for form submissions on Inertia pages (High).
+- [Inertia.js] Use persistent layouts to preserve state — Faire : layout property on page component for persisten... ; Éviter : Re-render full layout on every page visit (Medium).
+- [Inertia.js] Enable SSR for public pages — Faire : Enable Inertia SSR for marketing and public pages ; Éviter : Client-only rendering for all pages including p... (Medium).
+- [Styling] Set up Tailwind CSS via Vite — Faire : Install tailwindcss @tailwindcss/vite and confi... ; Éviter : Laravel Mix or manual PostCSS pipeline for new... (High).
+- [Styling] Purge unused styles via content config — Faire : content: ['./resources/views/**/*.blade.php', '... ; Éviter : No content config — ship all 3MB of CSS (High).
+- [Styling] Use dark mode class strategy — Faire : darkMode: 'class' with a toggle that sets class... ; Éviter : Media query only — no user override possible (Medium).
+- [Styling] Use @apply sparingly in component CSS — Faire : @apply for BEM base classes shared across many... ; Éviter : @apply for every single element — defeats Tailw... (Low).
+- [Styling] Configure custom design tokens in CSS — Faire : Custom @theme tokens matched to brand guidelines ; Éviter : Magic color hex codes scattered across Blade te... (Medium).
+- [Components] Use anonymous Blade components for UI primitives — Faire : Anonymous components for buttons alerts badges... ; Éviter : Blade @includes for anything reusable (Medium).
+- [Components] Use class-based components for complex logic — Faire : app/View/Components/ class when component needs... ; Éviter : Blade @php blocks for business logic inside tem... (Medium).
+- [Components] Forward extra attributes with $attributes — Faire : $attributes->merge() on root element of components ; Éviter : Ignore caller-provided HTML attributes silently (High).
+- [Components] Separate variant logic from templates — Faire : Variant class or match() expression in componen... ; Éviter : Long @if chains for variants inside Blade templ... (Medium).
+- [Components] Provide default slot content — Faire : Default content in slots for optional regions ; Éviter : Require every slot to be filled — throws errors... (Low).
+- [Components] Use component namespacing for packages — Faire : Register custom prefix via Blade::componentName... ; Éviter : Mix first-party and package component names wit... (Low).
+- [Forms] Validate with Form Request classes — Faire : php artisan make:request and define rules() + a... ; Éviter : Inline validate() in controller actions (High).
+- [Forms] Preserve old input on validation failure — Faire : old('field') as default value on all form inputs ; Éviter : Empty form fields when validation fails (High).
+- [Forms] Display validation errors with @error — Faire : @error('field') to show per-field messages ; Éviter : Dump $errors->all() in one block at top of form (Medium).
+- [Forms] Use CSRF token on all forms — Faire : @csrf in every POST/PUT/PATCH/DELETE form ; Éviter : Disable VerifyCsrfToken middleware for convenience (High).
+- [Forms] Use method spoofing for PUT/PATCH/DELETE — Faire : @method('PUT') inside form for update/delete ro... ; Éviter : Route::post for all mutations including updates (Medium).
+- [Forms] Display flash messages consistently — Faire : session('status') in layout for global flash di... ; Éviter : Re-query DB or pass flash from every controller... (Medium).
+- [Performance] Eager load relationships to prevent N+1 — Faire : with() in queries before passing collections to... ; Éviter : Lazy-load relations inside Blade loops (High).
+- [Performance] Cache rendered Blade fragments — Faire : cache() around slow partials that change infreq... ; Éviter : Re-render identical content on every request (Medium).
+- [Performance] Paginate large data sets — Faire : ->paginate() or ->simplePaginate() with {{ $ite... ; Éviter : ->get() for large tables in views (High).
+- [Performance] Queue slow background tasks — Faire : Dispatch jobs for anything taking >200ms ; Éviter : Block HTTP request with slow operations (High).
+- [Performance] Use route model binding — Faire : Type-hint model in controller method ; Éviter : Manual User::findOrFail($id) in every method (Medium).
+- [Performance] Enable HTTP response caching for static content — Faire : Cache-Control headers via middleware for public... ; Éviter : No caching — serve every response fresh (Medium).
+- [Security] Escape all output in Blade — Faire : {{ }} for all untrusted or dynamic content ; Éviter : {!! !!} for user-controlled strings (High).
+- [Security] Protect routes with Gate and Policy — Faire : @can / Gate::allows() for UI visibility; policy... ; Éviter : Hardcode role checks inline across templates (High).
+- [Security] Validate and authorize file uploads — Faire : Store in storage/app/private + validate mimes a... ; Éviter : Store raw upload in public/ without validation (High).
+- [Security] Use signed URLs for temporary links — Faire : URL::signedRoute() or temporarySignedRoute() ; Éviter : Expose sequential IDs in download URLs without... (High).
+- [Security] Set a strict Content Security Policy — Faire : spatie/laravel-csp or custom middleware to emit... ; Éviter : No CSP — browser runs any injected script (Medium).
+
+## nextjs (59 règles actives, 1 non actives omises)
+
+- [Routing] Use App Router for new projects — Faire : app/ directory with page.tsx ; Éviter : pages/ for new projects (Medium).
+- [Routing] Use file-based routing — Faire : page.tsx for routes layout.tsx for layouts ; Éviter : Manual route configuration (Medium).
+- [Routing] Colocate related files — Faire : Component files alongside page.tsx ; Éviter : Separate components folder (Low).
+- [Routing] Use route groups for organization — Faire : Parentheses for route groups ; Éviter : Nested folders affecting URL (Low).
+- [Routing] Handle loading states — Faire : loading.tsx alongside page.tsx ; Éviter : Manual loading state management (Medium).
+- [Routing] Handle errors with error.tsx — Faire : error.tsx with reset function ; Éviter : try/catch in every component (High).
+- [Rendering] Use Server Components by default — Faire : Keep components server by default ; Éviter : Add 'use client' unnecessarily (High).
+- [Rendering] Mark Client Components explicitly — Faire : Add 'use client' only when needed ; Éviter : Server Component with hooks/events (High).
+- [Rendering] Push Client Components down — Faire : Client wrapper for interactive parts only ; Éviter : Mark page as Client Component (High).
+- [Rendering] Use streaming for better UX — Faire : Suspense for slow data fetches ; Éviter : Wait for all data before render (Medium).
+- [Rendering] Choose correct rendering strategy — Faire : generateStaticParams for known paths ; Éviter : SSR for static content (Medium).
+- [DataFetching] Fetch data in Server Components — Faire : async function Page() { const data = await fetc... ; Éviter : useEffect for initial data (High).
+- [DataFetching] Configure caching explicitly (Next.js 16.2+) — Faire : Set cache semantics explicitly for static and d... ; Éviter : Assume fetch defaults alone define the cache model (High).
+- [DataFetching] Deduplicate fetch requests — Faire : Same fetch call in multiple components ; Éviter : Manual request deduplication (Low).
+- [DataFetching] Use Server Actions for mutations — Faire : action={serverAction} in forms ; Éviter : API route for every mutation (Medium).
+- [DataFetching] Revalidate or update data appropriately — Faire : Use updateTag after mutations that should be vi... ; Éviter : Rely on router.refresh() as the default mutatio... (Medium).
+- [Images] Use next/image for optimization — Faire : <Image> component for all images ; Éviter : <img> tags directly (High).
+- [Images] Provide width and height — Faire : width and height props or fill ; Éviter : Missing dimensions (High).
+- [Images] Use fill for responsive images — Faire : fill prop with relative parent ; Éviter : Fixed dimensions for responsive (Medium).
+- [Images] Configure remote image domains — Faire : remotePatterns in next.config.js ; Éviter : Allow all domains (High).
+- [Images] Use priority for LCP images — Faire : priority prop on hero images ; Éviter : All images with priority (Medium).
+- [Fonts] Use next/font for fonts — Faire : next/font/google or next/font/local ; Éviter : External font links (Medium).
+- [Fonts] Apply font to layout — Faire : className on body in layout.tsx ; Éviter : Font in individual pages (Low).
+- [Fonts] Use variable fonts — Faire : Single variable font file ; Éviter : Multiple font weights as files (Low).
+- [Metadata] Use generateMetadata for dynamic — Faire : export async function generateMetadata() ; Éviter : Hardcoded metadata everywhere (Medium).
+- [Metadata] Include OpenGraph images — Faire : opengraph-image.tsx or og property ; Éviter : Missing social preview images (Medium).
+- [Metadata] Use metadata API — Faire : export const metadata = {} ; Éviter : Manual head tags (Medium).
+- [API] Use Route Handlers for APIs — Faire : app/api/users/route.ts ; Éviter : pages/api for new projects (Medium).
+- [API] Return proper Response objects — Faire : NextResponse.json() for JSON ; Éviter : Plain objects or res.json() (Medium).
+- [API] Handle HTTP methods explicitly — Faire : Export GET POST PUT DELETE ; Éviter : Single handler for all methods (Low).
+- [API] Validate request body — Faire : Zod or similar for validation ; Éviter : Trust client input (High).
+- [Middleware] Use proxy.ts for auth and request guards — Faire : Use proxy.ts for redirects, rewrites, and light... ; Éviter : Keep new auth logic in middleware.ts (Medium).
+- [Middleware] Match specific proxy paths — Faire : config.matcher for specific routes ; Éviter : Run proxy on all routes (Medium).
+- [Middleware] Keep proxy runtime-safe — Faire : Keep proxy logic lightweight and nodejs-compatible ; Éviter : Use Node-incompatible code or rely on fetch cac... (High).
+- [Environment] Use NEXT_PUBLIC prefix — Faire : NEXT_PUBLIC_ for client vars ; Éviter : Server vars exposed to client (High).
+- [Environment] Validate env vars — Faire : Validate on startup ; Éviter : Undefined env at runtime (High).
+- [Environment] Use .env.local for secrets — Faire : .env.local gitignored ; Éviter : Secrets in .env committed (High).
+- [Performance] Analyze bundle size — Faire : Bundle analyzer in dev ; Éviter : Ship large bundles blindly (Medium).
+- [Performance] Use dynamic imports — Faire : dynamic() for heavy components ; Éviter : Import everything statically (Medium).
+- [Performance] Avoid layout shifts — Faire : Skeleton loaders aspect ratios ; Éviter : Content popping in (High).
+- [Performance] Use Partial Prerendering — Faire : Static shell with Suspense holes ; Éviter : Full dynamic or static pages (Low).
+- [Link] Use next/link for navigation — Faire : <Link href=""> for internal links ; Éviter : <a> for internal navigation (High).
+- [Link] Prefetch strategically — Faire : prefetch={false} for low-priority ; Éviter : Prefetch all links (Low).
+- [Link] Use scroll option appropriately — Faire : scroll={false} for tabs pagination ; Éviter : Always scroll to top (Low).
+- [Config] Use next.config.ts correctly — Faire : Proper config options ; Éviter : Deprecated or wrong options (Medium).
+- [Config] Enable strict mode — Faire : reactStrictMode: true ; Éviter : Strict mode disabled (Medium).
+- [Config] Configure redirects and rewrites — Faire : redirects() rewrites() in config ; Éviter : Manual redirect handling (Medium).
+- [Deployment] Use Vercel for easiest deploy — Faire : Deploy to Vercel ; Éviter : Self-host without knowledge (Low).
+- [Deployment] Configure output for self-hosting — Faire : output: 'standalone' for Docker ; Éviter : Default output for containers (Medium).
+- [Security] Sanitize user input — Faire : Escape sanitize validate all input ; Éviter : Direct interpolation of user data (High).
+- [Security] Use CSP headers — Faire : Configure CSP in next.config.js ; Éviter : No security headers (High).
+- [Security] Validate Server Action input — Faire : Validate and authorize in Server Action ; Éviter : Trust Server Action input (High).
+- [Caching] Use Cache Components as the current cache model — Faire : Enable cacheComponents for routes that should u... ; Éviter : Treat the old fetch-only mental model as the pr... (High).
+- [Caching] Use use cache for cacheable functions and components — Faire : Place use cache at file, component, or function... ; Éviter : Cache runtime-sensitive data without passing it... (High).
+- [Caching] Set cache lifetime with cacheLife — Faire : Choose a cacheLife profile that matches update... ; Éviter : Leave cache behavior implicit when the data has... (Medium).
+- [Caching] Tag cache entries with cacheTag — Faire : Assign stable tags to cacheable data ; Éviter : Use broad invalidation when a specific tag is e... (Medium).
+- [Caching] Use updateTag for read-your-own-writes — Faire : Call updateTag after a successful mutation in a... ; Éviter : Use updateTag outside Server Actions (High).
+- [Caching] Use revalidateTag(..., "max") for SWR invalidation — Faire : Use revalidateTag(tag, "max") for background re... ; Éviter : Rely on the deprecated single-argument revalida... (High).
+- [Middleware] Use proxy.ts for request interception — Faire : Use proxy.ts for redirects, rewrites, and light... ; Éviter : Assume proxy is edge runtime or use fetch cache... (High).
+
+## nuxt-ui (83 règles actives)
+
+- [Installation] Add Nuxt UI module — Faire : pnpm add @nuxt/ui tailwindcss and add @nuxt/ui... ; Éviter : Manual component imports (High).
+- [Installation] Import Tailwind and Nuxt UI CSS — Faire : @import tailwindcss and @import @nuxt/ui ; Éviter : Skip CSS imports (High).
+- [Installation] Wrap app with UApp component — Faire : Wrap NuxtPage or RouterView once at the app root ; Éviter : Mount pages outside UApp (High).
+- [Components] Use U prefix for components — Faire : UButton UInput UModal ; Éviter : Button Input Modal (Medium).
+- [Components] Use semantic color props — Faire : Use color props such as color="primary" or colo... ; Éviter : Hardcoded palette colors (Medium).
+- [Components] Use variant prop for styling — Faire : Choose a built-in variant before adding custom... ; Éviter : Recreate a built-in variant with custom classes (Medium).
+- [Components] Use size prop consistently — Faire : size="sm" size="lg" ; Éviter : Arbitrary sizing classes (Low).
+- [Icons] Use i-{collection}-{name} format for icons — Faire : i-lucide-home i-heroicons-user format ; Éviter : lucide:home format (v3 syntax) (High).
+- [Icons] Use leadingIcon and trailingIcon props — Faire : Use leadingIcon or trailingIcon for standard bu... ; Éviter : Build a custom icon slot when a standard icon p... (Low).
+- [Theming] Configure colors in app.config.ts — Faire : ui.colors.primary in app.config.ts ; Éviter : Hardcoded colors in components (High).
+- [Theming] Define complete custom palettes with @theme static — Faire : Define every --color-brand-* shade in @theme st... ; Éviter : Define only one shade for a custom palette (Medium).
+- [Theming] Register and map semantic colors — Faire : nuxt.config ui.theme.colors plus app.config ui.... ; Éviter : Use an unregistered semantic color (Medium).
+- [Forms] Use UForm with schema validation — Faire : Pass a Standard Schema with :schema and reactiv... ; Éviter : Manual form validation (High).
+- [Forms] Use UFormField for field wrapper — Faire : UFormField with name prop ; Éviter : Manual error handling (Medium).
+- [Forms] Handle form submit with @submit — Faire : @submit handler on UForm ; Éviter : @click on submit button (Medium).
+- [Forms] Choose validation timing deliberately — Faire : Set validateOn and eager to match the interaction ; Éviter : Assume the default validates every keystroke im... (Low).
+- [Overlays] Use v-model:open for overlay control — Faire : v-model:open for controlled state ; Éviter : Manual show/hide logic (Medium).
+- [Overlays] Use useOverlay composable for programmatic overlays — Faire : Create the overlay once, then pass component pr... ; Éviter : v3 overlay.open(Component) pattern (removed in v4) (High).
+- [Overlays] Use title and description props — Faire : Use title and description props for a standard... ; Éviter : Rebuild a simple title and description with a c... (Low).
+- [Dashboard] Use UDashboardSidebar for navigation — Faire : UDashboardSidebar with header default footer slots ; Éviter : Custom sidebar implementation (Medium).
+- [Dashboard] Use UDashboardGroup for layout — Faire : UDashboardGroup > UDashboardSidebar + UDashboar... ; Éviter : Manual layout flex containers (Medium).
+- [Dashboard] Use UDashboardNavbar for top navigation — Faire : Place UDashboardNavbar in a UDashboardPanel hea... ; Éviter : Pass unsupported links props or rebuild the res... (Low).
+- [Tables] Use UTable with data and columns props — Faire : :data and :columns props ; Éviter : Manual table markup (High).
+- [Tables] Define columns with accessorKey — Faire : accessorKey: 'email' in column def ; Éviter : String column names only (Medium).
+- [Tables] Use column cell slots — Faire : #status-cell for a status column ; Éviter : Use the obsolete #cell-status name (Medium).
+- [Tables] Enable sorting with TanStack column APIs — Faire : Use getCanSort and toggleSorting ; Éviter : Invent a sortable property not in the column co... (Low).
+- [Navigation] Use UNavigationMenu for nav links — Faire : UNavigationMenu with items array ; Éviter : Manual nav with v-for (Medium).
+- [Navigation] Use UBreadcrumb for page hierarchy — Faire : :items array with label and to ; Éviter : Manual breadcrumb links (Low).
+- [Navigation] Use UTabs for tabbed content — Faire : UTabs with items containing slot content ; Éviter : Manual tab state (Medium).
+- [Feedback] Use useToast for notifications — Faire : Wrap the app in UApp and call useToast().add() ; Éviter : Alert components for toasts (High).
+- [Feedback] Use UAlert for inline messages — Faire : UAlert with title description color ; Éviter : Toast for static messages (Medium).
+- [Feedback] Use USkeleton for loading states — Faire : USkeleton with appropriate size ; Éviter : Spinner for content loading (Low).
+- [Color Mode] Use UColorModeButton for theme toggle — Faire : UColorModeButton component ; Éviter : Manual color mode logic (Low).
+- [Color Mode] Use UColorModeSelect for theme picker — Faire : UColorModeSelect component ; Éviter : Custom select for theme (Low).
+- [Customization] Use class for the root and ui for named slots — Faire : Use class for root-only changes and ui after ch... ; Éviter : Use !important or guess undocumented slot names (Medium).
+- [Customization] Configure default variants in app.config — Faire : app.config ui.button.defaultVariants ; Éviter : Put button-specific defaults under global ui.th... (Medium).
+- [Customization] Use app.config.ts for theme overrides — Faire : defineAppConfig with ui key ; Éviter : nuxt.config for runtime values (Medium).
+- [Performance] Enable component detection for Nuxt — Faire : Use true for static usage or include dynamic co... ; Éviter : Enable detection and omit components rendered t... (Low).
+- [Performance] Use UTable virtualize for large data — Faire : Use the virtualize prop after row rendering bec... ; Éviter : Render a large dataset without pagination or vi... (Medium).
+- [Accessibility] Give overlays an accessible name and description — Faire : Provide title and description unless custom slo... ; Éviter : Open an unlabeled modal (High).
+- [Accessibility] Associate labels with controls — Faire : UFormField for convenience or explicit label as... ; Éviter : Use placeholders as labels (High).
+- [Content] Use UContentToc for table of contents — Faire : UContentToc with :links ; Éviter : Manual TOC implementation (Low).
+- [Content] Use UContentSearch for docs search — Faire : UContentSearch with Nuxt Content ; Éviter : Custom search implementation (Low).
+- [AI/Chat] Use UChatMessages for chat UI — Faire : UChatMessages with messages array ; Éviter : Custom chat message list (Medium).
+- [AI/Chat] Use UChatPrompt for input — Faire : UChatPrompt with v-model ; Éviter : Basic textarea (Medium).
+- [Editor] Use UEditor for rich text — Faire : UEditor with v-model ; Éviter : Use the undocumented v-model:content binding (Medium).
+- [Links] Use to prop for navigation — Faire : to="/dashboard" for internal links ; Éviter : href for internal navigation (Medium).
+- [Links] Use to for external URLs — Faire : to=" target="_blank" ; Éviter : Use href inconsistently or claim an external pr... (Low).
+- [Loading] Use loadingAuto on buttons — Faire : loadingAuto prop on UButton ; Éviter : Manual loading state (Low).
+- [Loading] Use UForm loadingAuto — Faire : loadingAuto on UForm (default true) ; Éviter : Manual form disabled state (Low).
+- [Installation] Let Nuxt UI declare module dependencies — Faire : Configure dependency options at their root keys ; Éviter : Add duplicate module entries without a document... (High).
+- [Installation] Use official templates to bootstrap projects — Faire : npm create nuxt@latest -- -t ui/dashboard ; Éviter : Manually reconstruct a template (Medium).
+- [Icons] Install required icon collections locally — Faire : pnpm i @iconify-json/lucide for lucide icons ; Éviter : Rely on an unavailable collection at runtime (Medium).
+- [Icons] Override default component icons centrally when needed — Faire : Set a global icon key when the product needs a... ; Éviter : Repeat the same icon override on every componen... (Low).
+- [Forms] Use UFileUpload for file input — Faire : UFileUpload with v-model and accept prop ; Éviter : Custom input type=file (Medium).
+- [Forms] Use UInputDate for date selection — Faire : Use range when needed and configure locale on UApp ; Éviter : Third-party date picker libraries (Medium).
+- [Forms] Use UInputTags for tag input — Faire : UInputTags with v-model and max prop ; Éviter : Custom chip input implementation (Low).
+- [Forms] Use UColorPicker for color selection — Faire : UColorPicker with v-model and format prop ; Éviter : Native input type=color (Low).
+- [Data] Use UTree for hierarchical data — Faire : UTree with items prop containing nested children ; Éviter : Custom recursive component (Low).
+- [Data] Use UMarquee for infinite scroll content — Faire : UMarquee with repeat and pauseOnHover props ; Éviter : CSS animation keyframes loop (Low).
+- [Overlays] Use UContextMenu for right-click menus — Faire : UContextMenu wrapping target element ; Éviter : Browser default context menu (Medium).
+- [Overlays] Await overlay result for confirmation dialogs — Faire : Emit a close value from the overlay component a... ; Éviter : Expect a result from a component that never emi... (Medium).
+- [Navigation] Use UCommandPalette with identified groups — Faire : Give every group a stable id and its own items ; Éviter : Pass a flat items prop that is not part of the... (Medium).
+- [Navigation] Use defineShortcuts with extractShortcuts — Faire : extractShortcuts(items) + defineShortcuts to sy... ; Éviter : Manually duplicate shortcuts from menu items (Low).
+- [Layout] Use UHeader and UFooter for page layout — Faire : UHeader with #default slot for nav UFooter with... ; Éviter : Custom header/footer from scratch (Low).
+- [Layout] Use UPageAside for sidebar content — Faire : UPageAside for docs and landing page sidebars ; Éviter : Manual hidden lg: classes (Low).
+- [Color Mode] Wrap custom color mode toggles in ClientOnly — Faire : ClientOnly with fallback placeholder ; Éviter : Direct useColorMode in template without ClientOnly (Medium).
+- [Theming] Read generated theme file to find slot names — Faire : Check .nuxt/ui in Nuxt or node_modules/.nuxt-ui... ; Éviter : Guess slot names or use trial-and-error (Medium).
+- [Composables] Use defineShortcuts whenever keyword shortcut — Faire : whenever: [isFormValid] to guard shortcut execu... ; Éviter : Always-on shortcuts that fire in wrong context (Low).
+- [i18n] Use UApp locale prop for internationalization — Faire : Pass a locale object to UApp and propagate lang... ; Éviter : Translate built-in component strings instance b... (Low).
+- [Layout] Use USplitter for resizable panel layouts — Faire : Define panel items with stable slots and size c... ; Éviter : Reimplement drag resizing and keyboard behavior (Medium).
+- [Layout] Stabilize server-rendered splitter layouts — Faire : Set id and give defaultSize to every item or to... ; Éviter : Mix items with and without defaultSize during SSR (High).
+- [Data] Use UProgressGroup for segmented totals — Faire : Pass labeled items and an explicit max when the... ; Éviter : Build a segmented progress bar from unrelated d... (Low).
+- [Motion] Retune library motion with theme easing tokens — Faire : Override --ease-out in @theme to retime motion... ; Éviter : Override transition timing independently on eve... (Low).
+- [Performance] Enable component detection in Vue and Vite — Faire : Set experimental.componentDetection in the @nux... ; Éviter : Expect newly detected component styles without... (Low).
+- [Security] Use Nuxt UI 4.11+ for CommandPalette search — Faire : Upgrade @nuxt/ui to 4.11.1 or newer when render... ; Éviter : Render untrusted CommandPalette labels with a p... (High).
+- [Data] Use UChart for line, area, bar and donut charts — Faire : Install @tanstack/charts and pass data, index a... ; Éviter : Hand-roll SVG or add a second chart library for... (Medium).
+- [Data] Name each UChart series with categories objects — Faire : Set label per category and retheme through --ui... ; Éviter : Hardcode series colors in every chart (Low).
+- [Data] Feed UChart donut one row per slice — Faire : Use one value key in categories for donut ; Éviter : Pass several value categories and expect stacke... (Low).
+- [i18n] Let UApp follow the @nuxtjs/i18n locale — Faire : Omit the locale prop when @nuxtjs/i18n is insta... ; Éviter : Import every locale from @nuxt/ui/locale and ma... (Medium).
+- [Forms] Limit UCheckboxGroup selections with max — Faire : Set max and show the limit in the legend or des... ; Éviter : Block extra selections with a manual watcher (Low).
+- [Forms] Handle rejected UFileUpload files with the reject event — Faire : Listen to @reject and show a toast or field error ; Éviter : Silently ignore files that do not match accept (Medium).
+- [Security] Use Nuxt UI 4.11.3+ for security fixes — Faire : Upgrade @nuxt/ui to 4.11.3 or newer ; Éviter : Stay on 4.11.2 or older while form paths come f... (High).
+
+## nuxtjs (66 règles actives, 1 non actives omises)
+
+- [Routing] Use file-based routing — Faire : app/pages with index.vue ; Éviter : Configure ordinary routes manually (Medium).
+- [Routing] Use dynamic route parameters — Faire : [id].vue for dynamic params ; Éviter : Hardcode routes for dynamic content (Medium).
+- [Routing] Use catch-all routes — Faire : [...slug].vue for catch-all ; Éviter : Multiply nested dynamic files unnecessarily (Low).
+- [Routing] Define page metadata with definePageMeta — Faire : definePageMeta for layout middleware title ; Éviter : Manual route meta configuration (High).
+- [Routing] Use validate for route params — Faire : validate function in definePageMeta ; Éviter : Manual validation in setup (Medium).
+- [Rendering] Use SSR by default — Faire : Keep ssr: true (default) ; Éviter : Disable SSR unnecessarily (High).
+- [Rendering] Use .client suffix for client-only components — Faire : ComponentName.client.vue suffix ; Éviter : v-if with process.client check (Medium).
+- [Rendering] Use .server suffix for server-only components — Faire : ComponentName.server.vue suffix ; Éviter : Manual server check (Low).
+- [DataFetching] Use useFetch for simple data fetching — Faire : useFetch for API calls ; Éviter : $fetch in onMounted (High).
+- [DataFetching] Use useAsyncData for complex fetching — Faire : useAsyncData for CMS or custom fetching ; Éviter : useFetch for non-URL data sources (Medium).
+- [DataFetching] Use $fetch for non-reactive requests — Faire : $fetch in event handlers or server routes ; Éviter : useFetch in click handlers (High).
+- [DataFetching] Use lazy option for non-blocking fetch — Faire : lazy: true for below-fold content ; Éviter : Blocking fetch for non-critical data (Medium).
+- [DataFetching] Use server option intentionally — Faire : server:false for localStorage or browser APIs ; Éviter : Disable SSR merely because data is user-specific (Medium).
+- [DataFetching] Use pick to reduce payload size — Faire : pick option for large responses ; Éviter : Fetching entire objects when few fields needed (Low).
+- [DataFetching] Use transform for data manipulation — Faire : transform option for data shaping ; Éviter : Manual transformation after fetch (Low).
+- [DataFetching] Handle loading and error states — Faire : Check status pending error refs ; Éviter : Ignoring loading states (High).
+- [Lifecycle] Avoid side effects in script setup root — Faire : Side effects in onMounted ; Éviter : setInterval in root script setup (High).
+- [Lifecycle] Use onMounted for DOM access — Faire : onMounted for DOM manipulation ; Éviter : Direct DOM access in setup (High).
+- [Lifecycle] Use nextTick for post-render access — Faire : await nextTick() after state changes ; Éviter : Immediate DOM access after state change (Medium).
+- [Lifecycle] Use onPrehydrate for pre-hydration logic — Faire : onPrehydrate for client setup ; Éviter : onMounted for hydration-critical code (Low).
+- [Server] Use server/api for API routes — Faire : server/api/users.ts for /api/users ; Éviter : Manual Express setup (High).
+- [Server] Use defineEventHandler for handlers — Faire : defineEventHandler for all handlers ; Éviter : export default function (High).
+- [Server] Use server/routes for non-api routes — Faire : server/routes for custom paths ; Éviter : server/api for non-api routes (Medium).
+- [Server] Use getQuery and readBody for input — Faire : getQuery(event) readBody(event) ; Éviter : Direct event access (Medium).
+- [Server] Validate server input — Faire : Zod or similar for validation ; Éviter : Trust client input (High).
+- [State] Use useState for serializable shared state — Faire : useState for JSON-serializable cross-component... ; Éviter : Store classes functions or symbols (High).
+- [State] Use unique keys for useState — Faire : Descriptive unique keys for each state ; Éviter : Generic or duplicate keys (Medium).
+- [State] Use Pinia for complex state — Faire : @pinia/nuxt for complex apps ; Éviter : Custom state management (Medium).
+- [State] Use callOnce for one-time async operations — Faire : callOnce for store initialization ; Éviter : Direct await in component (Medium).
+- [SEO] Use useSeoMeta for SEO tags — Faire : useSeoMeta for meta tags ; Éviter : useHead for simple meta (High).
+- [SEO] Use reactive values in useSeoMeta — Faire : Computed getters for dynamic values ; Éviter : Static values for dynamic content (Medium).
+- [SEO] Use useHead for non-meta head elements — Faire : useHead for scripts and links ; Éviter : useSeoMeta for scripts (Medium).
+- [SEO] Include OpenGraph tags — Faire : ogTitle ogDescription ogImage ; Éviter : Missing social preview (Medium).
+- [Middleware] Use defineNuxtRouteMiddleware — Faire : defineNuxtRouteMiddleware wrapper in app/middle... ; Éviter : Put route middleware in server/middleware (High).
+- [Middleware] Use navigateTo for redirects — Faire : return navigateTo('/login') ; Éviter : router.push in middleware (High).
+- [Middleware] Reference middleware in definePageMeta — Faire : middleware array in definePageMeta ; Éviter : Use global middleware for a page-specific concern (Medium).
+- [Middleware] Use .global suffix for global middleware — Faire : app/middleware/auth.global.ts with repeat-safe... ; Éviter : Assume it runs exactly once (Medium).
+- [ErrorHandling] Use createError for errors — Faire : createError with statusCode ; Éviter : throw new Error (High).
+- [ErrorHandling] Use NuxtErrorBoundary for local errors — Faire : NuxtErrorBoundary for component errors ; Éviter : Global error page for local errors (Medium).
+- [ErrorHandling] Use clearError to recover from errors — Faire : clearError({ redirect: '/' }) ; Éviter : Manual error state reset (Medium).
+- [ErrorHandling] Use short statusMessage — Faire : Short generic messages ; Éviter : Detailed error info in statusMessage (High).
+- [Link] Use NuxtLink for internal navigation — Faire : <NuxtLink to> for internal links ; Éviter : <a href> for internal links (High).
+- [Link] Configure prefetch behavior — Faire : prefetchOn for interaction-based ; Éviter : Default prefetch for low-priority (Low).
+- [Link] Use useRouter for programmatic navigation — Faire : useRouter().push() for navigation ; Éviter : Direct window.location (Medium).
+- [Link] Use navigateTo in composables — Faire : navigateTo() in middleware or plugins ; Éviter : useRouter in non-component code (Medium).
+- [AutoImports] Use Nuxt auto-imports intentionally — Faire : Direct use of useFetch and ref where auto-impor... ; Éviter : Treat valid explicit Vue imports as an error (Medium).
+- [AutoImports] Use #imports for explicit Nuxt imports — Faire : import useRuntimeConfig from #imports ; Éviter : Import Nuxt virtual composables from arbitrary... (Low).
+- [AutoImports] Configure third-party auto-imports — Faire : imports.presets in nuxt.config ; Éviter : Manual imports everywhere (Low).
+- [Plugins] Use defineNuxtPlugin — Faire : defineNuxtPlugin wrapper ; Éviter : export default function (High).
+- [Plugins] Use provide for injection — Faire : return { provide: {} } for type safety ; Éviter : nuxtApp.provide without types (Medium).
+- [Plugins] Use .client or .server suffix — Faire : plugin.client.ts for client-only ; Éviter : if (process.client) checks (Medium).
+- [Environment] Use runtimeConfig for env vars — Faire : runtimeConfig in nuxt.config ; Éviter : process.env directly (High).
+- [Environment] Declare keys before NUXT_ overrides — Faire : Declared apiSecret and public.apiBase keys plus... ; Éviter : Expect an undeclared environment variable to cr... (High).
+- [Environment] Access public config with useRuntimeConfig — Faire : useRuntimeConfig().public ; Éviter : Direct process.env access (High).
+- [Environment] Keep secrets in private config — Faire : runtimeConfig.apiSecret (server only) ; Éviter : Secrets in public config (High).
+- [Performance] Use Lazy prefix for code splitting — Faire : <LazyComponent> for below-fold ; Éviter : Eager load all components (Medium).
+- [Performance] Use useLazyFetch for non-blocking data — Faire : useLazyFetch for secondary data ; Éviter : useFetch for all requests (Medium).
+- [Performance] Use lazy hydration for interactivity — Faire : LazyComponent with hydration strategy ; Éviter : Immediate hydration for all (Low).
+- [DataFetching] Use enabled for conditional async data — Faire : enabled: computed(() => Boolean(userId.value)) ; Éviter : Call useFetch conditionally after setup (Medium).
+- [DataFetching] Keep async-data handlers pure — Faire : Return a value from a pure handler with consist... ; Éviter : Mutate shared state or vary options for one key (High).
+- [DataFetching] Respect SSR request boundaries — Faire : useFetch for an internal relative URL ; Éviter : Assume raw $fetch forwards request context or f... (High).
+- [State] Use useCookie for SSR-safe cookies — Faire : useCookie with sameSite secure and httpOnly whe... ; Éviter : Read document.cookie during SSR (High).
+- [Rendering] Use routeRules for per-route rendering — Faire : routeRules with explicit path patterns ; Éviter : Scatter rendering decisions through components (High).
+- [Configuration] Separate app config from runtime config — Faire : defineAppConfig for theme and runtimeConfig for... ; Éviter : Put secrets in app.config (High).
+- [State] Refresh externally changed cookies — Faire : refreshCookie after an external auth refresh ; Éviter : Assume the ref observes every external change (Medium).
+- [State] Replace shallow-watched cookie values — Faire : Assign a new object or array ; Éviter : Mutate a nested property in place with watch:'s... (Medium).
+
+## react (64 règles actives, 2 non actives omises)
+
+- [State] Use useState for local state — Faire : useState for form inputs toggles counters ; Éviter : Class components this.state (Medium).
+- [State] Lift state up when needed — Faire : Lift shared state to common ancestor ; Éviter : Prop drilling through many levels (Medium).
+- [State] Use useReducer for complex state — Faire : useReducer for state with multiple sub-values ; Éviter : Multiple useState for related values (Medium).
+- [State] Avoid unnecessary state — Faire : Compute derived values in render ; Éviter : Store derivable values in state (High).
+- [State] Initialize state lazily — Faire : useState(() => computeExpensive()) ; Éviter : useState(computeExpensive()) (Medium).
+- [Effects] Clean up effects — Faire : Return cleanup function in useEffect ; Éviter : No cleanup for subscriptions (High).
+- [Effects] Specify dependencies correctly — Faire : All referenced values in dependency array ; Éviter : Empty deps with external references (High).
+- [Effects] Avoid unnecessary effects — Faire : Transform data during render handle events dire... ; Éviter : useEffect for derived state or event handling (High).
+- [Effects] Use refs for non-reactive values — Faire : useRef for interval IDs DOM elements ; Éviter : useState for values that don't need render (Medium).
+- [Rendering] Use keys properly — Faire : Use stable IDs as keys ; Éviter : Array index as key for dynamic lists (High).
+- [Rendering] Memoize expensive calculations — Faire : Use useMemo for expensive computations when pro... ; Éviter : Use useMemo everywhere by default (Medium).
+- [Rendering] Memoize callbacks passed to children — Faire : Use useCallback for handlers passed to memoized... ; Éviter : Wrap every function in useCallback by default (Medium).
+- [Rendering] Use React.memo wisely — Faire : Use React.memo for pure components with stable... ; Éviter : Memoize every component or use it as a guess (Low).
+- [Rendering] Avoid inline object/array creation in JSX — Faire : Define style objects outside component ; Éviter : Inline objects in props (Medium).
+- [Components] Keep components small and focused — Faire : One concern per component ; Éviter : Large multi-purpose components (Medium).
+- [Components] Use composition over inheritance — Faire : Use children prop for flexibility ; Éviter : Inheritance hierarchies (Medium).
+- [Components] Colocate related code — Faire : Related files in same directory ; Éviter : Flat structure with many files (Low).
+- [Components] Use fragments to avoid extra DOM — Faire : <> for grouping without DOM node ; Éviter : Extra div wrappers (Low).
+- [Props] Destructure props — Faire : Destructure in function signature ; Éviter : props.name props.value throughout (Low).
+- [Props] Provide default props values — Faire : Default values in destructuring ; Éviter : Undefined checks throughout (Low).
+- [Props] Avoid prop drilling — Faire : Context for global data composition for UI ; Éviter : Passing props through 5+ levels (Medium).
+- [Props] Validate props with TypeScript — Faire : interface Props { name: string } ; Éviter : PropTypes or no validation (Medium).
+- [Events] Use synthetic events correctly — Faire : e.preventDefault() e.stopPropagation() ; Éviter : Access native event unnecessarily (Low).
+- [Events] Avoid binding in render — Faire : Arrow functions in functional components ; Éviter : bind in render or constructor (Medium).
+- [Events] Pass event handlers not call results — Faire : onClick={handleClick} ; Éviter : onClick={handleClick()} causing immediate call (High).
+- [Forms] Controlled components for forms — Faire : value + onChange for inputs ; Éviter : Uncontrolled inputs with refs (Medium).
+- [Forms] Handle form submission properly — Faire : onSubmit with preventDefault ; Éviter : onClick on submit button only (Medium).
+- [Forms] Debounce rapid input changes — Faire : useDeferredValue or debounce for search ; Éviter : Filter on every keystroke (Medium).
+- [Hooks] Follow rules of hooks — Faire : Hooks at component top level ; Éviter : Hooks in conditions loops or callbacks (High).
+- [Hooks] Custom hooks for reusable logic — Faire : useCustomHook for reusable patterns ; Éviter : Duplicate hook logic across components (Medium).
+- [Hooks] Name custom hooks with use prefix — Faire : useFetch useForm useAuth ; Éviter : fetchData or getData for hook (High).
+- [Context] Use context for global data — Faire : Context for app-wide state ; Éviter : Context for frequently changing data (Medium).
+- [Context] Split contexts by concern — Faire : ThemeContext + AuthContext ; Éviter : One giant AppContext (Medium).
+- [Context] Memoize context values — Faire : useMemo for context value object ; Éviter : New object reference every render (High).
+- [Performance] Use React DevTools Profiler — Faire : Profile before optimizing ; Éviter : Optimize without measuring (Medium).
+- [Performance] Lazy load components — Faire : lazy() for routes and heavy components ; Éviter : Import everything upfront (Medium).
+- [Performance] Virtualize long lists — Faire : react-window or react-virtual ; Éviter : Render thousands of DOM nodes (High).
+- [Performance] Batch state updates — Faire : Let React batch related updates; use flushSync... ; Éviter : Use flushSync as a normal batching tool (Low).
+- [ErrorHandling] Use error boundaries — Faire : ErrorBoundary wrapping sections ; Éviter : Let errors crash entire app (High).
+- [ErrorHandling] Handle async errors — Faire : Handle or report caught errors ; Éviter : Unhandled or silently swallowed promise rejections (High).
+- [Testing] Test behavior not implementation — Faire : Test renders and interactions ; Éviter : Test internal state or methods (Medium).
+- [Testing] Use testing-library queries — Faire : getByRole getByLabelText ; Éviter : getByTestId for everything (Medium).
+- [Accessibility] Use semantic HTML — Faire : button for clicks nav for navigation ; Éviter : div with onClick for buttons (High).
+- [Accessibility] Manage focus properly — Faire : Focus trap in modals return focus on close ; Éviter : No focus management (High).
+- [Accessibility] Announce dynamic content — Faire : aria-live for dynamic updates ; Éviter : Silent updates to screen readers (Medium).
+- [Accessibility] Label form controls — Faire : htmlFor matching input id ; Éviter : Placeholder as only label (High).
+- [TypeScript] Type component props — Faire : interface Props with all prop types ; Éviter : any or missing types (High).
+- [TypeScript] Type state properly — Faire : useState<Type>() for complex state ; Éviter : Inferred any types (Medium).
+- [TypeScript] Type event handlers — Faire : React.ChangeEvent<HTMLInputElement> ; Éviter : Generic Event type (Medium).
+- [TypeScript] Use generics for reusable components — Faire : Generic props for list components ; Éviter : Union types for flexibility (Medium).
+- [Patterns] Container/Presentational split — Faire : Container fetches presentational renders ; Éviter : Mixed data and UI in one (Low).
+- [Patterns] Render props for flexibility — Faire : Render prop for customizable rendering ; Éviter : Duplicate logic across components (Low).
+- [Patterns] Compound components — Faire : Tab + TabPanel sharing context ; Éviter : Prop drilling between related (Low).
+- [Performance] Use React Compiler first for memoization — Faire : Enable the compiler, then use manual memoizatio... ; Éviter : Treat useMemo, useCallback, or React.memo as th... (High).
+- [Tooling] Use eslint-plugin-react-hooks recommended preset — Faire : Use the recommended hooks preset with compiler-... ; Éviter : Pin older compiler-lint packages as the primary... (Medium).
+- [Hooks] Use an Effect Event for non-reactive effect logic — Faire : Read latest props and state inside useEffectEve... ; Éviter : Use useEffectEvent to hide missing dependencies (High).
+- [Concurrency] Use Actions with async startTransition — Faire : Wrap background state updates and async work in... ; Éviter : Assume Actions are only for synchronous state u... (Medium).
+- [Components] Pass ref as a prop — Faire : Accept ref as a normal prop in new components ; Éviter : Reach for forwardRef in new code (Medium).
+- [Security] Require React 19.2.1+ for RSC code paths — Faire : Pin React RSC stacks to 19.2.1 or newer ; Éviter : Ship 19.2.0 or older on any RSC endpoint (Critical).
+- [Forms] Use useActionState for Action state — Faire : Pass its dispatch to a form action or call it i... ; Éviter : Call the returned dispatch directly outside an... (High).
+- [Forms] Call useFormStatus from a form child — Faire : Call it in a child rendered inside the form ; Éviter : Call it in the component that renders the form (High).
+- [Hooks] Use use() with stable promises or context — Faire : Pass a cached or otherwise stable promise to use() ; Éviter : Create a new promise during render (Medium).
+- [Concurrency] Call useOptimistic updates inside an Action — Faire : Call the optimistic setter inside startTransiti... ; Éviter : Call the optimistic setter outside an Action (Medium).
+- [Forms] Use form actions for Action-based submissions — Faire : Use a Server Function with useActionState when... ; Éviter : Claim progressive enhancement for a client-only... (Medium).
+
+## shadcn (68 règles actives)
+
+- [Setup] Use CLI for installation — Faire : npx shadcn@latest add component-name ; Éviter : Bypass CLI resolution with stale copied code (High).
+- [Setup] Initialize project properly — Faire : npx shadcn@latest init before adding components ; Éviter : Skip init and add components directly (High).
+- [Setup] Configure path aliases — Faire : Use @/components/ui path aliases ; Éviter : Relative imports like ../../components (Medium).
+- [Theming] Use CSS variables for colors — Faire : :root and .dark variables plus @theme inline ma... ; Éviter : Hardcode palette colors in components (High).
+- [Theming] Follow semantic color pairs — Faire : primary and primary-foreground; secondary and s... ; Éviter : Use generic visual names that hide intent (Medium).
+- [Theming] Support dark mode — Faire : Define complete :root and .dark semantic schemes ; Éviter : Keep legacy space-separated HSL snippets or omi... (High).
+- [Components] Use component variants — Faire : Use variant prop for different styles ; Éviter : Inline conditional classes (Medium).
+- [Components] Compose with className — Faire : Extend with className for one-off customizations ; Éviter : Modify component source directly (Medium).
+- [Components] Use size variants consistently — Faire : size="sm" size="lg" for sizing ; Éviter : Mix size classes inconsistently (Medium).
+- [Components] Prefer compound components — Faire : Card + CardHeader + CardContent pattern ; Éviter : Single component with many props (Medium).
+- [Dialog] Use Dialog for modal content — Faire : Dialog for confirmations forms details ; Éviter : Alert for modal content (High).
+- [Dialog] Handle dialog state properly — Faire : Controlled state with useState ; Éviter : Uncontrolled with default open only (Medium).
+- [Dialog] Include proper dialog structure — Faire : Complete semantic structure ; Éviter : Missing title or description (High).
+- [Sheet] Use Sheet for side panels — Faire : Sheet for navigation filters settings ; Éviter : Dialog for side content (Medium).
+- [Sheet] Specify sheet side — Faire : Explicit side="left" or side="right" ; Éviter : Default side without consideration (Low).
+- [Form] React Hook Form integration — Faire : useForm + Controller + Field ; Éviter : Depend on the retired FormField-only abstraction (High).
+- [Form] Use Field for input structure — Faire : Field + FieldLabel + Input ; Éviter : Unlabeled input or stale FormItem wrapper (High).
+- [Form] Display field errors — Faire : FieldError with controller fieldState errors ; Éviter : Unassociated custom error text (Medium).
+- [Form] Use schema validation — Faire : Zod schema with resolver or form adapter ; Éviter : Assume Zod is the only supported validator (Medium).
+- [Select] Use Select for dropdowns — Faire : Select for choosing from list ; Éviter : Native select element (Medium).
+- [Select] Structure Select properly — Faire : Complete Select structure ; Éviter : Missing SelectValue or SelectContent (High).
+- [Command] Use Command for search — Faire : Command for command palette search ; Éviter : Input with custom dropdown (Medium).
+- [Command] Group command items — Faire : CommandGroup with heading for sections ; Éviter : Flat list without grouping (Low).
+- [Table] Use Table for data display — Faire : Table for tabular data display ; Éviter : Div grid for table-like layouts (Medium).
+- [Table] Include proper table structure — Faire : Semantic table structure ; Éviter : Missing thead or tbody (High).
+- [DataTable] Use DataTable for complex tables — Faire : DataTable pattern for sorting filtering pagination ; Éviter : Custom table implementation (Medium).
+- [Tabs] Use Tabs for content switching — Faire : Tabs for related content sections ; Éviter : Custom tab implementation (Medium).
+- [Tabs] Set default tab value — Faire : defaultValue on Tabs component ; Éviter : No default leaving first tab (Low).
+- [Accordion] Use Accordion for collapsible — Faire : Accordion for FAQ settings panels ; Éviter : Custom collapse implementation (Medium).
+- [Accordion] Choose accordion type — Faire : type="single" for one open type="multiple" for... ; Éviter : Default type without consideration (Low).
+- [Toast] Use Sonner for toasts — Faire : toast() from sonner for notifications ; Éviter : Custom toast implementation (Medium).
+- [Toast] Add Toaster to layout — Faire : <Toaster /> in app layout ; Éviter : Toaster in individual pages (High).
+- [Toast] Use toast variants — Faire : Semantic toast methods ; Éviter : Generic toast for all messages (Medium).
+- [Popover] Use Popover for floating content — Faire : Popover for contextual actions ; Éviter : Absolute positioned divs (Medium).
+- [Popover] Handle popover alignment — Faire : Explicit alignment configuration ; Éviter : Default alignment for all (Low).
+- [DropdownMenu] Use DropdownMenu for actions — Faire : DropdownMenu for user menu actions ; Éviter : Popover for action lists (Medium).
+- [DropdownMenu] Group menu items — Faire : Organized menu with separators ; Éviter : Flat list of items (Low).
+- [Tooltip] Use Tooltip for hints — Faire : Tooltip for additional context ; Éviter : Title attribute for tooltips (Medium).
+- [Tooltip] Add TooltipProvider — Faire : TooltipProvider at app level ; Éviter : TooltipProvider per tooltip (High).
+- [Skeleton] Use Skeleton for loading — Faire : Skeleton matching content layout ; Éviter : Spinner for content loading (Medium).
+- [Skeleton] Match skeleton dimensions — Faire : Skeleton same size as expected content ; Éviter : Generic skeleton size (Medium).
+- [AlertDialog] Use AlertDialog for confirms — Faire : AlertDialog for delete confirmations ; Éviter : Dialog for confirmations (High).
+- [AlertDialog] Include action buttons — Faire : Standard confirm/cancel pattern ; Éviter : Custom buttons in AlertDialog (Medium).
+- [Sidebar] Use Sidebar for navigation — Faire : Sidebar for main app navigation ; Éviter : Custom sidebar implementation (Medium).
+- [Sidebar] Wrap in SidebarProvider — Faire : SidebarProvider at layout level ; Éviter : Sidebar without provider (High).
+- [Sidebar] Use SidebarTrigger — Faire : SidebarTrigger for responsive toggle ; Éviter : Custom toggle button (Medium).
+- [Chart] Use Chart for data viz — Faire : Chart component for dashboards ; Éviter : Direct Recharts without wrapper (Medium).
+- [Chart] Define chart config — Faire : chartConfig with color definitions ; Éviter : Inline colors in charts (Medium).
+- [Chart] Use ChartTooltip — Faire : ChartTooltip with ChartTooltipContent ; Éviter : Recharts Tooltip directly (Low).
+- [Blocks] Use blocks for scaffolding — Faire : npx shadcn@latest add dashboard-01 ; Éviter : Build dashboard from scratch (Medium).
+- [Blocks] Customize block components — Faire : Edit block files after installation ; Éviter : Use blocks without modification (Low).
+- [A11y] Use semantic components — Faire : Rely on component accessibility ; Éviter : Override ARIA attributes (High).
+- [A11y] Maintain focus management — Faire : Let components manage focus ; Éviter : Custom focus handling (High).
+- [A11y] Provide labels — Faire : Associate visible labels with form controls ; Éviter : Placeholder as only label (High).
+- [Performance] Import components individually — Faire : Named imports from component files ; Éviter : Import all from index (Medium).
+- [Performance] Lazy load dialogs — Faire : React.lazy for dialog content ; Éviter : Import all dialogs upfront (Medium).
+- [Customization] Extend variants with cva — Faire : Extend buttonVariants for new styles ; Éviter : Inline classes for variants (Medium).
+- [Customization] Create custom components — Faire : Use cn() and cva for custom components ; Éviter : Different patterns for custom (Medium).
+- [Patterns] Use asChild for Radix composition — Faire : Use asChild only when the installed Radix compo... ; Éviter : Assume Base UI or React Aria components share t... (Medium).
+- [Form] TanStack Form integration — Faire : form.Field + Field + FieldError ; Éviter : Apply React Hook Form Controller APIs to TanSta... (High).
+- [Setup] Select an explicit component base — Faire : Pin --base in non-interactive automation ; Éviter : Infer that an existing Radix project must migrate (High).
+- [Registry] Use base and font registry item types — Faire : Explicit registry item types ; Éviter : Publish every artifact as registry:ui (Medium).
+- [Registry] Inspect CLI changes before writing — Faire : npx shadcn@latest add button --dry-run ; Éviter : Blindly overwrite customized components (High).
+- [Registry] Install public GitHub registries directly — Faire : npx shadcn@latest add owner/repo/item ; Éviter : Require a separately hosted generated registry (Medium).
+- [Setup] Use CLI presets and apply workflows — Faire : npx shadcn@latest preset then apply ; Éviter : Manually reproduce a saved project setup (Medium).
+- [Registry] Keep registry source declarations — Faire : Use registries map with environment variables ; Éviter : Hardcode private registry secrets in source (High).
+- [Patterns] Preserve React Aria link semantics — Faire : Use an anchor for a link and a button for an ac... ; Éviter : Render a React Aria Button that masquerades as... (High).
+- [Patterns] Use render for Base UI composition — Faire : Use render with the intended semantic element ; Éviter : Pass the Radix-only asChild prop to a Base UI c... (High).
+
+## svelte (44 règles actives, 11 non actives omises)
+
+- [Reactivity] Use $state in Svelte 5 — Faire : let count = $state(0) ; Éviter : Implicit reactivity in Svelte 5 (Medium).
+- [Reactivity] Use $derived for computed values — Faire : let doubled = $derived(count * 2) ; Éviter : $: in Svelte 5 (Medium).
+- [Reactivity] Use $effect for side effects — Faire : Use $effect for subscriptions ; Éviter : $: for side effects in Svelte 5 (Medium).
+- [Props] Use $props in Svelte 5 — Faire : let { name } = $props() ; Éviter : export let in Svelte 5 (Medium).
+- [Props] Provide prop default values — Faire : Use defaults in $props destructuring ; Éviter : Add separate fallback mutation (Low).
+- [Props] Use rest props in runes mode — Faire : Spread a rest object onto the element ; Éviter : Use legacy $$restProps (Low).
+- [Bindings] Use bind: for two-way binding — Faire : bind:value for inputs ; Éviter : on:input with manual update (Low).
+- [Bindings] Bind to DOM elements — Faire : bind:this for element reference ; Éviter : querySelector in onMount (Medium).
+- [Bindings] Use bind:group for radios/checkboxes — Faire : bind:group for radio/checkbox groups ; Éviter : Manual checked handling (Low).
+- [Lifecycle] Use onMount for initialization — Faire : onMount for setup and data fetching ; Éviter : Code in script body for side effects (High).
+- [Lifecycle] Return cleanup from onMount — Faire : Return function from onMount ; Éviter : Separate onDestroy for paired cleanup (Medium).
+- [Lifecycle] Use onDestroy sparingly — Faire : onDestroy for non-mount cleanup ; Éviter : onDestroy for mount-related cleanup (Low).
+- [Lifecycle] Avoid beforeUpdate and afterUpdate — Faire : Use $effect.pre and $effect only when synchroni... ; Éviter : Use lifecycle hooks or reactive assignments for... (Low).
+- [Stores] Use writable for mutable state — Faire : writable for shared mutable state ; Éviter : Local variables for shared state (Medium).
+- [Stores] Use readable for read-only state — Faire : readable for derived/external data ; Éviter : writable for read-only data (Low).
+- [Stores] Use derived for computed stores — Faire : derived for computed values ; Éviter : Manual subscription for derived (Medium).
+- [Stores] Use $ prefix for auto-subscription — Faire : $storeName in components ; Éviter : Manual subscription (High).
+- [Stores] Clean up custom subscriptions — Faire : Return unsubscribe from onMount ; Éviter : Leave subscriptions open (High).
+- [Styling] Use scoped styles by default — Faire : <style> for component styles ; Éviter : Global styles for component (Medium).
+- [Styling] Use :global() sparingly — Faire : :global for third-party styling ; Éviter : Global for all styles (Medium).
+- [Styling] Use CSS variables for theming — Faire : CSS custom properties ; Éviter : Inline styles for themes (Low).
+- [Transitions] Use built-in transitions — Faire : transition:fade for simple effects ; Éviter : Manual CSS transitions (Low).
+- [Transitions] Use in: and out: separately — Faire : in:fly out:fade for asymmetric ; Éviter : Same transition for both (Low).
+- [Transitions] Add local modifier — Faire : transition:fade\|local ; Éviter : Global transitions for lists (Medium).
+- [Actions] Use actions for DOM behavior — Faire : use:action for DOM enhancements ; Éviter : onMount for each usage (Medium).
+- [Actions] Return update and destroy — Faire : Return { update, destroy } ; Éviter : Only initial setup (Medium).
+- [Actions] Pass parameters to actions — Faire : use:action={params} ; Éviter : Hardcoded action behavior (Low).
+- [Logic] Use {#if} for conditionals — Faire : {#if} {:else if} {:else} ; Éviter : Ternary in expressions (Low).
+- [Logic] Use {#each} for lists — Faire : {#each} with key ; Éviter : Map in expression (Medium).
+- [Logic] Always use keys in {#each} — Faire : (item.id) for unique key ; Éviter : Index as key or no key (High).
+- [Logic] Use {#await} for promises — Faire : {#await} for loading/error states ; Éviter : Manual promise handling (Medium).
+- [SvelteKit] Use +page.svelte for routes — Faire : +page.svelte for route components ; Éviter : Custom routing setup (Medium).
+- [SvelteKit] Use +page.js for data loading — Faire : load function in +page.js ; Éviter : onMount for data fetching (High).
+- [SvelteKit] Use +page.server.js for server-only — Faire : +page.server.js for sensitive data ; Éviter : +page.js for API keys (High).
+- [SvelteKit] Use form actions — Faire : +page.server.js actions ; Éviter : API routes for forms (Medium).
+- [Performance] Use {#key} for forced re-render — Faire : {#key id} for fresh instance ; Éviter : Manual destroy/create (Low).
+- [Performance] Avoid unnecessary effects — Faire : Use $derived for computed state and $effect onl... ; Éviter : Use effects for simple assignments (Low).
+- [Performance] Avoid legacy immutable compiler assumptions — Faire : Use current runes state and measure real bottle... ; Éviter : Add immutable mode to new runes components (Low).
+- [TypeScript] Use lang="ts" in script — Faire :  ; Éviter : JavaScript for typed projects (Medium).
+- [TypeScript] Type props with an interface — Faire : Destructure $props with an interface annotation ; Éviter : Use legacy $$Props or untyped props (Medium).
+- [Accessibility] Use semantic elements — Faire : button nav main appropriately ; Éviter : div for everything (High).
+- [Accessibility] Add aria to dynamic content — Faire : aria-live for updates ; Éviter : Silent dynamic updates (Medium).
+- [Events] Use event properties in runes mode — Faire : Use onclick and callback props for new code ; Éviter : Use on: directives or createEventDispatcher in... (High).
+- [SvelteKit] Use $app/state for current app state — Faire : Import current state from $app/state ; Éviter : Start new code with deprecated $app/stores (High).
+
+## threejs (53 règles actives)
+
+- [Setup] Pin the Three.js Package Version — Faire : Pin three@0.185.1 and keep core and addon impor... ; Éviter : Use a floating latest URL or a legacy global bu... (Critical).
+- [Setup] Use CapsuleGeometry for Capsule Shapes — Faire : Construct current capsule meshes with THREE.Cap... ; Éviter : Rebuild a standard capsule from separate cylind... (Critical).
+- [Setup] Import OrbitControls from Three.js Addons — Faire : Import the named OrbitControls addon before con... ; Éviter : Expect THREE.OrbitControls to exist on the core... (Critical).
+- [Setup] Custom Drag Orbit Fallback — Faire : Rotate camera in spherical coordinates so both... ; Éviter : Move camera.position.x directly — vertical drag... (High).
+- [Setup] Use ESM Imports with Bundlers or Import Maps — Faire : Use one ESM dependency graph with core and addo... ; Éviter : Mix global script builds with ES module imports... (Critical).
+- [Setup] Single Renderer Per Page — Faire : Reuse a single renderer and swap scene content... ; Éviter : Create a new renderer on each component mount o... (Critical).
+- [Setup] Pixel Ratio Cap at 2 — Faire : Apply Math.min(window.devicePixelRatio, 2) — ca... ; Éviter : Pass window.devicePixelRatio directly without a... (High).
+- [Setup] Alpha Canvas Plus CSS Background — Faire : Set alpha:true on renderer and let body or a pa... ; Éviter : Set a solid renderer clear color when the canva... (Medium).
+- [Camera] Aspect Ratio on Resize — Faire : Update camera.aspect then call updateProjection... ; Éviter : Let aspect ratio become stale after the browser... (High).
+- [Camera] FOV Range 45 to 75 — Faire : Start at 75 for general interactive scenes; use... ; Éviter : Use FOV above 90 or below 30 without a delibera... (Medium).
+- [Camera] Explicit Position and lookAt — Faire : Set camera.position.set() and camera.lookAt() t... ; Éviter : Leave the camera at default position (0 0 0) wi... (Medium).
+- [Camera] OrbitControls vs GSAP Camera Rig — Faire : Import OrbitControls from three/addons and matc... ; Éviter : Use OrbitControls for a scripted reveal where u... (High).
+- [Geometry] Never Create Geometry Per Frame — Faire : Create all geometry before the animation loop;... ; Éviter : Call any new XxxGeometry() constructor inside t... (Critical).
+- [Geometry] Share Geometry Across Meshes — Faire : Create one geometry and pass the same reference... ; Éviter : Create a separate identical geometry inside a l... (Critical).
+- [Geometry] dispose on Scene Removal — Faire : Dispose of geometry + material + every texture... ; Éviter : Call scene.remove() alone without any dispose c... (Critical).
+- [Geometry] Segment Count Budget — Faire : Apply a tiered segment budget based on the visu... ; Éviter : Default every sphere and cylinder to 64+ segmen... (Medium).
+- [Geometry] BufferGeometry for Custom Vertex Data — Faire : Use THREE.BufferGeometry with Float32Array-back... ; Éviter : Reference or instantiate the removed THREE.Geom... (High).
+- [Materials] MeshBasicMaterial vs MeshStandardMaterial — Faire : Use MeshBasicMaterial for any object that does... ; Éviter : Apply MeshStandardMaterial to flat UI elements... (Medium).
+- [Materials] Share Material Instances — Faire : Assign the same material reference to all meshe... ; Éviter : Create a new material inside a loop for objects... (High).
+- [Materials] Dispose Textures Explicitly — Faire : Track all loaded textures and call dispose() on... ; Éviter : Load textures without any cleanup path — they p... (High).
+- [Lighting] Ambient Plus Directional Minimum — Faire : Add AmbientLight for fill and DirectionalLight... ; Éviter : Use MeshStandardMaterial without adding any lig... (Critical).
+- [Lighting] Enable shadowMap Before castShadow — Faire : Set renderer.shadowMap.enabled = true first the... ; Éviter : Set castShadow on a light or mesh without enabl... (High).
+- [Lighting] Selective Shadow Casting — Faire : Enable shadows only on the key light and the mo... ; Éviter : Enable castShadow and receiveShadow on every ob... (High).
+- [Lighting] Skip Lights for MeshBasicMaterial — Faire : Omit lights entirely when every material in the... ; Éviter : Add AmbientLight and DirectionalLight to a scen... (Low).
+- [Raycasting] Single Shared Raycaster — Faire : Create one Raycaster; store mouse in pointermov... ; Éviter : Create a new THREE.Raycaster() inside a mousemo... (Critical).
+- [Raycasting] NDC Mouse Coordinates — Faire : Apply the full NDC formula — including the nega... ; Éviter : Forget to negate Y — raycasting appears to work... (Critical).
+- [Raycasting] setFromCamera and intersectObjects in animate — Faire : Call setFromCamera then intersectObjects in ord... ; Éviter : Call intersectObjects without calling setFromCa... (Critical).
+- [Raycasting] Recursive Flag for Groups and GLTF — Faire : Use intersectObjects(targets true) for Groups o... ; Éviter : Raycast against a parent Group without the recu... (High).
+- [Raycasting] Cursor Feedback on Hover — Faire : Update cursor to pointer on hit; reset to auto... ; Éviter : Run raycasting and read hits without ever updat... (Medium).
+- [Animation] requestAnimationFrame Loop Only — Faire : Use requestAnimationFrame or renderer.setAnimat... ; Éviter : Use setInterval or setTimeout for render timing (Critical).
+- [Animation] THREE.Timer for Delta Time — Faire : Call timer.update(timestamp) once at the top of... ; Éviter : Keep using the deprecated THREE.Clock or call t... (High).
+- [Animation] Lerp for Smooth Pointer Follow — Faire : Apply the lerp formula each frame with a small... ; Éviter : Snap a value directly to the target producing a... (Medium).
+- [Animation] GSAP for Multi-Step Sequences — Faire : Use GSAP timelines for sequences with more than... ; Éviter : Implement multi-step sequences with boolean fla... (High).
+- [Animation] Pause Render Loop on Tab Hidden — Faire : Use renderer.setAnimationLoop(animate) to drive... ; Éviter : Drive with internal requestAnimationFrame and n... (High).
+- [GSAP] Load GSAP Before Scene Script — Faire : Load GSAP CDN before the scene script; or npm i... ; Éviter : Import gsap from three or expect it to be defin... (Critical).
+- [GSAP] Register ScrollTrigger Before Use — Faire : Call gsap.registerPlugin(ScrollTrigger) as the... ; Éviter : Include scrollTrigger config in gsap.to() calls... (Critical).
+- [GSAP] Tween Three.js Properties Directly — Faire : Pass Three.js object properties directly to gsa... ; Éviter : Use a plain proxy object then manually copy val... (Medium).
+- [GSAP] scrub for Scroll-Driven Camera Path — Faire : Use scrub:1 for any scroll-controlled camera mo... ; Éviter : Use onEnter or onLeave callbacks for camera mot... (High).
+- [Performance] InstancedMesh for Repeated Objects — Faire : Use InstancedMesh for any group of 50+ meshes s... ; Éviter : Create 50+ separate Mesh objects with the same... (High).
+- [Performance] Tone Mapping and Output Color Space — Faire : Use the default ColorManagement.enabled state a... ; Éviter : Disable color management or use removed outputE... (Medium).
+- [Performance] antialias Set at Construction Only — Faire : Set antialias:true inside the WebGLRenderer con... ; Éviter : Construct the renderer without antialias then t... (High).
+- [Performance] FogExp2 for Depth and Far Culling — Faire : Add FogExp2 to scenes with view distances above... ; Éviter : Ignore fog in scenes with far:1000+ and many di... (Low).
+- [Particles] BufferGeometry Plus Points for Particle Systems — Faire : Use Points plus BufferGeometry for all particle... ; Éviter : Create hundreds of individual Mesh objects to s... (High).
+- [Particles] Particle Count Ceiling — Faire : Start at 3000 particles and profile on actual m... ; Éviter : Set particle count at 100000 or higher without... (High).
+- [Particles] needsUpdate After Buffer Mutation — Faire : Set needsUpdate = true on the position attribut... ; Éviter : Mutate the Float32Array values without flagging... (Critical).
+- [Responsive] Canvas Dimensions Not Window — Faire : Use canvas.clientWidth and canvas.clientHeight... ; Éviter : Hardcode renderer size to window.innerWidth/inn... (High).
+- [Responsive] ResizeObserver Over window resize Event — Faire : Attach ResizeObserver to the canvas parent elem... ; Éviter : Use only window.addEventListener('resize') for... (Medium).
+- [Responsive] Touch Events for Mobile Interaction — Faire : Handle both mouse and touch input for any inter... ; Éviter : Add only mouse event listeners and leave touch... (Medium).
+- [Accessibility] prefers-reduced-motion — Faire : Use matchMedia.addEventListener('change') to ke... ; Éviter : Read .matches once at startup and never update... (High).
+- [Accessibility] Canvas aria-label — Faire : Set role='img' and a meaningful aria-label on r... ; Éviter : Append the canvas to the DOM with no accessibil... (Medium).
+- [Production] Bundler Stack for Production — Faire : Use npm install three@0.185.1 and import core p... ; Éviter : Serve legacy global scripts or import addons fr... (Medium).
+- [Production] GLTFLoader with scene traverse — Faire : Use GLTFLoader and traverse the entire gltf.sce... ; Éviter : Load a GLTF model and pass gltf.scene directly... (Medium).
+- [Production] LOD for Distance-Based Detail — Faire : Use THREE.LOD to reduce triangle count on dista... ; Éviter : Render the same high-polygon geometry for every... (Medium).
+
+## vue (49 règles actives)
+
+- [Composition] Use Composition API for new projects — Faire : for components ; Éviter : Options API for new projects (Medium).
+- [Composition] Use script setup syntax — Faire : with defineProps ; Éviter : setup() function manually (Low).
+- [Reactivity] Use ref for primitives — Faire : ref() for strings numbers booleans ; Éviter : reactive() for primitives (Medium).
+- [Reactivity] Use reactive for objects — Faire : reactive() for objects with multiple properties ; Éviter : ref() for complex objects (Medium).
+- [Reactivity] Access ref values with .value — Faire : Use .value in script ; Éviter : Forget .value in script (High).
+- [Reactivity] Use computed for derived state — Faire : computed() for derived values ; Éviter : Methods for derived values (Medium).
+- [Reactivity] Use shallowRef for large objects — Faire : shallowRef for large data structures ; Éviter : ref for large nested objects (Medium).
+- [Watchers] Use watchEffect for simple cases — Faire : watchEffect for simple reactive effects ; Éviter : watch with explicit deps when not needed (Low).
+- [Watchers] Use watch for specific sources — Faire : watch with specific refs ; Éviter : watchEffect for complex conditional logic (Medium).
+- [Watchers] Clean up side effects — Faire : Return cleanup in watchEffect ; Éviter : Leave subscriptions open (High).
+- [Props] Define props with defineProps — Faire : defineProps with TypeScript ; Éviter : Props without types (Medium).
+- [Props] Use withDefaults for default values — Faire : withDefaults with defineProps ; Éviter : Defaults in destructuring (Medium).
+- [Props] Avoid mutating props — Faire : Emit events to parent for changes ; Éviter : Direct prop mutation (High).
+- [Emits] Define emits with defineEmits — Faire : defineEmits with types ; Éviter : Emit without definition (Medium).
+- [Emits] Use v-model for two-way binding — Faire : v-model with modelValue prop ; Éviter : :value + @input manually (Low).
+- [Lifecycle] Use onMounted for DOM access — Faire : onMounted for DOM operations ; Éviter : Access DOM in setup directly (High).
+- [Lifecycle] Clean up in onUnmounted — Faire : onUnmounted for cleanup ; Éviter : Leave listeners attached (High).
+- [Lifecycle] Avoid onBeforeMount for data — Faire : Fetch in onMounted or setup ; Éviter : Fetch in onBeforeMount (Low).
+- [Components] Use single-file components — Faire : .vue files for components ; Éviter : Separate template/script files (Low).
+- [Components] Use PascalCase for components — Faire : PascalCase in imports and templates ; Éviter : kebab-case in script (Low).
+- [Components] Prefer composition over mixins — Faire : Composables for shared logic ; Éviter : Mixins for code reuse (Medium).
+- [Composables] Name composables with use prefix — Faire : useFetch useAuth useForm ; Éviter : getData or fetchApi (Medium).
+- [Composables] Return refs from composables — Faire : Return ref values ; Éviter : Return reactive objects that lose reactivity (Medium).
+- [Composables] Accept ref or value params — Faire : toValue() or unref() for params ; Éviter : Only accept ref or only value (Low).
+- [Templates] Use v-bind shorthand — Faire : :prop instead of v-bind:prop ; Éviter : Full v-bind syntax (Low).
+- [Templates] Use v-on shorthand — Faire : @event instead of v-on:event ; Éviter : Full v-on syntax (Low).
+- [Templates] Avoid v-if with v-for — Faire : Wrap in template or computed filter ; Éviter : v-if on same element as v-for (High).
+- [Templates] Use key with v-for — Faire : Unique key for each item ; Éviter : Index as key for dynamic lists (High).
+- [State] Use Pinia for global state — Faire : Pinia stores for shared state ; Éviter : Vuex for new projects (Medium).
+- [State] Define stores with defineStore — Faire : Setup stores with defineStore ; Éviter : Options stores for complex state (Low).
+- [State] Use storeToRefs for destructuring — Faire : storeToRefs(store) ; Éviter : Direct destructuring (High).
+- [Routing] Use useRouter and useRoute — Faire : useRouter() useRoute() in setup ; Éviter : this.$router this.$route (Medium).
+- [Routing] Lazy load route components — Faire : () => import() for components ; Éviter : Static imports for all routes (Medium).
+- [Routing] Use navigation guards — Faire : beforeEach for auth checks ; Éviter : Check auth in each component (Medium).
+- [Performance] Use v-once for static content — Faire : v-once on never-changing content ; Éviter : v-once on dynamic content (Low).
+- [Performance] Use v-memo for expensive lists — Faire : v-memo with dependency array ; Éviter : Re-render entire list always (Medium).
+- [Performance] Use shallowReactive for flat objects — Faire : shallowReactive for flat state ; Éviter : reactive for simple objects (Low).
+- [Performance] Use defineAsyncComponent — Faire : defineAsyncComponent for modals dialogs ; Éviter : Import all components eagerly (Medium).
+- [TypeScript] Use generic components — Faire : Generic with defineComponent ; Éviter : Any types in components (Medium).
+- [TypeScript] Type template refs — Faire : ref<HTMLInputElement>(null) ; Éviter : ref(null) without type (Medium).
+- [TypeScript] Use PropType for complex props — Faire : PropType<User> for object props ; Éviter : Object without type (Medium).
+- [Testing] Use Vue Test Utils — Faire : mount shallowMount for components ; Éviter : Manual DOM testing (Medium).
+- [Testing] Test component behavior — Faire : Test props emit and rendered output ; Éviter : Test internal implementation (Medium).
+- [Forms] Use v-model modifiers — Faire : .lazy .number .trim modifiers ; Éviter : Manual input parsing (Low).
+- [Forms] Use VeeValidate or FormKit — Faire : VeeValidate for complex forms ; Éviter : Manual validation logic (Medium).
+- [Accessibility] Use semantic elements — Faire : button nav main for purpose ; Éviter : div for everything (High).
+- [Accessibility] Bind aria attributes dynamically — Faire : :aria-expanded="isOpen" ; Éviter : Static ARIA values (Medium).
+- [SSR] Use Nuxt for SSR — Faire : Nuxt 3 for SSR apps ; Éviter : Manual SSR setup (Medium).
+- [SSR] Handle hydration mismatches — Faire : ClientOnly for browser-only content ; Éviter : Different content server/client (High).
+
+Total de cette fiche : 697 règles actives réparties sur 12 technologies.

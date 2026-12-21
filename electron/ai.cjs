@@ -56,6 +56,9 @@ function httpError(status, raw) {
   if (status === 401 || status === 403) {
     return new AppError('PROVIDER_AUTH', `Clé API refusée (${status}). Vérifiez la clé.${suffix}`);
   }
+  if (status === 402) {
+    return new AppError('PROVIDER_BILLING', `Crédit ou quota épuisé (402).${suffix}`);
+  }
   if (status === 404) {
     return new AppError('PROVIDER_NOT_FOUND', `Modèle ou route introuvable (404).${suffix}`);
   }
@@ -84,7 +87,7 @@ async function requestOnce({ url, apiKey, body, timeoutMs, signalLabel, signal }
     const res = await fetch(url, {
       method: body ? 'POST' : 'GET',
       headers: {
-        Authorization: `Bearer ${apiKey}`,
+        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
         ...(body ? { 'Content-Type': 'application/json' } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -124,6 +127,8 @@ async function withRetry(args) {
     return await requestOnce(args);
   } catch (err) {
     if (!isRetryable(err)) throw err;
+    // Avec un pool de clés, un 429 marque la clé épuisée et la rotation passe à la suivante.
+    if (args.noQuotaRetry && err?.code === 'PROVIDER_QUOTA') throw err;
     await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
     if (args.signal?.aborted) {
       throw new AppError('RUN_CANCELLED', 'Requête arrêtée par vous.');
@@ -153,11 +158,13 @@ async function chat({
   maxTokens = 1400,
   timeoutMs,
   signal,
+  noQuotaRetry = false,
 }) {
   const started = Date.now();
   const data = await withRetry({
     url: endpoint(baseUrl, '/chat/completions'),
     apiKey,
+    noQuotaRetry,
     timeoutMs,
     body: {
       model,
@@ -225,7 +232,7 @@ async function chatStream({
     const res = await fetch(endpoint(baseUrl, '/chat/completions'), {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${apiKey}`,
+        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
         'Content-Type': 'application/json',
         Accept: 'text/event-stream',
       },
@@ -347,10 +354,11 @@ async function chatStream({
   }
 }
 
-async function listModels({ baseUrl, apiKey, timeoutMs = 15000 }) {
+async function listModels({ baseUrl, apiKey, timeoutMs = 15000, noQuotaRetry = false }) {
   const data = await withRetry({
     url: endpoint(baseUrl, '/models'),
     apiKey,
+    noQuotaRetry,
     timeoutMs,
     body: null,
   });

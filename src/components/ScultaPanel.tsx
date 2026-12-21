@@ -24,7 +24,7 @@ const UNITS = [
 const smallButton =
   'inline-flex items-center justify-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink transition hover:bg-panel-2 disabled:cursor-not-allowed disabled:opacity-40';
 const inputClass =
-  'w-full rounded-lg border border-line bg-panel-2 px-3 py-2 text-sm outline-none focus:border-neon/60 disabled:opacity-50';
+  'w-full rounded-lg border border-line bg-panel-2 px-3 py-2 text-sm focus:border-neon/60 disabled:opacity-50';
 
 export default function ScultaPanel({
   onSettingsUpdated,

@@ -13,6 +13,7 @@ import {
   Sprout,
   Terminal,
 } from 'lucide-react';
+import ModelViewer3D from '../components/model-viewer/ModelViewer3D';
 import { useToast } from '../components/toast-context';
 import { CAT_LABELS, formatDate, MUT_COLORS, truncate } from '../lib/constants';
 import { api, errorMessage } from '../lib/ipc';
@@ -57,6 +58,8 @@ export default function Journal() {
   const [cadItems, setCadItems] = useState<ScultaLibraryEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterKind>('all');
+  const [viewerKey, setViewerKey] = useState('');
+  const [scultaUnit, setScultaUnit] = useState('mm');
 
   useEffect(() => {
     let alive = true;
@@ -71,6 +74,7 @@ export default function Journal() {
         setEvents(stats.events);
         setTasks(list);
         setCadItems(library);
+        setScultaUnit(stats.settings?.scultaUnit || 'mm');
       } catch (err) {
         if (alive) push(errorMessage(err), 'error');
       } finally {
@@ -121,6 +125,7 @@ export default function Journal() {
   }, [events, tasks, cadItems]);
 
   const filtered = items.filter((item) => (filter === 'all' ? true : item.kind === filter));
+  const viewerItem = items.find((item) => item.key === viewerKey) || null;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -206,10 +211,38 @@ export default function Journal() {
                     className="mt-3 max-h-40 rounded-lg border border-line bg-void object-contain p-1"
                   />
                 )}
+                {item.kind === 'cad' && (
+                  <button
+                    type="button"
+                    id={`journal-viewer-toggle-${item.key}`}
+                    onClick={() => setViewerKey((current) => (current === item.key ? '' : item.key))}
+                    aria-expanded={viewerKey === item.key}
+                    aria-controls="journal-viewer"
+                    className="mt-3 rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-neon transition hover:bg-panel-2"
+                  >
+                    {viewerKey === item.key ? 'Fermer le visualiseur 3D' : 'Ouvrir le visualiseur 3D'}
+                  </button>
+                )}
               </li>
             );
           })}
         </ol>
+      )}
+      {viewerItem && (
+        <div className="space-y-1">
+          <ModelViewer3D
+            key={viewerItem.key}
+            idPrefix="journal"
+            source={null}
+            unit={scultaUnit}
+            previewDataUrl={viewerItem.previewDataUrl || ''}
+            title={`Visualiseur 3D local · ${viewerItem.title}`}
+          />
+          <p className="text-[11px] text-ink-dim">
+            La bibliothèque conserve l’aperçu PNG/SVG, pas le maillage. Ouvrez le fichier exporté
+            (.glb, .stl, .obj ou .3mf) pour l’afficher en 3D.
+          </p>
+        </div>
       )}
     </div>
   );

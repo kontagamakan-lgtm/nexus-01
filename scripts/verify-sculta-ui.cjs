@@ -25,7 +25,13 @@ try {
 } catch {
   /* chemin système non modifiable */
 }
-app.commandLine.appendSwitch('disable-gpu');
+const webglSmoke = process.env.NEXUS_VERIFY_WEBGL === '1';
+if (!webglSmoke) {
+  app.commandLine.appendSwitch('disable-gpu');
+  app.commandLine.appendSwitch('disable-webgl');
+  app.commandLine.appendSwitch('disable-3d-apis');
+  app.commandLine.appendSwitch('disable-software-rasterizer');
+}
 app.commandLine.appendSwitch('no-sandbox');
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 
@@ -554,6 +560,265 @@ app.whenReady().then(async () => {
         && document.body.innerText.includes('Étanche : oui');
     })()`));
     checks.studioPreview = true;
+    if (webglSmoke) {
+      const captureFrame = async () => {
+        await js(`(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); return true; })()`);
+        win.webContents.invalidate();
+        await sleep(40);
+        const image = await win.webContents.capturePage();
+        return image.toBitmap();
+      };
+      const frameDiff = (a, b) => {
+        if (!a.length || a.length !== b.length) return 1;
+        let changed = 0;
+        for (let i = 0; i < a.length; i += 4) {
+          if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) changed += 1;
+        }
+        return changed / (a.length / 4);
+      };
+      const sendMouse = (type, x, y, extra = {}) => win.webContents.sendInputEvent({ type, x, y, ...extra });
+      await waitCheck('visualiseur 3D WebGL Atelier', () => js(`(() => {
+        const viewer = document.querySelector('#studio-viewer');
+        const canvas = viewer?.querySelector('canvas');
+        return Boolean(viewer) && viewer.getAttribute('data-viewer-status') === 'ready'
+          && viewer.getAttribute('data-viewer-engine') === 'webgl'
+          && Boolean(canvas && canvas.width > 0 && canvas.height > 0)
+          && !viewer.querySelector('[data-viewer-fallback="webgl2"]')
+          && Boolean(document.querySelector('#studio-viewer-view-iso'))
+          && Boolean(document.querySelector('#studio-viewer-file'))
+          && Boolean(document.querySelector('[data-studio-glb="true"]'))
+          && document.body.innerText.includes('Moteur actif : WebGLRenderer WebGL 2')
+          && document.body.innerText.includes('Textures GLB converties en data URL locale (1)');
+      })()`), 30000);
+      checks.studioViewerWebgl = true;
+
+      // Clic souris réel dans le canevas : sélection d’une pièce par Raycaster.
+      await js(`document.querySelector('#studio-viewer').scrollIntoView({ block: 'center' })`);
+      await sleep(300);
+      const clickPoint = await js(`(() => {
+        const canvas = document.querySelector('#studio-viewer canvas');
+        if (!canvas) return null;
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: Math.round(rect.left + rect.width / 2),
+          y: Math.round(rect.top + rect.height / 2),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+        };
+      })()`);
+      check(Boolean(clickPoint && clickPoint.width > 50 && clickPoint.height > 50), 'Canevas WebGL introuvable pour le clic souris.');
+      sendMouse('mouseMove', clickPoint.x, clickPoint.y);
+      await sleep(60);
+      sendMouse('mouseDown', clickPoint.x, clickPoint.y, { button: 'left', clickCount: 1 });
+      await sleep(60);
+      sendMouse('mouseUp', clickPoint.x, clickPoint.y, { button: 'left', clickCount: 1 });
+      await waitCheck('sélection Raycaster par clic souris réel', () => js(`(() => {
+        const viewer = document.querySelector('#studio-viewer');
+        const selected = viewer?.querySelector('button[aria-pressed="true"]');
+        return Boolean(viewer) && viewer.getAttribute('data-viewer-status') === 'ready'
+          && Boolean(selected) && selected.textContent.includes('atelier');
+      })()`), 5000);
+      checks.studioViewerRaycasterClick = true;
+
+      // Glissement souris réel : OrbitControls fait tourner la caméra, la sélection reste.
+      await sleep(250);
+      const orbitBefore = await captureFrame();
+      sendMouse('mouseMove', clickPoint.x, clickPoint.y);
+      sendMouse('mouseDown', clickPoint.x, clickPoint.y, { button: 'left', clickCount: 1 });
+      await sleep(40);
+      for (let step = 1; step <= 8; step += 1) {
+        sendMouse('mouseMove', clickPoint.x + step * 12, clickPoint.y + step * 5, { button: 'left' });
+        await sleep(25);
+      }
+      sendMouse('mouseUp', clickPoint.x + 96, clickPoint.y + 40, { button: 'left', clickCount: 1 });
+      await sleep(550);
+      const orbitAfter = await captureFrame();
+      const orbitDiff = frameDiff(orbitBefore, orbitAfter);
+      const selectedAfterDrag = await js(`(() => {
+        const selected = document.querySelector('#studio-viewer button[aria-pressed="true"]');
+        return Boolean(selected && selected.textContent.includes('atelier'));
+      })()`);
+      checks.studioViewerOrbitDrag = orbitDiff > 0.0005 && selectedAfterDrag;
+      check(
+        checks.studioViewerOrbitDrag,
+        `Glissement OrbitControls non vérifié (différence ${orbitDiff.toFixed(5)}, sélection ${selectedAfterDrag}).`,
+      );
+
+      const interaction = await js(`(() => {
+        const clickId = (id) => {
+          const el = document.getElementById(id);
+          if (!el || el.disabled) return false;
+          el.click();
+          return true;
+        };
+        const rotate = [...document.querySelectorAll('#studio-viewer button')]
+          .find((item) => item.getAttribute('aria-label') === 'Pivoter vers la droite (clavier)');
+        if (rotate && !rotate.disabled) rotate.click();
+        const zoom = [...document.querySelectorAll('#studio-viewer button')]
+          .find((item) => item.getAttribute('aria-label') === 'Zoom avant (clavier)');
+        if (zoom && !zoom.disabled) zoom.click();
+        const part = document.querySelector('#studio-viewer button[aria-pressed]');
+        if (part && !part.disabled) part.click();
+        return {
+          edges: clickId('studio-viewer-edges'),
+          clipping: clickId('studio-viewer-clipping'),
+          iso: clickId('studio-viewer-view-iso'),
+          top: clickId('studio-viewer-view-top'),
+          front: clickId('studio-viewer-view-front'),
+          rotate: Boolean(rotate && !rotate.disabled),
+          zoom: Boolean(zoom && !zoom.disabled),
+          part: Boolean(part && !part.disabled),
+        };
+      })()`);
+      await sleep(400);
+      const interactionOk = await js(`(() => {
+        const viewer = document.querySelector('#studio-viewer');
+        const canvas = viewer?.querySelector('canvas');
+        return Boolean(viewer) && viewer.getAttribute('data-viewer-status') === 'ready'
+          && Boolean(canvas && canvas.width > 0)
+          && Boolean(document.querySelector('#studio-viewer button[aria-pressed="true"]'));
+      })()`);
+      checks.studioViewerWebglInteraction = Object.values(interaction).every(Boolean) && interactionOk;
+      check(checks.studioViewerWebglInteraction, 'Les contrôles WebGL du visualiseur 3D n’ont pas répondu.');
+      await js(`(() => {
+        const select = document.getElementById('studio-viewer-engine');
+        if (!select) return false;
+        const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
+        setter.call(select, 'webgpu');
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+      })()`);
+      await waitCheck('moteur WebGPU ou repli WebGL 2', () => js(`(() => {
+        const viewer = document.querySelector('#studio-viewer');
+        const canvas = viewer?.querySelector('canvas');
+        return Boolean(viewer) && viewer.getAttribute('data-viewer-status') === 'ready'
+          && Boolean(canvas && canvas.width > 0)
+          && ['webgl', 'webgpu'].includes(viewer.getAttribute('data-viewer-engine') || '')
+          && (document.body.innerText.includes('Moteur actif : WebGPU + TSL')
+            || document.body.innerText.includes('WebGPU + TSL (repli WebGL 2)'));
+      })()`), 30000);
+      checks.studioViewerWebgpu = true;
+
+      // GLB réel compressé Draco + KTX2 Basis : décodeurs WASM locaux.
+      await setInput('#sculta-studio-code', 'atelier = box(12, 8, 4)\nDRACO_KTX2_GLB');
+      await clickButtonWithText('Exécuter et prévisualiser');
+      await waitCheck('GLB Draco/KTX2 lu par le visualiseur', () => js(`(() => {
+        const viewer = document.querySelector('#studio-viewer');
+        const canvas = viewer?.querySelector('canvas');
+        const text = document.body.innerText;
+        return Boolean(viewer) && viewer.getAttribute('data-viewer-status') === 'ready'
+          && ['webgl', 'webgpu'].includes(viewer.getAttribute('data-viewer-engine') || '')
+          && Boolean(canvas && canvas.width > 0 && canvas.height > 0)
+          && !viewer.querySelector('[data-viewer-fallback="error"]')
+          && text.includes('Décodeur Draco local utilisé.')
+          && text.includes('Décodeur KTX2 Basis local utilisé.')
+          && !text.includes('Lecture GLB impossible')
+          && !text.includes('Textures GLB ignorées');
+      })()`), 30000);
+      checks.studioViewerDracoKtx2 = true;
+
+      // GLB animé : AnimationMixer met le maillage en mouvement, la pause le fige.
+      await setInput('#sculta-studio-code', 'atelier = box(12, 8, 4)\nANIMATED_GLB');
+      await clickButtonWithText('Exécuter et prévisualiser');
+      await waitCheck('GLB animé prêt avec AnimationMixer', () => js(`(() => {
+        const viewer = document.querySelector('#studio-viewer');
+        const button = document.getElementById('studio-viewer-animation');
+        return Boolean(viewer) && viewer.getAttribute('data-viewer-status') === 'ready'
+          && viewer.getAttribute('data-viewer-animation-count') === '1'
+          && viewer.getAttribute('data-viewer-animation-playing') === 'false'
+          && Boolean(button && !button.disabled)
+          && button.textContent.includes('Lire l’animation')
+          && document.body.innerText.includes('1 animation(s) disponible(s).')
+          && !viewer.querySelector('[data-viewer-fallback="error"]');
+      })()`), 30000);
+      await js(`document.querySelector('#studio-viewer').scrollIntoView({ block: 'center' })`);
+      await sleep(300);
+      const started = await js(`(() => {
+        const button = document.getElementById('studio-viewer-animation');
+        if (!button || button.disabled) return false;
+        button.click();
+        return true;
+      })()`);
+      check(started, 'Le bouton Lire l’animation n’a pas pu être activé.');
+      await waitCheck('AnimationMixer en lecture', () => js(`(() => {
+        const viewer = document.querySelector('#studio-viewer');
+        const button = document.getElementById('studio-viewer-animation');
+        return Boolean(viewer) && viewer.getAttribute('data-viewer-animation-playing') === 'true'
+          && Boolean(button && button.textContent.includes('Mettre en pause'));
+      })()`));
+      await sleep(180);
+      const playingA = await captureFrame();
+      await sleep(280);
+      const playingB = await captureFrame();
+      const playingDiff = frameDiff(playingA, playingB);
+      const pausedClick = await js(`(() => {
+        const button = document.getElementById('studio-viewer-animation');
+        if (!button || button.disabled) return false;
+        button.click();
+        return true;
+      })()`);
+      check(pausedClick, 'Le bouton Mettre en pause n’a pas pu être activé.');
+      await waitCheck('AnimationMixer en pause', () => js(`(() => {
+        const viewer = document.querySelector('#studio-viewer');
+        const button = document.getElementById('studio-viewer-animation');
+        return Boolean(viewer) && viewer.getAttribute('data-viewer-animation-playing') === 'false'
+          && Boolean(button && button.textContent.includes('Lire l’animation'));
+      })()`));
+      await sleep(180);
+      const pausedA = await captureFrame();
+      await sleep(320);
+      const pausedB = await captureFrame();
+      const pausedDiff = frameDiff(pausedA, pausedB);
+      checks.studioViewerAnimationMixer = playingDiff > 0.0002 && pausedDiff < playingDiff / 5;
+      check(
+        checks.studioViewerAnimationMixer,
+        `AnimationMixer non vérifié (lecture ${playingDiff.toFixed(5)}, pause ${pausedDiff.toFixed(5)}).`,
+      );
+    } else {
+      await waitCheck('repli visualiseur 3D Atelier', () => js(`(() => {
+        const viewer = document.querySelector('#studio-viewer');
+        const fallback = viewer?.querySelector('[data-viewer-fallback="webgl2"]');
+        const img = document.querySelector('#studio-viewer-fallback-preview');
+        const plan = document.querySelector('#studio-viewer-fallback-blueprint');
+        return Boolean(viewer) && viewer.getAttribute('data-viewer-status') === 'fallback'
+          && Boolean(fallback)
+          && Boolean(img && String(img.getAttribute('src') || '').startsWith('data:image/png;base64,'))
+          && Boolean(plan && String(plan.getAttribute('src') || '').startsWith('data:image/svg+xml;base64,'))
+          && document.body.innerText.includes('WebGL 2 indisponible')
+          && document.body.innerText.includes('three.js local')
+          && Boolean(document.querySelector('[data-studio-glb="true"]'))
+          && Boolean(document.querySelector('#studio-viewer-file'))
+          && document.body.innerText.toLowerCase().includes('le visualiseur ne calcule ni volume ni étanchéité');
+      })()`));
+      checks.studioViewerFallback = true;
+    }
+    const modelSettings = store.getSettings();
+    const glbResult = await sculta.studioRun({ code: 'piece = box(2, 2, 2)', settings: modelSettings });
+    const glbBytes = glbResult.modelDataUrl
+      ? Buffer.from(glbResult.modelDataUrl.split(',')[1], 'base64')
+      : Buffer.alloc(0);
+    const glbOut = glbResult.command[glbResult.command.indexOf('--out') + 1];
+    checks.studioGlb = glbBytes.length > 20
+      && glbBytes.toString('ascii', 0, 4) === 'glTF'
+      && glbBytes.readUInt32LE(4) === 2
+      && glbBytes.readUInt32LE(8) === glbBytes.length
+      && glbResult.modelBytes === glbBytes.length
+      && /^[a-f0-9]{64}$/.test(glbResult.modelSha256 || '')
+      && Boolean(glbOut) && !fs.existsSync(glbOut);
+    check(checks.studioGlb, 'Le GLB temporaire de sculta:studio-run est invalide ou non supprimé.');
+    const noGlb = await sculta.studioRun({ code: 'piece = box(2, 2, 2)', settings: modelSettings, includeModel: false });
+    checks.studioGlbOptional = noGlb.modelDataUrl === '' && noGlb.modelBytes === 0 && !noGlb.command.includes('--out');
+    check(checks.studioGlbOptional, 'includeModel=false doit désactiver le GLB temporaire.');
+    const invalidGlb = await sculta.studioRun({ code: 'piece = box(2, 2, 2)\nINVALID_GLB', settings: modelSettings });
+    const hugeGlb = await sculta.studioRun({ code: 'piece = box(2, 2, 2)\nHUGE_GLB', settings: modelSettings });
+    checks.studioGlbBounded = invalidGlb.modelDataUrl === '' && invalidGlb.modelBytes === 0
+      && invalidGlb.previewDataUrl.startsWith('data:image/png;base64,')
+      && hugeGlb.modelDataUrl === '' && hugeGlb.modelBytes === 0
+      && hugeGlb.previewDataUrl.startsWith('data:image/png;base64,');
+    check(checks.studioGlbBounded, 'Un GLB invalide ou trop gros doit être ignoré sans casser l’aperçu.');
+    checks.studioOutArg = readCalls().some((args) => args[0] === 'eval'
+      && args.includes('--out') && /model\.glb$/.test(String(args[args.indexOf('--out') + 1] || '')));
+    check(checks.studioOutArg, 'La commande eval de l’Atelier n’a pas reçu --out model.glb.');
     await capture('03-sculta-studio.png');
     await clickButtonWithText('Point de reprise');
     await waitCheck('point de reprise atelier', () =>
@@ -609,6 +874,27 @@ app.whenReady().then(async () => {
       return text.includes('créations 3d récentes') && text.includes('studio/piece.png') && images.length > 0;
     })()`), 20000);
     checks.chatLibrary = true;
+    const chatViewerOpened = await js(`(() => {
+      const buttons = [...document.querySelectorAll('button')].filter((item) => item.textContent.includes('Ouvrir le visualiseur 3D'));
+      const button = buttons.find((item) => {
+        const card = item.parentElement;
+        return Boolean(card && (card.textContent || '').includes('piece.png'));
+      }) || buttons[0];
+      if (!button || button.disabled) return false;
+      button.click();
+      return true;
+    })()`);
+    check(chatViewerOpened, 'Le bouton du visualiseur 3D du Chat n’a pas pu être activé.');
+    await waitCheck('repli visualiseur 3D Chat', () => js(`(() => {
+      const viewer = document.querySelector('#chat-viewer');
+      const img = document.querySelector('#chat-viewer-fallback-preview');
+      return Boolean(viewer) && viewer.getAttribute('data-viewer-status') === '${webglSmoke ? 'idle' : 'fallback'}'
+        && Boolean(viewer.querySelector('[data-viewer-fallback="source"]'))
+        && Boolean(img && String(img.getAttribute('src') || '').startsWith('data:image/png;base64,'))
+        && Boolean(document.querySelector('#chat-viewer-file'))
+        && document.body.innerText.includes('La bibliothèque conserve l’aperçu PNG/SVG, pas le maillage');
+    })()`));
+    checks.chatViewerFallback = true;
     await capture('04-sculta-chat.png');
     await js(`location.hash = '#/journal'`);
     await waitCheck('journal 3D', async () => {
@@ -616,6 +902,27 @@ app.whenReady().then(async () => {
       return text.toLowerCase().includes('création 3d') && text.includes('studio/piece.png');
     }, 20000);
     checks.journalLibrary = true;
+    const journalViewerOpened = await js(`(() => {
+      const buttons = [...document.querySelectorAll('button')].filter((item) => item.textContent.includes('Ouvrir le visualiseur 3D'));
+      const button = buttons.find((item) => {
+        const entry = item.closest('li');
+        return Boolean(entry && (entry.textContent || '').includes('piece.png'));
+      }) || buttons[0];
+      if (!button || button.disabled) return false;
+      button.click();
+      return true;
+    })()`);
+    check(journalViewerOpened, 'Le bouton du visualiseur 3D du Journal n’a pas pu être activé.');
+    await waitCheck('repli visualiseur 3D Journal', () => js(`(() => {
+      const viewer = document.querySelector('#journal-viewer');
+      const img = document.querySelector('#journal-viewer-fallback-preview');
+      return Boolean(viewer) && viewer.getAttribute('data-viewer-status') === '${webglSmoke ? 'idle' : 'fallback'}'
+        && Boolean(viewer.querySelector('[data-viewer-fallback="source"]'))
+        && Boolean(img && String(img.getAttribute('src') || '').startsWith('data:image/png;base64,'))
+        && Boolean(document.querySelector('#journal-viewer-file'))
+        && document.body.innerText.includes('La bibliothèque conserve l’aperçu PNG/SVG, pas le maillage');
+    })()`));
+    checks.journalViewerFallback = true;
     await capture('05-sculta-journal.png');
 
     // Impression 3D via sculta-print.

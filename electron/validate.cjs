@@ -20,6 +20,7 @@ const LIMITS = {
   weight: { min: 0.1, max: 3 },
   timeout: { min: 5000, max: 180000 },
   brainLimitMb: BRAIN_LIMIT,
+  hexGlossary: 8000,
 };
 
 function clampNumber(value, min, max, fallback) {
@@ -139,6 +140,13 @@ function settingsPatch(input = {}) {
   if (input.judgeModel !== undefined) {
     patch.judgeModel = typeof input.judgeModel === 'string' ? input.judgeModel.slice(0, 60) : '';
   }
+  if (input.judgePassThreshold !== undefined) {
+    const value = Number(input.judgePassThreshold);
+    if (!Number.isFinite(value) || !Number.isInteger(value) || value < 0 || value > 100) {
+      throw new ValidationError('Le seuil de réussite du juge doit être un entier entre 0 et 100.');
+    }
+    patch.judgePassThreshold = value;
+  }
   if (input.autoJudge !== undefined) patch.autoJudge = Boolean(input.autoJudge);
   if (input.maxParallel !== undefined) {
     patch.maxParallel = Math.round(
@@ -205,8 +213,18 @@ function settingsPatch(input = {}) {
       patch.allowedRoot = root.slice(0, 500);
     }
   }
-  for (const key of ['webEnabled', 'browserEnabled', 'shellEnabled', 'evolutionEnabled', 'notifyDesktop', 'autonomyMode', 'autonomyAllowDangerous', 'magnitudeAutoStart', 'scultaEnabled', 'scultaPrintEnabled', 'contextControlEnabled', 'suggestionsEnabled']) {
+  for (const key of ['allowNoKey', 'webEnabled', 'browserEnabled', 'shellEnabled', 'evolutionEnabled', 'notifyDesktop', 'autonomyMode', 'autonomyAllowDangerous', 'magnitudeAutoStart', 'scultaEnabled', 'scultaPrintEnabled', 'contextControlEnabled', 'suggestionsEnabled', 'instinctObserverEnabled', 'vaccineLoopEnabled', 'auditHmacEnabled', 'conclusionVerifierEnabled', 'skillGraphEnabled']) {
     if (input[key] !== undefined) patch[key] = Boolean(input[key]);
+  }
+  if (input.scopeGuardMode !== undefined) {
+    const mode = String(input.scopeGuardMode || '').trim().toLowerCase();
+    if (!['off', 'observe', 'enforce'].includes(mode)) throw new ValidationError('Mode du contrat de périmètre invalide (off, observe ou enforce).');
+    patch.scopeGuardMode = mode;
+  }
+  if (input.modelProfile !== undefined) {
+    const profile = String(input.modelProfile || '').trim().toLowerCase();
+    if (!['', 'eco', 'max', 'test'].includes(profile)) throw new ValidationError('Profil de modèle invalide (eco, max ou test).');
+    patch.modelProfile = profile;
   }
   if (input.scultaUnit !== undefined) {
     const unit = typeof input.scultaUnit === 'string' ? input.scultaUnit.trim().toLowerCase() : '';
@@ -225,6 +243,13 @@ function settingsPatch(input = {}) {
   }
   if (input.mcpServers !== undefined) {
     patch.mcpServers = cleanMcpServers(input.mcpServers);
+  }
+  if (input.hexGlossary !== undefined) {
+    const raw = typeof input.hexGlossary === 'string' ? input.hexGlossary.replace(/\r\n?/g, '\n').trim() : '';
+    if (raw.length > LIMITS.hexGlossary) {
+      throw new ValidationError('Glossaire Hex trop long (8000 caractères maximum).');
+    }
+    patch.hexGlossary = raw;
   }
   if (input.magnitudeBaseUrl !== undefined) {
     const raw = typeof input.magnitudeBaseUrl === 'string' ? input.magnitudeBaseUrl.trim() : '';
@@ -318,6 +343,7 @@ function providersPatch(input) {
       baseUrl,
       model,
       enabled: row.enabled !== false,
+      ...(row.allowNoKey === true ? { allowNoKey: true } : {}),
       ...(row.local === true ? { local: true } : {}),
       ...prices,
       ...(apiKey ? { apiKey } : {}),
@@ -348,7 +374,7 @@ function cleanMcpServers(value) {
       throw new ValidationError('Configuration MCP : serveur invalide.');
     }
     for (const key of Object.keys(row)) {
-      if (!['name', 'command', 'args', 'enabled'].includes(key)) {
+      if (!['name', 'command', 'args', 'enabled', 'allowedTools'].includes(key)) {
         throw new ValidationError(`Configuration MCP : champ inconnu (${String(key).slice(0, 40)}).`);
       }
     }
@@ -377,7 +403,30 @@ function cleanMcpServers(value) {
         args.push(item);
       }
     }
-    servers.push({ name, command, args, enabled: row.enabled !== false });
+    let allowedTools;
+    if (row.allowedTools !== undefined) {
+      if (!Array.isArray(row.allowedTools) || row.allowedTools.length > 80) {
+        throw new ValidationError(`Configuration MCP : allowedTools invalide pour ${name} (80 motifs maximum).`);
+      }
+      allowedTools = [];
+      for (const item of row.allowedTools) {
+        if (typeof item !== 'string') {
+          throw new ValidationError(`Configuration MCP : motif allowedTools invalide pour ${name}.`);
+        }
+        const pattern = item.trim();
+        if (!pattern || pattern.length > 80 || !/^[A-Za-z0-9_.*-]+$/.test(pattern) || pattern.indexOf('*') !== -1 && pattern.indexOf('*') !== pattern.length - 1) {
+          throw new ValidationError(`Configuration MCP : motif allowedTools invalide pour ${name} (lettres, chiffres, _ . - et * final).`);
+        }
+        allowedTools.push(pattern);
+      }
+    }
+    servers.push({
+      name,
+      command,
+      args,
+      enabled: row.enabled !== false,
+      ...(allowedTools ? { allowedTools } : {}),
+    });
   }
   return JSON.stringify(servers);
 }

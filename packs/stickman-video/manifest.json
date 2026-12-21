@@ -1,0 +1,74 @@
+{
+  "manifestVersion": 1,
+  "packVersion": "1.0.0",
+  "id": "stickman-video",
+  "title": "Pack Stickman Vidéo adapté",
+  "license": "MIT",
+  "attribution": "Adapté de Stickman Video Director (github.com/doorlessai/stickman-video-director), code sous licence MIT, médias sous licences séparées. Textes français réécrits pour NEXUS-01.",
+  "items": [
+    {
+      "kind": "skill",
+      "file": "skills/audio-licences-video.md",
+      "name": "audio-licences-video",
+      "title": "Gérer l’audio et les licences",
+      "description": "Choisir voix, musique et effets avec preuves de licences : continuité des voix, preuve des droits, crédits prêts à coller. Refuser toute musique sans droits prouvés.",
+      "chars": 6102,
+      "sha256": "3326c48bb8db467f7308685de2c9050010a8f38705ce5c4541e45465b118b9c8"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/cadrage-video-stickman.md",
+      "name": "cadrage-video-stickman",
+      "title": "Cadrer une vidéo stickman",
+      "description": "Transformer un sujet, un article ou un script en brief vidéo stickman : choisir moteur A ou B et un style parmi 20, fixer format, durée et son, puis produire un storyboard et des prompts autonomes.",
+      "chars": 7814,
+      "sha256": "fa8b3d706ce73cdf733f3764a0593f738d4dd2f2b74dd3afa7d46950b54000dc"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/miniatures-publication-video.md",
+      "name": "miniatures-publication-video",
+      "title": "Créer miniatures et publication",
+      "description": "Choisir une composition parmi les 20 modèles T01 à T20, puis produire miniature, cinq titres, description, tags, commentaire épinglé et checklist de publication. Sortie texte, sans image embarquée.",
+      "chars": 6544,
+      "sha256": "21a10e652ce3964cb4793d9ee403a2ce966731537058dd902333b1963499b59e"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/preview-validation-video.md",
+      "name": "preview-validation-video",
+      "title": "Valider un aperçu vidéo",
+      "description": "Imposer un aperçu court (environ 20 s, 60 s maximum), la revue de l’image et du son, l’accord humain avant tout rendu complet et la checklist de livraison.",
+      "chars": 5791,
+      "sha256": "0709be600cbcc76c754aa1c954d3a011d9a9e31dd101db91a1f5090749d0d707"
+    },
+    {
+      "kind": "command",
+      "file": "commands/kit-video-stickman.md",
+      "name": "kit-video-stickman",
+      "title": "/kit-video-stickman",
+      "description": "Préparer après validation le kit de publication d’une vidéo stickman : miniature ou prompt, cinq titres, description, tags, commentaire épinglé et checklist. Sortie texte seulement.",
+      "chars": 1514,
+      "sha256": "e7810a2afd69d84a1a0ac43e2b58864485c277ccb845c80029bb891266bdf519"
+    },
+    {
+      "kind": "command",
+      "file": "commands/verifier-video-stickman.md",
+      "name": "verifier-video-stickman",
+      "title": "/verifier-video-stickman",
+      "description": "Contrôler en lecture seule un projet de vidéo stickman : preuves présentes, portes manquantes, incohérences style, ratio ou audio, et verdict.",
+      "chars": 1320,
+      "sha256": "5aa12a5671a37c05e521a77974326d0e9a423ee5dbb32ef8494ee2a9e14a9608"
+    },
+    {
+      "kind": "command",
+      "file": "commands/video-stickman.md",
+      "name": "video-stickman",
+      "title": "/video-stickman",
+      "description": "Cadrer une vidéo stickman : moteur A ou B, style parmi 20, format, storyboard, portes d’approbation et prochaine étape, sans lancement automatique.",
+      "chars": 1666,
+      "sha256": "e78dabc4fef2d8877e31f0ce256ff9fa4d256846a3a3c18e5b37aee475993c9c"
+    }
+  ],
+  "count": 7
+}

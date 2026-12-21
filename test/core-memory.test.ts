@@ -3,8 +3,8 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { describe, expect, it } from 'vitest';
-import { createRealCrypto, populateManyFiles } from './helpers/backend-fixtures';
+import { describe, expect, it, vi } from 'vitest';
+import { createRealCrypto } from './helpers/backend-fixtures';
 
 const require = createRequire(import.meta.url);
 
@@ -62,7 +62,6 @@ const memory = require('../electron/memory.cjs') as MemoryApi;
 
 // Marge pour une charge CPU locale ; le test vérifie aussi que la note n’est pas écrite avant flush.
 const MAX_RESPONSE_MS = 5000;
-const SLOW_VAULT_FILES = 2500;
 
 async function startLocalProvider(): Promise<LocalProvider> {
   const requests: ProviderRequest[] = [];
@@ -147,9 +146,18 @@ async function setup(baseUrl: string): Promise<{ dir: string; vault: string }> {
   return { dir, vault };
 }
 
-function slowVault(vault: string): void {
-  // Un vrai vault volumineux ralentit réellement le calcul de taille en arrière-plan.
-  populateManyFiles(path.join(vault, '02_Knowledge'), SLOW_VAULT_FILES, '.md');
+function slowVault(vault: string): { mockRestore: () => void } {
+  // Ralentit les lectures de taille du vault sans dépendre de la vitesse réelle du disque.
+  const root = path.resolve(vault).toLowerCase();
+  const originalStat = fs.promises.stat;
+  const slowStat = async (target: fs.PathLike, ...rest: unknown[]): Promise<fs.Stats> => {
+    const value = String(target).toLowerCase();
+    if (value !== root && value.startsWith(root)) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 1500));
+    }
+    return (originalStat as unknown as (...args: unknown[]) => Promise<fs.Stats>)(target, ...rest);
+  };
+  return vi.spyOn(fs.promises, 'stat').mockImplementation(slowStat as unknown as typeof fs.promises.stat);
 }
 
 async function cleanup(dir: string): Promise<void> {
@@ -162,7 +170,7 @@ describe('écriture Obsidian non bloquante', () => {
   it('ne retarde pas la réponse d’une tâche quand la note est lente', { timeout: 30000 }, async () => {
     const provider = await startLocalProvider();
     const { dir, vault } = await setup(provider.baseUrl);
-    slowVault(vault);
+    const slow = slowVault(vault);
     try {
       const started = performance.now();
       const result = await core.runTask(
@@ -191,6 +199,7 @@ describe('écriture Obsidian non bloquante', () => {
       await memory.flush();
       expect(fs.readdirSync(path.join(vault, '40_Taches'))).toHaveLength(1);
     } finally {
+      slow.mockRestore();
       try {
         await cleanup(dir);
       } finally {
@@ -202,7 +211,7 @@ describe('écriture Obsidian non bloquante', () => {
   it('ne retarde pas la réponse d’un chat quand la note est lente', { timeout: 30000 }, async () => {
     const provider = await startLocalProvider();
     const { dir, vault } = await setup(provider.baseUrl);
-    slowVault(vault);
+    const slow = slowVault(vault);
     try {
       const started = performance.now();
       const result = await core.runChat(
@@ -231,6 +240,7 @@ describe('écriture Obsidian non bloquante', () => {
       await memory.flush();
       expect(fs.readdirSync(path.join(vault, '50_Conversations'))).toHaveLength(1);
     } finally {
+      slow.mockRestore();
       try {
         await cleanup(dir);
       } finally {

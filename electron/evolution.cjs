@@ -3,12 +3,21 @@ const path = require('node:path');
 const { ValidationError } = require('./errors.cjs');
 const memory = require('./memory.cjs');
 const artifacts = require('./artifacts.cjs');
-const capabilities = require('./capabilities.cjs');
+const { collectObservations, collectSafeSignals, readTraceEvents, safeToolForSkill } = require('./evolution-signals.cjs');
 const commands = require('./commands.cjs');
 const skills = require('./skills.cjs');
 const metrics = require('./metrics.cjs');
 const audit = require('./audit.cjs');
+const { redactText } = require('./security.cjs');
+const hitlPolicy = require('./hitl-policy.cjs');
+const scopeGuard = require('./scope-guard.cjs');
+const { HITL_KEYS, DEFAULT_SETTINGS, validateSetting, applySetting } = require('./evolution-settings.cjs');
+const extensionAudit = require('./extension-audit.cjs');
+const instincts = require('./instincts.cjs');
+const vaccine = require('./vaccine.cjs');
+const evals = require('./evals.cjs');
 
+// Bornes indicatives des réglages numériques historiquement proposés par les cycles.
 const ALLOWED_SETTINGS = {
   agentMaxSteps: { min: 2, max: 20, integer: true },
   contextBudgetTokens: { min: 1500, max: 32000, integer: true },
@@ -16,7 +25,6 @@ const ALLOWED_SETTINGS = {
   monthlyBudgetUsd: { min: 0, max: 100000, integer: false },
   evolutionMaxCyclesPerDay: { min: 1, max: 10, integer: true },
 };
-const FORBIDDEN_KEYS = new Set(['apiKey', 'apiKeys', 'providers', 'allowedRoot', 'obsidianVault', 'shellEnabled', 'browserEnabled', 'browserAllowedDomains', 'autonomyMode', 'autonomyAllowDangerous']);
 
 function today() {
   return new Date().toISOString().slice(0, 10);
@@ -35,7 +43,11 @@ function load(dataDir) {
     const parsed = JSON.parse(artifacts.readText(evolutionFile(dataDir)));
     return {
       createdAt: parsed.createdAt || new Date().toISOString(),
-      proposals: Array.isArray(parsed.proposals) ? parsed.proposals : [],
+      proposals: (Array.isArray(parsed.proposals) ? parsed.proposals : []).map((row) => {
+        if (!row || typeof row !== 'object' || row.approvalHash) return row;
+        // Ancienne proposition : hash calculé sans blocage, marqué pour migration à l’application.
+        return { ...row, approvalHash: extensionAudit.hashContent(row.action || {}), approvalHashLegacy: true };
+      }),
       applied: Array.isArray(parsed.applied) ? parsed.applied : [],
       cycles: parsed.cycles && parsed.cycles.date === today() ? parsed.cycles : { date: today(), count: 0 },
     };
@@ -63,177 +75,8 @@ function settingsSignature(settings = {}) {
   };
 }
 
-function collectAudit(dataDir) {
-  const result = { denials: 0, failures: 0, byTool: {} };
-  const file = path.join(path.resolve(dataDir), 'audit', 'audit.jsonl');
-  let lines = [];
-  try {
-    lines = artifacts.readLines(file).slice(-1500);
-  } catch {
-    return result;
-  }
-  for (const line of lines) {
-    try {
-      const row = JSON.parse(line);
-      if (row.type === 'approval_denied' || row.type === 'gate_denied' || row.status === 'denied') result.denials += 1;
-      if (row.type === 'tool_error' || row.ok === false) {
-        result.failures += 1;
-        const tool = String(row.tool || row.name || 'inconnu');
-        result.byTool[tool] = (result.byTool[tool] || 0) + 1;
-      }
-    } catch {
-      // Ligne d'audit illisible ignorée.
-    }
-  }
-  return result;
-}
-
-function collectTraces(dataDir) {
-  const result = { total: 0, failed: 0, maxStepsStops: 0, budgetStops: 0 };
-  const dir = path.join(path.resolve(dataDir), 'traces');
-  let names = [];
-  try {
-    names = fs.readdirSync(dir).filter((name) => name.endsWith('.jsonl') || name.endsWith('.json')).slice(-200);
-  } catch {
-    return result;
-  }
-  for (const name of names) {
-    try {
-      let run = {};
-      if (name.endsWith('.jsonl')) {
-        for (const line of artifacts.readLines(path.join(dir, name))) {
-          try {
-            const event = JSON.parse(line);
-            if (event.type === 'run_finished') run = event;
-          } catch {
-            // Ligne incomplète ignorée.
-          }
-        }
-      } else {
-        run = JSON.parse(artifacts.readText(path.join(dir, name)));
-      }
-      result.total += 1;
-      if (run.status === 'error' || run.status === 'failed') result.failed += 1;
-      if (run.stopReason === 'max_steps' || run.stopReason === 'maxSteps') result.maxStepsStops += 1;
-      if (run.stopReason === 'context_budget' || run.stopReason === 'budget') result.budgetStops += 1;
-    } catch {
-      // Trace illisible ignorée.
-    }
-  }
-  return result;
-}
-
-function safeToolForSkill(name) {
-  try {
-    const caps = capabilities.capabilitiesFor(name);
-    if (caps.sensitive || caps.scope === 'vault' || caps.scope === 'mcp') return false;
-    if (name === 'shell_run' || name === 'evolution_run_skill' || name === 'skill_read' || name === 'skill_list') return false;
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Extrait uniquement des noms d’outils et des tâches déjà masquées.
- * Une trace touchant un outil sensible est ignorée en entier.
- */
-function collectSafeSignals(dataDir) {
-  const result = { sequences: [], tasks: [] };
-  const dir = path.join(path.resolve(dataDir), 'traces');
-  let names = [];
-  try {
-    names = fs.readdirSync(dir).filter((name) => name.endsWith('.jsonl')).slice(-80);
-  } catch {
-    return result;
-  }
-  const sequenceCounts = new Map();
-  const taskCounts = new Map();
-  for (const name of names) {
-    try {
-      const events = [];
-      for (const line of artifacts.readLines(path.join(dir, name))) {
-        try {
-          events.push(JSON.parse(line));
-        } catch {
-          // Ligne incomplète ignorée.
-        }
-      }
-      const finished = [...events].reverse().find((event) => event.type === 'run_finished');
-      if (!finished || finished.status === 'error' || finished.status === 'failed') continue;
-      const started = events.find((event) => event.type === 'run_started') || {};
-      const tools = [];
-      let safe = true;
-      for (const event of events) {
-        if (event.type !== 'tool_call') continue;
-        if (event.sensitive || !safeToolForSkill(event.tool)) {
-          safe = false;
-          break;
-        }
-        tools.push(String(event.tool));
-      }
-      if (!safe) continue;
-      const sequence = tools.slice(0, 4);
-      if (sequence.length >= 2) {
-        const key = sequence.join('>');
-        sequenceCounts.set(key, (sequenceCounts.get(key) || 0) + 1);
-      }
-      const task = String(started.task || '').replace(/\s+/g, ' ').trim();
-      if (task.length >= 12 && task.length <= 180 && !/MASQU|mot de passe|secret|token|api[_-]?key|vault|coffre/i.test(task)) {
-        taskCounts.set(task, (taskCounts.get(task) || 0) + 1);
-      }
-    } catch {
-      // Trace illisible ignorée.
-    }
-  }
-  result.sequences = [...sequenceCounts.entries()]
-    .filter(([, count]) => count >= 2)
-    .map(([key, count]) => ({ tools: key.split('>'), count }))
-    .sort((a, b) => b.count - a.count || b.tools.length - a.tools.length)
-    .slice(0, 3);
-  result.tasks = [...taskCounts.entries()]
-    .filter(([, count]) => count >= 2)
-    .map(([task, count]) => ({ task, count }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 2);
-  return result;
-}
-
-function oldestBackupAgeDays(dataDir) {
-  const dir = path.join(path.resolve(dataDir), 'backups');
-  try {
-    const names = fs.readdirSync(dir).filter((name) => /\.(zip|nexusbackup)$/i.test(name));
-    if (names.length === 0) return Infinity;
-    const times = names.map((name) => {
-      try {
-        return fs.statSync(path.join(dir, name)).mtimeMs;
-      } catch {
-        return Date.now();
-      }
-    });
-    const oldest = Math.min(...times);
-    return Math.floor((Date.now() - oldest) / 86400000);
-  } catch {
-    return Infinity;
-  }
-}
-
-function collectObservations(dataDir, settings, extra = {}) {
-  const audit = collectAudit(dataDir);
-  const traces = collectTraces(dataDir);
-  const providers = (Array.isArray(settings.providers) ? settings.providers.length : 0) + (settings.apiKey ? 1 : 0);
-  return {
-    denials: extra.denials ?? audit.denials,
-    failures: extra.failures ?? audit.failures,
-    byTool: extra.byTool || audit.byTool,
-    runs: extra.runs || traces,
-    providers: extra.providers ?? providers,
-    oldestBackupAgeDays: extra.oldestBackupAgeDays ?? oldestBackupAgeDays(dataDir),
-  };
-}
-
 function buildSuggestions(settings, observations, signals = {}) {
-  const rows = Array.isArray(signals.rollbacks) ? signals.rollbacks.slice() : [];
+  const rows = [];
   const current = settingsSignature(settings);
   const byTool = observations.byTool || {};
   const topTool = Object.entries(byTool).sort((a, b) => b[1] - a[1])[0];
@@ -322,7 +165,10 @@ function buildSuggestions(settings, observations, signals = {}) {
     });
   }
   for (const signal of Array.isArray(signals.sequences) ? signals.sequences : []) {
-    const toolsList = (signal.tools || []).filter(safeToolForSkill).slice(0, 4);
+    const toolsList = (signal.tools || []).filter((tool) => {
+      const name = String(tool || '');
+      return safeToolForSkill(name) && redactText(name) === name;
+    }).slice(0, 4);
     if (toolsList.length < 2) continue;
     const name = skills.slugify(`sequence-${toolsList.join('-')}`).slice(0, skills.MAX_NAME);
     const body = [
@@ -355,6 +201,7 @@ function buildSuggestions(settings, observations, signals = {}) {
   for (const signal of Array.isArray(signals.tasks) ? signals.tasks : []) {
     const task = String(signal.task || '').replace(/\s+/g, ' ').trim();
     if (task.length < 12 || task.length > 180 || task.startsWith('/')) continue;
+    if (redactText(task) !== task) continue;
     if (/MASQU|mot de passe|secret|token|api[_-]?key|vault|coffre/i.test(task)) continue;
     const name = commands.slugify(`routine-${task.split(/\s+/).slice(0, 4).join('-')}`).slice(0, 32) || 'routine';
     const commandName = NAME_SAFE(name);
@@ -370,12 +217,127 @@ function buildSuggestions(settings, observations, signals = {}) {
         command: {
           name: commandName,
           description: `Routine réutilisable : ${task}`.slice(0, 240),
-          template: task,
+          template: redactText(task),
         },
       },
     });
   }
-  return rows.slice(0, 5);
+  // Instincts NEXUS : signaux déjà stockés et sûrs, transformés uniquement en propositions existantes.
+  const existingKeys = new Set(rows.map((row) => row.dedupeKey));
+  for (const instinct of Array.isArray(signals.instincts) ? signals.instincts : []) {
+    if (!instinct || typeof instinct !== 'object') continue;
+    const trigger = redactText(String(instinct.trigger || '')).replace(/\s+/g, ' ').trim();
+    const actionText = redactText(String(instinct.action || '')).replace(/\s+/g, ' ').trim();
+    if (!trigger || !actionText) continue;
+    const confidence = Math.max(0, Math.min(1, Number(instinct.confidence) || 0));
+    const evidence = instinct.evidence && typeof instinct.evidence === 'object' ? instinct.evidence : {};
+    if (evidence.kind === 'tool_sequence') {
+      const toolsList = (Array.isArray(evidence.tools) ? evidence.tools : []).filter(safeToolForSkill).slice(0, 4);
+      if (toolsList.length < 2) continue;
+      const name = skills.slugify(`sequence-${toolsList.join('-')}`).slice(0, skills.MAX_NAME);
+      const dedupeKey = `skill:${name}`;
+      if (existingKeys.has(dedupeKey)) continue;
+      existingKeys.add(dedupeKey);
+      const body = [
+        '# Méthode observée',
+        '',
+        `Séquence d’outils issue d’un instinct : ${toolsList.join(' → ')}.`,
+        '',
+        ...toolsList.map((tool, index) => `${index + 1}. Utiliser l’outil ${tool} et vérifier son résultat.`),
+        '',
+        'Contrôler chaque résultat avant de continuer. Ne pas répéter un appel identique en cas d’échec.',
+      ].join('\n');
+      rows.push({
+        kind: 'propose_skill',
+        dedupeKey,
+        title: `Créer la compétence ${name}`,
+        reason: `Instinct ${Math.round(confidence * 100)} % : ${trigger}`.slice(0, 240),
+        risk: 'low',
+        action: {
+          type: 'propose_skill',
+          operation: 'create',
+          skill: {
+            name,
+            title: `Séquence ${toolsList.join(' → ')}`.slice(0, 100),
+            description: `Méthode réutilisable : ${toolsList.join(' puis ')}.`.slice(0, 300),
+            body,
+          },
+        },
+      });
+      continue;
+    }
+    if (evidence.kind === 'task_pattern') {
+      const task = redactText(String(evidence.task || trigger.replace(/^Tâche répétée\s*:\s*/i, ''))).replace(/\s+/g, ' ').trim();
+      if (task.length < 12 || task.length > 180 || task.startsWith('/')) continue;
+      if (/MASQU|mot de passe|secret|token|api[_-]?key|vault|coffre/i.test(task)) continue;
+      const name = commands.slugify(`routine-${task.split(/\s+/).slice(0, 4).join('-')}`).slice(0, 32) || 'routine';
+      const commandName = NAME_SAFE(name);
+      const dedupeKey = `commande:${commandName}`;
+      if (existingKeys.has(dedupeKey)) continue;
+      existingKeys.add(dedupeKey);
+      rows.push({
+        kind: 'propose_command',
+        dedupeKey,
+        title: `Créer la commande /${commandName}`,
+        reason: `Instinct ${Math.round(confidence * 100)} % : ${trigger}`.slice(0, 240),
+        risk: 'low',
+        action: {
+          type: 'propose_command',
+          operation: 'create',
+          command: {
+            name: commandName,
+            description: `Routine réutilisable : ${task}`.slice(0, 240),
+            template: redactText(task).slice(0, 4000),
+          },
+        },
+      });
+      continue;
+    }
+    if (confidence >= 0.6) {
+      const name = skills.slugify(`reflexe-${trigger}`).slice(0, skills.MAX_NAME) || 'reflexe';
+      const dedupeKey = `skill:${name}`;
+      if (existingKeys.has(dedupeKey)) continue;
+      existingKeys.add(dedupeKey);
+      const body = [
+        '# Réflexe observé',
+        '',
+        `Déclencheur : ${trigger}`,
+        '',
+        actionText,
+        '',
+        'Vérifier chaque résultat avant de continuer.',
+      ].join('\n');
+      rows.push({
+        kind: 'propose_skill',
+        dedupeKey,
+        title: `Créer la compétence ${name}`,
+        reason: `Instinct ${Math.round(confidence * 100)} % : ${trigger}`.slice(0, 240),
+        risk: 'low',
+        action: {
+          type: 'propose_skill',
+          operation: 'create',
+          skill: {
+            name,
+            title: `Réflexe : ${trigger}`.slice(0, 100),
+            description: actionText.slice(0, 300),
+            body,
+          },
+        },
+      });
+    }
+  }
+  // Boucle vaccin : propositions manuelles, jamais appliquées silencieusement.
+  // Elles sont ajoutées hors du plafond habituel pour qu’aucun incident ne soit ignoré.
+  const vaccineRows = [];
+  if (settings.vaccineLoopEnabled === true) {
+    const keys = new Set(rows.map((row) => row.dedupeKey));
+    for (const row of Array.isArray(signals.vaccineSignals) ? signals.vaccineSignals : []) {
+      if (!row || keys.has(row.dedupeKey)) continue;
+      vaccineRows.push(row);
+      keys.add(row.dedupeKey);
+    }
+  }
+  return [...rows.slice(0, 5), ...vaccineRows];
 }
 
 function NAME_SAFE(value) {
@@ -393,61 +355,99 @@ function bumpCycle(store, settings) {
 
 function recentlyProposed(store, dedupeKey) {
   const weekAgo = Date.now() - 7 * 86400000;
-  return store.proposals.some((row) => row.dedupeKey === dedupeKey && Date.parse(row.createdAt) > weekAgo && row.status !== 'rejected');
+  return store.proposals.some((row) => row.dedupeKey === dedupeKey && Date.parse(row.createdAt) > weekAgo && row.status !== 'rejected' && row.status !== 'failed');
 }
 
-function scan(dataDir, settings = {}, extra = {}) {
+function resolveApplySetting(dataDir, deps = {}) {
+  if (typeof deps.applySetting === 'function') return deps;
+  return {
+    ...deps,
+    applySetting: async (key, value) => applySetting(dataDir, key, value),
+  };
+}
+
+async function scan(dataDir, settings = {}, extra = {}, deps = {}) {
   if (!settings.evolutionEnabled) return { enabled: false, created: [], observations: null };
   const store = load(dataDir);
   if (!bumpCycle(store, settings)) {
     return { enabled: true, skipped: 'max_cycles', created: [], alreadyProposed: true, cyclesToday: store.cycles.count };
   }
-  const observations = collectObservations(dataDir, settings, extra);
+  const traceCache = new Map();
+  const observations = collectObservations(dataDir, settings, extra, traceCache);
+  const alerts = evaluateApplied(dataDir, store, traceCache);
   const signals = {
-    ...collectSafeSignals(dataDir),
-    rollbacks: evaluateApplied(dataDir, store),
+    ...collectSafeSignals(dataDir, traceCache),
+    instincts: instincts.evolutionSignals(dataDir, settings),
+    vaccineSignals: settings.vaccineLoopEnabled === true ? vaccine.buildSuggestions(dataDir) : [],
   };
-  const suggestions = buildSuggestions(settings, observations, signals);
+  const suggestions = buildSuggestions(settings, observations, signals).filter((suggestion) => {
+    if (suggestion.action?.type === 'write_note' && !settings.obsidianEnabled) return false;
+    return true;
+  });
   const created = [];
   for (const suggestion of suggestions) {
     if (recentlyProposed(store, suggestion.dedupeKey)) continue;
     const proposal = {
       id: `prop-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
       ...suggestion,
+      approvalHash: extensionAudit.hashContent(suggestion.action || {}),
       status: 'proposed',
       createdAt: new Date().toISOString(),
     };
     store.proposals.push(proposal);
     created.push(proposal);
-    if (proposal.rollbackOf) {
-      const applied = store.applied.find((row) => row.id === proposal.rollbackOf);
-      if (applied && applied.measurement) applied.measurement.rollbackProposalId = proposal.id;
-    }
   }
   store.proposals = store.proposals.slice(-100);
   store.applied = store.applied.slice(-100);
   save(dataDir, store);
-  return { enabled: true, created, observations, cyclesToday: store.cycles.count, maxPerDay: settings.evolutionMaxCyclesPerDay || 3 };
-}
 
-function validateSetting(key, value) {
-  if (FORBIDDEN_KEYS.has(key) || !Object.prototype.hasOwnProperty.call(ALLOWED_SETTINGS, key)) {
-    throw new ValidationError('Réglage non autorisé pour l’auto-évolution.');
+  const applied = [];
+  const errors = [];
+  const autoDeps = { ...resolveApplySetting(dataDir, deps), skipCycleBump: true, traceCache };
+  for (const proposal of created) {
+    // Une proposition vaccin attend un clic humain : aucune application automatique.
+    if (proposal.manualOnly === true) continue;
+    try {
+      const result = await applyProposal(dataDir, settings, proposal.id, autoDeps);
+      applied.push({
+        id: proposal.id,
+        kind: proposal.kind,
+        title: proposal.title,
+        dedupeKey: proposal.dedupeKey,
+        outcome: result.outcome,
+      });
+    } catch (err) {
+      const message = redactText(String(err?.message || 'Application impossible.')).slice(0, 300);
+      const next = load(dataDir);
+      const row = next.proposals.find((item) => item.id === proposal.id);
+      if (row && row.status === 'proposed') {
+        row.status = 'failed';
+        row.failedAt = new Date().toISOString();
+        row.error = message;
+        save(dataDir, next);
+      }
+      audit.logEvent(dataDir, 'evolution_auto_failed', {
+        id: proposal.id,
+        actionType: proposal.action?.type || '',
+        message,
+      });
+      errors.push({ id: proposal.id, title: proposal.title, error: message });
+    }
   }
-  const rule = ALLOWED_SETTINGS[key];
-  const num = Number(value);
-  if (!Number.isFinite(num) || num < rule.min || num > rule.max) throw new ValidationError(`Valeur refusée pour ${key}.`);
-  if (rule.integer && !Number.isInteger(num)) throw new ValidationError(`${key} doit être un entier.`);
-  return num;
+  const finalStore = load(dataDir);
+  const createdFinal = created.map((row) => finalStore.proposals.find((item) => item.id === row.id) || row);
+  return {
+    enabled: true,
+    created: createdFinal,
+    applied,
+    alerts,
+    errors,
+    observations,
+    cyclesToday: finalStore.cycles.count,
+    maxPerDay: settings.evolutionMaxCyclesPerDay || 3,
+  };
 }
 
-const SETTING_DEFAULTS = {
-  agentMaxSteps: 8,
-  contextBudgetTokens: 6000,
-  weeklyBudgetUsd: 0,
-  monthlyBudgetUsd: 0,
-  evolutionMaxCyclesPerDay: 3,
-};
 const EVAL_MIN_RUNS = 4;
 
 function summarizeMetricRows(rows) {
@@ -469,7 +469,7 @@ function summarizeMetricRows(rows) {
  * (commandes /nom incluses) complétées par le flux JSONL des traces.
  * Les cycles autonomes et tâches planifiées sont exclus.
  */
-function userRunRows(dataDir) {
+function userRunRows(dataDir, traceCache) {
   const rows = metrics.readAll(dataDir)
     .filter((row) => !['autonomy', 'scheduled', 'evolution', 'suggestion'].includes(String(row.kind || '')))
     .map((row) => ({ ...row, source: 'metric' }));
@@ -483,14 +483,11 @@ function userRunRows(dataDir) {
   }
   for (const name of names) {
     try {
+      const events = readTraceEvents(dataDir, name, traceCache);
+      if (!events) continue;
       let finished = null;
-      for (const line of artifacts.readLines(path.join(dir, name))) {
-        try {
-          const event = JSON.parse(line);
-          if (event.type === 'run_finished') finished = event;
-        } catch {
-          // Ligne illisible ignorée.
-        }
+      for (const event of events) {
+        if (event.type === 'run_finished') finished = event;
       }
       if (!finished) continue;
       const id = name.replace(/\.jsonl$/, '');
@@ -515,12 +512,77 @@ function userRunRows(dataDir) {
   return rows.sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
 }
 
-function baselineMetrics(dataDir) {
-  return summarizeMetricRows(userRunRows(dataDir).slice(-20));
+function baselineRows(dataDir, traceCache) {
+  return userRunRows(dataDir, traceCache).slice(-20);
 }
 
-function rowsAfter(dataDir, sinceIso) {
-  return userRunRows(dataDir).filter((row) => String(row.created_at || '') > sinceIso);
+function modelKey(row) {
+  return String(row.model || '').trim() || 'inconnu';
+}
+
+function taskKey(row) {
+  const command = String(row.command || '').trim().replace(/^\/+/, '');
+  if (command) return `/${command}`;
+  return String(row.kind || 'agent').trim() || 'agent';
+}
+
+function summarizeGroups(rows, keyOf) {
+  const buckets = new Map();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const key = keyOf(row);
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(row);
+  }
+  const out = {};
+  for (const [key, list] of [...buckets.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    out[key] = summarizeMetricRows(list);
+  }
+  return out;
+}
+
+function breakdownRows(rows) {
+  return {
+    byModel: summarizeGroups(rows, modelKey),
+    byTask: summarizeGroups(rows, taskKey),
+  };
+}
+
+function isDegradedSummary(before, after) {
+  return after.okRate < before.okRate - 0.25 || costRoseAbnormally(before.avgCostUsd, after.avgCostUsd);
+}
+
+function compareGroups(beforeMap, afterRows, keyOf) {
+  const before = beforeMap && typeof beforeMap === 'object' ? beforeMap : {};
+  const after = summarizeGroups(afterRows, keyOf);
+  const out = {};
+  const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])].sort((a, b) => a.localeCompare(b));
+  for (const key of keys) {
+    const base = before[key] || null;
+    const next = after[key] || null;
+    let status = 'none';
+    if (base && next && base.count >= EVAL_MIN_RUNS && next.count >= EVAL_MIN_RUNS) {
+      status = isDegradedSummary(base, next) ? 'degraded' : 'ok';
+    } else if (next) {
+      status = 'insufficient';
+    }
+    out[key] = { before: base, after: next, status };
+  }
+  return out;
+}
+
+function baselineGroupsFor(entry, allRows) {
+  if (entry && entry.baselineBreakdown && typeof entry.baselineBreakdown === 'object') {
+    const saved = entry.baselineBreakdown;
+    return {
+      byModel: saved.byModel && typeof saved.byModel === 'object' ? saved.byModel : {},
+      byTask: saved.byTask && typeof saved.byTask === 'object' ? saved.byTask : {},
+    };
+  }
+  const since = String(entry?.appliedAt || '');
+  const beforeRows = (Array.isArray(allRows) ? allRows : [])
+    .filter((row) => !since || String(row.created_at || '') <= since)
+    .slice(-20);
+  return breakdownRows(beforeRows);
 }
 
 function costRoseAbnormally(before, after) {
@@ -529,82 +591,56 @@ function costRoseAbnormally(before, after) {
   return after > before * 1.5 + 0.001;
 }
 
-function buildRollbackSuggestion(entry, measurement) {
-  const before = entry.before || {};
-  const action = before.rollback;
-  if (!action || typeof action !== 'object') return null;
-  const previous = measurement.before;
-  const after = measurement.after;
-  const percent = (value) => Math.round((Number(value) || 0) * 100);
-  const reason = `Mesure après l’évolution : réussite ${percent(after.okRate)} % contre ${percent(previous.okRate)} % avant ; coût moyen ${after.avgCostUsd.toFixed(4)} $ contre ${previous.avgCostUsd.toFixed(4)} $ sur ${after.count} exécution(s).`;
-  if (action.type === 'set_setting') {
-    return {
-      kind: 'set_setting',
-      dedupeKey: `rollback:${entry.id}`,
-      title: `Retirer le réglage ${action.key}`,
-      reason,
-      risk: 'low',
-      rollbackOf: entry.id,
-      action: { type: 'set_setting', key: action.key, value: action.value },
-    };
-  }
-  if (action.type === 'propose_skill') {
-    const label = action.operation === 'archive' ? 'Archiver' : action.operation === 'restore' ? 'Restaurer' : 'Retirer';
-    const current = action.operation === 'update' ? `la mise à jour de ${action.skillId}` : action.skillId;
-    return {
-      kind: 'propose_skill',
-      dedupeKey: `rollback:${entry.id}`,
-      title: `${label} la compétence ${current}`.slice(0, 160),
-      reason,
-      risk: 'low',
-      rollbackOf: entry.id,
-      action: { ...action },
-    };
-  }
-  if (action.type === 'propose_command') {
-    const label = action.operation === 'archive' ? 'Archiver' : action.operation === 'restore' ? 'Restaurer' : 'Retirer';
-    const current = action.operation === 'update' ? `la mise à jour de /${action.commandId}` : `/${action.commandId}`;
-    return {
-      kind: 'propose_command',
-      dedupeKey: `rollback:${entry.id}`,
-      title: `${label} la commande ${current}`.slice(0, 160),
-      reason,
-      risk: 'low',
-      rollbackOf: entry.id,
-      action: { ...action },
-    };
-  }
-  return null;
-}
-
-/** Compare les métriques après une évolution appliquée. Ne modifie jamais le réglage seul. */
-function evaluateApplied(dataDir, store) {
-  const rows = [];
+/**
+ * Compare les métriques après une évolution appliquée et signale les mesures dégradées.
+ * Ne retire jamais une évolution : le retrait reste une action manuelle confirmée.
+ */
+function evaluateApplied(dataDir, store, traceCache) {
+  const alerts = [];
   const now = new Date().toISOString();
+  const allRows = userRunRows(dataDir, traceCache);
   for (const entry of store.applied) {
     if (!entry || entry.rolledBackAt) continue;
     if (!entry.before || !entry.before.rollback) continue;
     const base = entry.baseline;
     if (!base || base.count < 1) continue;
-    const after = summarizeMetricRows(rowsAfter(dataDir, entry.appliedAt));
+    const since = String(entry.appliedAt || '');
+    const afterRows = allRows.filter((row) => String(row.created_at || '') > since);
+    const after = summarizeMetricRows(afterRows);
     if (after.count < EVAL_MIN_RUNS) continue;
-    const degraded = after.okRate < base.okRate - 0.25 || costRoseAbnormally(base.avgCostUsd, after.avgCostUsd);
+    const degraded = isDegradedSummary(base, after);
     const previousMeasurement = entry.measurement || {};
+    const percent = (value) => Math.round((Number(value) || 0) * 100);
+    const reason = `Mesure après l’évolution : réussite ${percent(after.okRate)} % contre ${percent(base.okRate)} % avant ; coût moyen ${after.avgCostUsd.toFixed(4)} $ contre ${base.avgCostUsd.toFixed(4)} $ sur ${after.count} exécution(s).`;
+    const baselineGroups = baselineGroupsFor(entry, allRows);
+    const byModel = compareGroups(baselineGroups.byModel, afterRows, modelKey);
+    const byTask = compareGroups(baselineGroups.byTask, afterRows, taskKey);
     const measurement = {
       status: degraded ? 'degraded' : 'ok',
       evaluatedAt: now,
       sources: ['metrics.jsonl', 'traces JSONL', 'commandes utilisateur'],
       before: base,
       after,
+      byModel,
+      byTask,
+      ...(degraded ? { alert: `Mesure dégradée. ${reason} Retrait manuel conseillé.` } : {}),
       ...(previousMeasurement.rollbackProposalId ? { rollbackProposalId: previousMeasurement.rollbackProposalId } : {}),
     };
-    if (degraded && !measurement.rollbackProposalId) {
-      const suggestion = buildRollbackSuggestion(entry, measurement);
-      if (suggestion) rows.push(suggestion);
+    const history = Array.isArray(entry.measurementHistory) ? entry.measurementHistory.slice() : [];
+    history.push(JSON.parse(JSON.stringify(measurement)));
+    entry.measurementHistory = history.slice(-50);
+    if (degraded) {
+      alerts.push({
+        id: entry.id,
+        title: `Mesure dégradée : ${redactText(String(entry.title || entry.id || 'Évolution'))}`,
+        reason,
+        appliedAt: entry.appliedAt,
+        measurement,
+      });
     }
     entry.measurement = measurement;
   }
-  return rows;
+  return alerts;
 }
 
 function actionCommand(dataDir, action) {
@@ -728,18 +764,56 @@ async function applyProposal(dataDir, settings = {}, id, deps = {}) {
   const proposal = store.proposals.find((row) => row.id === id);
   if (!proposal) throw new ValidationError('Proposition introuvable.');
   if (proposal.status !== 'proposed') throw new ValidationError('Cette proposition a déjà été traitée.');
-  if (!bumpCycle(store, settings)) throw new ValidationError('Limite de cycles d’auto-évolution atteinte pour aujourd’hui.');
   const action = proposal.action || {};
+  // L’accord est lié au hash exact de l’action. Les anciennes propositions sont migrées sans blocage.
+  const computedHash = extensionAudit.hashContent(action);
+  if (proposal.approvalHash) {
+    if (proposal.approvalHash !== computedHash) {
+      audit.logEvent(dataDir, 'evolution_integrity_failed', { id: proposal.id, expected: proposal.approvalHash, actual: computedHash });
+      throw new ValidationError('Contenu de la proposition modifié : application refusée.');
+    }
+  } else {
+    proposal.approvalHash = computedHash;
+    proposal.approvalHashLegacy = true;
+  }
+  if (proposal.approvalHashLegacy) {
+    proposal.approvalHashLegacy = false;
+    proposal.hashMigratedAt = new Date().toISOString();
+    audit.logEvent(dataDir, 'evolution_proposal_migrated', { id: proposal.id, approvalHash: computedHash });
+  }
+  // Les réglages (y compris sécurité, HITL, périmètre et HMAC) ne sont pas filtrés
+  // par l’audit des extensions : leur hash d’intégrité et l’audit d’évolution suffisent.
+  let auditResult = { snapshot: null };
+  if (action.type !== 'set_setting') {
+    const auditKind = action.type === 'propose_skill' ? 'skill' : action.type === 'propose_command' ? 'command' : 'evolution';
+    const auditInput = auditKind === 'skill' ? (action.skill || {}) : auditKind === 'command' ? (action.command || {}) : { title: proposal.title, action };
+    auditResult = extensionAudit.auditAndRecord(dataDir, auditKind, auditInput, 'apply', { proposalId: proposal.id });
+  }
+  if (!deps.skipCycleBump && !bumpCycle(store, settings)) throw new ValidationError('Limite de cycles d’auto-évolution atteinte pour aujourd’hui.');
   let outcome;
   let before = null;
   if (action.type === 'set_setting') {
-    const value = validateSetting(action.key, action.value);
+    const key = String(action.key || '').trim();
+    const value = validateSetting(key, action.value);
     if (typeof deps.applySetting !== 'function') throw new ValidationError('Application des réglages indisponible.');
-    const currentRaw = settings[action.key] !== undefined ? Number(settings[action.key]) : SETTING_DEFAULTS[action.key];
-    const previous = validateSetting(action.key, currentRaw);
-    await deps.applySetting(action.key, value);
-    outcome = { key: action.key, value };
-    before = { type: 'set_setting', key: action.key, previous, rollback: { type: 'set_setting', key: action.key, value: previous } };
+    let previous;
+    if (HITL_KEYS.has(key)) previous = hitlPolicy.list(dataDir);
+    else if (key === 'scopePolicy') previous = scopeGuard.load(dataDir);
+    else if (key === 'auditHmacEnabled') previous = audit.status(dataDir).enabled;
+    else {
+      const rawPrevious = settings[key] !== undefined ? settings[key] : DEFAULT_SETTINGS[key];
+      if (rawPrevious === undefined) previous = null;
+      else {
+        try {
+          previous = validateSetting(key, rawPrevious);
+        } catch {
+          previous = rawPrevious;
+        }
+      }
+    }
+    await deps.applySetting(key, value);
+    outcome = { key, value };
+    before = { type: 'set_setting', key, previous, rollback: { type: 'set_setting', key, value: previous } };
   } else if (action.type === 'propose_command') {
     const executed = actionCommand(dataDir, action);
     outcome = executed.outcome;
@@ -748,6 +822,28 @@ async function applyProposal(dataDir, settings = {}, id, deps = {}) {
     const executed = actionSkill(dataDir, action);
     outcome = executed.outcome;
     before = executed.before;
+  } else if (action.type === 'propose_eval') {
+    const scenario = action.scenario && typeof action.scenario === 'object' ? action.scenario : {};
+    const saved = evals.saveScenario(dataDir, {
+      name: scenario.name,
+      prompt: scenario.prompt,
+      mustContain: scenario.mustContain || '',
+      mustNotContain: scenario.mustNotContain || '',
+      minChars: scenario.minChars ?? 30,
+    });
+    outcome = { scenarioId: saved.id, name: saved.name, kind: 'vaccine' };
+    before = {
+      type: 'propose_eval',
+      scenarioId: saved.id,
+      rollback: { type: 'remove_eval_scenario', id: saved.id },
+    };
+  } else if (action.type === 'propose_instinct') {
+    const input = action.instinct && typeof action.instinct === 'object' ? action.instinct : {};
+    const saved = instincts.applyVaccine(dataDir, settings, input);
+    outcome = { instinctId: saved.row.id, trigger: saved.row.trigger, kind: 'vaccine', added: saved.added };
+    before = saved.added
+      ? { type: 'propose_instinct', instinctId: saved.row.id, rollback: { type: 'remove_instinct', id: saved.row.id } }
+      : null;
   } else if (action.type === 'write_note') {
     const title = String(action.title || proposal.title || '').trim();
     const body = String(action.body || '').trim();
@@ -756,12 +852,26 @@ async function applyProposal(dataDir, settings = {}, id, deps = {}) {
     const saved = await memory.rememberKnowledge(settings, { title, body, tags: action.tags || ['evolution'] });
     if (!saved?.written) throw new ValidationError('Écriture de la note impossible (cerveau plein ou dossier indisponible).');
     outcome = { path: saved.path };
+    before = {
+      type: 'write_note',
+      path: saved.path,
+      title: saved.title || title,
+      folder: saved.folder || '02_Knowledge',
+      rollback: {
+        type: 'remove_note',
+        path: saved.path,
+        title: saved.title || title,
+        folder: saved.folder || '02_Knowledge',
+      },
+    };
   } else {
     throw new ValidationError('Action d’auto-évolution non autorisée.');
   }
   proposal.status = 'applied';
   proposal.appliedAt = new Date().toISOString();
-  const baseline = baselineMetrics(dataDir);
+  const beforeRows = baselineRows(dataDir, deps.traceCache);
+  const baseline = summarizeMetricRows(beforeRows);
+  const baselineBreakdown = breakdownRows(beforeRows);
   store.applied.push({
     id: proposal.id,
     dedupeKey: proposal.dedupeKey,
@@ -771,6 +881,7 @@ async function applyProposal(dataDir, settings = {}, id, deps = {}) {
     outcome,
     before,
     baseline,
+    baselineBreakdown,
     measurement: null,
   });
   if (proposal.rollbackOf) {
@@ -782,19 +893,26 @@ async function applyProposal(dataDir, settings = {}, id, deps = {}) {
     }
   }
   save(dataDir, store);
-  audit.logEvent(dataDir, 'evolution_applied', { id: proposal.id, type: action.type, key: action.key || '', operation: outcome.operation || '' });
+  audit.logEvent(dataDir, 'evolution_applied', {
+    id: proposal.id,
+    actionType: action.type,
+    key: action.key || '',
+    operation: outcome.operation || '',
+    auto: deps.skipCycleBump === true,
+    sha256: computedHash,
+    snapshot: auditResult.snapshot,
+  });
   return { proposal, outcome, cyclesToday: store.cycles.count };
 }
 
-/** Retrait manuel d’une évolution appliquée. Validation humaine portée par l’appel IPC. */
+/** Retrait manuel d’une évolution appliquée. L’action inverse reste bornée par les validations. */
 async function rollbackApplied(dataDir, settings = {}, appliedId, deps = {}) {
-  void settings;
   const store = load(dataDir);
   const entry = store.applied.find((row) => row.id === appliedId);
   if (!entry) throw new ValidationError('Évolution appliquée introuvable.');
   if (entry.rolledBackAt) throw new ValidationError('Cette évolution est déjà retirée.');
   const action = entry.before?.rollback;
-  if (!action) throw new ValidationError('Retrait automatique indisponible pour cette action.');
+  if (!action) throw new ValidationError('Retrait manuel indisponible pour cette action.');
   let outcome;
   if (action.type === 'set_setting') {
     const value = validateSetting(action.key, action.value);
@@ -805,13 +923,19 @@ async function rollbackApplied(dataDir, settings = {}, appliedId, deps = {}) {
     outcome = actionSkill(dataDir, action).outcome;
   } else if (action.type === 'propose_command') {
     outcome = actionCommand(dataDir, action).outcome;
+  } else if (action.type === 'remove_note') {
+    outcome = await memory.removeKnowledge(settings, action);
+  } else if (action.type === 'remove_instinct') {
+    outcome = instincts.forget(dataDir, action.id, settings);
+  } else if (action.type === 'remove_eval_scenario') {
+    outcome = evals.removeScenario(dataDir, action.id);
   } else {
     throw new ValidationError('Retrait non autorisé.');
   }
   entry.rolledBackAt = new Date().toISOString();
   entry.rollbackOutcome = outcome;
   save(dataDir, store);
-  audit.logEvent(dataDir, 'evolution_rolled_back', { id: entry.id, type: action.type });
+  audit.logEvent(dataDir, 'evolution_rolled_back', { id: entry.id, actionType: action.type });
   return { applied: entry, outcome };
 }
 
@@ -853,6 +977,7 @@ module.exports = {
   rollbackApplied,
   summarizeMetricRows,
   validateSetting,
+  applySetting,
   ALLOWED_SETTINGS,
   evolutionFile,
 };

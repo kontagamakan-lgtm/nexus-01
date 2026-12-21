@@ -64,13 +64,14 @@ const store = require('../electron/store.cjs') as {
   getUsage: () => { date: string; calls: number; tokens: number };
   recordUsage: (usage: { calls?: number; tokens?: number }) => void;
   restore: (payload: unknown) => Promise<{ ok: boolean; models: number; tasks: number; skipped: number }>;
-  getSettings: () => { apiKey: string; judgeModel: string };
+  getSettings: () => { apiKey: string; judgeModel: string; judgePassThreshold: number };
   exportPayload: () => Record<string, unknown>;
   writeExport: (file: string) => Promise<{ file: string; encrypted: boolean }>;
   dbFile: () => string;
   flush: () => Promise<void>;
   redactedSettings: () => {
     brainLimitMb: number;
+    judgePassThreshold: number;
     obsidianEnabled: boolean;
     obsidianVault: string;
     onboardingDone: boolean;
@@ -102,6 +103,21 @@ describe('store', () => {
     expect(fs.existsSync(path.join(dir, 'nexus-01-data.json'))).toBe(true);
     expect(store.stats().models).toEqual([]);
     expect(store.redactedSettings().brainLimitMb).toBe(500);
+    expect(store.getSettings().judgePassThreshold).toBe(50);
+    expect(store.redactedSettings().judgePassThreshold).toBe(50);
+  });
+
+  it('enregistre le seuil de réussite du juge et le conserve après rechargement', async () => {
+    const dir = await setup();
+    expect(store.redactedSettings().judgePassThreshold).toBe(50);
+    store.saveSettings({ judgePassThreshold: 65 });
+    expect(store.getSettings().judgePassThreshold).toBe(65);
+    expect(store.redactedSettings().judgePassThreshold).toBe(65);
+    await store.flush();
+    await store.init({ dir, encrypt, decrypt });
+    expect(store.redactedSettings().judgePassThreshold).toBe(65);
+    store.saveSettings({ judgePassThreshold: 0 });
+    expect(store.redactedSettings().judgePassThreshold).toBe(0);
   });
 
   it('enregistre le dossier et la limite d’espace du cerveau', async () => {

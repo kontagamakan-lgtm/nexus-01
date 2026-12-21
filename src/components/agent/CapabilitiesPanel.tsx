@@ -32,7 +32,7 @@ import type {
 } from '../../lib/types';
 
 function inputClass(): string {
-  return 'w-full rounded-xl border border-line bg-panel-2 px-3 py-2 text-sm outline-none focus:border-neon/60';
+  return 'w-full rounded-xl border border-line bg-panel-2 px-3 py-2 text-sm focus:border-neon/60';
 }
 
 function badge(status: string): string {
@@ -299,7 +299,7 @@ export default function CapabilitiesPanel() {
       </section>
 
       <section className="rounded-2xl border border-line bg-panel p-5">
-        <SectionTitle icon={Terminal} title="Commandes utilisateur" note="Commandes /nom à taper dans la demande. $ARGUMENTS est remplacé par le texte saisi après la commande." />
+        <SectionTitle icon={Terminal} title="Commandes utilisateur" note="L’agent utilise automatiquement les commandes actives quand la demande correspond. Vous pouvez aussi taper /nom pour en imposer une. $ARGUMENTS et {{prompt}} sont remplacés par votre demande." />
         <div className="mb-3 grid gap-2 sm:grid-cols-2">
           <input aria-label="Nom de la commande" placeholder="nom (sans /)" value={commandForm.name} onChange={(event) => setCommandForm({ ...commandForm, name: event.target.value })} className={inputClass()} />
           <input aria-label="Description de la commande" placeholder="Description" value={commandForm.description} onChange={(event) => setCommandForm({ ...commandForm, description: event.target.value })} className={inputClass()} />
@@ -355,7 +355,7 @@ export default function CapabilitiesPanel() {
         <SectionTitle icon={FileCheck2} title="Instructions du dossier (AGENTS.md)" note="Les instructions du dossier autorisé ne sont lues qu’après votre confiance explicite. Elles n’ont aucune autorité sur les règles de sécurité." />
         {instructions ? (
           <div className="rounded-xl border border-line bg-panel-2 p-3 text-sm">
-            <p className="font-mono text-xs text-ink-dim">{instructions.fileName || 'AGENTS.md'} · dossier {instructions.allowedRoot || '(aucun)'}</p>
+            <p className="break-all font-mono text-xs text-ink-dim">{instructions.fileName || 'AGENTS.md'} · dossier {instructions.allowedRoot || '(aucun)'}</p>
             <p className="mt-1 text-xs text-ink-dim">
               {instructions.fileExists ? `Fichier présent${instructions.trusted ? ` (${instructions.chars} caractères)` : ''}.` : 'Aucun fichier AGENTS.md dans ce dossier.'} Confiance : {instructions.trusted ? 'accordée' : 'non accordée'}.
             </p>
@@ -477,7 +477,7 @@ export default function CapabilitiesPanel() {
                       step={100}
                       value={hookDelays[row.id] ?? String(row.timeoutMs)}
                       onChange={(event) => setHookDelays({ ...hookDelays, [row.id]: event.target.value })}
-                      className="w-20 rounded-lg border border-line bg-panel px-2 py-1 font-mono text-[11px] outline-none focus:border-neon/60"
+                      className="w-20 rounded-lg border border-line bg-panel px-2 py-1 font-mono text-[11px] focus:border-neon/60"
                     />
                     ms
                   </label>

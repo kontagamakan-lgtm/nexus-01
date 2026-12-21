@@ -1,0 +1,223 @@
+/**
+ * Contrôle d'architecture : taille des fichiers source, frontière du pont Electron
+ * et présence des modules extraits. Sort en erreur si une règle est violée.
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '..');
+const MAX_LINES = 1000;
+const SOURCE_DIRS = ['electron', 'src'];
+const EXTENSIONS = new Set(['.cjs', '.ts', '.tsx']);
+
+function normalize(file) {
+  return file.replace(/\\/g, '/');
+}
+
+function walk(dir) {
+  const absolute = path.join(ROOT, dir);
+  if (!fs.existsSync(absolute)) return [];
+  const rows = [];
+  for (const entry of fs.readdirSync(absolute, { withFileTypes: true })) {
+    const relative = normalize(path.join(dir, entry.name));
+    if (entry.isDirectory()) rows.push(...walk(relative));
+    else if (EXTENSIONS.has(path.extname(entry.name))) rows.push(relative);
+  }
+  return rows;
+}
+
+function lineCount(file) {
+  const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+  if (!text) return 0;
+  const lines = text.split(/\r?\n/);
+  return text.endsWith('\n') ? lines.length - 1 : lines.length;
+}
+
+const problems = [];
+const files = SOURCE_DIRS.flatMap(walk);
+const sizes = files
+  .map((file) => ({ file: file.replace(/\\/g, '/'), lines: lineCount(file) }))
+  .sort((a, b) => b.lines - a.lines);
+
+for (const row of sizes) {
+  if (row.lines > MAX_LINES) {
+    problems.push(`${row.file} : ${row.lines} lignes (maximum ${MAX_LINES}).`);
+  }
+}
+
+const RENDERER_FORBIDDEN = [/from\s+['"]electron['"]/, /from\s+['"]node:/, /\brequire\s*\(/];
+for (const file of files.filter((name) => name.startsWith('src/'))) {
+  const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+  for (const pattern of RENDERER_FORBIDDEN) {
+    if (pattern.test(text)) problems.push(`${file} : accès direct interdit (${pattern}).`);
+  }
+  if (file !== 'src/lib/ipc.ts' && text.includes('window.nexus')) {
+    problems.push(`${file} : window.nexus doit rester confiné à src/lib/ipc.ts.`);
+  }
+}
+
+const bridgeUsers = [];
+for (const file of files.filter((name) => name.startsWith('electron/'))) {
+  const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+  if (text.includes('contextBridge') || text.includes('ipcRenderer')) bridgeUsers.push(file);
+}
+if (bridgeUsers.join(',') !== 'electron/preload.cjs') {
+  problems.push(`Pont Electron utilisé hors preload.cjs : ${bridgeUsers.join(', ') || 'aucun'}.`);
+}
+
+const requiredModules = [
+  'electron/window-security.cjs',
+  'electron/capture.cjs',
+  'electron/test-provider.cjs',
+  'electron/agent-state.cjs',
+  'electron/core-helpers.cjs',
+  'electron/memory-utils.cjs',
+  'electron/store-codec.cjs',
+  'electron/instincts.cjs',
+  'electron/evals.cjs',
+  'electron/extension-audit.cjs',
+  'electron/extension-store.cjs',
+  'electron/skill-review.cjs',
+  'electron/checkpoints.cjs',
+  'electron/autonomy-guard.cjs',
+  'electron/cross-review.cjs',
+  'electron/ecc-pack.cjs',
+  'electron/context-tools.cjs',
+  'electron/ipc-ecc.cjs',
+  'electron/ipc-decepticon.cjs',
+  'electron/untrusted.cjs',
+  'electron/hitl-policy.cjs',
+  'electron/scope-guard.cjs',
+  'electron/pack-manifest.cjs',
+  'electron/opplan.cjs',
+  'electron/evidence.cjs',
+  'electron/model-profiles.cjs',
+  'electron/conclusion-verifier.cjs',
+  'electron/skill-graph.cjs',
+  'electron/knowledge-links.cjs',
+  'electron/vaccine.cjs',
+  'electron/enquete-pack.cjs',
+  'electron/aas-pack.cjs',
+  'electron/design-dna-pack.cjs',
+  'electron/design-dna-scenario.cjs',
+  'electron/design-passports.cjs',
+  'electron/stickman-pack.cjs',
+  'electron/stickman-scenario.cjs',
+  'electron/ui-ux-pro-max-pack.cjs',
+  'electron/skill-search.cjs',
+  'packs/ui-ux-pro-max/LICENSE',
+  'packs/ui-ux-pro-max/NOTICE.md',
+  'packs/ui-ux-pro-max/manifest.json',
+  'packs/ui-ux-pro-max/commands/design-plan.md',
+  'packs/ui-ux-pro-max/commands/design-review.md',
+  'packs/ui-ux-pro-max/skills/ui-ux-pro-max.md',
+  'packs/ui-ux-pro-max/skills/brand.md',
+  'packs/ui-ux-pro-max/skills/design-system.md',
+  'packs/ui-ux-pro-max/skills/ui-styling.md',
+  'packs/ui-ux-pro-max/skills/slides.md',
+  'packs/ui-ux-pro-max/skills/banner-design.md',
+  'packs/ui-ux-pro-max/skills/routage-design.md',
+  'packs/ui-ux-pro-max/skills/donnees-styles.md',
+  'packs/ui-ux-pro-max/skills/donnees-produits.md',
+  'packs/ui-ux-pro-max/skills/donnees-palettes.md',
+  'packs/ui-ux-pro-max/skills/donnees-typographie.md',
+  'packs/ui-ux-pro-max/skills/donnees-ux.md',
+  'packs/ui-ux-pro-max/skills/donnees-composants.md',
+  'packs/ui-ux-pro-max/skills/donnees-stacks-web.md',
+  'packs/ui-ux-pro-max/skills/donnees-stacks-app.md',
+  'packs/ui-ux-pro-max/skills/provenance-donnees.md',
+  'packs/enquete/LICENSE',
+  'packs/enquete/NOTICE.md',
+  'packs/enquete/manifest.json',
+  'packs/aas/LICENSE',
+  'packs/aas/LICENSE-APACHE-2.0',
+  'packs/aas/LICENSE-MIT',
+  'packs/aas/NOTICE.md',
+  'packs/aas/manifest.json',
+  'packs/aas/skills/redaction-competences.md',
+  'packs/design-dna/LICENSE',
+  'packs/design-dna/NOTICE.md',
+  'packs/design-dna/manifest.json',
+  'packs/design-dna/commands/design-dna.md',
+  'packs/design-dna/skills/adaptation-sans-derive.md',
+  'packs/design-dna/skills/cycle-vie-modele-design.md',
+  'packs/design-dna/skills/modele-scene-design.md',
+  'packs/design-dna/skills/scan-design-preuve.md',
+  'packs/design-dna/skills/verification-fidelite-visuelle.md',
+  'tools/design-dna-engine/design_engine.py',
+  'tools/design-dna-engine/requirements.txt',
+  'tools/design-dna-engine/README.md',
+  'packs/stickman-video/LICENSE',
+  'packs/stickman-video/NOTICE.md',
+  'packs/stickman-video/manifest.json',
+  'packs/stickman-video/commands/video-stickman.md',
+  'packs/stickman-video/commands/verifier-video-stickman.md',
+  'packs/stickman-video/commands/kit-video-stickman.md',
+  'packs/stickman-video/skills/cadrage-video-stickman.md',
+  'packs/stickman-video/skills/preview-validation-video.md',
+  'packs/stickman-video/skills/audio-licences-video.md',
+  'packs/stickman-video/skills/miniatures-publication-video.md',
+  'tools/stickman-engine/stickman_engine.py',
+  'tools/stickman-engine/mcp_server.py',
+  'tools/stickman-engine/requirements.txt',
+  'tools/stickman-engine/README.md',
+  'src/components/agent/DesignPassportsPanel.tsx',
+  'src/components/agent/ContratsPanel.tsx',
+  'electron/memory-recall.cjs',
+  'electron/store-settings.cjs',
+  'electron/store-export.cjs',
+  'electron/sculta-utils.cjs',
+  'electron/core-evolution.cjs',
+  'electron/evolution-signals.cjs',
+  'electron/library-pack.cjs',
+  'electron/model-presets.cjs',
+  'electron/mcp-policy.cjs',
+  'electron/markitdown.cjs',
+  'tools/markitdown-engine/markitdown_engine.py',
+  'tools/markitdown-engine/requirements.txt',
+  'tools/markitdown-engine/README.md',
+  'electron/mcp-media.cjs',
+  'electron/snow-shot.cjs',
+  'electron/hex.cjs',
+  'electron/hex-library.cjs',
+  'electron/magnitude-validate.cjs',
+  'src/components/BrainSettings.tsx',
+  'src/components/MagnitudeFooter.tsx',
+  'src/components/MagnitudeShared.tsx',
+  'packs/ecc/LICENSE',
+  'packs/ecc/NOTICE.md',
+  'packs/bibliotheque/LICENSE',
+  'packs/bibliotheque/NOTICE.md',
+  'packs/bibliotheque/manifest.json',
+  'packs/snow-shot/NOTICE.md',
+  'packs/snow-shot/skills/capture-ecran.md',
+  'packs/snow-shot/commands/capture-ecran.md',
+  'packs/hex/README.md',
+  'packs/hex/NOTICE.md',
+  'packs/hex/skills/reunion-hex.md',
+  'packs/hex/commands/reunion-hex.md',
+  'packs/hex/commands/chercher-hex.md',
+  'src/components/HexDictationButton.tsx',
+  'src/components/agent/HexPanel.tsx',
+  'src/components/agent/InstinctsPanel.tsx',
+  'src/components/agent/EvaluationsPanel.tsx',
+  'src/components/agent/ReviewPanel.tsx',
+  'src/components/magnitude-utils.ts',
+  'docs/ARCHITECTURE.md',
+];
+for (const file of requiredModules) {
+  if (!fs.existsSync(path.join(ROOT, file))) problems.push(`Module ou document manquant : ${file}.`);
+}
+
+process.stdout.write(`Architecture : ${sizes.length} fichiers source, maximum ${sizes[0]?.lines ?? 0} lignes (limite ${MAX_LINES}).\n`);
+process.stdout.write(
+  sizes
+    .slice(0, 8)
+    .map((row) => `  ${String(row.lines).padStart(4)}  ${row.file}`)
+    .join('\n') + '\n',
+);
+if (problems.length > 0) {
+  process.stderr.write(`Échec du contrôle d'architecture :\n- ${problems.join('\n- ')}\n`);
+  process.exit(1);
+}
+process.stdout.write("Contrôle d'architecture réussi.\n");

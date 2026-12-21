@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Box, CircleAlert, Download, Eye, History, LoaderCircle, Printer, Save, Upload } from 'lucide-react';
 import { useToast } from '../toast-context';
 import { api, errorMessage } from '../../lib/ipc';
+import StudioViewer from './StudioViewer';
 import type { ScultaPrintProfiles, ScultaStatus, ScultaStudioResult, SettingsView } from '../../lib/types';
 
 const DEFAULT_CODE = 'piece = box(40, 20, 10)\n';
@@ -10,7 +11,7 @@ const FORMATS = ['glb', 'step', 'stl', '3mf', 'obj', 'svg', 'png'];
 const smallButton =
   'inline-flex items-center justify-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink transition hover:bg-panel-2 disabled:cursor-not-allowed disabled:opacity-40';
 const inputClass =
-  'w-full rounded-lg border border-line bg-panel-2 px-3 py-2 text-sm outline-none focus:border-neon/60 disabled:opacity-50';
+  'w-full rounded-lg border border-line bg-panel-2 px-3 py-2 text-sm focus:border-neon/60 disabled:opacity-50';
 
 function formatNumber(value: unknown): string {
   if (typeof value === 'number' && Number.isFinite(value)) {
@@ -296,7 +297,7 @@ export default function StudioPanel() {
             value={code}
             onChange={(event) => setCode(event.target.value)}
             spellCheck={false}
-            className="w-full rounded-xl border border-line bg-void px-3 py-2 font-mono text-xs leading-relaxed outline-none focus:border-neon/60"
+            className="w-full rounded-xl border border-line bg-void px-3 py-2 font-mono text-xs leading-relaxed focus:border-neon/60"
           />
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" onClick={() => void run()} disabled={Boolean(busy)} className={smallButton}>
@@ -356,6 +357,8 @@ export default function StudioPanel() {
           ) : null}
         </section>
       </div>
+
+      <StudioViewer result={result} />
 
       {parts.length > 0 && (
         <section className="rounded-2xl border border-line bg-panel p-4">

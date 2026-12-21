@@ -21,7 +21,11 @@
     "test:unit": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:integration:sculta-print": "vitest run test/sculta-print-integration.test.ts",
-    "check": "npm run lint && npm run typecheck && npm run typecheck:tests && npm test",
+    "test:integration:snow-shot": "vitest run test/snow-shot-integration.test.ts",
+    "test:integration:hex": "vitest run test/hex-integration.test.ts",
+    "test:a11y": "vitest run test/accessibility.test.ts",
+    "verify:architecture": "node scripts/verify-architecture.cjs",
+    "check": "npm run lint && npm run typecheck && npm run typecheck:tests && npm run verify:architecture && npm test",
     "verify:local": "node scripts/verify-local.cjs",
     "verify:live": "node scripts/live-check.cjs",
     "stress": "node scripts/stress.cjs",
@@ -50,6 +54,8 @@
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
+    "@types/three": "0.187.0",
+    "three": "0.187.0",
     "framer-motion": "^15.0.2",
     "globals": "^16.5.0",
     "jsdom": "^31.3.0",
@@ -69,7 +75,8 @@
     "glob": "14.0.9",
     "tar": "8.1.8",
     "app-builder-lib": {
-      "minimatch": "11.0.13"
+      "minimatch": "11.0.13",
+      "semver": "7.8.6"
     }
   },
   "build": {
@@ -83,6 +90,7 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
+      "packs/**/*",
       "LICENSE",
       "package.json"
     ],
@@ -115,5 +123,8 @@
     "portable": {
       "artifactName": "NEXUS-01-Portable-${version}.${ext}"
     }
+  },
+  "dependencies": {
+    "@playwright/mcp": "^0.0.88"
   }
 }

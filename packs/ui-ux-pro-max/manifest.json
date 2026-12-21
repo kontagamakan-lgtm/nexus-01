@@ -1,0 +1,173 @@
+{
+  "manifestVersion": 1,
+  "packVersion": "1.0.0",
+  "id": "ui-ux-pro-max",
+  "title": "Pack UI UX Pro Max adapté",
+  "license": "MIT",
+  "attribution": "Adapté de UI UX Pro Max (github.com/nextlevelbuilder/ui-ux-pro-max-skill), Copyright (c) 2024 Next Level Builder, licence MIT. Textes français réécrits et données condensées pour NEXUS-01.",
+  "items": [
+    {
+      "kind": "skill",
+      "file": "skills/banner-design.md",
+      "name": "banner-design",
+      "title": "Bannières multi-formats",
+      "description": "Concevoir des bannières sociales, publicitaires, web et imprimées : 22 styles, tailles, zones sûres, CTA, contraste et contrôle.",
+      "chars": 7827,
+      "sha256": "df2dc06434cffe68c607263bb063b6c6a32fc04e9758a717854c44c2315dd720"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/brand.md",
+      "name": "brand",
+      "title": "Cadre d’identité de marque",
+      "description": "Construire et maintenir voix, messaging, charte visuelle et cohérence de marque en Markdown. Sans script de synchronisation ni service externe.",
+      "chars": 7448,
+      "sha256": "442ffea2688e350a1cde9b62b26c4cc274461da2ea6156268f76b6e5eace8fc3"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/design-system.md",
+      "name": "design-system",
+      "title": "Système de tokens et composants",
+      "description": "Concevoir des tokens à trois couches (primitive, sémantique, composant), des specs de composants et un handoff propre. Sans slides, CDN ni script.",
+      "chars": 8075,
+      "sha256": "947375973a50894fe5768988341944dc6c5753b9911032758a8bdffdcd87cea8"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/donnees-composants.md",
+      "name": "donnees-composants",
+      "title": "Données : composants, parcours et médias",
+      "description": "Fiches distillées des parcours de page d’accueil, 25 graphiques, 20 presets de mouvement et 105 icônes UI UX Pro Max.",
+      "chars": 47491,
+      "sha256": "531a77876a9ce759325cdcd4d18a9527fc4802d41a116eb0c7e293997411ef35"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/donnees-palettes.md",
+      "name": "donnees-palettes",
+      "title": "Données : palettes par produit",
+      "description": "Fiches distillées des 194 palettes UI UX Pro Max avec rôles sémantiques, couleurs de texte associées, bordures, focus et notes.",
+      "chars": 45779,
+      "sha256": "9aafcfe19b33d8c96dafe88153e0c0bdfd21b725faa7e62e7e8e4e9d460d32a9"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/donnees-produits.md",
+      "name": "donnees-produits",
+      "title": "Données : produits et raisonnement UI",
+      "description": "Fiches distillées des 194 types de produits et profils de raisonnement UI UX Pro Max : styles, parcours, couleurs, typographie, anti-patterns.",
+      "chars": 73758,
+      "sha256": "86f748ccfea1204ff4bcf63a8339a1f85418bee5477c41c4283fcf817b5f1d76"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/donnees-stacks-app.md",
+      "name": "donnees-stacks-app",
+      "title": "Données : règles par stack application",
+      "description": "Fiches distillées des règles UI UX Pro Max pour les stacks applicatives et natives : React Native, Flutter, SwiftUI, Jetpack Compose, JavaFX, WPF, WinUI, Avalonia, Uno, UWP et PySide6.",
+      "chars": 88680,
+      "sha256": "2e323a254b48f6091cf32602696591f5cc7c4c9a0caec051f02eb5c4d0c1655b"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/donnees-stacks-web.md",
+      "name": "donnees-stacks-web",
+      "title": "Données : règles par stack web",
+      "description": "Fiches distillées des règles UI UX Pro Max pour les stacks web : React, Next.js, Vue, Nuxt, Svelte, Astro, Angular, Laravel, Tailwind, shadcn et Three.js.",
+      "chars": 103025,
+      "sha256": "76b92771fb024adb8543c8e048bc847eb9d758626bceb0e5bca0983df9fdad60"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/donnees-styles.md",
+      "name": "donnees-styles",
+      "title": "Données : styles visuels",
+      "description": "Fiches distillées des 89 styles visuels UI UX Pro Max : mots-clés, usage recommandé, usage à éviter, effets, statut et identifiant.",
+      "chars": 37261,
+      "sha256": "d90b6541ad6e6dd40c7e677bbb308e40d56b6f724ea9db19fea6f1c5e59395af"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/donnees-typographie.md",
+      "name": "donnees-typographie",
+      "title": "Données : associations typographiques",
+      "description": "Fiches distillées des 74 associations de polices UI UX Pro Max : titres, textes, ambiance, usages adaptés et notes de prudence.",
+      "chars": 20930,
+      "sha256": "1846d6082a360f8862ed7ebe8d25ac54d0a4e723e67e24776d517873c218af7a"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/donnees-ux.md",
+      "name": "donnees-ux",
+      "title": "Données : règles UX et performance",
+      "description": "Fiches distillées des 141 règles UX, 32 règles d’application et 44 règles de performance React : à faire, à éviter et gravité.",
+      "chars": 34416,
+      "sha256": "c8b719748bb3c3bb48fcd5f5c5013292b7884f055b21fc5b93ee6757755ea49e"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/provenance-donnees.md",
+      "name": "provenance-donnees",
+      "title": "Provenance et limites des données",
+      "description": "Volumes, provenance, fraîcheur, contrats de données et exclusions du pack UI UX Pro Max adapté pour NEXUS-01.",
+      "chars": 4955,
+      "sha256": "63dedcc610c50bcf90066add54fa42aa37e01a41b7ab7f78cbaa0b3522c24840"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/routage-design.md",
+      "name": "routage-design",
+      "title": "Router une demande de design",
+      "description": "Routage des demandes design vers les compétences adaptées, avec checklists reprises du skill parapluie design. Sans générateur IA ni script.",
+      "chars": 5904,
+      "sha256": "adf0a7469fbc2af96fe29ff64ee3aa3b41677927261a69342d5164ae41efce5c"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/slides.md",
+      "name": "slides",
+      "title": "Présentations HTML",
+      "description": "Méthode de deck : stratégies, 25 layouts, formules de copywriting et squelette HTML/CSS sans CDN ni images distantes.",
+      "chars": 7315,
+      "sha256": "0bc08fa1ead0d4979023afa78efe4fc2c1476455edefce119ee9696a96b672f7"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/ui-styling.md",
+      "name": "ui-styling",
+      "title": "Styles d’interface accessibles",
+      "description": "Guides d’interface pour Tailwind, shadcn/ui, thèmes, responsive et composants accessibles. Aucun script, aucune installation et aucune police embarquée.",
+      "chars": 7161,
+      "sha256": "aaed7444dbddf3d3894f9668d4d4fe720df0a41018ca84421e7dcfa39fe33332"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/ui-ux-pro-max.md",
+      "name": "ui-ux-pro-max",
+      "title": "Méthode UI/UX Pro Max",
+      "description": "Choisir style, palette, typographie, stack, graphique, mouvement et anti-patterns UX avant de coder. Méthode NEXUS sans script ni service externe.",
+      "chars": 9261,
+      "sha256": "c626033efde8b9517ae4229392d6e934a031d017382b35144601d00e342314ba"
+    },
+    {
+      "kind": "command",
+      "file": "commands/design-plan.md",
+      "name": "design-plan",
+      "title": "/design-plan",
+      "description": "Produire un système de design avant le markup : direction, tokens, typographie, composants et anti-patterns.",
+      "chars": 2344,
+      "sha256": "7fb985cfd5431264547d7a21388788267bff7de13e03bceaf9515bf3512854e8"
+    },
+    {
+      "kind": "command",
+      "file": "commands/design-review.md",
+      "name": "design-review",
+      "title": "/design-review",
+      "description": "Revue design en sept phases : WCAG AA, responsive, interaction, cohérence et verdict priorisé.",
+      "chars": 2419,
+      "sha256": "27910bf6b57529ae0748c652633a8c8fdf88feda63c48efc66780602f5e0ae81"
+    }
+  ],
+  "count": 18
+}

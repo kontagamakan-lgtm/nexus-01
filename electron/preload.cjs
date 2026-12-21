@@ -33,11 +33,29 @@ contextBridge.exposeInMainWorld('nexus', {
     test: (payload) => invoke('settings:test', payload),
     completeSetup: (payload) => invoke('setup:complete', payload),
   },
+  providers: {
+    catalog: () => invoke('providers:catalog'),
+  },
   models: {
     list: () => invoke('models:list'),
     create: (input) => invoke('models:create', input),
     update: (id, patch) => invoke('models:update', { id, ...patch }),
     remove: (id) => invoke('models:delete', { id }),
+    addTrio: () => invoke('models:add-trio'),
+    addFree: () => invoke('models:add-free', { includeDeleted: true }),
+    syncAll: () => invoke('models:sync', { includeDeleted: true }),
+    syncStatus: () => invoke('models:sync-status'),
+    onSynced: (callback) => subscribe('models:synced', callback),
+  },
+  keyPools: {
+    list: () => invoke('models:key-pools'),
+    get: (model) => invoke('models:key-pool-get', { model }),
+    add: (model, keys) => invoke('models:key-pool-add', { model, keys }),
+    importCurrent: (model) => invoke('models:key-pool-import', { model }),
+    next: (model) => invoke('models:key-pool-next', { model }),
+    reset: (model, id) => invoke('models:key-pool-reset', { model, id }),
+    removeKey: (model, id) => invoke('models:key-pool-remove', { model, id }),
+    clear: (model) => invoke('models:key-pool-clear', { model }),
   },
   tasks: {
     list: () => invoke('tasks:list'),
@@ -48,7 +66,15 @@ contextBridge.exposeInMainWorld('nexus', {
   },
   chat: {
     list: () => invoke('chat:list'),
-    send: (message, runId, options) => invoke('chat:send', { message, runId, comparison3d: options?.comparison3d === true }),
+    send: (message, runId, options) => {
+      const skillId = typeof options?.skillId === 'string' ? options.skillId.trim().slice(0, 80) : '';
+      return invoke('chat:send', {
+        message,
+        runId,
+        comparison3d: options?.comparison3d === true,
+        ...(skillId ? { skillId } : {}),
+      });
+    },
     clear: () => invoke('chat:clear'),
   },
   stream: {
@@ -118,12 +144,34 @@ contextBridge.exposeInMainWorld('nexus', {
     backup: () => invoke('vault:backup'),
     audit: () => invoke('vault:audit'),
   },
+  library: {
+    list: () => invoke('library:list'),
+    install: () => invoke('library:install'),
+  },
   documents: {
     stats: () => invoke('documents:stats'),
     build: (path) => invoke('documents:build', { path }),
     search: (query, limit) => invoke('documents:search', { query, limit }),
     ocrStatus: () => invoke('documents:ocr-status'),
     ocr: (path) => invoke('documents:ocr', { path }),
+    snowShotCapture: (target) => invoke('documents:snow-shot-capture', { target }),
+    snowShotOcr: (path, kind) => invoke('documents:snow-shot-ocr', { path, kind }),
+  },
+  hex: {
+    status: () => invoke('hex:status'),
+    diagnostic: () => invoke('hex:diagnostic'),
+    listMeetings: () => invoke('hex:list-meetings'),
+    importMeeting: (id) => invoke('hex:import-meeting', { id }),
+    exportSubtitles: (id, format) => invoke('hex:export-subtitles', { id, format }),
+    transcribe: (path) => invoke('hex:transcribe', { path }),
+    saveTranscript: (name, text, kind) => invoke('hex:save-transcript', { name, text, kind }),
+    dictationStart: () => invoke('hex:dictation-start'),
+    dictationStop: () => invoke('hex:dictation-stop'),
+    exportVocabulary: (glossary) => invoke('hex:export-vocabulary', { glossary }),
+    historyPreview: (filters) => invoke('hex:history-preview', filters),
+    historyImport: (payload) => invoke('hex:history-import', payload),
+    annotationInspect: (path) => invoke('hex:annotation-inspect', { path }),
+    annotationImport: (path) => invoke('hex:annotation-import', { path }),
   },
   skills: {
     list: () => invoke('skills:list'),
@@ -196,6 +244,117 @@ contextBridge.exposeInMainWorld('nexus', {
     apply: (id) => invoke('evolution:apply', { id }),
     reject: (id) => invoke('evolution:reject', { id }),
     rollback: (id) => invoke('evolution:rollback', { id }),
+  },
+  instincts: {
+    status: () => invoke('instincts:status'),
+    scan: () => invoke('instincts:scan'),
+    observe: () => invoke('instincts:observe'),
+    promote: (id) => invoke('instincts:promote', { id }),
+    forget: (id) => invoke('instincts:forget', { id }),
+    exportData: () => invoke('instincts:export'),
+  },
+  evals: {
+    status: () => invoke('evals:status'),
+    saveScenario: (payload) => invoke('evals:save-scenario', payload),
+    removeScenario: (id) => invoke('evals:remove-scenario', { id }),
+    run: (payload) => invoke('evals:run', payload),
+  },
+  skillReview: {
+    analyze: () => invoke('skill-review:analyze'),
+    corpus: () => invoke('skill-review:corpus'),
+    llm: () => invoke('skill-review:llm'),
+    apply: (payload) => invoke('skill-review:apply', payload),
+  },
+  checkpoints: {
+    list: (payload) => invoke('checkpoints:list', payload),
+    create: (payload) => invoke('checkpoints:create', payload),
+    resumePrompt: (id) => invoke('checkpoints:resume-prompt', { id }),
+  },
+  crossReview: {
+    run: (payload) => invoke('cross-review:run', payload),
+  },
+  ecc: {
+    list: () => invoke('ecc:list'),
+    importItems: (items) => invoke('ecc:import', { items }),
+  },
+  enquete: {
+    list: () => invoke('enquete:list'),
+    importItems: (items, allowRepin) => invoke('enquete:import', { items, allowRepin: allowRepin === true }),
+  },
+  aas: {
+    list: () => invoke('aas:list'),
+    importItems: (items, allowRepin) => invoke('aas:import', { items, allowRepin: allowRepin === true }),
+  },
+  design: {
+    list: () => invoke('design:list'),
+    importItems: (items, allowRepin) => invoke('design:import', { items, allowRepin: allowRepin === true }),
+    visualScenario: () => invoke('design:visual-scenario'),
+    passportsList: (payload) => invoke('design:passports-list', payload),
+    passportsSave: (payload) => invoke('design:passports-save', payload),
+  },
+  stickman: {
+    list: () => invoke('stickman:list'),
+    importItems: (items, allowRepin) => invoke('stickman:import', { items, allowRepin: allowRepin === true }),
+    evaluationScenario: () => invoke('stickman:eval-scenario'),
+  },
+  uiux: {
+    list: () => invoke('uiux:list'),
+    importItems: (items, allowRepin) => invoke('uiux:import', { items, allowRepin: allowRepin === true }),
+  },
+  playwrightPack: {
+    list: () => invoke('playwright-pack:list'),
+    importItems: (items, allowRepin) => invoke('playwright-pack:import', { items, allowRepin: allowRepin === true }),
+  },
+  packs: {
+    pins: () => invoke('packs:pins'),
+  },
+  hitl: {
+    status: () => invoke('hitl:status'),
+    save: (payload) => invoke('hitl:save', payload),
+    remove: (id) => invoke('hitl:delete', { id }),
+  },
+  scope: {
+    status: () => invoke('scope:status'),
+    save: (payload) => invoke('scope:save', payload),
+  },
+  auditHmac: {
+    status: () => invoke('audit:hmac-status'),
+    enable: () => invoke('audit:hmac-enable'),
+    disable: () => invoke('audit:hmac-disable'),
+  },
+  security: {
+    injectionStatus: () => invoke('security:injection-status'),
+  },
+  vaccine: {
+    status: () => invoke('vaccine:status'),
+  },
+  opplan: {
+    list: (payload) => invoke('opplan:list', payload),
+    get: (runId) => invoke('opplan:get', { runId }),
+    step: (payload) => invoke('opplan:step', payload),
+    evidence: (payload) => invoke('opplan:evidence', payload),
+    revise: (payload) => invoke('opplan:revise', payload),
+  },
+  evidence: {
+    status: () => invoke('evidence:status'),
+    list: (payload) => invoke('evidence:list', payload),
+    add: (payload) => invoke('evidence:add', payload),
+    revoke: (id, reason) => invoke('evidence:revoke', { id, reason }),
+  },
+  verifier: {
+    run: (payload) => invoke('verifier:run', payload),
+  },
+  modelProfiles: {
+    list: () => invoke('model-profiles:list'),
+  },
+  skillsGraph: {
+    graph: () => invoke('skills:graph'),
+    catalog: () => invoke('skills:catalog'),
+    related: (name) => invoke('skills:related', { name }),
+  },
+  knowledge: {
+    graph: () => invoke('knowledge:graph'),
+    suggestions: () => invoke('knowledge:suggestions'),
   },
   notifications: {
     list: () => invoke('notifications:list'),

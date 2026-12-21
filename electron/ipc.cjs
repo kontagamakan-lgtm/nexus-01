@@ -19,6 +19,8 @@ const traces = require('./traces.cjs');
 const audit = require('./audit.cjs');
 const metrics = require('./metrics.cjs');
 const evolution = require('./evolution.cjs');
+const { createEvolutionSettingApplier } = require('./evolution-effects.cjs');
+const evals = require('./evals.cjs');
 const skills = require('./skills.cjs');
 const commands = require('./commands.cjs');
 const snapshots = require('./snapshots.cjs');
@@ -30,10 +32,19 @@ const budget = require('./budget.cjs');
 const { routeStatus } = require('./requests.cjs');
 const { createMagnitude, isMagnitudeEndpoint, isLocalEndpoint: isMagnitudeLocal } = require('./magnitude.cjs');
 const { createSculta, cleanScript } = require('./sculta.cjs');
+const { createSnowShot } = require('./snow-shot.cjs');
+const { createHex } = require('./hex.cjs');
 const scultaLibrary = require('./sculta-library.cjs');
 const { requiredRoot, resolveInside } = require('./paths.cjs');
 const { safePreview } = require('./security.cjs');
 const artifacts = require('./artifacts.cjs');
+const extensionAudit = require('./extension-audit.cjs');
+const { registerAdvanced } = require('./ipc-ecc.cjs');
+const { registerDecepticon } = require('./ipc-decepticon.cjs');
+const libraryPack = require('./library-pack.cjs');
+const modelPresets = require('./model-presets.cjs');
+const freeProviders = require('./free-providers.cjs');
+const keyPool = require('./key-pool.cjs');
 
 function register({ app, openLog, exportData, importData, services = {}, devUrl = '' }) {
   const dataDir = services.dataDir || path.dirname(store.dbFile());
@@ -41,16 +52,29 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   const requests = services.requests || null;
   const magnitude = services.magnitude || createMagnitude({ dataDir });
   const sculta = services.sculta || createSculta({ dataDir });
-  const usesMagnitude = (settings) =>
-    isMagnitudeEndpoint(settings.baseUrl)
-    || (Array.isArray(settings.providers) && settings.providers.some((row) => row && row.enabled !== false && isMagnitudeEndpoint(row.baseUrl)));
-  const maybeStartMagnitude = () => {
-    const settings = store.getSettings();
-    if (settings.magnitudeAutoStart === false || !usesMagnitude(settings)) return;
-    void magnitude.ensureServe(settings).catch((err) => {
-      log.warn('Démarrage Magnitude ignoré', { message: err?.message });
-    });
-  };
+  const snowShot = services.snowShot || createSnowShot({
+    dataDir,
+    getSettings: () => store.getSettings(),
+    getMcp: () => services.mcp || toolbox?.mcp || null,
+  });
+  const hex = services.hex || createHex({
+    dataDir,
+    getSettings: () => store.getSettings(),
+    appVersion: typeof app?.getVersion === 'function' ? app.getVersion() : '1.1.0',
+  });
+  const applyEvolutionSetting = createEvolutionSettingApplier({
+    dataDir,
+    store,
+    toolbox,
+    magnitude,
+    evolution,
+    evals,
+    services,
+    log,
+    isMagnitudeEndpoint,
+  });
+  const syncEvalReports = applyEvolutionSetting.syncEvalReports;
+  const maybeStartMagnitude = applyEvolutionSetting.maybeStartMagnitude;
   const frameOptions = { devUrl: typeof devUrl === 'string' ? devUrl : '' };
   const denied = () => ({
     ok: false,
@@ -191,35 +215,84 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
 
   handle('settings:save', (payload) => {
     const patch = settingsPatch(payload || {});
+    const effectiveBase = patch.baseUrl !== undefined ? patch.baseUrl : store.getSettings().baseUrl;
+    const effectiveProvider = freeProviders.providerForBaseUrl(effectiveBase);
+    if (effectiveProvider) {
+      patch.priceInputPerM = 0;
+      patch.priceOutputPerM = 0;
+      if (effectiveProvider.maxParallelHint) {
+        const requested =
+          patch.maxParallel !== undefined ? patch.maxParallel : store.getSettings().maxParallel;
+        patch.maxParallel = freeProviders.clampParallelForBaseUrl(
+          effectiveBase,
+          requested,
+          effectiveProvider.maxParallelHint,
+        );
+      }
+    }
     if (payload?.onboardingDone !== undefined) patch.onboardingDone = Boolean(payload.onboardingDone);
+    if (patch.mcpServers !== undefined) extensionAudit.assertMcp(dataDir, patch.mcpServers, 'save');
     const saved = store.saveSettings(patch);
+    try {
+      if (patch.auditHmacEnabled === true) audit.enableHmac(dataDir);
+      else if (patch.auditHmacEnabled === false) audit.disableHmac(dataDir);
+    } catch {
+      // Signature HMAC non bloquante pour l’enregistrement des réglages.
+    }
+    if (patch.mcpServers !== undefined && typeof toolbox?.closeMcp === 'function') toolbox.closeMcp();
+    syncEvalReports(patch);
     maybeStartMagnitude();
+    if ((patch.baseUrl !== undefined || patch.apiKey !== undefined || patch.allowNoKey !== undefined) && typeof services.syncModels === 'function') {
+      void services.syncModels();
+    }
     return saved;
   });
 
   handle('settings:test', async (payload) => {
     const current = store.getSettings();
     const baseUrl = assertUrl(payload?.baseUrl ? String(payload.baseUrl) : current.baseUrl);
+    const currentBase = String(current.baseUrl || '').trim().replace(/\/+$/, '');
+    const allowNoKey = typeof payload?.allowNoKey === 'boolean'
+      ? payload.allowNoKey === true
+      : baseUrl === currentBase && current.allowNoKey === true;
     const apiKey = payload?.apiKey
       ? assertApiKey(String(payload.apiKey))
       : isMagnitudeEndpoint(baseUrl)
         ? magnitude.effectiveBaseKey(current, baseUrl)
-        : current.apiKey;
-    if (!apiKey) {
+        : baseUrl === currentBase
+          ? current.apiKey
+          : '';
+    if (!apiKey && !allowNoKey) {
       return { models: [], warning: 'Aucune clé API à tester.' };
     }
     const models = await ai.listModels({
       baseUrl,
-      apiKey,
+      apiKey: apiKey || '',
       timeoutMs: 15000,
     });
-    return { models };
+    const filtered = freeProviders.filterFreeModels(baseUrl, models);
+    return { models: filtered, filtered: models.length - filtered.length };
   });
 
   handle('setup:complete', async (payload) => {
     const rawSettings =
       payload?.settings && typeof payload.settings === 'object' ? payload.settings : {};
     const patch = settingsPatch(rawSettings);
+    const setupBase = patch.baseUrl !== undefined ? patch.baseUrl : store.getSettings().baseUrl;
+    const setupProvider = freeProviders.providerForBaseUrl(setupBase);
+    if (setupProvider) {
+      patch.priceInputPerM = 0;
+      patch.priceOutputPerM = 0;
+      if (setupProvider.maxParallelHint) {
+        const requested =
+          patch.maxParallel !== undefined ? patch.maxParallel : store.getSettings().maxParallel;
+        patch.maxParallel = freeProviders.clampParallelForBaseUrl(
+          setupBase,
+          requested,
+          setupProvider.maxParallelHint,
+        );
+      }
+    }
     if (patch.obsidianEnabled) {
       const rawVault = typeof rawSettings.obsidianVault === 'string' ? rawSettings.obsidianVault.trim() : '';
       const prepared = await memory.prepareBrain(
@@ -231,13 +304,20 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
       patch.brainLimitMb = prepared.limitMb;
       patch.obsidianPrompted = true;
     }
+    if (patch.mcpServers !== undefined) extensionAudit.assertMcp(dataDir, patch.mcpServers, 'setup');
     patch.onboardingDone = true;
     store.saveSettings(patch);
+    if (patch.mcpServers !== undefined && typeof toolbox?.closeMcp === 'function') toolbox.closeMcp();
+    syncEvalReports(patch);
     maybeStartMagnitude();
     const created = [];
     for (const preset of Array.isArray(payload?.models) ? payload.models : []) {
       try {
-        created.push(store.createModel(preset));
+        let row = store.createModel(preset);
+        if (freeProviders.modelStatusForProvider(store.getSettings().baseUrl) === 'inactive' && row?.status !== 'inactive') {
+          row = store.updateModel(row.id, { status: 'inactive' });
+        }
+        created.push(row);
       } catch (err) {
         log.warn('Modèle ignoré pendant la configuration', {
           name: preset?.name,
@@ -245,6 +325,7 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
         });
       }
     }
+    if (typeof services.syncModels === 'function') void services.syncModels();
     return { settings: store.redactedSettings(), models: created };
   });
 
@@ -255,6 +336,52 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
     return store.updateModel(id, patch);
   });
   handle('models:delete', (payload) => store.deleteModel(payload?.id));
+  handle('providers:catalog', () => freeProviders.publicCatalog());
+  handle('models:add-trio', () => modelPresets.addTrio(store, store.getSettings()));
+  handle('models:add-free', (payload) => modelPresets.addFree(store, store.getSettings(), {
+    includeDeleted: payload?.includeDeleted === true,
+  }));
+  handle('models:sync', (payload) => modelPresets.syncAll(store, store.getSettings(), {
+    includeDeleted: payload?.includeDeleted === true,
+  }));
+  handle('models:sync-status', () => store.getModelSync());
+  handle('models:key-pools', () => keyPool.list(dataDir));
+  handle('models:key-pool-get', (payload) => {
+    const model = String(payload?.model || '').trim();
+    if (!model) throw new ValidationError('Identifiant de modèle obligatoire.');
+    return keyPool.summary(dataDir, model);
+  });
+  handle('models:key-pool-add', (payload) => {
+    const model = String(payload?.model || '').trim();
+    if (!model) throw new ValidationError('Identifiant de modèle obligatoire.');
+    return keyPool.addKeys(dataDir, model, payload?.keys ?? payload?.apiKeys ?? '');
+  });
+  handle('models:key-pool-import', (payload) => {
+    const model = String(payload?.model || '').trim();
+    if (!model) throw new ValidationError('Identifiant de modèle obligatoire.');
+    const settings = store.getSettings();
+    return keyPool.importCurrent(dataDir, model, settings.apiKey || '');
+  });
+  handle('models:key-pool-next', (payload) => {
+    const model = String(payload?.model || '').trim();
+    if (!model) throw new ValidationError('Identifiant de modèle obligatoire.');
+    return keyPool.next(dataDir, model);
+  });
+  handle('models:key-pool-reset', (payload) => {
+    const model = String(payload?.model || '').trim();
+    if (!model) throw new ValidationError('Identifiant de modèle obligatoire.');
+    return keyPool.reset(dataDir, model, typeof payload?.id === 'string' ? payload.id : '');
+  });
+  handle('models:key-pool-remove', (payload) => {
+    const model = String(payload?.model || '').trim();
+    if (!model) throw new ValidationError('Identifiant de modèle obligatoire.');
+    return keyPool.removeKey(dataDir, model, String(payload?.id || ''));
+  });
+  handle('models:key-pool-clear', (payload) => {
+    const model = String(payload?.model || '').trim();
+    if (!model) throw new ValidationError('Identifiant de modèle obligatoire.');
+    return keyPool.clear(dataDir, model);
+  });
 
   // Ces deux canaux envoient le texte au fur et a mesure sur 'stream:delta'.
   const handleStream = (channel, fn) => {
@@ -278,7 +405,7 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   handleStream('tasks:run', (payload, emit) => core.runTask(store, payload, { onDelta: emit, requests, sculta: services.sculta || sculta }));
 
   handle('chat:list', () => store.listChat(200));
-  handleStream('chat:send', (payload, emit) => core.runChat(store, payload, { onDelta: emit, requests, sculta: services.sculta || sculta }));
+  handleStream('chat:send', (payload, emit) => core.runChat(store, payload, { onDelta: emit, requests, sculta: services.sculta || sculta, dataDir }));
   handle('chat:clear', () => {
     store.clearChat();
     return { ok: true };
@@ -291,6 +418,7 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
     prompt: payload?.prompt,
     modelId: payload?.modelId || '',
     profileId: payload?.profileId || '',
+    taskProfile: payload?.taskProfile || '',
     kind: 'agent',
   }));
   handle('agent:pause', (payload) => services.agent.pause(payload?.runId));
@@ -361,8 +489,38 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   handle('documents:stats', () => docIndex.stats(dataDir));
   handle('documents:build', (payload) => docIndex.build(dataDir, store.getSettings(), payload?.path || '.'));
   handle('documents:search', (payload) => docIndex.search(dataDir, payload?.query, { limit: payload?.limit || 6 }));
+  handle('library:list', () => libraryPack.list(store.getSettings()));
+  handle('library:install', () => libraryPack.install(dataDir, store.getSettings()));
   handle('documents:ocr-status', () => ocr.status());
   handle('documents:ocr', (payload) => toolbox.execute('ocr_image', { path: payload?.path }, { runId: 'manual-ocr', settings: store.getSettings() }));
+  handle('documents:snow-shot-capture', (payload) => snowShot.capture({ target: payload?.target }));
+  handle('documents:snow-shot-ocr', (payload) => snowShot.ocrImage({ path: payload?.path, kind: payload?.kind }));
+
+  // Hex (optionnel, externe) : lecture seule, imports humains et sorties bornées.
+  handle('hex:status', () => hex.status());
+  handle('hex:diagnostic', () => hex.diagnostic());
+  handle('hex:list-meetings', () => hex.listMeetings());
+  handle('hex:import-meeting', (payload) => hex.importMeeting({ id: payload?.id }));
+  handle('hex:export-subtitles', (payload) => hex.exportSubtitles({ id: payload?.id, format: payload?.format }));
+  handle('hex:transcribe', (payload) => hex.transcribe({ path: payload?.path }));
+  handle('hex:save-transcript', (payload) => hex.saveTranscript({ name: payload?.name, text: payload?.text, kind: payload?.kind }));
+  handle('hex:dictation-start', () => hex.dictationStart());
+  handle('hex:dictation-stop', () => hex.dictationStopPrint());
+  handle('hex:export-vocabulary', (payload) => hex.exportVocabulary(payload?.glossary !== undefined ? { glossary: payload.glossary } : {}));
+  handle('hex:history-preview', (payload) => hex.previewHistory({
+    since: payload?.since,
+    until: payload?.until,
+    app: payload?.app,
+    limit: payload?.limit,
+  }));
+  handle('hex:history-import', (payload) => hex.importHistory({
+    since: payload?.since,
+    until: payload?.until,
+    app: payload?.app,
+    ids: payload?.ids,
+  }));
+  handle('hex:annotation-inspect', (payload) => hex.inspectAnnotation({ path: payload?.path }));
+  handle('hex:annotation-import', (payload) => hex.importAnnotation({ path: payload?.path }));
 
   // Compétences Markdown versionnées, sans script exécutable.
   handle('skills:list', () => skills.list(dataDir));
@@ -380,9 +538,11 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
     });
     if (picked.canceled || !picked.filePaths[0]) return { canceled: true };
     const stat = fs.statSync(picked.filePaths[0]);
-    if (!stat.isFile() || stat.size > 30000) throw new ValidationError('Fichier trop volumineux (30 Ko maximum).');
+    if (!stat.isFile() || stat.size > 1000000) throw new ValidationError('Fichier trop volumineux (1 Mo maximum).');
     const text = fs.readFileSync(picked.filePaths[0], 'utf8');
-    const skill = skills.importMarkdown(dataDir, text, { source: 'import' });
+    const base = path.basename(picked.filePaths[0], path.extname(picked.filePaths[0]));
+    const fallbackName = base.toLowerCase() === 'skill' ? path.basename(path.dirname(picked.filePaths[0])) : base;
+    const skill = skills.importMarkdown(dataDir, text, { source: 'import', fallbackName });
     return { canceled: false, skill };
   });
 
@@ -403,8 +563,9 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
     });
     if (picked.canceled || !picked.filePaths[0]) return { canceled: true };
     const stat = fs.statSync(picked.filePaths[0]);
-    if (!stat.isFile() || stat.size > 20000) throw new ValidationError('Fichier trop volumineux (20 Ko maximum).');
-    const command = commands.importMarkdown(dataDir, fs.readFileSync(picked.filePaths[0], 'utf8'));
+    if (!stat.isFile() || stat.size > 500000) throw new ValidationError('Fichier trop volumineux (500 Ko maximum).');
+    const fallbackName = path.basename(picked.filePaths[0], path.extname(picked.filePaths[0]));
+    const command = commands.importMarkdown(dataDir, fs.readFileSync(picked.filePaths[0], 'utf8'), { fallbackName });
     return { canceled: false, command };
   });
 
@@ -545,24 +706,25 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
     anomalies: metrics.anomalies(dataDir),
   }));
 
-  // Auto-évolution limitée.
+  // Auto-évolution : accès complet à tous les réglages, y compris sécurité, HITL, périmètre et HMAC.
+  // Les effets en direct sont partagés avec le minuteur de main.cjs (evolution-effects.cjs).
   handle('evolution:status', () => evolution.status(dataDir, store.getSettings()));
-  handle('evolution:scan', () => evolution.scan(dataDir, store.getSettings()));
+  handle('evolution:scan', () => evolution.scan(dataDir, store.getSettings(), {}, {
+    applySetting: applyEvolutionSetting,
+  }));
   handle('evolution:apply', (payload) => evolution.applyProposal(dataDir, store.getSettings(), payload?.id, {
-    applySetting: async (key, value) => {
-      store.saveSettings(settingsPatch({ [key]: value }));
-    },
+    applySetting: applyEvolutionSetting,
   }));
   handle('evolution:reject', (payload) => evolution.rejectProposal(dataDir, payload?.id));
   handle('evolution:rollback', (payload) => evolution.rollbackApplied(dataDir, store.getSettings(), payload?.id, {
-    applySetting: async (key, value) => {
-      store.saveSettings(settingsPatch({ [key]: value }));
-    },
+    applySetting: applyEvolutionSetting,
   }));
 
   handle('notifications:list', () => services.notifier.list(100));
   handle('budget:summary', () => budget.summary(dataDir, store.getSettings()));
-  handle('routes:status', () => routeStatus(store.getSettings()));
+  handle('routes:status', () => routeStatus(store.getSettings(), {
+    hasPool: (model) => keyPool.hasPool(dataDir, model),
+  }));
 
   // Moteur local Magnitude : statut, cycle de vie, diagnostic et commandes CLI.
   handle('magnitude:status', (payload) => {
@@ -699,6 +861,7 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
     view: payload?.view,
     size: payload?.size,
     render: payload?.render !== false,
+    includeModel: payload?.includeModel !== false,
     runId: 'studio',
   }));
   handle('sculta:studio-tx', (payload) => sculta.tx({
@@ -799,6 +962,11 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
     return { ...exported, library: remembered.entry, brain: remembered.brain };
   });
   handle('debug:safe-preview', (payload) => safePreview(payload));
+
+  // Ajouts ECC adaptés : instincts, évaluations, revue, points de reprise, revue croisée, packs.
+  registerAdvanced({ handle, dataDir, store, requests, services });
+  // Ajouts Decepticon : sécurité, contrats, plans, preuves, graphes et packs.
+  registerDecepticon({ handle, dataDir, store, requests, services });
 }
 
 module.exports = { register };

@@ -6,7 +6,7 @@ import { formatDate } from '../../lib/constants';
 import type { ProjectNote } from '../../lib/types';
 
 function inputClass(): string {
-  return 'w-full rounded-xl border border-line bg-panel-2 px-3 py-2.5 text-sm outline-none focus:border-neon/60';
+  return 'w-full rounded-xl border border-line bg-panel-2 px-3 py-2.5 text-sm focus:border-neon/60';
 }
 
 const STATUS_STYLES: Record<string, string> = {

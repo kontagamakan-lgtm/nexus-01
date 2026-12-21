@@ -1,0 +1,261 @@
+import { useCallback, useEffect, useState } from 'react';
+import { BookOpenCheck, Download, RefreshCw, Sparkles } from 'lucide-react';
+import { useToast } from '../toast-context';
+import { api, errorMessage } from '../../lib/ipc';
+import { formatDate } from '../../lib/constants';
+import type { EccCatalog, EccImportResult, SkillReviewReport } from '../../lib/types';
+import ContratsPanel from './ContratsPanel';
+import DesignPassportsPanel from './DesignPassportsPanel';
+
+type PackId = 'ecc' | 'enquete' | 'aas' | 'design-dna' | 'stickman-video' | 'ui-ux-pro-max' | 'playwright-mcp';
+type PackEntry = EccCatalog['items'][number] & { pack: PackId; key: string; rawId: string };
+type PackImportPart = Pick<EccImportResult, 'imported' | 'skipped' | 'errors'>;
+
+const RECOMMENDATION_LABELS: Record<string, string> = {
+  keep: 'garder',
+  improve: 'améliorer',
+  merge: 'fusionner',
+  archive: 'archiver',
+};
+
+export default function ReviewPanel() {
+  const { push } = useToast();
+  const [report, setReport] = useState<SkillReviewReport | null>(null);
+  const [llm, setLlm] = useState<{ model: string; costUsd: number; at: string; message: string; suggestions: { kind: string; id: string; recommendation: string; reason: string }[] } | null>(null);
+  const [catalog, setCatalog] = useState<EccCatalog | null>(null);
+  const [enqueteCatalog, setEnqueteCatalog] = useState<EccCatalog | null>(null);
+  const [aasCatalog, setAasCatalog] = useState<EccCatalog | null>(null);
+  const [designCatalog, setDesignCatalog] = useState<EccCatalog | null>(null);
+  const [stickmanCatalog, setStickmanCatalog] = useState<EccCatalog | null>(null);
+  const [uiuxCatalog, setUiuxCatalog] = useState<EccCatalog | null>(null);
+  const [playwrightCatalog, setPlaywrightCatalog] = useState<EccCatalog | null>(null);
+  const [busy, setBusy] = useState('');
+  const [imported, setImported] = useState('');
+  const [selectedPack, setSelectedPack] = useState<string[]>([]);
+  const [itemMsg, setItemMsg] = useState<Record<string, string>>({});
+
+  const refresh = useCallback(async () => {
+    try {
+      const [analysis, pack, enquete, aas, design, stickman, uiux, playwright] = await Promise.all([
+        api.skillReview.analyze(),
+        api.ecc.list(),
+        api.enquete.list().catch(() => null),
+        api.aas.list().catch(() => null),
+        api.design.list().catch(() => null),
+        api.stickman.list().catch(() => null),
+        api.uiux.list().catch(() => null),
+        api.playwrightPack.list().catch(() => null),
+      ]);
+      setReport(analysis);
+      setCatalog(pack);
+      setEnqueteCatalog(enquete);
+      setAasCatalog(aas);
+      setDesignCatalog(design);
+      setStickmanCatalog(stickman);
+      setUiuxCatalog(uiux);
+      setPlaywrightCatalog(playwright);
+    } catch (err) {
+      push(errorMessage(err), 'error');
+    }
+  }, [push]);
+
+  useEffect(() => {
+    let alive = true;
+    Promise.all([api.skillReview.analyze(), api.ecc.list(), api.enquete.list().catch(() => null), api.aas.list().catch(() => null), api.design.list().catch(() => null), api.stickman.list().catch(() => null), api.uiux.list().catch(() => null), api.playwrightPack.list().catch(() => null)])
+      .then(([analysis, pack, enquete, aas, design, stickman, uiux, playwright]) => {
+        if (!alive) return;
+        setReport(analysis);
+        setCatalog(pack);
+        setEnqueteCatalog(enquete);
+        setAasCatalog(aas);
+        setDesignCatalog(design);
+        setStickmanCatalog(stickman);
+        setUiuxCatalog(uiux);
+        setPlaywrightCatalog(playwright);
+      })
+      .catch((err: unknown) => {
+        if (alive) push(errorMessage(err), 'error');
+      });
+    return () => {
+      alive = false;
+    };
+  }, [push]);
+
+  const run = async (name: string, fn: () => Promise<void>) => {
+    setBusy(name);
+    try {
+      await fn();
+      await refresh();
+    } catch (err) {
+      push(errorMessage(err), 'error');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const togglePack = (id: string) => {
+    setSelectedPack((current) => (current.includes(id) ? current.filter((row) => row !== id) : [...current, id]));
+  };
+
+  const packEntries: PackEntry[] = [
+    ...((catalog?.items || []).map((item) => ({ ...item, pack: 'ecc' as const, key: `ecc:${item.id}`, rawId: item.id }))),
+    ...((enqueteCatalog?.items || []).map((item) => ({ ...item, pack: 'enquete' as const, key: `enquete:${item.id}`, rawId: item.id }))),
+    ...((aasCatalog?.items || []).map((item) => ({ ...item, pack: 'aas' as const, key: `aas:${item.id}`, rawId: item.id }))),
+    ...((designCatalog?.items || []).map((item) => ({ ...item, pack: 'design-dna' as const, key: `design-dna:${item.id}`, rawId: item.id }))),
+    ...((stickmanCatalog?.items || []).map((item) => ({ ...item, pack: 'stickman-video' as const, key: `stickman-video:${item.id}`, rawId: item.id }))),
+    ...((uiuxCatalog?.items || []).map((item) => ({ ...item, pack: 'ui-ux-pro-max' as const, key: `ui-ux-pro-max:${item.id}`, rawId: item.id }))),
+    ...((playwrightCatalog?.items || []).map((item) => ({ ...item, pack: 'playwright-mcp' as const, key: `playwright-mcp:${item.id}`, rawId: item.id }))),
+  ];
+
+  const importSelection = (keys: string[]) => run('import', async () => {
+    if (keys.length === 0) return;
+    const chosen = packEntries.filter((item) => keys.includes(item.key));
+    const eccIds = chosen.filter((item) => item.pack === 'ecc').map((item) => item.rawId);
+    const enqueteIds = chosen.filter((item) => item.pack === 'enquete').map((item) => item.rawId);
+    const aasIds = chosen.filter((item) => item.pack === 'aas').map((item) => item.rawId);
+    const designIds = chosen.filter((item) => item.pack === 'design-dna').map((item) => item.rawId);
+    const stickmanIds = chosen.filter((item) => item.pack === 'stickman-video').map((item) => item.rawId);
+    const uiuxIds = chosen.filter((item) => item.pack === 'ui-ux-pro-max').map((item) => item.rawId);
+    const playwrightIds = chosen.filter((item) => item.pack === 'playwright-mcp').map((item) => item.rawId);
+    const parts: PackImportPart[] = [];
+    if (eccIds.length > 0) parts.push(await api.ecc.importItems(eccIds));
+    if (enqueteIds.length > 0) parts.push(await api.enquete.importItems(enqueteIds));
+    if (aasIds.length > 0) parts.push(await api.aas.importItems(aasIds));
+    if (designIds.length > 0) parts.push(await api.design.importItems(designIds));
+    if (stickmanIds.length > 0) parts.push(await api.stickman.importItems(stickmanIds));
+    if (uiuxIds.length > 0) parts.push(await api.uiux.importItems(uiuxIds));
+    if (playwrightIds.length > 0) parts.push(await api.playwrightPack.importItems(playwrightIds));
+    const out: PackImportPart = {
+      imported: parts.flatMap((part) => part.imported || []),
+      skipped: parts.flatMap((part) => part.skipped || []),
+      errors: parts.flatMap((part) => part.errors || []),
+    };
+    const lines = [
+      ...out.imported.map((row) => `${row.name} : importé`),
+      ...out.skipped.map((row) => `${row.name} : ${row.reason === 'limit' ? 'limite atteinte' : row.reason === 'already_imported' ? 'déjà importé' : 'entrée existante conservée'}`),
+      ...out.errors.map((row) => `${row.name || row.id} : ${row.error}`),
+    ];
+    setImported(`${out.imported.length} importé(s), ${out.skipped.length} ignoré(s), ${out.errors.length} erreur(s).`);
+    setItemMsg((current) => {
+      const next = { ...current };
+      for (const key of keys) {
+        const name = packEntries.find((item) => item.key === key)?.name || key;
+        next[key] = lines.find((line) => line.startsWith(`${name} :`)) || '';
+      }
+      return next;
+    });
+    if (out.imported.length > 0) setSelectedPack((current) => current.filter((key) => !keys.includes(key)));
+    push(out.imported.length > 0 ? 'Import des packs terminé.' : 'Aucun élément importé.', out.imported.length > 0 ? 'success' : 'info');
+  });
+
+  const apply = (item: NonNullable<SkillReviewReport['items']>[number], action: 'archive' | 'merge') => run(`apply-${item.id}`, async () => {
+    if (action === 'merge' && !item.mergeInto) return;
+    await api.skillReview.apply({ action, kind: item.kind, id: item.id, ...(action === 'merge' && item.mergeInto ? { targetId: item.mergeInto.id } : {}) });
+    push(action === 'merge' ? 'Fusion appliquée et source archivée.' : 'Élément archivé.', 'success');
+  });
+
+  return (
+    <section className="space-y-4">
+      <div className="rounded-xl border border-line bg-panel p-4">
+        <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+          <BookOpenCheck className="h-4 w-4 text-neon" aria-hidden="true" /> Revue des compétences et commandes
+        </div>
+        <p className="mt-2 text-sm text-ink-dim">
+          Doublons, textes trop longs, références mortes et méthodes inutilisées. « Non mesuré » ne vaut pas zéro. Revue LLM optionnelle. Archivage ou fusion après votre clic uniquement ; aucune suppression définitive, aucun script.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" onClick={() => void run('analyze', async () => { setReport(await api.skillReview.analyze()); })} disabled={Boolean(busy)} className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs text-ink hover:bg-panel-2 disabled:opacity-40">
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Analyser
+          </button>
+          <button type="button" onClick={() => void run('llm', async () => { const out = await api.skillReview.llm(); setReport(out); setLlm(out.llm); push(out.llm.message, 'info'); })} disabled={Boolean(busy)} className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs text-ink hover:bg-panel-2 disabled:opacity-40">
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> Revue LLM optionnelle
+          </button>
+        </div>
+        {report && <p className="mt-2 text-xs text-ink-dim">{report.summary} Dernière analyse : {formatDate(report.generatedAt)}.</p>}
+        {llm && <p role="status" className="mt-1 text-xs text-neon">{llm.message} {llm.model ? `Modèle : ${llm.model}.` : ''} {llm.costUsd ? `Coût : ${llm.costUsd.toFixed(4)} $.` : ''}</p>}
+      </div>
+
+      <div className="space-y-2">
+        {(report?.items || []).map((item) => (
+          <article key={`${item.kind}:${item.id}`} className="rounded-xl border border-line bg-panel p-3 text-sm">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-semibold text-ink">{item.title} <span className="text-xs font-normal text-ink-dim">({item.kind === 'skill' ? 'compétence' : 'commande'}) · {item.status} · {item.version} version(s)</span></p>
+                <p className="text-xs text-ink-dim">{item.description}</p>
+                <p className="mt-1 text-xs text-ink-dim">
+                  {item.chars}/{item.maxChars} caractères · usage : {item.measured ? `${item.usage.count} utilisation(s)` : 'non mesuré'}
+                </p>
+                {item.findings.length > 0 && (
+                  <ul className="mt-1 list-disc pl-4 text-xs text-ink-dim">
+                    {item.findings.map((finding) => <li key={`${finding.code}-${finding.message}`}>{finding.message}</li>)}
+                  </ul>
+                )}
+                {item.llm && <p className="mt-1 text-xs text-neon">Avis LLM : {RECOMMENDATION_LABELS[item.llm.recommendation] || item.llm.recommendation} : {item.llm.reason}</p>}
+              </div>
+              <div className="flex flex-col items-end gap-1">
+                <span className="rounded border border-line px-2 py-0.5 text-xs text-ink">{item.summary}</span>
+                <div className="flex flex-wrap justify-end gap-2">
+                  {item.status === 'active' && item.mergeInto && (
+                    <button type="button" onClick={() => void apply(item, 'merge')} disabled={Boolean(busy)} className="rounded-lg border border-line px-2 py-1 text-xs text-ink hover:bg-panel-2 disabled:opacity-40">
+                      Fusionner dans {item.mergeInto.name}
+                    </button>
+                  )}
+                  {item.status === 'active' && (
+                    <button type="button" onClick={() => void apply(item, 'archive')} disabled={Boolean(busy)} className="rounded-lg border border-line px-2 py-1 text-xs text-ink-dim hover:bg-panel-2 disabled:opacity-40">
+                      Archiver
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </article>
+        ))}
+        {report && report.items.length === 0 && <p className="text-sm text-ink-dim">Aucune compétence ou commande à relire.</p>}
+      </div>
+
+      <div className="rounded-xl border border-line bg-panel p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-ink">Catalogue ECC en import manuel ({catalog?.items.length || 0}) · Enquête et rapport ({enqueteCatalog?.items?.length || 0}) · Pack AAS ({aasCatalog?.items?.length || 0}) · Pack Design DNA ({designCatalog?.items?.length || 0}) · Pack Stickman ({stickmanCatalog?.items?.length || 0}) · Pack UI UX Pro Max ({uiuxCatalog?.items?.length || 0}) · Pack Playwright MCP ({playwrightCatalog?.items?.length || 0})</h3>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => void importSelection(selectedPack)} disabled={Boolean(busy) || selectedPack.length === 0} className="inline-flex items-center gap-1.5 rounded-lg border border-neon/50 bg-neon/10 px-3 py-2 text-xs font-semibold text-neon disabled:opacity-40">
+              <Download className="h-3.5 w-3.5" aria-hidden="true" /> Importer la sélection ({selectedPack.length})
+            </button>
+            <button type="button" onClick={() => void importSelection(packEntries.map((item) => item.key))} disabled={Boolean(busy) || packEntries.length === 0} className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs text-ink hover:bg-panel-2 disabled:opacity-40">
+              <Download className="h-3.5 w-3.5" aria-hidden="true" /> Tout importer
+            </button>
+          </div>
+        </div>
+        <p className="mt-2 text-xs text-ink-dim">{catalog?.attribution} Licence {catalog?.license}. Choisissez chaque élément au cas par cas : audit avant import, entrées existantes jamais écrasées. {catalog?.limits.maxSkills === Number.MAX_SAFE_INTEGER ? 'Sans plafond de compétences' : `Limites : ${catalog?.limits.maxSkills} compétences`}, {catalog?.limits.maxSkillChars} caractères par compétence, {catalog?.limits.maxCommandChars} par commande.</p>
+        {enqueteCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack Enquête et rapport : {enqueteCatalog.attribution} Licence {enqueteCatalog.license}. Markdown seul, sans script ni hook.</p>}
+        {aasCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack AAS adapté : {aasCatalog.attribution} {aasCatalog.license}. Markdown seul, sans script ni hook.</p>}
+        {designCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack Design DNA adapté : {designCatalog.attribution} {designCatalog.license}. Markdown seul, sans script ni hook.</p>}
+        {stickmanCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack Stickman Vidéo adapté : {stickmanCatalog.attribution} {stickmanCatalog.license}. Markdown seul, sans script ni hook.</p>}
+        {uiuxCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack UI UX Pro Max adapté : {uiuxCatalog.attribution} {uiuxCatalog.license}. Markdown seul, sans script ni asset.</p>}
+        {playwrightCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack Playwright MCP : {playwrightCatalog.attribution} {playwrightCatalog.license}. Markdown seul, sans script ni asset, source distincte de l’auto-évolution.</p>}
+        {imported && <p role="status" className="mt-2 text-xs text-neon">{imported}</p>}
+        <ul className="mt-3 grid gap-2 md:grid-cols-2">
+          {packEntries.map((item) => (
+            <li key={item.key} className={`rounded-lg border p-2 text-xs ${item.valid ? 'border-line bg-panel-2' : 'border-rose-400/40 bg-panel-2'}`}>
+              <div className="flex items-start justify-between gap-2">
+                <label className="flex min-w-0 items-start gap-2">
+                  <input type="checkbox" checked={selectedPack.includes(item.key)} onChange={() => togglePack(item.key)} disabled={!item.valid} aria-label={`Sélectionner ${item.title}`} className="mt-0.5 h-3.5 w-3.5 accent-cyan-400" />
+                  <span className="min-w-0">
+                    <span className="block font-semibold text-ink">{item.title} <span className="font-normal text-ink-dim">({item.pack === 'enquete' ? 'Enquête · ' : item.pack === 'aas' ? 'Pack AAS · ' : item.pack === 'design-dna' ? 'Pack Design DNA · ' : item.pack === 'stickman-video' ? 'Pack Stickman · ' : item.pack === 'ui-ux-pro-max' ? 'Pack UI UX Pro Max · ' : item.pack === 'playwright-mcp' ? 'Pack Playwright MCP · ' : ''}{item.kind === 'skill' ? 'compétence' : 'commande'} · {item.chars}/{item.maxChars} car.)</span></span>
+                    <span className="block text-ink-dim">{item.description}</span>
+                    {!item.valid && <span className="mt-1 block text-rose-200">{item.error}</span>}
+                    {itemMsg[item.key] && <span className="mt-1 block text-neon">{itemMsg[item.key]}</span>}
+                  </span>
+                </label>
+                <button type="button" onClick={() => void importSelection([item.key])} disabled={Boolean(busy) || !item.valid} className="shrink-0 rounded-lg border border-line px-2 py-1 text-[11px] text-ink hover:bg-panel disabled:opacity-40">
+                  Importer
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <DesignPassportsPanel />
+      <ContratsPanel />
+    </section>
+  );
+}

@@ -122,7 +122,7 @@ function writeTrace(dataDir: string, runId: string, tools: string[], task = 'Tâ
 }
 
 describe('proposition de compétence par auto-évolution', () => {
-  it('propose puis applique propose_skill après validation, sans trace sensible', async () => {
+  it('applique automatiquement propose_skill, sans trace sensible', async () => {
     const dataDir = tempDir('nexus-data-');
     await initArtifacts(dataDir);
     for (let index = 1; index <= 2; index += 1) {
@@ -130,18 +130,18 @@ describe('proposition de compétence par auto-évolution', () => {
     }
     const settings = { evolutionEnabled: true, evolutionMaxCyclesPerDay: 10, obsidianEnabled: false };
     const extra = { denials: 0, failures: 0, byTool: {}, runs: { total: 2, failed: 0, maxStepsStops: 0, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1 };
-    const scan = evolution.scan(dataDir, settings, extra);
+    const scan = await evolution.scan(dataDir, settings, extra);
     const proposal = scan.created.find((row: any) => row.kind === 'propose_skill');
     expect(proposal).toBeTruthy();
-    expect(proposal.status).toBe('proposed');
+    expect(proposal.status).toBe('applied');
     expect(proposal.action.type).toBe('propose_skill');
-    expect(skills.list(dataDir)).toHaveLength(0);
-    const applied = await evolution.applyProposal(dataDir, settings, proposal.id, {});
-    expect(applied.proposal.status).toBe('applied');
-    const created = skills.get(dataDir, applied.outcome.skillId);
+    const application = scan.applied.find((row: any) => row.id === proposal.id);
+    expect(application).toBeTruthy();
+    const created = skills.get(dataDir, application.outcome.skillId);
     expect(created).toMatchObject({ status: 'active', source: 'evolution', version: 1 });
     expect(created.body).toContain('fs_list');
-    const secondScan = evolution.scan(dataDir, settings, extra);
+    await expect(evolution.applyProposal(dataDir, settings, proposal.id, {})).rejects.toThrow(/déjà été traitée/i);
+    const secondScan = await evolution.scan(dataDir, settings, extra);
     expect(secondScan.created.some((row: any) => row.entryKey === proposal.dedupeKey || row.dedupeKey === proposal.dedupeKey)).toBe(false);
   });
 
@@ -154,7 +154,7 @@ describe('proposition de compétence par auto-évolution', () => {
     const signals = evolution.collectSafeSignals(dataDir);
     expect(signals.sequences).toEqual([]);
     const settings = { evolutionEnabled: true, evolutionMaxCyclesPerDay: 10 };
-    const scan = evolution.scan(dataDir, settings, {
+    const scan = await evolution.scan(dataDir, settings, {
       denials: 0, failures: 0, byTool: {}, runs: { total: 2, failed: 0, maxStepsStops: 0, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1,
     });
     expect(scan.created.some((row: any) => row.kind === 'propose_skill')).toBe(false);
@@ -207,13 +207,14 @@ describe('commandes utilisateur Markdown', () => {
     }
     const settings = { evolutionEnabled: true, evolutionMaxCyclesPerDay: 10 };
     const extra = { denials: 0, failures: 0, byTool: {}, runs: { total: 2, failed: 0, maxStepsStops: 0, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1 };
-    const scan = evolution.scan(dataDir, settings, extra);
+    const scan = await evolution.scan(dataDir, settings, extra);
     const proposal = scan.created.find((row: any) => row.kind === 'propose_command');
     expect(proposal).toBeTruthy();
     expect(proposal.action.type).toBe('propose_command');
-    const applied = await evolution.applyProposal(dataDir, settings, proposal.id, {});
-    expect(applied.proposal.status).toBe('applied');
-    const created = commands.get(dataDir, applied.outcome.commandId);
+    expect(proposal.status).toBe('applied');
+    const application = scan.applied.find((row: any) => row.id === proposal.id);
+    expect(application).toBeTruthy();
+    const created = commands.get(dataDir, application.outcome.commandId);
     expect(created).toMatchObject({ status: 'active', source: 'evolution' });
     expect(commands.expandPrompt(dataDir, `/${created.name}`).prompt).toContain('factures');
   });
@@ -335,7 +336,7 @@ describe('flux JSONL stable', () => {
 });
 
 describe('mesure et retrait des évolutions', () => {
-  it('propose le retrait d’un réglage quand la réussite baisse et le coût monte', async () => {
+  it('mesure la baisse, alerte sans retrait automatique, puis permet le retrait manuel', async () => {
     const dataDir = tempDir('nexus-data-');
     await initArtifacts(dataDir);
     const past = new Date(Date.now() - 60000).toISOString();
@@ -345,11 +346,11 @@ describe('mesure et retrait des évolutions', () => {
     let current = { evolutionEnabled: true, evolutionMaxCyclesPerDay: 10, agentMaxSteps: 8, contextBudgetTokens: 6000, weeklyBudgetUsd: 0, monthlyBudgetUsd: 0 };
     const applySetting = async (key: string, value: any) => { current = { ...current, [key]: value }; };
     const extra = { denials: 0, failures: 0, byTool: {}, runs: { total: 2, failed: 0, maxStepsStops: 3, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1 };
-    const first = evolution.scan(dataDir, current, extra);
+    const first = await evolution.scan(dataDir, current, extra, { applySetting });
     const settingProposal = first.created.find((row: any) => row.kind === 'set_setting' && row.action.key === 'agentMaxSteps');
     expect(settingProposal).toBeTruthy();
-    const applied = await evolution.applyProposal(dataDir, current, settingProposal.id, { applySetting });
-    expect(applied.outcome).toMatchObject({ key: 'agentMaxSteps', value: 10 });
+    expect(settingProposal.status).toBe('applied');
+    expect(first.applied.find((row: any) => row.id === settingProposal.id).outcome).toMatchObject({ key: 'agentMaxSteps', value: 10 });
     expect(current.agentMaxSteps).toBe(10);
     const stored = evolution.load(dataDir);
     const entry = stored.applied.find((row: any) => row.id === settingProposal.id);
@@ -359,16 +360,23 @@ describe('mesure et retrait des évolutions', () => {
     for (let index = 0; index < 5; index += 1) {
       metrics.record(dataDir, { id: `after-${index}`, ok: false, tokens: 400, cost_usd: 0.02, created_at: future });
     }
-    const second = evolution.scan(dataDir, current, extra);
-    const rollbackProposal = second.created.find((row: any) => row.rollbackOf === settingProposal.id);
-    expect(rollbackProposal).toBeTruthy();
-    expect(rollbackProposal.action).toEqual({ type: 'set_setting', key: 'agentMaxSteps', value: 8 });
-    expect(rollbackProposal.reason).toContain('réussite 0 %');
-    const rolled = await evolution.applyProposal(dataDir, current, rollbackProposal.id, { applySetting });
-    expect(rolled.outcome).toMatchObject({ key: 'agentMaxSteps', value: 8 });
+    const quietExtra = { ...extra, runs: { ...extra.runs, maxStepsStops: 0, budgetStops: 0 } };
+    const second = await evolution.scan(dataDir, current, quietExtra, { applySetting });
+    expect(second.created).toEqual([]);
+    expect(second.applied).toEqual([]);
+    const alert = second.alerts.find((row: any) => row.id === settingProposal.id);
+    expect(alert).toBeTruthy();
+    expect(alert.reason).toContain('réussite 0 %');
+    expect(alert.reason).toContain('coût moyen');
+    const measured = evolution.load(dataDir).applied.find((row: any) => row.id === settingProposal.id);
+    expect(measured.rolledBackAt).toBeFalsy();
+    expect(measured.measurement.status).toBe('degraded');
+    expect(measured.measurement.alert).toContain('Retrait manuel conseillé');
+    expect(current.agentMaxSteps).toBe(10);
+
+    const rolled = await evolution.rollbackApplied(dataDir, current, settingProposal.id, { applySetting });
+    expect(rolled.applied.rolledBackAt).toBeTruthy();
     expect(current.agentMaxSteps).toBe(8);
-    const afterRollback = evolution.load(dataDir);
-    expect(afterRollback.applied.find((row: any) => row.id === settingProposal.id).rolledBackAt).toBeTruthy();
   });
 
   it('mesure aussi les commandes utilisateur via le flux JSONL des traces', async () => {
@@ -381,9 +389,10 @@ describe('mesure et retrait des évolutions', () => {
     let current = { evolutionEnabled: true, evolutionMaxCyclesPerDay: 10, agentMaxSteps: 8, contextBudgetTokens: 6000, weeklyBudgetUsd: 0, monthlyBudgetUsd: 0 };
     const applySetting = async (key: string, value: any) => { current = { ...current, [key]: value }; };
     const extra = { denials: 0, failures: 0, byTool: {}, runs: { total: 2, failed: 0, maxStepsStops: 3, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1 };
-    const proposal = evolution.scan(dataDir, current, extra).created.find((row: any) => row.kind === 'set_setting' && row.action.key === 'agentMaxSteps');
+    const proposal = (await evolution.scan(dataDir, current, extra, { applySetting })).created.find((row: any) => row.kind === 'set_setting' && row.action.key === 'agentMaxSteps');
     expect(proposal).toBeTruthy();
-    await evolution.applyProposal(dataDir, current, proposal.id, { applySetting });
+    expect(proposal.status).toBe('applied');
+    expect(current.agentMaxSteps).toBe(10);
     await new Promise((resolve) => setTimeout(resolve, 5));
     for (let index = 0; index < 4; index += 1) {
       const runId = `cmd-trace-after-${index}`;
@@ -391,13 +400,18 @@ describe('mesure et retrait des évolutions', () => {
       traces.finish(dataDir, runId, { status: 'error', kind: 'agent', command: 'resume', ok: false, steps: 2, tokens: 500, costUsd: 0.05 });
       await new Promise((resolve) => setTimeout(resolve, 2));
     }
-    const second = evolution.scan(dataDir, current, extra);
-    const rollback = second.created.find((row: any) => row.rollbackOf === proposal.id);
-    expect(rollback).toBeTruthy();
-    expect(rollback.reason).toContain('réussite 0 %');
+    const quietExtra = { ...extra, runs: { ...extra.runs, maxStepsStops: 0, budgetStops: 0 } };
+    const second = await evolution.scan(dataDir, current, quietExtra, { applySetting });
+    expect(second.created.some((row: any) => row.rollbackOf === proposal.id)).toBe(false);
+    const alert = second.alerts.find((row: any) => row.id === proposal.id);
+    expect(alert).toBeTruthy();
+    expect(alert.reason).toContain('réussite 0 %');
     const stored = evolution.load(dataDir).applied.find((row: any) => row.id === proposal.id);
     expect(stored.measurement.after.count).toBe(4);
     expect(stored.measurement.sources).toContain('commandes utilisateur');
+    expect(stored.measurement.status).toBe('degraded');
+    expect(stored.rolledBackAt).toBeFalsy();
+    expect(current.agentMaxSteps).toBe(10);
   });
 
   it('archive une compétence créée lors d’un retrait manuel', async () => {
@@ -406,15 +420,17 @@ describe('mesure et retrait des évolutions', () => {
     for (let index = 1; index <= 2; index += 1) writeTrace(dataDir, `r-${index}`, ['fs_list', 'fs_read_text']);
     const settings = { evolutionEnabled: true, evolutionMaxCyclesPerDay: 10 };
     const extra = { denials: 0, failures: 0, byTool: {}, runs: { total: 2, failed: 0, maxStepsStops: 0, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1 };
-    const scan = evolution.scan(dataDir, settings, extra);
+    const scan = await evolution.scan(dataDir, settings, extra);
     const proposal = scan.created.find((row: any) => row.kind === 'propose_skill');
-    const applied = await evolution.applyProposal(dataDir, settings, proposal.id, {});
-    expect(skills.get(dataDir, applied.outcome.skillId).status).toBe('active');
-    const rolled = await evolution.rollbackApplied(dataDir, settings, applied.proposal.id, {});
+    expect(proposal.status).toBe('applied');
+    const application = scan.applied.find((row: any) => row.id === proposal.id);
+    expect(application).toBeTruthy();
+    expect(skills.get(dataDir, application.outcome.skillId).status).toBe('active');
+    const rolled = await evolution.rollbackApplied(dataDir, settings, proposal.id, {});
     expect(rolled.outcome.operation).toBe('archive');
-    expect(skills.get(dataDir, applied.outcome.skillId).status).toBe('archived');
-    expect(evolution.load(dataDir).applied.find((row: any) => row.id === applied.proposal.id).rolledBackAt).toBeTruthy();
-    await expect(evolution.rollbackApplied(dataDir, settings, applied.proposal.id, {})).rejects.toThrow(/déjà retirée/i);
+    expect(skills.get(dataDir, application.outcome.skillId).status).toBe('archived');
+    expect(evolution.load(dataDir).applied.find((row: any) => row.id === proposal.id).rolledBackAt).toBeTruthy();
+    await expect(evolution.rollbackApplied(dataDir, settings, proposal.id, {})).rejects.toThrow(/déjà retirée/i);
   });
 });
 
@@ -579,7 +595,7 @@ describe('hooks utilisateur opt-in', () => {
     expect(fs.readFileSync(path.join(root, 'hooks.json'), 'utf8')).not.toContain('hook-projet');
     expect(fs.existsSync(hooks.fileOf(dataDir)) ? fs.readFileSync(hooks.fileOf(dataDir), 'utf8') : '').toBe(beforeHooks);
     const extra = { denials: 0, failures: 0, byTool: {}, runs: { total: 2, failed: 0, maxStepsStops: 0, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1 };
-    const scan = evolution.scan(dataDir, settings, extra);
+    const scan = await evolution.scan(dataDir, settings, extra);
     expect(scan.created.some((row: any) => /hook/i.test(`${row.kind || ''} ${row.action?.type || ''} ${row.action?.key || ''}`))).toBe(false);
     expect(fs.existsSync(hooks.fileOf(dataDir)) ? fs.readFileSync(hooks.fileOf(dataDir), 'utf8') : '').toBe(beforeHooks);
   });

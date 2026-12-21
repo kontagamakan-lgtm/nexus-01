@@ -8,6 +8,7 @@ import {
   TrendingUp,
   TriangleAlert,
 } from 'lucide-react';
+import EvolutionMap3D from '../components/EvolutionMap3D';
 import FitnessChart from '../components/FitnessChart';
 import { useToast } from '../components/toast-context';
 import {
@@ -209,20 +210,24 @@ export default function Evolution() {
         )}
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-5">
-        <section className="rounded-2xl border border-line bg-panel p-5 lg:col-span-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+        <section className="min-w-0 rounded-2xl border border-line bg-panel p-5 lg:col-span-3">
           <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-ink-dim">
             Fitness par génération
           </h2>
           <FitnessChart data={gens} />
         </section>
 
-        <section className="rounded-2xl border border-line bg-panel p-5 lg:col-span-2">
+        <section className="min-w-0 rounded-2xl border border-line bg-panel p-5 lg:col-span-2">
           <h2 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-ink-dim">
             <Atom className="h-4 w-4 text-neon" aria-hidden="true" /> Génome actuel
           </h2>
           {genome ? (
-            <pre className="overflow-x-auto rounded-xl bg-panel-2 p-4 font-mono text-xs leading-relaxed text-neon">
+            <pre
+              tabIndex={0}
+              aria-label="Génome actuel au format JSON"
+              className="overflow-x-auto rounded-xl bg-panel-2 p-4 font-mono text-xs leading-relaxed text-neon"
+            >
               {JSON.stringify(genome, null, 2)}
             </pre>
           ) : (
@@ -234,6 +239,8 @@ export default function Evolution() {
           </p>
         </section>
       </div>
+
+      <EvolutionMap3D generations={gens} models={stats?.models ?? []} state={state ?? null} />
 
       <section>
         <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-ink-dim">

@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <meta name="description" content="Page de connexion de Repère, application de gestion de tâches." />
+    <title>Se connecter · Repère</title>
+    <style>
+      /*
+       * Tokens — trois couches : primitives, sémantiques, composants.
+       * Direction : Productivity Tool (Flat Design + Micro-interactions).
+       * Contrastes mesurés dans le navigateur : voir la revue de design.
+       */
+      :root {
+        color-scheme: light;
+
+        /* Primitives */
+        --teal-50: #f0fdfa;
+        --teal-600: #0d9488;
+        --teal-700: #0f766e;
+        --teal-800: #115e59;
+        --teal-900: #134e4a;
+        --orange-700: #c2410c;
+        --slate-500: #64748b;
+        --slate-600: #475569;
+        --red-50: #fef2f2;
+        --red-700: #b91c1c;
+        --green-50: #f0fdf4;
+        --green-300: #86efac;
+        --green-700: #166534;
+        --white: #ffffff;
+
+        /* Sémantiques */
+        --color-bg: var(--teal-50);
+        --color-surface: var(--white);
+        --color-text: var(--teal-900);
+        --color-text-muted: var(--slate-600);
+        --color-border: #d5e5e2;
+        --color-control-border: var(--slate-500);
+        --color-control-border-hover: var(--slate-600);
+        --color-field-bg: var(--white);
+        --color-placeholder: var(--slate-500);
+        --color-primary: var(--teal-700);
+        --color-primary-hover: var(--teal-800);
+        --color-primary-active: var(--teal-900);
+        --color-on-primary: var(--white);
+        --color-accent: var(--orange-700);
+        --color-on-accent: var(--white);
+        --color-danger: var(--red-700);
+        --color-danger-bg: var(--red-50);
+        --color-danger-border: #fca5a5;
+        --color-success: var(--green-700);
+        --color-success-bg: var(--green-50);
+        --color-success-border: var(--green-300);
+        --color-focus: var(--teal-700);
+        --color-muted-surface: #e8f1f4;
+        --color-pressed-surface: #d5e5e2;
+
+        /* Composants */
+        --control-height: 48px;
+        --touch-target: 44px;
+
+        /* Espacement (base 4 px), rayons, ombre, mouvement */
+        --space-1: 4px;
+        --space-2: 8px;
+        --space-3: 12px;
+        --space-4: 16px;
+        --space-5: 20px;
+        --space-6: 24px;
+        --space-8: 32px;
+        --radius-sm: 8px;
+        --radius-md: 12px;
+        --radius-lg: 20px;
+        --shadow-card: 0 1px 2px rgba(19, 78, 74, 0.06), 0 16px 40px -20px rgba(19, 78, 74, 0.28);
+        --duration-fast: 120ms;
+        --duration-base: 180ms;
+        --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
+
+        /* Typographie : police locale si disponible, sinon pile système (aucun appel réseau) */
+        --font-sans: 'Plus Jakarta Sans', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system,
+          'Helvetica Neue', Arial, sans-serif;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      html {
+        -webkit-text-size-adjust: 100%;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
+        padding: max(var(--space-6), env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-right))
+          max(var(--space-6), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left));
+        display: grid;
+        place-items: center;
+        background-color: var(--color-bg);
+        /* Motif signature : lignes de carnet très discrètes, sans image ni dégradé décoratif. */
+        background-image: linear-gradient(to bottom, transparent 31px, rgba(15, 118, 110, 0.06) 32px);
+        background-size: 100% 32px;
+        color: var(--color-text);
+        font-family: var(--font-sans);
+        font-size: 1rem;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .page {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-4);
+        width: 100%;
+        max-width: 420px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding-left: var(--space-1);
+      }
+
+      .brand-mark {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 40px;
+        height: 40px;
+        border-radius: var(--radius-md);
+        background: var(--color-accent);
+        color: var(--color-on-accent);
+      }
+
+      .brand-mark svg {
+        display: block;
+        width: 22px;
+        height: 22px;
+      }
+
+      .brand-name {
+        font-size: 1.125rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        line-height: 1.2;
+      }
+
+      .card {
+        width: 100%;
+        padding: var(--space-8);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+        box-shadow: var(--shadow-card);
+      }
+
+      .card-head {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-2);
+        margin-bottom: var(--space-6);
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(1.625rem, 1.5rem + 0.6vw, 1.875rem);
+        font-weight: 700;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+        text-wrap: balance;
+      }
+
+      .lead {
+        margin: 0;
+        color: var(--color-text-muted);
+        font-size: 1rem;
+        line-height: 1.5;
+        text-wrap: pretty;
+      }
+
+      form {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-5);
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-2);
+      }
+
+      label {
+        color: var(--color-text);
+        font-size: 0.9375rem;
+        font-weight: 600;
+        line-height: 1.4;
+      }
+
+      .control {
+        width: 100%;
+        min-height: var(--control-height);
+        padding: 10px 14px;
+        border: 1.5px solid var(--color-control-border);
+        border-radius: var(--radius-md);
+        background: var(--color-field-bg);
+        color: var(--color-text);
+        font: inherit;
+        font-size: 1rem;
+        line-height: 1.5;
+        transition:
+          border-color var(--duration-base) var(--ease-out),
+          background-color var(--duration-base) var(--ease-out);
+      }
+
+      .control::placeholder {
+        color: var(--color-placeholder);
+        opacity: 1;
+      }
+
+      .control:hover:not(:disabled) {
+        border-color: var(--color-control-border-hover);
+      }
+
+      .control[aria-invalid='true'] {
+        border-color: var(--color-danger);
+      }
+
+      .control:focus-visible {
+        border-color: var(--color-primary);
+        outline: 3px solid var(--color-focus);
+        outline-offset: 1px;
+      }
+
+      .control:disabled {
+        border-color: var(--color-control-border);
+        background: var(--color-bg);
+        color: var(--color-text);
+        -webkit-text-fill-color: var(--color-text);
+        cursor: not-allowed;
+      }
+
+      .password-wrap {
+        position: relative;
+      }
+
+      .password-wrap .control {
+        padding-right: 56px;
+      }
+
+      .toggle {
+        position: absolute;
+        top: 50%;
+        right: 3px;
+        display: grid;
+        place-items: center;
+        width: var(--touch-target);
+        height: var(--touch-target);
+        padding: 0;
+        border: 0;
+        border-radius: 10px;
+        background: transparent;
+        color: var(--color-text);
+        cursor: pointer;
+        transform: translateY(-50%);
+        transition: background-color var(--duration-fast) var(--ease-out);
+      }
+
+      .toggle svg {
+        display: block;
+        width: 20px;
+        height: 20px;
+      }
+
+      .toggle:hover:not(:disabled) {
+        background: var(--color-muted-surface);
+      }
+
+      .toggle:active:not(:disabled) {
+        background: var(--color-pressed-surface);
+      }
+
+      .toggle:focus-visible {
+        outline: 3px solid var(--color-focus);
+        outline-offset: -3px;
+      }
+
+      .toggle:disabled {
+        color: var(--color-control-border);
+        cursor: not-allowed;
+      }
+
+      .field-error {
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+        margin: 0;
+        color: var(--color-danger);
+        font-size: 0.875rem;
+        line-height: 1.45;
+      }
+
+      .field-error svg {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        margin-top: 2px;
+      }
+
+      .error-summary {
+        padding: var(--space-3) var(--space-4);
+        border: 1px solid var(--color-danger-border);
+        border-radius: var(--radius-md);
+        background: var(--color-danger-bg);
+        color: var(--color-danger);
+        font-size: 0.875rem;
+        line-height: 1.45;
+      }
+
+      .error-summary:focus {
+        outline: 3px solid var(--color-focus);
+        outline-offset: 2px;
+      }
+
+      .error-summary p {
+        margin: 0;
+        font-weight: 600;
+      }
+
+      .error-summary ul {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1);
+        margin: var(--space-2) 0 0;
+        padding-left: 1.25rem;
+      }
+
+      .error-summary a {
+        color: var(--color-danger);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 2px;
+      }
+
+      .error-summary a:hover {
+        text-decoration-thickness: 2px;
+      }
+
+      .error-summary a:focus-visible {
+        outline: 3px solid var(--color-focus);
+        outline-offset: 2px;
+        border-radius: 4px;
+      }
+
+      .success {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--space-3);
+        padding: var(--space-3) var(--space-4);
+        border: 1px solid var(--color-success-border);
+        border-radius: var(--radius-md);
+        background: var(--color-success-bg);
+        color: var(--color-success);
+      }
+
+      .success > svg {
+        flex: none;
+        width: 20px;
+        height: 20px;
+        margin-top: 1px;
+      }
+
+      .success p {
+        margin: 0;
+        font-size: 0.875rem;
+        line-height: 1.45;
+      }
+
+      .success .success-title {
+        font-size: 0.9375rem;
+        font-weight: 700;
+      }
+
+      .primary {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-height: var(--control-height);
+        padding: 10px var(--space-5);
+        border: 1.5px solid transparent;
+        border-radius: var(--radius-md);
+        background: var(--color-primary);
+        color: var(--color-on-primary);
+        font: inherit;
+        font-size: 1rem;
+        font-weight: 600;
+        line-height: 1.4;
+        cursor: pointer;
+        touch-action: manipulation;
+        transition:
+          background-color var(--duration-base) var(--ease-out),
+          transform var(--duration-fast) var(--ease-out);
+      }
+
+      .primary:hover:not(:disabled) {
+        background: var(--color-primary-hover);
+      }
+
+      .primary:active:not(:disabled) {
+        background: var(--color-primary-active);
+        transform: translateY(1px);
+      }
+
+      .primary:focus-visible {
+        outline: 3px solid var(--color-focus);
+        outline-offset: 2px;
+      }
+
+      .primary:disabled {
+        background: var(--color-primary-hover);
+        color: var(--color-on-primary);
+        cursor: progress;
+      }
+
+      .spinner {
+        position: absolute;
+        left: 18px;
+        top: 50%;
+        width: 18px;
+        height: 18px;
+        margin-top: -9px;
+        border: 2px solid rgba(255, 255, 255, 0.45);
+        border-top-color: var(--white);
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      .form-note {
+        margin: 0;
+        color: var(--color-text-muted);
+        font-size: 0.875rem;
+        line-height: 1.45;
+        text-align: center;
+        text-wrap: pretty;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      @media (max-width: 380px) {
+        .card {
+          padding: var(--space-6) var(--space-5);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+        }
+
+        .spinner {
+          animation: none;
+          border-color: rgba(255, 255, 255, 0.75);
+          border-top-color: var(--white);
+        }
+
+        .primary:active:not(:disabled) {
+          transform: none;
+        }
+
+        .toggle {
+          transform: translateY(-50%);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+            <path d="M5 12.5l4.5 4.5L19 7" />
+          </svg>
+        </span>
+        <span class="brand-name">Repère</span>
+      </header>
+
+      <section class="card" aria-labelledby="titre-connexion">
+        <header class="card-head">
+          <h1 id="titre-connexion">Se connecter</h1>
+          <p class="lead">Retrouvez vos tâches et celles de votre équipe.</p>
+        </header>
+
+        <form id="form-connexion" novalidate aria-labelledby="titre-connexion">
+          <div
+            class="error-summary"
+            id="resume-erreurs"
+            role="alert"
+            tabindex="-1"
+            aria-labelledby="resume-titre"
+            hidden
+          >
+            <p id="resume-titre">Corrigez les champs indiqués :</p>
+            <ul id="resume-liste"></ul>
+          </div>
+
+          <div class="success" id="statut-connexion" role="status" hidden>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M8 12.5l2.5 2.5L16 9.5" />
+            </svg>
+            <div>
+              <p class="success-title">Connexion réussie</p>
+              <p>Mode démonstration : aucune requête n’est envoyée et aucun mot de passe n’est enregistré.</p>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="email">Adresse e-mail</label>
+            <input
+              class="control"
+              id="email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              inputmode="email"
+              autocapitalize="none"
+              spellcheck="false"
+              placeholder="vous@exemple.fr"
+              aria-describedby="email-erreur"
+              required
+            />
+            <p class="field-error" id="email-erreur" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 8v4" />
+                <path d="M12 16h.01" />
+              </svg>
+              <span class="field-error-text"></span>
+            </p>
+          </div>
+
+          <div class="field">
+            <label for="mot-de-passe">Mot de passe</label>
+            <div class="password-wrap">
+              <input
+                class="control"
+                id="mot-de-passe"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                aria-describedby="mdp-erreur"
+                required
+              />
+              <button
+                class="toggle"
+                id="basculer-mdp"
+                type="button"
+                aria-controls="mot-de-passe"
+                aria-pressed="false"
+                aria-label="Afficher le mot de passe"
+              >
+                <svg id="icone-oeil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+                <svg id="icone-oeil-barre" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" hidden>
+                  <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z" />
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M4 4l16 16" />
+                </svg>
+              </button>
+            </div>
+            <p class="field-error" id="mdp-erreur" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 8v4" />
+                <path d="M12 16h.01" />
+              </svg>
+              <span class="field-error-text"></span>
+            </p>
+          </div>
+
+          <button class="primary" id="submit" type="submit">
+            <span class="spinner" id="spinner" aria-hidden="true" hidden></span>
+            <span id="submit-label">Se connecter</span>
+          </button>
+
+          <p class="form-note">Démonstration d’interface : aucune donnée n’est envoyée.</p>
+          <p class="sr-only" id="annonce" role="status"></p>
+        </form>
+      </section>
+    </main>
+
+    <script>
+      (() => {
+        'use strict';
+
+        const form = document.getElementById('form-connexion');
+        const email = document.getElementById('email');
+        const password = document.getElementById('mot-de-passe');
+        const toggle = document.getElementById('basculer-mdp');
+        const eye = document.getElementById('icone-oeil');
+        const eyeOff = document.getElementById('icone-oeil-barre');
+        const submit = document.getElementById('submit');
+        const submitLabel = document.getElementById('submit-label');
+        const spinner = document.getElementById('spinner');
+        const summary = document.getElementById('resume-erreurs');
+        const summaryList = document.getElementById('resume-liste');
+        const success = document.getElementById('statut-connexion');
+        const announce = document.getElementById('annonce');
+
+        const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u;
+        let submitting = false;
+        let lastFocus = null;
+
+        const fields = [
+          {
+            input: email,
+            label: 'Adresse e-mail',
+            error: document.getElementById('email-erreur'),
+            message: '',
+            shown: false,
+            validate(value) {
+              const clean = value.trim();
+              if (!clean) return 'Saisissez votre adresse e-mail.';
+              if (!EMAIL_PATTERN.test(clean)) {
+                return 'Saisissez une adresse e-mail valide, par exemple nom@domaine.fr.';
+              }
+              return '';
+            },
+          },
+          {
+            input: password,
+            label: 'Mot de passe',
+            error: document.getElementById('mdp-erreur'),
+            message: '',
+            shown: false,
+            validate(value) {
+              if (!value) return 'Saisissez votre mot de passe.';
+              return '';
+            },
+          },
+        ];
+
+        function setFieldError(field, message) {
+          field.message = message;
+          field.shown = Boolean(message);
+          field.error.hidden = !message;
+          field.error.querySelector('.field-error-text').textContent = message;
+          if (message) field.input.setAttribute('aria-invalid', 'true');
+          else field.input.removeAttribute('aria-invalid');
+        }
+
+        function refreshSummary() {
+          const rows = fields.filter((field) => field.shown && field.message);
+          summaryList.replaceChildren(
+            ...rows.map((field) => {
+              const item = document.createElement('li');
+              const link = document.createElement('a');
+              link.href = '#' + field.input.id;
+              link.textContent = field.label + ' : ' + field.message;
+              link.addEventListener('click', (event) => {
+                event.preventDefault();
+                field.input.focus();
+              });
+              item.append(link);
+              return item;
+            }),
+          );
+          summary.hidden = rows.length === 0;
+        }
+
+        function setSubmitting(on) {
+          submitting = on;
+          if (on) lastFocus = document.activeElement;
+          submit.disabled = on;
+          email.disabled = on;
+          password.disabled = on;
+          toggle.disabled = on;
+          form.setAttribute('aria-busy', on ? 'true' : 'false');
+          spinner.hidden = !on;
+          submitLabel.textContent = on ? 'Connexion en cours…' : 'Se connecter';
+          if (on) {
+            announce.textContent = 'Connexion en cours…';
+          } else {
+            announce.textContent = '';
+            const target = lastFocus;
+            lastFocus = null;
+            if (target && typeof target.focus === 'function' && document.contains(target)) {
+              target.focus({ preventScroll: true });
+            }
+          }
+        }
+
+        for (const field of fields) {
+          field.input.addEventListener('blur', () => {
+            if (!field.input.value.trim()) return;
+            setFieldError(field, field.validate(field.input.value));
+            refreshSummary();
+          });
+
+          field.input.addEventListener('input', () => {
+            success.hidden = true;
+            if (field.shown) {
+              setFieldError(field, field.validate(field.input.value));
+              refreshSummary();
+            }
+          });
+        }
+
+        toggle.addEventListener('click', () => {
+          const pressed = toggle.getAttribute('aria-pressed') === 'true';
+          const next = !pressed;
+          password.type = next ? 'text' : 'password';
+          toggle.setAttribute('aria-pressed', String(next));
+          const label = next ? 'Masquer le mot de passe' : 'Afficher le mot de passe';
+          toggle.setAttribute('aria-label', label);
+          toggle.title = label;
+          eye.hidden = next;
+          eyeOff.hidden = !next;
+        });
+
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          if (submitting) return;
+
+          success.hidden = true;
+          let invalid = 0;
+          for (const field of fields) {
+            const message = field.validate(field.input.value);
+            setFieldError(field, message);
+            if (message) invalid += 1;
+          }
+          refreshSummary();
+
+          if (invalid > 0) {
+            summary.focus();
+            return;
+          }
+
+          setSubmitting(true);
+          window.setTimeout(() => {
+            setSubmitting(false);
+            success.hidden = false;
+          }, 900);
+        });
+      })();
+    </script>
+  </body>
+</html>

@@ -219,10 +219,17 @@ export function Terms() {
         Sculta, sculta-print et les serveurs MCP sont des logiciels séparés, non fournis avec
         NEXUS-01. Vous les installez et les configurez vous-même ; leurs licences et leurs
         responsabilités s'appliquent à leur usage. Sculta est publié sous licence GPL-3.0-or-later.
+        MarkItDown et markitdown-mcp (optionnels, externes, non fournis) sont publiés sous licence
+        MIT, Copyright Microsoft Corporation ; l’adaptateur local désactive les plugins, l’OCR
+        cloud, l’audio, YouTube et Azure.
       </p>
       <h3 className="font-semibold text-ink">Bibliothèques tierces</h3>
       <ul className="list-disc space-y-1.5 pl-5">
         <li>Electron, React, React Router, Tailwind CSS, Vite : licence MIT.</li>
+        <li>
+          three.js 0.187.0 (visualiseur 3D local et carte 3D de l’évolution) : licence MIT,
+          Copyright © 2010-2026 three.js authors.
+        </li>
         <li>Lucide (icônes) : licence ISC.</li>
         <li>Aucune image tierce, aucune police embarquée : les polices viennent de Windows.</li>
       </ul>

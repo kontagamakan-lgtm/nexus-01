@@ -2,6 +2,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { ValidationError } = require('./errors.cjs');
 const artifacts = require('./artifacts.cjs');
+const freeProviders = require('./free-providers.cjs');
 
 const MAX_CONNECTIONS = 10;
 
@@ -129,11 +130,26 @@ function applyProfile(settings = {}, profile = null) {
     if (!provider) throw new ValidationError('Fournisseur de la connexion introuvable.');
   }
   if (provider) {
+    const allowNoKey = provider.allowNoKey === true;
     base.baseUrl = provider.baseUrl || settings.baseUrl;
-    base.apiKey = provider.apiKey || settings.apiKey || '';
+    base.allowNoKey = allowNoKey;
+    base.apiKey = provider.apiKey || (allowNoKey ? '' : settings.apiKey || '');
     if (provider.priceInputPerM !== undefined && provider.priceInputPerM !== null) base.priceInputPerM = provider.priceInputPerM;
     if (provider.priceOutputPerM !== undefined && provider.priceOutputPerM !== null) base.priceOutputPerM = provider.priceOutputPerM;
     if (provider.local === true) base.forceLocal = true;
+  }
+  // Fournisseur gratuit distant : prix à 0, jamais classé local, concurrence plafonnée.
+  const catalogProvider = freeProviders.providerForBaseUrl(base.baseUrl);
+  if (catalogProvider) {
+    base.priceInputPerM = 0;
+    base.priceOutputPerM = 0;
+    if (catalogProvider.maxParallelHint) {
+      base.maxParallel = freeProviders.clampParallelForBaseUrl(
+        base.baseUrl,
+        base.maxParallel,
+        catalogProvider.maxParallelHint,
+      );
+    }
   }
   if (profile.model) base.agentModel = profile.model;
   else if (provider?.model) base.agentModel = provider.model;

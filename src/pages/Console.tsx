@@ -71,6 +71,7 @@ export default function Console() {
   const [comparison3d, setComparison3d] = useState(false);
   const [live, setLive] = useState<LiveAnswer[]>([]);
   const [stopping, setStopping] = useState(false);
+  const [announce, setAnnounce] = useState('');
   const runRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -133,16 +134,21 @@ export default function Console() {
     setElapsed(0);
     setLive([]);
     setRunning(true);
+    setAnnounce(`Interrogation de ${batchSize} modèle(s) en cours.`);
     try {
       const data = await api.tasks.run(text, runId, { comparison3d: comparison3d && scultaEnabled });
       setResult(data);
       setLive([]);
+      setAnnounce(
+        data.stopped ? 'Tâche arrêtée.' : `Tâche terminée. Réponse retenue : ${data.task.best_model}.`,
+      );
       const list = await api.tasks.list();
       setTasks(list);
       window.dispatchEvent(new Event('nexus:refresh'));
     } catch (err) {
       const message = errorMessage(err);
       setError(message);
+      setAnnounce('');
       push(message, 'error');
     } finally {
       runRef.current = null;
@@ -154,6 +160,7 @@ export default function Console() {
     const id = runRef.current;
     if (!id) return;
     setStopping(true);
+    setAnnounce('Arrêt demandé.');
     try {
       await api.run.cancel(id);
     } catch (err) {
@@ -182,6 +189,9 @@ export default function Console() {
 
   return (
     <div className="space-y-6">
+      <p role="status" className="sr-only">
+        {announce}
+      </p>
       <section className="rounded-2xl border border-line bg-panel p-5 sm:p-6">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">Nouvelle tâche</h2>
@@ -201,7 +211,7 @@ export default function Console() {
           }}
           rows={3}
           placeholder="Décrivez la tâche… (Ctrl+Entrée pour lancer)"
-          className="w-full resize-none rounded-xl border border-line bg-panel-2 p-4 text-sm outline-none transition focus:border-neon/60"
+          className="w-full resize-none rounded-xl border border-line bg-panel-2 p-4 text-sm transition focus:border-neon/60"
         />
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-panel-2 px-3 py-2">
           <button

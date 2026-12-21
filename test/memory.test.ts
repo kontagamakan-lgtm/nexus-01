@@ -3,8 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { describe, expect, it } from 'vitest';
-import { populateManyFiles } from './helpers/backend-fixtures';
+import { describe, expect, it, vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
 
@@ -267,19 +266,33 @@ describe('mémoire Obsidian', () => {
     const root = tempDir();
     const vault = await memory.ensureVault(path.join(root, 'vault'));
     fs.writeFileSync(path.join(vault, '40_Taches', 'note.md'), '# Note\n\nLe code secret est azur-42.');
-    // Un vrai vault de milliers de fichiers dépasse réellement le délai de 50 ms.
-    populateManyFiles(path.join(vault, '02_Knowledge'), 2500, '.md');
-    const settings = { obsidianEnabled: true, obsidianVault: vault };
-    const started = Date.now();
-    expect(await memory.recall(settings, 'code', { timeoutMs: 50 })).toBe('');
-    expect(Date.now() - started).toBeLessThan(1000);
+    // Un délai contrôlé sur les lectures du vault dépasse le délai de 50 ms.
+    const statRoot = root.toLowerCase();
+    const originalStat = fs.promises.stat;
+    const slowStat = async (target: fs.PathLike, ...rest: unknown[]): Promise<fs.Stats> => {
+      if (String(target).toLowerCase().startsWith(statRoot)) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 200));
+      }
+      return (originalStat as unknown as (...args: unknown[]) => Promise<fs.Stats>)(target, ...rest);
+    };
+    const statSpy = vi
+      .spyOn(fs.promises, 'stat')
+      .mockImplementation(slowStat as unknown as typeof fs.promises.stat);
+    try {
+      const settings = { obsidianEnabled: true, obsidianVault: vault };
+      const started = Date.now();
+      expect(await memory.recall(settings, 'code', { timeoutMs: 50 })).toBe('');
+      expect(Date.now() - started).toBeLessThan(1000);
 
-    // Le disjoncteur évite une nouvelle attente pendant une minute.
-    const after = Date.now();
-    expect(await memory.recall(settings, 'code', { timeoutMs: 5000 })).toBe('');
-    expect(Date.now() - after).toBeLessThan(500);
-    await memory.ensureVault(vault);
-    fs.rmSync(root, { recursive: true, force: true });
+      // Le disjoncteur évite une nouvelle attente pendant une minute.
+      const after = Date.now();
+      expect(await memory.recall(settings, 'code', { timeoutMs: 5000 })).toBe('');
+      expect(Date.now() - after).toBeLessThan(500);
+    } finally {
+      statSpy.mockRestore();
+      await memory.ensureVault(vault);
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('signale winget absent sans bloquer', async () => {

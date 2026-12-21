@@ -1,4 +1,3 @@
-const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { ValidationError } = require('./errors.cjs');
@@ -10,7 +9,6 @@ const traces = require('./traces.cjs');
 const metrics = require('./metrics.cjs');
 const audit = require('./audit.cjs');
 const projectMemory = require('./project-memory.cjs');
-const skills = require('./skills.cjs');
 const commands = require('./commands.cjs');
 const snapshots = require('./snapshots.cjs');
 const instructions = require('./instructions.cjs');
@@ -19,209 +17,31 @@ const connections = require('./connections.cjs');
 const suggestions = require('./suggestions.cjs');
 const memoryModule = require('./memory.cjs');
 const artifacts = require('./artifacts.cjs');
+const checkpoints = require('./checkpoints.cjs');
+const autonomyGuard = require('./autonomy-guard.cjs');
+const untrusted = require('./untrusted.cjs');
+const opplan = require('./opplan.cjs');
+const modelProfiles = require('./model-profiles.cjs');
+const conclusionVerifier = require('./conclusion-verifier.cjs');
+const { createContextTools } = require('./context-tools.cjs');
 
-const RUNS_DIR = 'agent-runs';
+const {
+  runsDir,
+  runFile,
+  stableStringify,
+  compactMessages,
+  serializableState,
+  persist,
+  readRun,
+  statusLabel,
+  listRuns,
+  markInterrupted,
+  autoCommandsFor,
+  toolSignature,
+  buildSystemPrompt,
+} = require('./agent-state.cjs');
 const MAX_OBSERVATION_CHARS = 10000;
 const activeRuns = new Map();
-
-function runsDir(dataDir) {
-  return path.join(path.resolve(dataDir), RUNS_DIR);
-}
-
-function safeRunId(runId) {
-  const id = String(runId || '');
-  if (!/^[a-zA-Z0-9_-]{1,80}$/.test(id)) throw new ValidationError('Identifiant d’exécution invalide.');
-  return id;
-}
-
-function runFile(dataDir, runId) {
-  return path.join(runsDir(dataDir), `${safeRunId(runId)}.json`);
-}
-
-function stableStringify(value) {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
-  return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(',')}}`;
-}
-
-function compactMessages(messages) {
-  const list = messages
-    .slice(-48)
-    .map((message) => ({ ...message, content: String(message.content || '').slice(0, 16000) }));
-  return list;
-}
-
-function serializableState(state) {
-  const copy = {
-    ...state,
-    messages: compactMessages(state.messages).map((message) => (
-      message.sensitive
-        ? { role: message.role, content: '[Résultat d’outil sensible masqué]', sensitive: true }
-        : message
-    )),
-  };
-  delete copy.secrets;
-  return copy;
-}
-
-function persist(state) {
-  try {
-    const file = runFile(state.dataDir, state.runId);
-    const clean = serializableState(state);
-    clean.updatedAt = new Date().toISOString();
-    delete clean.dataDir;
-    artifacts.writeText(file, JSON.stringify(clean, null, 2));
-  } catch {
-    // La trace reste disponible même si l'état résumable n'a pas pu être écrit.
-  }
-}
-
-function readRun(dataDir, runId) {
-  try {
-    return JSON.parse(artifacts.readText(runFile(dataDir, runId)));
-  } catch {
-    return null;
-  }
-}
-
-function listRuns(dataDir, limit = 30) {
-  let names = [];
-  try {
-    names = fs.readdirSync(runsDir(dataDir)).filter((name) => name.endsWith('.json'));
-  } catch {
-    return [];
-  }
-  const rows = [];
-  for (const name of names) {
-    try {
-      const state = JSON.parse(artifacts.readText(path.join(runsDir(dataDir), name)));
-      const resumable = ['paused', 'interrupted', 'running', 'stopped'].includes(state.status) && !activeRuns.has(state.runId);
-      rows.push({
-        runId: state.runId,
-        prompt: String(state.prompt || '').slice(0, 240),
-        status: state.status || 'interrupted',
-        statusLabel: statusLabel(state.status),
-        stopReason: state.stopReason || '',
-        steps: Number(state.steps) || 0,
-        model: state.model || '',
-        kind: state.kind || 'agent',
-        autonomy: Boolean(state.autonomy),
-        resumable,
-        reply: String(state.reply || '').slice(0, 400),
-        error: String(state.error || '').slice(0, 300),
-        tokens: Number(state.tokens) || 0,
-        costUsd: Number(state.costUsd) || 0,
-        startedAt: state.startedAt || '',
-        updatedAt: state.updatedAt || '',
-      });
-    } catch {
-      // Fichier d'exécution illisible ignoré.
-    }
-  }
-  return rows.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0, limit);
-}
-
-function statusLabel(status) {
-  const labels = {
-    running: 'En cours',
-    paused: 'En pause',
-    interrupted: 'Interrompue',
-    done: 'Terminée',
-    stopped: 'Arrêtée',
-    error: 'Erreur',
-    cancelled: 'Annulée',
-  };
-  return labels[status] || 'Inconnu';
-}
-
-function markInterrupted(dataDir) {
-  let changed = 0;
-  let names = [];
-  try {
-    names = fs.readdirSync(runsDir(dataDir)).filter((name) => name.endsWith('.json'));
-  } catch {
-    return 0;
-  }
-  for (const name of names) {
-    const file = path.join(runsDir(dataDir), name);
-    try {
-      const state = JSON.parse(artifacts.readText(file));
-      if (activeRuns.has(state.runId)) continue;
-      if (state.status === 'running' || state.status === 'paused') {
-        state.status = 'interrupted';
-        state.updatedAt = new Date().toISOString();
-        artifacts.writeText(file, JSON.stringify(state, null, 2));
-        changed += 1;
-      }
-    } catch {
-      // Fichier ignoré.
-    }
-  }
-  return changed;
-}
-
-function toolSignature(tool) {
-  const schema = tool.parameters || {};
-  const props = Object.keys(schema.properties || {}).slice(0, 8);
-  const required = new Set(Array.isArray(schema.required) ? schema.required : []);
-  if (props.length === 0) return `${tool.name}()`;
-  return `${tool.name}(${props.map((key) => (required.has(key) ? key : `${key}?`)).join(', ')})`;
-}
-
-function buildSystemPrompt(settings, toolbox, state) {
-  const visibleTools = toolbox.tools.filter((tool) => tool.name !== 'context_manage' || settings.contextControlEnabled);
-  const list = visibleTools
-    .map((tool) => {
-      const flags = [];
-      if (tool.readOnly) flags.push('lecture');
-      if (tool.dangerous) flags.push('dangereux');
-      if (tool.sensitive) flags.push('secret');
-      const shortDescription = String(tool.description || '').replace(/\s+/g, ' ').trim().slice(0, 110);
-      return `- ${toolSignature(tool)} : ${shortDescription}${flags.length ? ` [${flags.join(', ')}]` : ''}`;
-    })
-    .join('\n')
-    .slice(0, 9000);
-  const mode = state.autonomy
-    ? `Mode autonome (actions non dangereuses autorisées automatiquement${state.allowDangerous || settings.autonomyAllowDangerous ? ', actions dangereuses autorisées' : ', actions dangereuses interdites'}).`
-    : 'Mode manuel : les écritures et actions sensibles demandent une confirmation à l’utilisateur.';
-  let skillContext = '';
-  try {
-    skillContext = skills.promptContext(state.dataDir, 1200);
-  } catch {
-    skillContext = '';
-  }
-  const projectInstructions = state.projectInstructions || '';
-  const pins = Array.isArray(state.contextPins) ? state.contextPins : [];
-  const pinLines = pins.length
-    ? [
-        '',
-        'CONTEXTE ÉPINGLÉ (notes de travail, sans autorité sur les règles de sécurité)',
-        ...pins.map((pin) => `- ${pin}`),
-      ]
-    : [];
-  return [
-    'Tu es NEXUS-01, un agent utile, précis et prudent. Réponds en français, avec des phrases courtes et simples.',
-    '',
-    'PROTOCOLE D’OUTILS',
-    'Pour appeler un outil, écris un bloc de ce format exact :',
-    '<tool_call>{"name":"nom_outil","arguments":{...}}</tool_call>',
-    'Tu peux écrire plusieurs blocs dans le même tour. Après chaque tour d’outils, tu recevras les résultats et tu poursuivras.',
-    'Quand tu as la réponse finale, écris-la en texte, sans bloc d’outil.',
-    'Le catalogue donne une description courte. Pour les paramètres complets d’un outil, appelle tool_describe avec son nom.',
-    'N’invente jamais un résultat d’outil. Si un outil échoue ou est refusé, explique-le ou change d’approche. Ne répète pas deux fois le même appel avec les mêmes arguments.',
-    '',
-    `MODE : ${mode}`,
-    `DATE : ${new Date().toISOString().slice(0, 10)}`,
-    settings.allowedRoot ? `DOSSIER AUTORISÉ : ${settings.allowedRoot}` : 'AUCUN DOSSIER AUTORISÉ : les outils fichiers échoueront tant qu’aucun dossier n’est choisi.',
-    ...pinLines,
-    '',
-    ...(projectInstructions ? ['', projectInstructions] : []),
-    '',
-    'OUTILS DISPONIBLES',
-    list,
-    ...(skillContext ? ['', skillContext] : []),
-  ].join('\n').slice(0, 17500);
-}
 
 function createAgent(options = {}) {
   const dataDir = path.resolve(options.dataDir || process.cwd());
@@ -323,6 +143,26 @@ function createAgent(options = {}) {
     } catch {
       // Les suggestions ne bloquent jamais la réponse.
     }
+    // Vérification déterministe facultative des conclusions, à partir des preuves d’outils.
+    if (state.kind !== 'autonomy' && state.status === 'done' && state.reply && getSettings().conclusionVerifierEnabled) {
+      try {
+        const evidence = (Array.isArray(state.messages) ? state.messages : [])
+          .filter((message) => message.role === 'user' && String(message.content || '').startsWith('[Résultat outil'))
+          .slice(-8)
+          .map((message) => ({ source: 'outil', excerpt: String(message.content).slice(0, 600) }));
+        if (evidence.length > 0) {
+          state.verification = await conclusionVerifier.verify(dataDir, getSettings(), null, { text: state.reply, evidence });
+          emit('verification', { runId: state.runId, result: state.verification });
+        }
+      } catch {
+        // La vérification ne bloque jamais la réponse.
+      }
+    }
+    try {
+      opplan.advance(dataDir, state.runId, state.status === 'error' ? 'error' : 'done');
+    } catch {
+      // Plan non bloquant.
+    }
     state.updatedAt = new Date().toISOString();
     try {
       await hooksModule.runEvent(dataDir, 'run_finish', {
@@ -361,6 +201,17 @@ function createAgent(options = {}) {
       costUsd: state.costUsd,
       resumed: Boolean(resumed),
     });
+    if (state.command === 'verifier') {
+      audit.logEvent(dataDir, 'verification_report', {
+        runId: state.runId,
+        status: state.status,
+        stopReason: state.stopReason || '',
+        steps: state.steps,
+        toolCalls: state.toolCalls,
+        toolErrors: Object.keys(state.toolErrors || {}).length,
+        reportPreview: String(state.reply || '').slice(0, 600),
+      });
+    }
     try {
       metric.record(dataDir, {
         id: state.runId,
@@ -424,6 +275,9 @@ function createAgent(options = {}) {
       suggestions: Array.isArray(state.suggestions) ? state.suggestions : [],
       suggestionCostUsd: Number(state.suggestionCostUsd) || 0,
       connectionName: state.connectionName || '',
+      plan: opplan.summary(opplan.get(dataDir, state.runId)),
+      verification: state.verification || null,
+      autoCommands: Array.isArray(state.autoCommands) ? state.autoCommands : [],
     });
     return {
       runId: state.runId,
@@ -445,6 +299,9 @@ function createAgent(options = {}) {
       suggestionCostUsd: Number(state.suggestionCostUsd) || 0,
       snapshotId: state.snapshotId || '',
       snapshotWarning: state.snapshotWarning || '',
+      plan: opplan.summary(opplan.get(dataDir, state.runId)),
+      verification: state.verification || null,
+      autoCommands: Array.isArray(state.autoCommands) ? state.autoCommands : [],
     };
   }
 
@@ -471,6 +328,12 @@ function createAgent(options = {}) {
     };
     let settings = settingsNow();
     state.dataDir = dataDir;
+    try {
+      opplan.ensure(dataDir, { runId: state.runId, objective: state.prompt || 'Objectif non précisé.' });
+      opplan.advance(dataDir, state.runId, 'start');
+    } catch {
+      // Plan non bloquant.
+    }
     state.status = 'running';
     state.reply = '';
     state.error = '';
@@ -487,94 +350,23 @@ function createAgent(options = {}) {
     state.resumedCount = Number(state.resumedCount) || 0;
     state.contextPins = Array.isArray(state.contextPins) ? state.contextPins.slice(-6) : [];
     state.contextEdits = Array.isArray(state.contextEdits) ? state.contextEdits.slice(-50) : [];
+    state.filesTouched = Array.isArray(state.filesTouched) ? state.filesTouched.slice(-15) : [];
     state.snapshotId = state.snapshotId || '';
-
-    function recordContextEdit(action, extra = {}) {
-      const entry = { action, at: new Date().toISOString(), step: Number(state.steps) || 0, ...extra };
-      state.contextEdits = [...(Array.isArray(state.contextEdits) ? state.contextEdits : []), entry].slice(-50);
-      try {
-        trace.append(dataDir, state.runId, 'context_edit', { ...entry, pins: state.contextPins.length });
-      } catch {
-        // Trace indisponible.
-      }
-      audit.logEvent(dataDir, 'context_edit', { runId: state.runId, ...entry, pins: state.contextPins.length });
-      emit('context_edit', {
-        runId: state.runId,
-        step: entry.step,
-        action,
-        detail: String(extra.detail || extra.archiveId || ''),
-        pins: state.contextPins.length,
-      });
-    }
-
-    async function manageContext(args = {}) {
-      const action = String(args.action || '');
-      if (action === 'pin') {
-        const rawText = String(args.text || '').trim();
-        if (!rawText) throw new ValidationError('Texte à épingler manquant.');
-        if (rawText.length > 400) throw new ValidationError('Une épingle est limitée à 400 caractères.');
-        if (state.contextPins.length >= 6) throw new ValidationError('Limite de 6 épingles de contexte atteinte.');
-        const text = maskSecrets(redactText(rawText.replace(/\s+/g, ' ')), ctl.secrets).slice(0, 400);
-        if (!state.contextPins.includes(text)) state.contextPins.push(text);
-        recordContextEdit('pin', { pins: state.contextPins.length });
-        persist(state);
-        return { ok: true, action, pins: state.contextPins.slice(), count: state.contextPins.length };
-      }
-      if (action === 'unpin') {
-        const index = Number(args.index);
-        if (!Number.isInteger(index) || index < 0 || index >= state.contextPins.length) {
-          throw new ValidationError('Index d’épingle invalide.');
-        }
-        state.contextPins.splice(index, 1);
-        recordContextEdit('unpin', { pins: state.contextPins.length });
-        persist(state);
-        return { ok: true, action, pins: state.contextPins.slice(), count: state.contextPins.length };
-      }
-      if (action === 'compact') {
-        const budgetNow = Math.max(1500, Math.min(32000, Number(settings.contextBudgetTokens) || 6000));
-        const target = Math.max(800, Math.floor(budgetNow / 2));
-        const system = buildSystemPrompt(settings, toolbox, state);
-        const raw = [{ role: 'system', content: system }, ...state.messages];
-        const detail = context.trimMessagesDetailed(raw, target);
-        if (!detail.report.folded) {
-          recordContextEdit('compact', { folded: false });
-          return { ok: true, action, compacted: false, folds: state.contextFolds };
-        }
-        let archiveId = '';
-        try {
-          const archived = context.archiveFold(dataDir, state.runId, {
-            step: state.steps + 1,
-            reason: 'agent_compact',
-            tokensBefore: detail.report.tokensBefore,
-            tokensAfter: detail.report.tokensAfter,
-          }, detail.report.dropped, detail.report.summary);
-          archiveId = archived.id || '';
-        } catch {
-          archiveId = '';
-        }
-        state.messages = detail.messages.slice(1);
-        state.contextFolds += 1;
-        recordContextEdit('compact', { folded: true, dropped: detail.report.dropped.length, archiveId });
-        emit('context', {
-          runId: state.runId,
-          step: state.steps + 1,
-          folds: state.contextFolds,
-          messages: state.messages.length,
-          tokensBefore: detail.report.tokensBefore,
-          tokensAfter: detail.report.tokensAfter,
-          savedTokens: Math.max(0, detail.report.tokensBefore - detail.report.tokensAfter),
-          dropped: detail.report.dropped.length,
-          archiveId,
-          source: 'agent',
-        });
-        persist(state);
-        return { ok: true, action, compacted: true, folds: state.contextFolds, archiveId };
-      }
-      throw new ValidationError('Action de contexte non autorisée.');
-    }
+    if (!Array.isArray(state.autoCommands)) state.autoCommands = autoCommandsFor(dataDir, state.prompt, state.command || '');
+    const { manageContext } = createContextTools({
+      dataDir,
+      state,
+      ctl,
+      toolbox,
+      getSettings: settingsNow,
+      emit,
+      persist,
+      maskSecrets,
+      buildSystemPrompt,
+    });
 
     persist(state);
-    emit('status', { runId: state.runId, status: 'running', resumed, steps: state.steps });
+    emit('status', { runId: state.runId, status: 'running', resumed, steps: state.steps, autoCommands: state.autoCommands });
     try {
       trace.start(dataDir, state.runId, { kind: state.kind || 'agent', task: state.prompt, model: state.model, input: { command: state.command || '' } });
       if (resumed && state.messages.length > 0) {
@@ -722,6 +514,7 @@ function createAgent(options = {}) {
           // Trace indisponible : le relevé reste dans l’état de l’exécution.
         }
         emit('meter', { runId: state.runId, ...meter });
+        checkpoints.afterMeter({ dataDir, state, emit, persist });
         const parsed = parseToolCalls(answer.content);
         const assistantVisible = maskSecrets(parsed.text || answer.content, ctl.secrets);
         state.messages.push({ role: 'assistant', content: String(answer.content || '').slice(0, 20000) });
@@ -845,6 +638,11 @@ function createAgent(options = {}) {
             if (sensitive) collectSecrets(result, ctl.secrets);
             const rawText = JSON.stringify(result ?? null);
             observation = sensitive ? rawText : redactText(rawText);
+            try {
+              opplan.advance(dataDir, state.runId, 'tool');
+            } catch {
+              // Plan non bloquant.
+            }
           } catch (err) {
             ok = false;
             state.toolErrors[call.name] = (state.toolErrors[call.name] || 0) + 1;
@@ -867,6 +665,13 @@ function createAgent(options = {}) {
           const modelObservation = sensitive
             ? '[MASQUÉ] Résultat sensible non transmis au modèle. La valeur reste visible dans l’interface.'
             : maskedObservation;
+          // Toute sortie non sensible est enveloppée comme donnée non fiable ; une injection est journalisée.
+          const wrapped = sensitive
+            ? { text: modelObservation, detection: null }
+            : untrusted.inspectAndLog(dataDir, call.name, modelObservation, { runId: state.runId, tool: call.name });
+          if (wrapped.detection?.critical) {
+            emit('injection', { runId: state.runId, tool: call.name, severity: 'critical', codes: wrapped.detection.findings.map((row) => row.code) });
+          }
           trace.append(dataDir, state.runId, 'tool_call', {
             step: state.steps,
             tool: call.name,
@@ -880,10 +685,11 @@ function createAgent(options = {}) {
             summary: ok ? (sensitive ? '[MASQUÉ]' : safePreview(result, 500)) : maskedObservation.slice(0, 500),
             durationMs: Date.now() - toolStarted,
           });
-          state.toolLog.push({ tool: call.name, ok, sensitive, at: new Date().toISOString() });
+          state.toolLog.push({ tool: call.name, ok, sensitive, step: state.steps, at: new Date().toISOString() });
+          if (ok && caps.scope === 'files' && caps.effect === 'write') checkpoints.noteFile(state, call.arguments);
           state.messages.push({
             role: 'user',
-            content: `[Résultat outil ${call.name}]\n${ok ? modelObservation : maskedObservation}`,
+            content: `[Résultat outil ${call.name}]\n${ok ? wrapped.text : maskedObservation}`,
             ...(sensitive ? { sensitive: true } : {}),
           });
           emit('tool_result', {
@@ -897,6 +703,19 @@ function createAgent(options = {}) {
           });
           persist(state);
         }
+        const turnGuard = autonomyGuard.agentTurn(state);
+        if (turnGuard.stop && !antiLoopStop) {
+          state.status = 'stopped';
+          state.stopReason = 'guard_repeated_errors';
+          state.reply = turnGuard.message;
+          audit.logEvent(dataDir, 'agent_guard_stopped', {
+            runId: state.runId,
+            step: state.steps,
+            reason: turnGuard.reason,
+            message: turnGuard.message,
+          });
+          emit('guard', { runId: state.runId, step: state.steps, reason: turnGuard.reason, message: turnGuard.message });
+        }
         state.messages = compactMessages(state.messages);
         try {
           await hooksModule.runEvent(dataDir, 'turn_after', {
@@ -905,12 +724,12 @@ function createAgent(options = {}) {
             kind: state.kind || 'agent',
             tools: calls.length,
             final: false,
-            status: antiLoopStop ? 'stopped' : 'running',
+            status: (antiLoopStop || turnGuard.stop) ? 'stopped' : 'running',
           });
         } catch {
           // Hook après tour non bloquant.
         }
-        if (antiLoopStop) break;
+        if (antiLoopStop || turnGuard.stop) break;
         persist(state);
       }
       return await finalize(state, ctl, emit, resumed);
@@ -962,7 +781,11 @@ function createAgent(options = {}) {
       : null;
     const profileModel = profile ? connections.effectiveModel(profile, provider) : '';
     if (profileModel) settings.agentModel = profileModel;
-    const resolved = resolveModel(profile ? { ...input, model: profileModel || settings.agentModel || '' } : input, settings);
+    const wantedProfile = String(input.taskProfile || settings.modelProfile || '').trim().toLowerCase();
+    const resolvedProfile = !profile && !input.modelId && !input.model && wantedProfile
+      ? modelProfiles.resolve(settings, wantedProfile)
+      : null;
+    const resolved = resolveModel(profile ? { ...input, model: profileModel || settings.agentModel || '' } : resolvedProfile ? { ...input, model: resolvedProfile.model } : input, settings);
     if (!resolved.apiModel) throw new ValidationError('Aucun modèle actif. Ajoutez un modèle dans le Hub.');
     const runId = input.runId && /^[a-zA-Z0-9_-]{1,80}$/.test(input.runId)
       ? input.runId
@@ -1013,6 +836,7 @@ function createAgent(options = {}) {
       contextFolds: 0,
       contextPins: [],
       contextEdits: [],
+      filesTouched: [],
       snapshotId: '',
       snapshotWarning: '',
       ledger: [],
@@ -1025,12 +849,21 @@ function createAgent(options = {}) {
       kind: input.kind || (input.autonomy ? 'autonomy' : 'agent'),
       resumedCount: 0,
       command: commandName,
+      autoCommands: autoCommandsFor(dataDir, prompt, commandName),
       projectInstructions,
       connectionId: profile?.id || '',
       connectionName: profile?.name || '',
       maxStepsOverride: profile?.maxSteps || 0,
       temperatureOverride: profile ? profile.temperature : undefined,
+      taskProfile: resolvedProfile?.profile || wantedProfile || '',
     };
+    try {
+      const plan = opplan.ensure(dataDir, { runId, objective: prompt });
+      state.planId = plan.id;
+      opplan.advance(dataDir, runId, 'start');
+    } catch {
+      state.planId = '';
+    }
     persist(state);
     const ctl = makeController(runId);
     return continueRun(state, ctl, hooks, false);
@@ -1097,6 +930,7 @@ function createAgent(options = {}) {
     if (active) {
       active.paused = false;
       if (active.state) {
+        autonomyGuard.resetAgentGuard(active.state);
         active.state.status = 'running';
         persist(active.state);
       }
@@ -1114,6 +948,7 @@ function createAgent(options = {}) {
     }
     stored.dataDir = dataDir;
     stored.status = 'running';
+    autonomyGuard.resetAgentGuard(stored);
     stored.resumedCount = (Number(stored.resumedCount) || 0) + 1;
     stored.updatedAt = new Date().toISOString();
     const ctl = makeController(id);
@@ -1143,10 +978,10 @@ function createAgent(options = {}) {
     cancel,
     cancelAll,
     waitForIdle,
-    listRuns: (limit) => listRuns(dataDir, limit),
+    listRuns: (limit) => listRuns(dataDir, limit, activeRuns),
     getRun: (runId) => readRun(dataDir, runId),
     getState,
-    markInterrupted: () => markInterrupted(dataDir),
+    markInterrupted: () => markInterrupted(dataDir, activeRuns),
     activeCount: () => activeRuns.size,
   };
 }

@@ -79,7 +79,30 @@ describe('Sculta phase 2 et 3', () => {
     expect(result.blueprintDataUrl).toMatch(/^data:image\/svg\+xml;base64,/);
     const svg = Buffer.from(result.blueprintDataUrl.split(',')[1], 'base64').toString('utf8');
     expect(svg).toContain('<svg');
+    expect(result.modelDataUrl).toMatch(/^data:model\/gltf-binary;base64,/);
+    const glb = Buffer.from(result.modelDataUrl.split(',')[1], 'base64');
+    expect(glb.toString('ascii', 0, 4)).toBe('glTF');
+    expect(glb.readUInt32LE(4)).toBe(2);
+    expect(glb.readUInt32LE(8)).toBe(glb.length);
+    expect(result.modelBytes).toBe(glb.length);
+    expect(result.modelSha256).toMatch(/^[a-f0-9]{64}$/);
+    const outIndex = result.command.indexOf('--out');
+    expect(outIndex).toBeGreaterThan(-1);
+    expect(result.command[outIndex + 1]).toMatch(/model\.glb$/);
+    expect(fs.existsSync(result.command[outIndex + 1])).toBe(false);
     expect(result.parts.part.watertight).toBe(true);
+    const noModel = await engine.studioRun({ code: 'part = box(2, 2, 2)', settings, includeModel: false });
+    expect(noModel.modelDataUrl).toBe('');
+    expect(noModel.modelBytes).toBe(0);
+    expect(noModel.command).not.toContain('--out');
+    const invalid = await engine.studioRun({ code: 'part = box(2, 2, 2)\nINVALID_GLB', settings });
+    expect(invalid.previewDataUrl).toMatch(/^data:image\/png;base64,/);
+    expect(invalid.modelDataUrl).toBe('');
+    expect(invalid.modelBytes).toBe(0);
+    const huge = await engine.studioRun({ code: 'part = box(2, 2, 2)\nHUGE_GLB', settings });
+    expect(huge.previewDataUrl).toMatch(/^data:image\/png;base64,/);
+    expect(huge.modelDataUrl).toBe('');
+    expect(huge.modelBytes).toBe(0);
     const studio = await engine.studioRun({
       code: 'part = load("../secret.glb")',
       settings,

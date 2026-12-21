@@ -5,6 +5,7 @@ const { ValidationError } = require('./errors.cjs');
 const { redactText } = require('./security.cjs');
 const { isPrivateHost } = require('./paths.cjs');
 const artifacts = require('./artifacts.cjs');
+const { hardenSession } = require('./window-security.cjs');
 
 function parseAllowedDomains(input) {
   const raw = Array.isArray(input) ? input : String(input || '').split(/[\s,;]+/);
@@ -51,6 +52,22 @@ function validateBrowserUrl(raw, settings) {
   if (!domainAllowed(url.hostname, allowed)) throw new ValidationError(`Domaine non autorisé : ${url.hostname}`);
   if (isPrivateHost(url.hostname) && !allowed.includes(url.hostname)) throw new ValidationError('Adresse locale refusée.');
   return url;
+}
+
+function isTransientCaptureError(err) {
+  return /UnknownVizError|display surface not available/i.test(String(err?.message || err || ''));
+}
+
+/** Sur Windows, une fenetre cachee peut refuser la premiere capture avant son premier rendu. */
+async function capturePageWithRetry(webContents) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await webContents.capturePage();
+    } catch (err) {
+      if (!isTransientCaptureError(err) || attempt >= 2) throw err;
+      await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)));
+    }
+  }
 }
 
 const READ_SCRIPT = `(() => {
@@ -120,8 +137,13 @@ function createBrowserTools(options = {}) {
         nodeIntegration: false,
         sandbox: true,
         webSecurity: true,
+        webviewTag: false,
+        allowRunningInsecureContent: false,
+        nodeIntegrationInWorker: false,
+        nodeIntegrationInSubFrames: false,
       },
     });
+    if (child.webContents.session) hardenSession(child.webContents.session);
     child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     const block = (event, targetUrl) => {
       if (!guardUrl(targetUrl)) {
@@ -257,7 +279,7 @@ function createBrowserTools(options = {}) {
       async execute() {
         const child = requirePage();
         if (typeof child.webContents.capturePage !== 'function') throw new ValidationError('Capture indisponible dans ce navigateur.');
-        const image = await child.webContents.capturePage();
+        const image = await capturePageWithRetry(child.webContents);
         fs.mkdirSync(shotsDir, { recursive: true });
         const file = path.join(shotsDir, `capture-${Date.now()}.png`);
         artifacts.writeBuffer(file, image.toPNG());

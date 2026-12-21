@@ -16,12 +16,18 @@
 
 :root {
   color-scheme: dark;
+  --color-field-border: #5b6b84;
 }
 
 html,
 body,
 #root {
   height: 100%;
+}
+
+html {
+  /* L'en-tête collant ne doit pas masquer la cible du focus ou d'un lien d'évitement. */
+  scroll-padding-top: 6rem;
 }
 
 body {
@@ -58,11 +64,11 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1b2437;
+  background: #5b6b84;
   border-radius: 8px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #2a3752;
+  background: #7b8ba6;
 }
 
 svg.lucide {
@@ -85,11 +91,61 @@ svg.lucide {
 }
 
 button {
+  min-width: 24px;
+  min-height: 24px;
   transition-duration: 150ms;
 }
 
 button:active:not(:disabled) {
   transform: translateY(1px);
+}
+
+/* Cible tactile minimale WCAG 2.2 (2.5.8) pour les contrôles compacts. */
+input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
+select,
+textarea {
+  min-height: 24px;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  min-width: 16px;
+  min-height: 16px;
+}
+
+label:has(> input[type='checkbox']),
+label:has(> input[type='radio']) {
+  min-height: 24px;
+}
+
+summary {
+  min-height: 24px;
+}
+
+a[href],
+button,
+input,
+select,
+textarea,
+summary,
+[role='button'],
+[role='tab'],
+[role='switch'] {
+  touch-action: manipulation;
+}
+
+/*
+ * Contraste non textuel (WCAG 1.4.11) : les bordures décoratives restent discrètes,
+ * mais les contrôles interactifs gardent une bordure à au moins 3:1 sur les panneaux.
+ * #5b6b84 sur #0a0f19 = 3,54:1 ; sur #0d1422 = 3,39:1.
+ */
+button.border-line,
+a.border-line,
+label.border-line,
+input.border-line,
+select.border-line,
+textarea.border-line {
+  border-color: var(--color-field-border);
 }
 
 @keyframes pulse-dot {
@@ -109,6 +165,12 @@ button:active:not(:disabled) {
 
 input[type='range'] {
   accent-color: #22d3ee;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #8796b0;
+  opacity: 1;
 }
 
 .stream-text {

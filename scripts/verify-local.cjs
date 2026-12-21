@@ -12,7 +12,7 @@ const store = require('../electron/store.cjs');
 const core = require('../electron/core.cjs');
 const memory = require('../electron/memory.cjs');
 
-const PORT = 8787;
+const requestedPort = Number(process.env.NEXUS_VERIFY_LOCAL_PORT) || 0;
 let lastRequest = null;
 let lastBody = null;
 let lastJudgeBody = null;
@@ -177,11 +177,13 @@ const server = http.createServer((req, res) => {
 
 async function main() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-'));
-  await new Promise((resolve) => server.listen(PORT, '127.0.0.1', resolve));
+  await new Promise((resolve) => server.listen(requestedPort, '127.0.0.1', resolve));
+  const address = server.address();
+  const port = address && typeof address !== 'string' ? address.port : requestedPort;
 
   await store.init({ dir, encrypt: (v) => v, decrypt: (v) => v });
   store.saveSettings({
-    baseUrl: `http://127.0.0.1:${PORT}/v1`,
+    baseUrl: `http://127.0.0.1:${port}/v1`,
     apiKey: 'cle-de-test',
     maxParallel: 2,
     autoJudge: true,

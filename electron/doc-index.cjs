@@ -2,14 +2,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { ValidationError } = require('./errors.cjs');
-const { extractText, TEXT_EXTENSIONS } = require('./extract.cjs');
+const { extractTextAsync, TEXT_EXTENSIONS } = require('./extract.cjs');
 const { requiredRoot, resolveInside } = require('./paths.cjs');
 const artifacts = require('./artifacts.cjs');
 
 const CHUNK_SIZE = 1000;
 const CHUNK_OVERLAP = 150;
 const INDEXABLE = new Set([
-  ...TEXT_EXTENSIONS, '.pdf', '.docx', '.xlsx',
+  ...TEXT_EXTENSIONS, '.pdf', '.docx', '.pptx', '.xlsx', '.xls', '.msg', '.epub', '.zip',
 ]);
 const SKIP_DIRS = new Set(['.git', 'node_modules', '.obsidian', '.trash', 'dist', 'release', 'data']);
 const MAX_FILES = 400;
@@ -195,7 +195,7 @@ async function build(dataDir, settings, inputRoot = '.') {
         skipped += 1;
         continue;
       }
-      const { text } = extractText(file, { maxChars: 300000 });
+      const { text } = await extractTextAsync(file, { maxChars: 300000, allowedRoot: root });
       const chunks = chunksOf(text);
       if (chunks.length === 0) {
         skipped += 1;

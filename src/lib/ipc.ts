@@ -11,6 +11,29 @@ import type {
   ChatMessage,
   CommandDetail,
   CommandSummary,
+  CheckpointEntry,
+  CrossReviewResult,
+  DesignPassport,
+  DesignPassportList,
+  DesignVisualScenarioResult,
+  StickmanScenarioResult,
+  EccCatalog,
+  EccImportResult,
+  EvalReport,
+  EvalStatus,
+  InstinctObserveResult,
+  InstinctScanResult,
+  InstinctStatus,
+  LibraryInstallResult,
+  LibraryPackInfo,
+  ModelTrioResult,
+  ModelFreeResult,
+  ModelKeyPoolSummary,
+  ProviderCatalog,
+  ModelSyncResult,
+  ModelSyncStatus,
+  SkillReviewLlmResult,
+  SkillReviewReport,
   ConnectionTest,
   DocResult,
   DocStats,
@@ -18,6 +41,19 @@ import type {
   EvolutionStatus,
   ExportResult,
   FullBackup,
+  HexAnnotationImportResult,
+  HexAnnotationPreview,
+  HexDiagnostic,
+  HexDictationResult,
+  HexHistoryImportResult,
+  HexHistoryPreview,
+  HexImportResult,
+  HexMeetingList,
+  HexSaveTranscriptResult,
+  HexStatus,
+  HexSubtitleResult,
+  HexTranscribeResult,
+  HexVocabularyResult,
   HookRow,
   InstructionsStatus,
   MagnitudeAction,
@@ -61,6 +97,8 @@ import type {
   SnapshotPreview,
   SnapshotSummary,
   SkillSummary,
+  SnowShotCaptureResult,
+  SnowShotOcrResult,
   StatsPayload,
   StorageStatus,
   StreamDelta,
@@ -120,14 +158,32 @@ interface NexusBridge {
     get: () => Promise<Envelope<SettingsView>>;
     save: (patch: SettingsPatch) => Promise<Envelope<SettingsView>>;
     clearKey: () => Promise<Envelope<SettingsView>>;
-    test: (payload: { baseUrl?: string; apiKey?: string }) => Promise<Envelope<ConnectionTest>>;
+    test: (payload: { baseUrl?: string; apiKey?: string; allowNoKey?: boolean }) => Promise<Envelope<ConnectionTest>>;
     completeSetup: (payload: { settings: SettingsPatch; models: SetupModelPreset[] }) => Promise<Envelope<{ settings: SettingsView; models: ModelRow[] }>>;
+  };
+  providers: {
+    catalog: () => Promise<Envelope<ProviderCatalog>>;
   };
   models: {
     list: () => Promise<Envelope<ModelRow[]>>;
     create: (input: Partial<ModelRow>) => Promise<Envelope<ModelRow>>;
     update: (id: string, patch: Partial<ModelRow>) => Promise<Envelope<ModelRow>>;
     remove: (id: string) => Promise<Envelope<{ ok: boolean }>>;
+    addTrio: () => Promise<Envelope<ModelTrioResult>>;
+    addFree: () => Promise<Envelope<ModelFreeResult>>;
+    syncAll: () => Promise<Envelope<ModelSyncResult>>;
+    syncStatus: () => Promise<Envelope<ModelSyncStatus | null>>;
+    onSynced: (callback: (status: ModelSyncStatus) => void) => () => void;
+  };
+  keyPools: {
+    list: () => Promise<Envelope<ModelKeyPoolSummary[]>>;
+    get: (model: string) => Promise<Envelope<ModelKeyPoolSummary>>;
+    add: (model: string, keys: string | string[]) => Promise<Envelope<ModelKeyPoolSummary>>;
+    importCurrent: (model: string) => Promise<Envelope<ModelKeyPoolSummary>>;
+    next: (model: string) => Promise<Envelope<ModelKeyPoolSummary>>;
+    reset: (model: string, id?: string) => Promise<Envelope<ModelKeyPoolSummary>>;
+    removeKey: (model: string, id: string) => Promise<Envelope<ModelKeyPoolSummary>>;
+    clear: (model: string) => Promise<Envelope<ModelKeyPoolSummary>>;
   };
   tasks: {
     list: () => Promise<Envelope<TaskRow[]>>;
@@ -136,7 +192,7 @@ interface NexusBridge {
   run: { cancel: (runId: string) => Promise<Envelope<{ ok: boolean }>> };
   chat: {
     list: () => Promise<Envelope<ChatMessage[]>>;
-    send: (message: string, runId: string, options?: { comparison3d?: boolean }) => Promise<Envelope<unknown>>;
+    send: (message: string, runId: string, options?: { comparison3d?: boolean; skillId?: string }) => Promise<Envelope<unknown>>;
     clear: () => Promise<Envelope<{ ok: boolean }>>;
   };
   memory: {
@@ -204,12 +260,34 @@ interface NexusBridge {
     backup: () => Promise<Envelope<{ ok: boolean; file: string }>>;
     audit: () => Promise<Envelope<{ ts: string; action: string; details: Record<string, unknown> }[]>>;
   };
+  library: {
+    list: () => Promise<Envelope<LibraryPackInfo>>;
+    install: () => Promise<Envelope<LibraryInstallResult>>;
+  };
   documents: {
     stats: () => Promise<Envelope<DocStats>>;
     build: (path: string) => Promise<Envelope<{ root: string; files: number; chunks: number; skipped: number; updatedAt: string }>>;
     search: (query: string, limit?: number) => Promise<Envelope<DocResult[]>>;
     ocrStatus: () => Promise<Envelope<OcrStatus>>;
     ocr: (path: string) => Promise<Envelope<{ text: string; chars: number; truncated: boolean }>>;
+    snowShotCapture: (target: 'current_monitor' | 'focused_window') => Promise<Envelope<SnowShotCaptureResult>>;
+    snowShotOcr: (path: string, kind?: string) => Promise<Envelope<SnowShotOcrResult>>;
+  };
+  hex: {
+    status: () => Promise<Envelope<HexStatus>>;
+    diagnostic: () => Promise<Envelope<HexDiagnostic>>;
+    listMeetings: () => Promise<Envelope<HexMeetingList>>;
+    importMeeting: (id: string) => Promise<Envelope<HexImportResult>>;
+    exportSubtitles: (id: string, format: 'srt' | 'vtt') => Promise<Envelope<HexSubtitleResult>>;
+    transcribe: (path: string) => Promise<Envelope<HexTranscribeResult>>;
+    saveTranscript: (name: string, text: string, kind: 'transcription' | 'dictee') => Promise<Envelope<HexSaveTranscriptResult>>;
+    dictationStart: () => Promise<Envelope<{ started: boolean; ok: boolean }>>;
+    dictationStop: () => Promise<Envelope<HexDictationResult>>;
+    exportVocabulary: (glossary?: string) => Promise<Envelope<HexVocabularyResult>>;
+    historyPreview: (filters: { since?: string; until?: string; app?: string; limit?: number }) => Promise<Envelope<HexHistoryPreview>>;
+    historyImport: (payload: { since?: string; until?: string; app?: string; ids: string[] }) => Promise<Envelope<HexHistoryImportResult>>;
+    annotationInspect: (path: string) => Promise<Envelope<HexAnnotationPreview>>;
+    annotationImport: (path: string) => Promise<Envelope<HexAnnotationImportResult>>;
   };
   connections: {
     list: () => Promise<Envelope<NamedConnection[]>>;
@@ -278,10 +356,111 @@ interface NexusBridge {
   };
   evolution: {
     status: () => Promise<Envelope<EvolutionStatus>>;
-    scan: () => Promise<Envelope<{ enabled: boolean; created: unknown[]; skipped?: string }>>;
+    scan: () => Promise<Envelope<{ enabled: boolean; created: unknown[]; applied?: unknown[]; alerts?: unknown[]; errors?: { id: string; title: string; error: string }[]; skipped?: string }>>;
     apply: (id: string) => Promise<Envelope<{ outcome: Record<string, unknown> }>>;
     reject: (id: string) => Promise<Envelope<{ proposal: unknown }>>;
     rollback: (id: string) => Promise<Envelope<{ outcome: Record<string, unknown> }>>;
+  };
+  instincts: {
+    status: () => Promise<Envelope<InstinctStatus>>;
+    scan: () => Promise<Envelope<InstinctScanResult>>;
+    observe: () => Promise<Envelope<InstinctObserveResult>>;
+    promote: (id: string) => Promise<Envelope<{ moved: boolean; id: string }>>;
+    forget: (id: string) => Promise<Envelope<{ removed: boolean; id: string }>>;
+    exportData: () => Promise<Envelope<Record<string, unknown>>>;
+  };
+  evals: {
+    status: () => Promise<Envelope<EvalStatus>>;
+    saveScenario: (payload: Record<string, unknown>) => Promise<Envelope<EvalStatus>>;
+    removeScenario: (id: string) => Promise<Envelope<{ removed: boolean }>>;
+    run: (payload: { scenarioIds?: string[]; attempts?: number; maxBudgetUsd?: number; proposalId?: string; judgeModel?: string; useJudge?: boolean }) => Promise<Envelope<EvalReport>>;
+  };
+  skillReview: {
+    analyze: () => Promise<Envelope<SkillReviewReport>>;
+    corpus: () => Promise<Envelope<Record<string, unknown>>>;
+    llm: () => Promise<Envelope<SkillReviewLlmResult>>;
+    apply: (payload: { action: 'archive' | 'merge'; kind: 'skill' | 'command'; id: string; targetId?: string }) => Promise<Envelope<Record<string, unknown>>>;
+  };
+  checkpoints: {
+    list: (payload?: { runId?: string; limit?: number }) => Promise<Envelope<CheckpointEntry[]>>;
+    create: (payload: { runId?: string; objective?: string; nextStep?: string; facts?: string[]; filesTouched?: string[] }) => Promise<Envelope<CheckpointEntry>>;
+    resumePrompt: (id: string) => Promise<Envelope<{ id: string; prompt: string }>>;
+  };
+  crossReview: {
+    run: (payload: { kind?: string; id?: string; title?: string; content?: string; modelA?: string; modelB?: string; rounds?: number; maxCostUsd?: number }) => Promise<Envelope<CrossReviewResult>>;
+  };
+  ecc: {
+    list: () => Promise<Envelope<EccCatalog>>;
+    importItems: (items?: string[]) => Promise<Envelope<EccImportResult>>;
+  };
+  enquete: {
+    list: () => Promise<Envelope<EccCatalog>>;
+    importItems: (items?: string[], allowRepin?: boolean) => Promise<Envelope<EccImportResult>>;
+  };
+  aas: {
+    list: () => Promise<Envelope<EccCatalog>>;
+    importItems: (items?: string[], allowRepin?: boolean) => Promise<Envelope<EccImportResult>>;
+  };
+  design: {
+    list: () => Promise<Envelope<EccCatalog>>;
+    importItems: (items?: string[], allowRepin?: boolean) => Promise<Envelope<EccImportResult>>;
+    visualScenario: () => Promise<Envelope<DesignVisualScenarioResult>>;
+    passportsList: (payload?: { query?: string; limit?: number }) => Promise<Envelope<DesignPassportList>>;
+    passportsSave: (payload: Record<string, unknown>) => Promise<Envelope<DesignPassport>>;
+  };
+  stickman: {
+    list: () => Promise<Envelope<EccCatalog>>;
+    importItems: (items?: string[], allowRepin?: boolean) => Promise<Envelope<EccImportResult>>;
+    evaluationScenario: () => Promise<Envelope<StickmanScenarioResult>>;
+  };
+  uiux: {
+    list: () => Promise<Envelope<EccCatalog>>;
+    importItems: (items?: string[], allowRepin?: boolean) => Promise<Envelope<EccImportResult>>;
+  };
+  playwrightPack: {
+    list: () => Promise<Envelope<EccCatalog>>;
+    importItems: (items?: string[], allowRepin?: boolean) => Promise<Envelope<EccImportResult>>;
+  };
+  packs: { pins: () => Promise<Envelope<Record<string, unknown>[]>> };
+  hitl: {
+    status: () => Promise<Envelope<Record<string, unknown>>>;
+    save: (payload: Record<string, unknown>) => Promise<Envelope<Record<string, unknown>>>;
+    remove: (id: string) => Promise<Envelope<Record<string, unknown>>>;
+  };
+  scope: {
+    status: () => Promise<Envelope<Record<string, unknown>>>;
+    save: (payload: Record<string, unknown>) => Promise<Envelope<Record<string, unknown>>>;
+  };
+  auditHmac: {
+    status: () => Promise<Envelope<Record<string, unknown>>>;
+    enable: () => Promise<Envelope<Record<string, unknown>>>;
+    disable: () => Promise<Envelope<Record<string, unknown>>>;
+  };
+  security: { injectionStatus: () => Promise<Envelope<Record<string, unknown>>> };
+  vaccine: { status: () => Promise<Envelope<Record<string, unknown>>> };
+  opplan: {
+    list: (payload?: { limit?: number }) => Promise<Envelope<Record<string, unknown>[]>>;
+    get: (runId: string) => Promise<Envelope<Record<string, unknown> | null>>;
+    step: (payload: { runId: string; stepId: string; status: string; note?: string }) => Promise<Envelope<Record<string, unknown>>>;
+    evidence: (payload: { runId: string; stepId?: string; text: string; source?: string }) => Promise<Envelope<Record<string, unknown>>>;
+    revise: (payload: { runId: string; reason?: string; steps?: Record<string, unknown>[] }) => Promise<Envelope<Record<string, unknown>>>;
+  };
+  evidence: {
+    status: () => Promise<Envelope<Record<string, unknown>>>;
+    list: (payload?: { runId?: string; includeRevoked?: boolean; limit?: number }) => Promise<Envelope<Record<string, unknown>[]>>;
+    add: (payload: Record<string, unknown>) => Promise<Envelope<Record<string, unknown>>>;
+    revoke: (id: string, reason?: string) => Promise<Envelope<Record<string, unknown>>>;
+  };
+  verifier: { run: (payload: Record<string, unknown>) => Promise<Envelope<Record<string, unknown>>> };
+  modelProfiles: { list: () => Promise<Envelope<Record<string, unknown>>> };
+  skillsGraph: {
+    graph: () => Promise<Envelope<Record<string, unknown>>>;
+    catalog: () => Promise<Envelope<Record<string, unknown>[]>>;
+    related: (name: string) => Promise<Envelope<Record<string, unknown> | null>>;
+  };
+  knowledge: {
+    graph: () => Promise<Envelope<Record<string, unknown>>>;
+    suggestions: () => Promise<Envelope<Record<string, unknown>>>;
   };
   notifications: {
     list: () => Promise<Envelope<NotificationItem[]>>;
@@ -332,7 +511,7 @@ interface NexusBridge {
     diagnostic: () => Promise<Envelope<ScultaDiagnostic>>;
     copyDiagnostic: () => Promise<Envelope<{ ok: boolean; length: number }>>;
     test: () => Promise<Envelope<ScultaTestResult>>;
-    studioRun: (payload: { code: string; view?: string; size?: number; render?: boolean }) => Promise<Envelope<ScultaStudioResult>>;
+    studioRun: (payload: { code: string; view?: string; size?: number; render?: boolean; includeModel?: boolean }) => Promise<Envelope<ScultaStudioResult>>;
     studioTx: (payload: { action: 'checkpoint' | 'rollback' | 'undo' | 'reset'; tag?: string }) => Promise<Envelope<ScultaTxResult>>;
     studioExport: (payload: { code: string; format: string; path: string; view?: string; size?: number; previewDataUrl?: string; blueprintDataUrl?: string }) => Promise<Envelope<ScultaExportResult>>;
     studioRemember: (payload: { code: string; title?: string; format?: string; path?: string; previewDataUrl?: string; blueprintDataUrl?: string }) => Promise<Envelope<ScultaRememberResult>>;
@@ -382,14 +561,32 @@ export const api = {
     get: () => unwrap(bridge().settings.get()),
     save: (patch: SettingsPatch) => unwrap(bridge().settings.save(patch)),
     clearKey: () => unwrap(bridge().settings.clearKey()),
-    test: (payload: { baseUrl?: string; apiKey?: string }) => unwrap(bridge().settings.test(payload)),
+    test: (payload: { baseUrl?: string; apiKey?: string; allowNoKey?: boolean }) => unwrap(bridge().settings.test(payload)),
     completeSetup: (payload: { settings: SettingsPatch; models: SetupModelPreset[] }) => unwrap(bridge().settings.completeSetup(payload)),
+  },
+  providers: {
+    catalog: () => unwrap(bridge().providers.catalog()),
   },
   models: {
     list: () => unwrap(bridge().models.list()),
     create: (input: Partial<ModelRow>) => unwrap(bridge().models.create(input)),
     update: (id: string, patch: Partial<ModelRow>) => unwrap(bridge().models.update(id, patch)),
     remove: (id: string) => unwrap(bridge().models.remove(id)),
+    addTrio: () => unwrap(bridge().models.addTrio()),
+    addFree: () => unwrap(bridge().models.addFree()),
+    syncAll: () => unwrap(bridge().models.syncAll()),
+    syncStatus: () => unwrap(bridge().models.syncStatus()),
+    onSynced: (callback: (status: ModelSyncStatus) => void) => bridge().models.onSynced(callback),
+  },
+  keyPools: {
+    list: () => unwrap(bridge().keyPools.list()),
+    get: (model: string) => unwrap(bridge().keyPools.get(model)),
+    add: (model: string, keys: string | string[]) => unwrap(bridge().keyPools.add(model, keys)),
+    importCurrent: (model: string) => unwrap(bridge().keyPools.importCurrent(model)),
+    next: (model: string) => unwrap(bridge().keyPools.next(model)),
+    reset: (model: string, id?: string) => unwrap(bridge().keyPools.reset(model, id)),
+    removeKey: (model: string, id: string) => unwrap(bridge().keyPools.removeKey(model, id)),
+    clear: (model: string) => unwrap(bridge().keyPools.clear(model)),
   },
   tasks: {
     list: () => unwrap(bridge().tasks.list()),
@@ -401,7 +598,7 @@ export const api = {
   },
   chat: {
     list: () => unwrap(bridge().chat.list()),
-    send: (message: string, runId: string, options?: { comparison3d?: boolean }) =>
+    send: (message: string, runId: string, options?: { comparison3d?: boolean; skillId?: string }) =>
       unwrap(bridge().chat.send(message, runId, options)),
     clear: () => unwrap(bridge().chat.clear()),
   },
@@ -423,7 +620,7 @@ export const api = {
     run: () => unwrap(bridge().evolve.run()),
   },
   agent: {
-    run: (payload: { prompt: string; modelId?: string; profileId?: string }) => unwrap(bridge().agent.run(payload)),
+    run: (payload: { prompt: string; modelId?: string; profileId?: string; taskProfile?: string }) => unwrap(bridge().agent.run(payload)),
     pause: (runId: string) => unwrap(bridge().agent.pause(runId)),
     resume: (runId: string) => unwrap(bridge().agent.resume(runId)),
     cancel: (runId: string) => unwrap(bridge().agent.cancel(runId)),
@@ -472,12 +669,34 @@ export const api = {
     backup: () => unwrap(bridge().vault.backup()),
     audit: () => unwrap(bridge().vault.audit()),
   },
+  library: {
+    list: () => unwrap(bridge().library.list()),
+    install: () => unwrap(bridge().library.install()),
+  },
   documents: {
     stats: () => unwrap(bridge().documents.stats()),
     build: (path: string) => unwrap(bridge().documents.build(path)),
     search: (query: string, limit?: number) => unwrap(bridge().documents.search(query, limit)),
     ocrStatus: () => unwrap(bridge().documents.ocrStatus()),
     ocr: (path: string) => unwrap(bridge().documents.ocr(path)),
+    snowShotCapture: (target: 'current_monitor' | 'focused_window') => unwrap(bridge().documents.snowShotCapture(target)),
+    snowShotOcr: (path: string, kind?: string) => unwrap(bridge().documents.snowShotOcr(path, kind)),
+  },
+  hex: {
+    status: () => unwrap(bridge().hex.status()),
+    diagnostic: () => unwrap(bridge().hex.diagnostic()),
+    listMeetings: () => unwrap(bridge().hex.listMeetings()),
+    importMeeting: (id: string) => unwrap(bridge().hex.importMeeting(id)),
+    exportSubtitles: (id: string, format: 'srt' | 'vtt') => unwrap(bridge().hex.exportSubtitles(id, format)),
+    transcribe: (path: string) => unwrap(bridge().hex.transcribe(path)),
+    saveTranscript: (name: string, text: string, kind: 'transcription' | 'dictee') => unwrap(bridge().hex.saveTranscript(name, text, kind)),
+    dictationStart: () => unwrap(bridge().hex.dictationStart()),
+    dictationStop: () => unwrap(bridge().hex.dictationStop()),
+    exportVocabulary: (glossary?: string) => unwrap(bridge().hex.exportVocabulary(glossary)),
+    historyPreview: (filters: { since?: string; until?: string; app?: string; limit?: number }) => unwrap(bridge().hex.historyPreview(filters)),
+    historyImport: (payload: { since?: string; until?: string; app?: string; ids: string[] }) => unwrap(bridge().hex.historyImport(payload)),
+    annotationInspect: (path: string) => unwrap(bridge().hex.annotationInspect(path)),
+    annotationImport: (path: string) => unwrap(bridge().hex.annotationImport(path)),
   },
   connections: {
     list: () => unwrap(bridge().connections.list()),
@@ -551,6 +770,107 @@ export const api = {
     reject: (id: string) => unwrap(bridge().evolution.reject(id)),
     rollback: (id: string) => unwrap(bridge().evolution.rollback(id)),
   },
+  instincts: {
+    status: () => unwrap(bridge().instincts.status()),
+    scan: () => unwrap(bridge().instincts.scan()),
+    observe: () => unwrap(bridge().instincts.observe()),
+    promote: (id: string) => unwrap(bridge().instincts.promote(id)),
+    forget: (id: string) => unwrap(bridge().instincts.forget(id)),
+    exportData: () => unwrap(bridge().instincts.exportData()),
+  },
+  evals: {
+    status: () => unwrap(bridge().evals.status()),
+    saveScenario: (payload: Record<string, unknown>) => unwrap(bridge().evals.saveScenario(payload)),
+    removeScenario: (id: string) => unwrap(bridge().evals.removeScenario(id)),
+    run: (payload: { scenarioIds?: string[]; attempts?: number; maxBudgetUsd?: number; proposalId?: string; judgeModel?: string; useJudge?: boolean }) => unwrap(bridge().evals.run(payload)),
+  },
+  skillReview: {
+    analyze: () => unwrap(bridge().skillReview.analyze()),
+    corpus: () => unwrap(bridge().skillReview.corpus()),
+    llm: () => unwrap(bridge().skillReview.llm()),
+    apply: (payload: { action: 'archive' | 'merge'; kind: 'skill' | 'command'; id: string; targetId?: string }) => unwrap(bridge().skillReview.apply(payload)),
+  },
+  checkpoints: {
+    list: (payload?: { runId?: string; limit?: number }) => unwrap(bridge().checkpoints.list(payload)),
+    create: (payload: { runId?: string; objective?: string; nextStep?: string; facts?: string[]; filesTouched?: string[] }) => unwrap(bridge().checkpoints.create(payload)),
+    resumePrompt: (id: string) => unwrap(bridge().checkpoints.resumePrompt(id)),
+  },
+  crossReview: {
+    run: (payload: { kind?: string; id?: string; title?: string; content?: string; modelA?: string; modelB?: string; rounds?: number; maxCostUsd?: number }) => unwrap(bridge().crossReview.run(payload)),
+  },
+  ecc: {
+    list: () => unwrap(bridge().ecc.list()),
+    importItems: (items?: string[]) => unwrap(bridge().ecc.importItems(items)),
+  },
+  enquete: {
+    list: () => unwrap(bridge().enquete.list()),
+    importItems: (items?: string[], allowRepin?: boolean) => unwrap(bridge().enquete.importItems(items, allowRepin)),
+  },
+  aas: {
+    list: () => unwrap(bridge().aas.list()),
+    importItems: (items?: string[], allowRepin?: boolean) => unwrap(bridge().aas.importItems(items, allowRepin)),
+  },
+  design: {
+    list: () => unwrap(bridge().design.list()),
+    importItems: (items?: string[], allowRepin?: boolean) => unwrap(bridge().design.importItems(items, allowRepin)),
+    visualScenario: () => unwrap(bridge().design.visualScenario()),
+    passportsList: (payload?: { query?: string; limit?: number }) => unwrap(bridge().design.passportsList(payload)),
+    passportsSave: (payload: Record<string, unknown>) => unwrap(bridge().design.passportsSave(payload)),
+  },
+  stickman: {
+    list: () => unwrap(bridge().stickman.list()),
+    importItems: (items?: string[], allowRepin?: boolean) => unwrap(bridge().stickman.importItems(items, allowRepin)),
+    evaluationScenario: () => unwrap(bridge().stickman.evaluationScenario()),
+  },
+  uiux: {
+    list: () => unwrap(bridge().uiux.list()),
+    importItems: (items?: string[], allowRepin?: boolean) => unwrap(bridge().uiux.importItems(items, allowRepin)),
+  },
+  playwrightPack: {
+    list: () => unwrap(bridge().playwrightPack.list()),
+    importItems: (items?: string[], allowRepin?: boolean) => unwrap(bridge().playwrightPack.importItems(items, allowRepin)),
+  },
+  packs: { pins: () => unwrap(bridge().packs.pins()) },
+  hitl: {
+    status: () => unwrap(bridge().hitl.status()),
+    save: (payload: Record<string, unknown>) => unwrap(bridge().hitl.save(payload)),
+    remove: (id: string) => unwrap(bridge().hitl.remove(id)),
+  },
+  scope: {
+    status: () => unwrap(bridge().scope.status()),
+    save: (payload: Record<string, unknown>) => unwrap(bridge().scope.save(payload)),
+  },
+  auditHmac: {
+    status: () => unwrap(bridge().auditHmac.status()),
+    enable: () => unwrap(bridge().auditHmac.enable()),
+    disable: () => unwrap(bridge().auditHmac.disable()),
+  },
+  security: { injectionStatus: () => unwrap(bridge().security.injectionStatus()) },
+  vaccine: { status: () => unwrap(bridge().vaccine.status()) },
+  opplan: {
+    list: (payload?: { limit?: number }) => unwrap(bridge().opplan.list(payload)),
+    get: (runId: string) => unwrap(bridge().opplan.get(runId)),
+    step: (payload: { runId: string; stepId: string; status: string; note?: string }) => unwrap(bridge().opplan.step(payload)),
+    evidence: (payload: { runId: string; stepId?: string; text: string; source?: string }) => unwrap(bridge().opplan.evidence(payload)),
+    revise: (payload: { runId: string; reason?: string; steps?: Record<string, unknown>[] }) => unwrap(bridge().opplan.revise(payload)),
+  },
+  evidence: {
+    status: () => unwrap(bridge().evidence.status()),
+    list: (payload?: { runId?: string; includeRevoked?: boolean; limit?: number }) => unwrap(bridge().evidence.list(payload)),
+    add: (payload: Record<string, unknown>) => unwrap(bridge().evidence.add(payload)),
+    revoke: (id: string, reason?: string) => unwrap(bridge().evidence.revoke(id, reason)),
+  },
+  verifier: { run: (payload: Record<string, unknown>) => unwrap(bridge().verifier.run(payload)) },
+  modelProfiles: { list: () => unwrap(bridge().modelProfiles.list()) },
+  skillsGraph: {
+    graph: () => unwrap(bridge().skillsGraph.graph()),
+    catalog: () => unwrap(bridge().skillsGraph.catalog()),
+    related: (name: string) => unwrap(bridge().skillsGraph.related(name)),
+  },
+  knowledge: {
+    graph: () => unwrap(bridge().knowledge.graph()),
+    suggestions: () => unwrap(bridge().knowledge.suggestions()),
+  },
   notifications: {
     list: () => unwrap(bridge().notifications.list()),
     onEvent: (callback: (item: NotificationItem) => void) => bridge().notifications.onEvent(callback),
@@ -604,7 +924,7 @@ export const api = {
     diagnostic: () => unwrap(bridge().sculta.diagnostic()),
     copyDiagnostic: () => unwrap(bridge().sculta.copyDiagnostic()),
     test: () => unwrap(bridge().sculta.test()),
-    studioRun: (payload: { code: string; view?: string; size?: number; render?: boolean }) => unwrap(bridge().sculta.studioRun(payload)),
+    studioRun: (payload: { code: string; view?: string; size?: number; render?: boolean; includeModel?: boolean }) => unwrap(bridge().sculta.studioRun(payload)),
     studioTx: (payload: { action: 'checkpoint' | 'rollback' | 'undo' | 'reset'; tag?: string }) => unwrap(bridge().sculta.studioTx(payload)),
     studioExport: (payload: { code: string; format: string; path: string; view?: string; size?: number; previewDataUrl?: string; blueprintDataUrl?: string }) => unwrap(bridge().sculta.studioExport(payload)),
     studioRemember: (payload: { code: string; title?: string; format?: string; path?: string; previewDataUrl?: string; blueprintDataUrl?: string }) => unwrap(bridge().sculta.studioRemember(payload)),

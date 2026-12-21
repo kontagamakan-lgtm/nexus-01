@@ -7,6 +7,8 @@ const { safePreview, redactValue, redactText } = require('./security.cjs');
 const { requiredRoot, resolveInside } = require('./paths.cjs');
 const { createApproval } = require('./approval.cjs');
 const audit = require('./audit.cjs');
+const hitlPolicy = require('./hitl-policy.cjs');
+const scopeGuard = require('./scope-guard.cjs');
 const fsToolsFactory = require('./fs-tools.cjs');
 const webToolsFactory = require('./web-tools.cjs');
 const browserToolsFactory = require('./browser-tools.cjs');
@@ -17,6 +19,7 @@ const docIndex = require('./doc-index.cjs');
 const ocr = require('./ocr.cjs');
 const evolution = require('./evolution.cjs');
 const skills = require('./skills.cjs');
+const skillSearch = require('./skill-search.cjs');
 const proposals = require('./proposals.cjs');
 const backup = require('./backup.cjs');
 const { createSculta } = require('./sculta.cjs');
@@ -103,13 +106,20 @@ const SKILL_TOOLS = [
   },
   {
     name: 'skill_read',
-    description: 'Lit une compétence active par son nom pour appliquer sa méthode.',
+    description: 'Lit une compétence active par son nom. Avec query : recherche BM25 en lecture seule.',
     parameters: {
       type: 'object', additionalProperties: false, required: ['name'],
-      properties: { name: { type: 'string', maxLength: 80 } },
+      properties: {
+        name: { type: 'string', maxLength: 80 },
+        query: { type: 'string', maxLength: 200 },
+        limit: { type: 'integer', minimum: 1, maximum: 8 },
+      },
     },
     readOnly: true, dangerous: false, sensitive: false, network: false, replay: true, scope: 'files',
     async execute(args, ctx) {
+      if (typeof args.query === 'string' && args.query.trim()) {
+        return skillSearch.searchSkill(skills, ctx.dataDir, args.name, args.query, { limit: args.limit });
+      }
       return skills.read(ctx.dataDir, args.name);
     },
   },
@@ -317,7 +327,7 @@ const VAULT_TOOLS = [
 const EVOLUTION_TOOLS = [
   {
     name: 'evolution_status',
-    description: 'Donne les propositions d’auto-évolution et les statistiques récentes.',
+    description: 'Donne l’historique de l’auto-évolution autonome et les statistiques récentes.',
     parameters: { type: 'object', additionalProperties: false, properties: {} },
     readOnly: true, dangerous: false, sensitive: false, network: false, replay: true, scope: 'files',
     async execute(_args, ctx) {
@@ -326,7 +336,7 @@ const EVOLUTION_TOOLS = [
   },
   {
     name: 'evolution_force_cycle',
-    description: 'Analyse les traces et l’audit pour créer des propositions d’auto-évolution limitées.',
+    description: 'Analyse les traces et l’audit, puis applique automatiquement les évolutions sûres (notes, compétences, commandes, réglages autorisés).',
     parameters: { type: 'object', additionalProperties: false, properties: {} },
     readOnly: false, dangerous: true, sensitive: false, network: false, replay: false, scope: 'files',
     async execute(_args, ctx) {
@@ -336,7 +346,7 @@ const EVOLUTION_TOOLS = [
   },
   {
     name: 'evolution_run_skill',
-    description: 'Lance une compétence d’auto-évolution limitée : backup, index ou proposals.',
+    description: 'Lance une compétence d’auto-évolution encadrée : backup, index ou propositions automatiques.',
     parameters: {
       type: 'object', additionalProperties: false, required: ['skill'],
       properties: { skill: { type: 'string', enum: ['backup', 'index', 'proposals'] } },
@@ -713,9 +723,9 @@ function createToolbox(options = {}) {
   const extra = { ocrRun: options.ocrRun, ocrCommand: options.ocrCommand };
 
   async function execute(name, rawArgs = {}, rawCtx = {}) {
-    const tool = byName.get(String(name || ''));
+    let tool = byName.get(String(name || ''));
     if (!tool) throw new ValidationError(`Outil inconnu : ${String(name || '').slice(0, 80)}`);
-    const caps = capabilities.capabilitiesFor(tool.name);
+    let caps = capabilities.capabilitiesFor(tool.name);
     const settings = rawCtx.settings || getSettings() || {};
     const ctx = {
       ...rawCtx,
@@ -727,7 +737,36 @@ function createToolbox(options = {}) {
       mcp,
       catalog: byName,
     };
-    const args = validateArgs(tool.parameters, rawArgs || {});
+    let args = validateArgs(tool.parameters, rawArgs || {});
+    const originalToolName = tool.name;
+
+    // Politique HITL déclarative : allow, deny ou redirection vers un outil de lecture seule.
+    const hitl = hitlPolicy.evaluate(dataDir, { tool: tool.name, caps });
+    if (hitl.decision === 'deny') {
+      audit.logEvent(dataDir, 'hitl_denied', { runId: ctx.runId, tool: tool.name, ruleId: hitl.ruleId, reason: hitl.reason });
+      throw new AppError('APPROVAL_DENIED', `Action refusée par la politique HITL : ${String(hitl.reason || 'règle deny').slice(0, 160)}`);
+    }
+    let hitlAllowed = false;
+    if (hitl.decision === 'allow') {
+      hitlAllowed = true;
+      audit.logEvent(dataDir, 'hitl_allowed', { runId: ctx.runId, tool: tool.name, ruleId: hitl.ruleId });
+    } else if (hitl.decision === 'redirect') {
+      const target = byName.get(hitl.redirectTool);
+      if (!target) {
+        audit.logEvent(dataDir, 'hitl_redirect_failed', { runId: ctx.runId, tool: tool.name, redirectTool: hitl.redirectTool });
+        throw new AppError('APPROVAL_DENIED', `Action redirigée impossible : outil ${hitl.redirectTool} indisponible.`);
+      }
+      try {
+        args = validateArgs(target.parameters, rawArgs || {});
+      } catch {
+        audit.logEvent(dataDir, 'hitl_redirect_failed', { runId: ctx.runId, tool: tool.name, redirectTool: hitl.redirectTool, reason: 'arguments' });
+        throw new AppError('APPROVAL_DENIED', `Action redirigée : utilisez plutôt ${hitl.redirectTool}, avec des arguments compatibles.`);
+      }
+      tool = target;
+      caps = capabilities.capabilitiesFor(tool.name);
+      audit.logEvent(dataDir, 'hitl_redirected', { runId: ctx.runId, from: originalToolName, to: tool.name, ruleId: hitl.ruleId });
+      hitlAllowed = true;
+    }
 
     if (tool.name.startsWith('web_') && !settings.webEnabled) {
       throw new ValidationError('La recherche web est désactivée. Activez-la dans Paramètres > Agent.');
@@ -736,12 +775,25 @@ function createToolbox(options = {}) {
       throw new ValidationError('Le navigateur intégré est désactivé dans Paramètres > Agent.');
     }
 
+    // Contrat de périmètre : observation par défaut, blocage fail-closed en mode enforce.
+    const scopeCheck = scopeGuard.check(dataDir, {
+      settings,
+      tool: tool.name,
+      caps,
+      args,
+      runId: ctx.runId,
+    });
+    if (!scopeCheck.ok) {
+      throw new ValidationError(`Action hors périmètre : ${(scopeCheck.violations[0] || 'portée non autorisée').slice(0, 160)}`);
+    }
+
     const started = Date.now();
     const sensitive = Boolean(caps.sensitive);
-    const loggedArgs = sensitive ? redactValue(args) : redactValue(args);
-    const needs = requiresApproval(tool.name, caps, settings, rawCtx);
-    let decision = { approved: true, reason: 'autorisé' };
+    const loggedArgs = redactValue(args);
     const autonomy = Boolean(rawCtx.autonomy);
+    const keepAutonomyDangerGuard = autonomy && caps.dangerous && !(settings.autonomyAllowDangerous || rawCtx.allowDangerous);
+    const needs = hitlAllowed && !keepAutonomyDangerGuard ? false : requiresApproval(tool.name, caps, settings, rawCtx);
+    let decision = { approved: true, reason: 'autorisé' };
     if (needs && autonomy && caps.dangerous && !(settings.autonomyAllowDangerous || rawCtx.allowDangerous)) {
       decision = { approved: false, reason: 'Action dangereuse refusée en mode autonome (réglage non autorisé).' };
     } else if (needs) {
@@ -796,6 +848,10 @@ function createToolbox(options = {}) {
     byName,
     execute,
     approval,
+    mcp,
+    closeMcp() {
+      mcp.close();
+    },
     close() {
       browserTools.close();
       mcp.close();

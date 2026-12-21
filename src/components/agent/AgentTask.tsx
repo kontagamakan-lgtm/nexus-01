@@ -12,11 +12,14 @@ import {
   Send,
   Sparkles,
   Square,
+  Terminal,
 } from 'lucide-react';
 import { useToast } from '../toast-context';
+import HexDictationButton from '../HexDictationButton';
 import { api, errorMessage } from '../../lib/ipc';
 import { formatDate } from '../../lib/constants';
 import type {
+  AgentAutoCommand,
   AgentEvent,
   AgentRunResult,
   AgentRunSummary,
@@ -28,13 +31,47 @@ import type {
 } from '../../lib/types';
 
 function inputClass(): string {
-  return 'w-full rounded-xl border border-line bg-panel-2 px-3 py-2.5 text-sm outline-none focus:border-neon/60';
+  return 'w-full rounded-xl border border-line bg-panel-2 px-3 py-2.5 text-sm focus:border-neon/60';
+}
+
+function autoCommandsOf(rows?: AgentAutoCommand[]): AgentAutoCommand[] {
+  return Array.isArray(rows)
+    ? rows.filter((row) => row && typeof row.name === 'string' && row.name.trim())
+    : [];
+}
+
+function autoLabel(rows: AgentAutoCommand[]): string {
+  return rows.length > 1 ? 'Commandes automatiques' : 'Commande automatique';
+}
+
+function AutoCommandBadges({ rows }: { rows?: AgentAutoCommand[] }) {
+  const list = autoCommandsOf(rows);
+  if (list.length === 0) return null;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      <span className="text-ink-dim">{autoLabel(list)} :</span>
+      {list.map((row) => (
+        <span
+          key={row.name}
+          title={row.description || undefined}
+          className="rounded border border-neon/30 bg-neon/10 px-1.5 py-0.5 font-mono text-neon"
+        >
+          /{row.name}
+        </span>
+      ))}
+    </span>
+  );
 }
 
 function eventLabel(event: AgentEvent): string {
   switch (event.type) {
-    case 'status':
-      return `Statut : ${event.status || 'mis à jour'}`;
+    case 'status': {
+      const auto = autoCommandsOf(event.autoCommands);
+      const suffix = auto.length > 0
+        ? ` · ${autoLabel(auto).toLowerCase()} : ${auto.map((row) => `/${row.name}`).join(', ')}`
+        : '';
+      return `Statut : ${event.status || 'mis à jour'}${suffix}`;
+    }
     case 'assistant':
       return `Étape ${event.step ?? '?'} : ${String(event.text || '').slice(0, 240) || 'réponse en cours'}`;
     case 'tool_start':
@@ -51,6 +88,14 @@ function eventLabel(event: AgentEvent): string {
       return `Anti-boucle : ${event.tool || 'outil'} répété, avertissement envoyé`;
     case 'autonomy':
       return `Autonomie : ${event.status || ''}${event.cycle ? ` (cycle ${event.cycle}${event.maxCycles ? `/${event.maxCycles}` : ''})` : ''}`;
+    case 'checkpoint_suggested':
+      return `Point de reprise conseillé : ${String(event.text || event.step || '')}`;
+    case 'guard':
+      return `Garde-fou : ${String(event.text || event.stopReason || event.step || '')}`;
+    case 'verification':
+      return `Vérification des conclusions : ${event.result?.verified ? 'étayées' : 'à revoir'} (${event.result?.score ?? 0} %)`;
+    case 'injection':
+      return `Injection détectée dans un contenu non fiable (${event.tool || 'outil'}) : signalée dans l’audit`;
     case 'final':
       return `Fin : ${event.status || ''}${event.stopReason ? ` (${event.stopReason})` : ''}`;
     default:
@@ -60,7 +105,7 @@ function eventLabel(event: AgentEvent): string {
 
 function eventColor(type: string): string {
   if (type === 'tool_result') return 'text-neon-lime';
-  if (type === 'anti_loop' || type === 'status') return 'text-amber-200';
+  if (type === 'anti_loop' || type === 'status' || type === 'guard' || type === 'checkpoint_suggested' || type === 'injection' || type === 'verification') return 'text-amber-200';
   if (type === 'final') return 'text-neon';
   if (type === 'tool_start') return 'text-cyan-200';
   return 'text-ink-dim';
@@ -281,7 +326,9 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
         <p className="mb-3 text-sm text-ink-dim">
           L’agent lit et écrit dans le dossier autorisé, cherche sur le web, lit des pages, utilise le
           cerveau, les documents, le coffre, le navigateur ou le shell selon les réglages. Chaque
-          action sensible ouvre une boîte de confirmation.
+          action sensible ouvre une boîte de confirmation. Les commandes actives (par exemple
+          /design-dna) sont appliquées automatiquement quand la demande correspond ; vous pouvez
+          aussi écrire /nom pour en imposer une.
         </p>
         {!settings?.allowedRoot && (
           <p className="mb-3 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">
@@ -295,8 +342,16 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
           onChange={(event) => setPrompt(event.target.value)}
           rows={4}
           placeholder="Exemple : liste les fichiers du dossier autorisé et résume les deux plus récents."
-          className={`${inputClass()} mb-3 resize-y`}
+          className={`${inputClass()} mb-2 resize-y`}
         />
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <HexDictationButton
+            onText={(text) => setPrompt((current) => `${current ? `${current} ` : ''}${text}`)}
+          />
+          <span className="text-xs text-ink-dim">
+            Dictée Hex : clic humain, consentement microphone, puis « Arrêter et insérer ».
+          </span>
+        </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
             <label htmlFor="agent-model" className="mb-1.5 block text-xs font-semibold text-ink-dim">Modèle</label>
@@ -354,6 +409,12 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
       {result && (
         <section className="rounded-2xl border border-neon/30 bg-panel p-5">
           <h2 className="mb-2 text-sm font-semibold text-neon">Résultat de l’agent</h2>
+          {autoCommandsOf(result.autoCommands).length > 0 && (
+            <p className="mb-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-neon/25 bg-neon/[0.05] px-2.5 py-1.5 text-xs">
+              <Terminal className="h-3.5 w-3.5 shrink-0 text-neon" aria-hidden="true" />
+              <AutoCommandBadges rows={result.autoCommands} />
+            </p>
+          )}
           <pre className="whitespace-pre-wrap break-words rounded-xl bg-panel-2 p-3 text-sm leading-relaxed text-ink">{result.reply || result.error || '(réponse vide)'}</pre>
           <p className="mt-2 font-mono text-[11px] text-ink-dim">
             Statut : {result.status} · {result.steps ?? 0} étape(s) · {result.tokens} jeton(s) · {Number(result.costUsd || 0).toFixed(4)} $ · {result.route || result.model || 'modèle automatique'}
@@ -361,6 +422,31 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
             {result.connectionName ? ` · connexion ${result.connectionName}` : ''}
             {result.ledger?.durationMs !== undefined ? ` · ${Math.round(Number(result.ledger.durationMs) / 1000)} s` : ''}
           </p>
+          {result.plan && Array.isArray(result.plan.steps) && result.plan.steps.length > 0 && (
+            <div className="mt-3 rounded-xl border border-line bg-panel-2 p-3">
+              <p className="text-xs font-semibold text-ink-dim">Plan de tâche (OPPLAN v{result.plan.version || 1})</p>
+              <ol className="mt-1.5 space-y-1 text-xs">
+                {result.plan.steps.map((step) => (
+                  <li key={step.id} className="flex items-center justify-between gap-2">
+                    <span>{step.title}</span>
+                    <span className="text-ink-dim">{step.status}{step.evidence ? ` · ${step.evidence} preuve(s)` : ''}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          {result.verification && (
+            <p className={`mt-2 rounded-lg border px-3 py-2 text-xs ${result.verification.verified ? 'border-neon/30 bg-neon/5 text-neon' : 'border-amber-400/30 bg-amber-400/10 text-amber-100'}`}>
+              Vérification des conclusions : {result.verification.message} (score {result.verification.score} %).
+            </p>
+          )}
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => void api.checkpoints.create({ runId: result.runId, objective: prompt || undefined }).then(() => push('Point de reprise enregistré.', 'success')).catch((err: unknown) => push(errorMessage(err), 'error'))} className="rounded-lg border border-line px-2.5 py-1.5 text-xs text-ink hover:bg-panel-2">
+              Enregistrer un point de reprise
+            </button>
+            {events.some((row) => row.type === 'checkpoint_suggested') && <span className="text-xs text-amber-200">Point de reprise conseillé vers 75–80 % du budget de contexte.</span>}
+            {events.some((row) => row.type === 'guard') && <span className="text-xs text-amber-200">Garde-fou déclenché : reprise humaine nécessaire.</span>}
+          </div>
           {Array.isArray(result.suggestions) && result.suggestions.length > 0 && (
             <div className="mt-3">
               <p className="mb-1.5 text-xs font-semibold text-ink-dim">
@@ -486,6 +572,11 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold">{run.prompt.slice(0, 120) || '(sans texte)'}</p>
+                    {autoCommandsOf(run.autoCommands).length > 0 && (
+                      <p className="mt-1 flex flex-wrap items-center gap-1 text-[11px]">
+                        <AutoCommandBadges rows={run.autoCommands} />
+                      </p>
+                    )}
                     <p className="mt-0.5 font-mono text-[11px] text-ink-dim">
                       {formatDate(run.updatedAt)} · {run.statusLabel} · {run.steps} étape(s) · {run.tokens} jeton(s) · {run.model || 'modèle ?'}
                       {run.kind === 'autonomy' ? ' · autonome' : ''}

@@ -12,7 +12,7 @@ et les températures des modèles.
 | --- | --- |
 | ![Console](docs/screenshots/console.png) | ![Chat](docs/screenshots/chat.png) |
 
-Autres captures dans `docs/screenshots/` : modèles, évolution, journal, paramètres.
+Autres captures dans `docs/screenshots/` : modèles, évolution, journal, paramètres, conditions et confidentialité.
 
 ## Ce que l'application fait vraiment
 
@@ -45,8 +45,132 @@ Autres captures dans `docs/screenshots/` : modèles, évolution, journal, param�
 
 ## Agent NEXUS-01
 
-La page **Agent** comporte 9 onglets : Tâche et autonomie, Planification, Mémoire projet,
-Coffre, Documents et OCR, Propositions, Compétences et options, Traces et audit, Atelier 3D.
+La page **Agent** comporte 12 onglets : Tâche et autonomie, Planification, Mémoire projet,
+Coffre, Documents et OCR, Propositions, Compétences et options, Instincts, Évaluations, Revue,
+Traces et audit, Atelier 3D.
+
+Ajouts ECC adaptés (licence MIT, Copyright (c) 2026 Affaan Mustafa, github.com/affaan-m/ECC) :
+instincts par projet avec observateur LLM séparé et désactivé par défaut ; harnais d’évaluation
+local (1–3 essais, budget plafonné, rapport lié à une proposition) ; audit des extensions et
+intégrité des approbations par hash SHA-256 ; revue des compétences et commandes avec
+archivage ou fusion après clic humain ; points de reprise chiffrés et suggestion vers 75–80 %
+du budget de contexte ; garde-fou déterministe des boucles autonomes ; revue croisée
+multi-modèles optionnelle par proposition ; catalogue ECC en import manuel (`packs/ecc/`) ;
+21 scénarios d’évaluation réels par défaut (dont « Snow Shot et OCR local », plafond 50, 25 par exécution).
+Aucun outil agent supplémentaire : toujours 62 outils.
+
+Ajouts inspirés de Decepticon (concepts et contrats, licence Apache-2.0 pour le pack Enquête) :
+sorties d’outils enveloppées comme contenus non fiables avec détecteur d’injection journalisé ;
+politique HITL déclarative allow/deny/redirect ; contrat de périmètre unique en mode observation
+ou blocage fail-closed ; signature HMAC locale facultative de l’audit ; boucle vaccin qui
+propose une évaluation ou un instinct après chaque refus, injection détectée ou erreur répétée
+(validation humaine obligatoire, aucune application automatique) ; plan OPPLAN par exécution ;
+registre de preuves révocables ; vérificateur de conclusions ; profils de modèles eco/max/test ;
+graphe de compétences léger ; audit du corpus ; liens de connaissances locaux ; pack
+`packs/enquete/` (cadrage, rapport, preuves), licence Apache-2.0 et `NOTICE.md`, avec manifeste
+et épingles SHA-256. Il est importable dans le même catalogue manuel que le pack ECC, onglet
+**Revue** ; les contrôles de sécurité sont plus bas via « Ouvrir les contrats de sécurité ».
+Toujours 62 outils.
+
+Un pack AAS adapté (`packs/aas/`, 14 compétences françaises) est aussi proposé dans le catalogue
+manuel de l’onglet **Revue** : rédaction de compétences, évaluation d’agent et rapports,
+preuves d’exécution, régression de prompt, rapports et relais, audit d’extension externe,
+leçons de session, suggestions de compétences, shell Windows, audit d’accessibilité, boucles
+bornées et contrats de reprise. Les licences des sources sont détaillées dans `NOTICE.md`
+(CC BY 4.0 pour les adaptations et textes AAS, MIT, Apache-2.0, CC0-1.0 pour les sources
+correspondantes). La source `recallmax` (fiche `relais-contexte`) n’a pas de licence établie.
+Markdown seul, sans script ni hook ; manifeste et épingles SHA-256.
+L’auto-évolution reste inchangée et aucun outil agent n’est ajouté : toujours 62 outils.
+
+Un pack Design DNA adapté (`packs/design-dna/`, licence MIT, Copyright (c) 2026 OzyAcc)
+est proposé dans le même catalogue manuel de l’onglet **Revue** : 5 compétences françaises
+(`scan-design-preuve`, `modele-scene-design`, `verification-fidelite-visuelle`,
+`adaptation-sans-derive`, `cycle-vie-modele-design`) et la commande `/design-dna`.
+Les méthodes séparent les statuts de preuve et n’ajoutent aucun moteur de rendu ni
+nouvel outil. Markdown seul, sans script ni hook ; manifeste et épingles SHA-256 dans
+`pack-pins.json`. L’auto-évolution reste inchangée : toujours 62 outils.
+
+Phase 2 Design DNA : le scénario « Design DNA - Fidélité visuelle » s’ajoute aux scénarios
+utilisateur par un clic dans l’onglet **Évaluations** (jamais dans les 21 scénarios par
+défaut) et vérifie les statuts observé, mesuré, déduit et inconnu. Les passeports de modèles
+sont enregistrés dans les artefacts chiffrés existants ou, sur demande, comme note du cerveau
+Obsidian, puis listés et recherchés par mots dans l’onglet **Revue**. Un adaptateur Python
+externe optionnel (`tools/design-dna-engine/`, Pillow, numpy, Playwright/Chromium) reste hors
+Electron et hors noyau : lancé à la main, il mesure, compare des pixels, exporte un SVG, rend
+un PNG et crée ou vérifie des bundles `.dnab` non chiffrés. NEXUS-01 ne l’installe pas et ne
+le lance pas ; toujours 62 outils et 12 onglets.
+
+Un pack Stickman Vidéo adapté (`packs/stickman-video/`, licence MIT pour le code,
+Copyright (c) 2026 Stickman Video Director contributors, médias sous licences séparées)
+ajoute 4 compétences françaises (`cadrage-video-stickman`, `preview-validation-video`,
+`audio-licences-video`, `miniatures-publication-video`) et 3 commandes (`/video-stickman`,
+`/verifier-video-stickman`, `/kit-video-stickman`). Il s’importe par sélection dans
+l’onglet **Revue** avec audit et épingles SHA-256. Le scénario « Stickman - Portes
+d’approbation » s’ajoute par clic dans **Évaluations**, sans modifier les 21 scénarios
+par défaut. Aucun script, aucun asset lourd (ni audio, ni police, ni image) n’est embarqué.
+Un adaptateur externe optionnel (`tools/stickman-engine/`, Python standard) vérifie les
+prérequis, lit l’inventaire des styles et miniatures et relaie les commandes autorisées
+vers une installation séparée du dépôt source ; il refuse `approve` et `deliver`. Un
+wrapper MCP local en lecture seule (`stickman_doctor`, `stickman_inventory`) est fourni
+séparément, hors bundle. Une sélection légère externe (`tools/stickman-engine/selection/`,
+441 925 octets hors bundle) apporte 3 polices OFL 1.1 et 5 sons CC0 1.0 avec leurs
+preuves de licence ; l’application n’embarque toujours aucun asset lourd. Toujours
+62 outils et 12 onglets.
+
+Un pack UI UX Pro Max adapté (`packs/ui-ux-pro-max/`, licence MIT, Copyright (c) 2024 Next Level Builder, source 2.15.0) est proposé dans le même catalogue manuel de l’onglet **Revue** : 16 compétences françaises (7 méthodes et 9 fiches de données distillées) et 2 commandes réécrites (`/design-plan`, `/design-review`). Les scripts Python et Node, générateurs d’images, clés API, catalogues de polices, assets binaires, CDN et services externes sont écartés. Markdown seul, sans script ni asset lourd ; manifeste et épingles SHA-256 dans `pack-pins.json`. Les fiches volumineuses s’interrogent avec l’outil existant `skill_read` et son paramètre optionnel `query` : recherche BM25 en lecture seule, sans nouvel outil ni index persisté. L’auto-évolution reste inchangée : toujours 62 outils et 12 onglets.
+
+- **Bibliothèque libre** : onglet Documents et OCR, cartes compactes de free-programming-books
+  (licence CC BY 4.0, source et commit dans `packs/bibliotheque/`). Le bouton « Installer
+  fiches et index » copie les fiches et les sources anglaises dans
+  `Ressources/free-programming-books/` du dossier autorisé, ajoute les notes au cerveau si
+  Obsidian est activé, importe la commande `/ressource` et la compétence
+  `bibliotheque-ressources`, puis construit l’index documentaire. Les fiches restent
+  lisibles même après 60 notes plus récentes. Aucun livre n’est copié.
+- **Tous les modèles disponibles** : la page Modèles propose « Ajouter tous les modèles
+  disponibles ». NEXUS-01 lit `/models` chez le fournisseur et ajoute jusqu’à 1000 modèles
+  actifs absents du magasin, sans écraser l’existant. La synchronisation tourne aussi
+  automatiquement au démarrage, après un changement de fournisseur et toutes les 15 minutes :
+  chaque nouveau modèle publié par le fournisseur est ajouté seul. Un modèle supprimé
+  manuellement n’est pas réajouté par cette synchronisation automatique ; le bouton manuel
+  « Ajouter tous les modèles disponibles » ou une recréation manuelle le réintègre. La page Modèles affiche la
+  date de la dernière synchronisation automatique et son résultat : modèles ajoutés, aucun
+  nouveau modèle, liste vide, clé absente ou fournisseur sans réponse. L’assistant de configuration
+  sélectionne tous les modèles détectés, sans limite de 6.
+- **Trio de modèles** : la page Modèles propose « Trio de comparaison ». La sélection est
+  dynamique : elle lit la liste `/models` du fournisseur (ou reprend les modèles déjà
+  configurés quand ils sont déjà trois). Jusqu’à trois candidats actifs sont ajoutés sans
+  écraser l’existant, pour donner à l’évolution du noyau de vrais modèles à comparer, même
+  avant les premières tâches.
+- **Fournisseurs gratuits et allowNoKey** : un catalogue unique (`electron/free-providers.cjs`)
+  alimente les presets et les avertissements. Groq vient en premier avec ses 3 modèles gratuits
+  et `maxParallel=2` (le 3e modèle sert de juge) ; AxForge est proposé comme fournisseur
+  européen (Stockholm, sans journalisation applicative revendiquée, vérification par carte) ;
+  Gemini, Cloudflare et NVIDIA servent à la comparaison ou au secours, avec un avertissement de
+  confidentialité pour Gemini et une restriction développement/test pour NVIDIA. Pour Groq,
+  `maxParallel` est réellement plafonné à 2 (réglages, assistant, connexions et noyau) : avec les
+  3 modèles gratuits, deux répondent et le 3e sert de juge. OpenRouter
+  n'accepte que les modèles `:free`, pour des évaluations ponctuelles ou un secours. Cohere,
+  Z AI, Runcrate, Aion, Gonka, Inpherio, OVHcloud, Kilo, LLM7 et les autres fournisseurs à
+  quota faible restent en connexions nommées ou secours ponctuels : leurs modèles sont ajoutés
+  inactifs et ne rejoignent jamais le pool actif permanent. La synchronisation `/models` filtre
+  chaque fournisseur gratuit connu (allowlist ou motif gratuit) avant tout ajout. Les modèles
+  gratuits restent des modèles normaux dans `models`, avec `priceInputPerM=0` et
+  `priceOutputPerM=0`, sans `local:true` pour les API distantes. OVHcloud, Kilo et LLM7 peuvent
+  fonctionner sans clé uniquement avec le drapeau explicite `allowNoKey` (réglage principal ou
+  fournisseur de secours) : aucune fausse clé n'est envoyée et l'en-tête `Authorization` est
+  omis.
+- **Rotation de clés API par modèle** : la page Modèles ouvre « Clés API » sur chaque modèle
+  pour ajouter jusqu'à 5 000 clés au même `api_model` (une par ligne), importer la clé
+  principale, passer à la clé suivante, réinitialiser ou supprimer. Les clés sont chiffrées dans
+  l'artefact `model-key-pools.json` (AES-256-GCM), jamais renvoyées en clair par l'IPC et jamais
+  journalisées. Tant qu'un pool est non vide, il est la source unique des clés pour ce modèle,
+  y compris en secours. La clé active reste utilisée jusqu'à épuisement : un 429 ou un 402
+  (crédit épuisé) la marque épuisée (respectivement 24 h et 30 jours de repos) et la requête
+  passe automatiquement à la clé disponible suivante ; un 401/403 la marque invalide. Une requête
+  peut essayer jusqu'à 32 clés différentes. Un appel réussi ne réécrit pas le fichier du pool :
+  la dernière utilisation reste en mémoire et n'est enregistrée qu'à la prochaine écriture réelle
+  (échec, ajout, suppression ou réinitialisation). Le pool est inclus dans la sauvegarde complète
+  et supprimé par « Effacer toutes mes données ».
 
 L'agent exécute une boucle ReAct : il choisit un outil, lit le résultat, puis poursuit jusqu'à
 la réponse finale. Une tâche peut être mise en pause, reprise ou arrêtée. Le nombre d'étapes,
@@ -78,21 +202,33 @@ le budget de contexte et les budgets d'appels sont bornés par les réglages.
   anomalies.
 - **Sauvegardes** : copie complète des données, du coffre et du cerveau, avec test de
   restauration et empreintes SHA-256.
-- **Auto-évolution bornée** : seuls les propositions et les réglages autorisés changent le
-  comportement, après validation humaine. Les types de propositions sont `propose_skill` et
-  `propose_command`, en plus des notes et des réglages sûrs existants. Les 5 réglages actuels,
-  les notes, les cycles par jour, la déduplication sur 7 jours et la validation humaine sont
-  conservés. L’agent n’écrit jamais directement le prompt système, les hooks,
-  `capabilities.cjs`, les prix, les identifiants ou les compétences. Une compétence ne contient
-  aucun script exécutable.
-- **Compétences et commandes** : compétences versionnées en lecture/import `SKILL.md`, sans
-  script ; commandes utilisateur `/nom` avec `$ARGUMENTS`, versions et restauration. Un onglet
-  **Compétences et options** permet de les gérer, avec l’état de confiance `AGENTS.md`, les
-  snapshots, les connexions nommées et les hooks.
+- **Auto-évolution autonome** : activée par défaut pour les nouvelles installations, elle
+  applique à chaque cycle les notes, compétences, commandes et réglages automatiquement, sans
+  validation préalable. Elle a accès à tous les réglages et peut modifier les règles HITL, le
+  contrat de périmètre, la signature HMAC, les réglages de sécurité, les identifiants,
+  fournisseurs et prix. Les cycles par jour, la déduplication sur 7 jours, le hash d’intégrité,
+  l’audit et l’annulation sont conservés. Une compétence ne contient aucun script exécutable.
+- **Compétences et commandes** : compétences versionnées en lecture/import `SKILL.md`,
+  françaises ou anglaises, sans script actif ni `allowed-tools` ; commandes utilisateur `/nom`
+  avec `$ARGUMENTS` ou `{{prompt}}`, versions et restauration. Les noms peuvent venir du
+  frontmatter, du titre Markdown ou du nom de fichier. Sans plafond de nombre : 200 000
+  caractères par compétence, 100 000 par commande, 4 000 par description ; import de fichier
+  jusqu’à 1 Mo (compétence) ou 500 Ko (commande). L’agent reçoit les commandes actives comme procédures automatiques : il les
+  applique seul quand la demande correspond, sans que vous tapiez `/nom`. Vous pouvez encore
+  taper `/nom` pour forcer une commande. Un onglet **Compétences et options** permet de les
+  gérer, avec l’état de confiance `AGENTS.md`, les snapshots, les connexions nommées et les
+  hooks. Dans le **Chat**, le sélecteur « Compétence » permet de choisir manuellement une
+  compétence active pour le message (ou « Aucune ») ; sa méthode est ajoutée au prompt
+  système et rappelée par un badge. Une compétence archivée est refusée. Quand l’agent
+  applique automatiquement une commande, un petit indicateur affiche son nom dans
+  l’activité en direct, le résultat et l’historique des exécutions.
 - **Mesure et retrait** : chaque évolution appliquée est mesurée après au moins 4 exécutions à
   partir des commandes utilisateur et du flux JSONL. Si la réussite baisse de plus de 25 points
-  ou si le coût monte anormalement (plus de ×1,5 avec au moins 0,001 $ de plus), une proposition
-  de retrait est créée. Le retrait reste soumis à validation humaine et réversible.
+  ou si le coût monte anormalement (plus de ×1,5 avec au moins 0,001 $ de plus), une alerte de
+  mesure dégradée s’affiche. Aucun retrait n’est appliqué automatiquement : le retrait manuel
+  reste possible avec confirmation et il est réversible. Le parcours Electron réel vérifie ce
+  cas avec un second scan après 4 échecs, une alerte `role="alert"` et un toast, l’absence de
+  retrait automatique, puis le retrait manuel de toutes les évolutions et l’audit.
 - **Snapshots chiffrés** : avant la première action mutante d’une exécution, le dossier autorisé
   est capturé (jusqu’à 250 fichiers et 8 Mo). L’aperçu et la restauration remettent les fichiers
   dans leur état antérieur ; le journal d’audit reste immuable.
@@ -147,6 +283,26 @@ enregistrement dans le cerveau Obsidian. Les créations 3D récentes s'affichent
 bibliothèque CAO chiffrée (`sculta-library.json`) et, si le cerveau Obsidian est activé, dans
 `03_Modeles` (script `.sculta`, note Markdown, aperçu PNG et plan SVG en clair).
 
+**Visualiseur 3D local (three.js)** : l'Atelier 3D, le Chat et le Journal ouvrent un
+visualiseur 3D local, chargé à la demande. three.js 0.187.0 est intégré au build, sans CDN
+ni accès réseau (`connect-src 'none'`). Il lit les fichiers locaux `.glb`, `.stl`, `.obj` et
+`.3mf` (16 Mo maximum) et le GLB temporaire borné ajouté à la réponse de `sculta:studio-run`
+(8 Mo maximum, en-tête glTF 2 vérifié, SHA-256, fichier temporaire supprimé après lecture,
+option `includeModel` pour le désactiver). Le visualiseur offre rotation et zoom avec
+OrbitControls et boutons clavier accessibles, cube d'orientation et vues orthographiques,
+sélection par clic ou par la liste des pièces, mesures déjà calculées par Sculta, arêtes,
+coupe visuelle désactivée par défaut, moteur WebGL 2 avec choix WebGPU + TSL (repli WebGL 2),
+décodeurs Draco, KTX2 et Meshopt embarqués localement, et lecture des animations GLB en pause.
+Le transcodeur KTX2 Basis est patché pour fonctionner sous la CSP stricte, sans `'unsafe-eval'`.
+Les images GLB embarquées sont converties en data URL locale, sans `blob:` d’image ni réseau.
+Les étiquettes et cartes de pièces restent en HTML accessible. Sculta reste la source de
+vérité : le visualiseur ne calcule ni volume ni étanchéité. Sans WebGL 2, un repli affiche les
+aperçus PNG et plans SVG existants. La **carte 3D de l'évolution** lit une copie de
+`api.stats.get()` en lecture seule (ligne de fitness, colonnes de mutations, modèles en relief)
+sans modifier le graphique SVG, le JSON du génome, les calculs, les mutations ni les
+propositions. Aucun nouvel outil agent, aucun nouvel onglet, aucun nouveau réglage : toujours
+62 outils et 12 onglets.
+
 **Juge géométrique** : quand Sculta est activé et qu'au moins deux réponses de modèles
 contiennent un script Sculta-Pipe, la comparaison multi-modèles remplace le juge LLM par une
 note géométrique déterministe (étanchéité, arêtes non-manifold, maillage propre, avertissements).
@@ -180,11 +336,123 @@ module est désactivé, les outils d'impression sont refusés. Sculta Print rest
 séparé, non fourni avec NEXUS-01 et publié sous licence GPL-3.0-or-later.
 
 **Serveurs MCP externes** : dans **Paramètres → Serveurs MCP externes**, saisissez une liste JSON
-de 5 serveurs maximum (`name`, `command`, `args`, `enabled`). L'agent obtient 2 outils :
-`mcp_list_tools` et `mcp_call_tool` (confirmation obligatoire, journal d'audit). Chaque serveur
-est lancé à la demande, sans shell ; les fichiers `.cmd` et `.bat` sont refusés. Un serveur MCP
-Sculta (`sculta-mcp`) ou `sculta-print --mcp` peut être configuré ainsi, avec un binaire ou un
-script Node.
+de 5 serveurs maximum (`name`, `command`, `args`, `enabled`, et `allowedTools` optionnel : jusqu’à
+80 motifs `*` final). L'agent obtient 2 outils : `mcp_list_tools` et `mcp_call_tool` (confirmation
+obligatoire, journal d'audit), sans nouvel outil : toujours 62 outils. Chaque serveur garde une
+session persistante (initialisation unique, plusieurs appels, délai par appel étendu pour la
+capture longue, les exports et l’enregistrement, arrêt propre, redémarrage paresseux après
+crash), sans shell ; les fichiers `.cmd` et `.bat` sont refusés.
+Un serveur MCP Sculta (`sculta-mcp`) ou `sculta-print --mcp` peut être configuré ainsi.
+
+**Snow Shot (optionnel, externe)** : le bouton « Insérer le modèle Snow Shot » ajoute une entrée
+d’exemple prête à adapter (`snow-shot`, chemin `snow-shot-mcp.exe`, `args: ["--launch-app"]` ou `[]`)
+à la configuration MCP existante, sans remplacer les autres serveurs et sans créer de doublon.
+Snow Shot reste un logiciel séparé : aucun code Snow Shot n’est intégré ni copié.
+
+- Liste blanche : par défaut, seuls statut, captures, documents/jobs/artefacts, annotations,
+  épinglage et OCR local sont autorisés. Les outils sensibles (réglages, identifiants, mises à
+  jour, import/export de configuration, historique, nettoyage du stockage, traduction en ligne,
+  IA en ligne, `app_action`) sont toujours bloqués, même avec `allowedTools: ["*"]`.
+- Chemins forcés dans `<dossier autorisé>` ; `automatic_path: true` est refusé.
+- Images PNG et artefacts MCP enregistrés localement dans `<dossier autorisé>/Captures/`
+  (16 Mo maximum, SHA-256, nom contrôlé) ; les morceaux base64 des artefacts sont réassemblés.
+  Aucune image brute n’est envoyée au fournisseur.
+- Enregistrement d’écran désactivé par défaut ; activable seulement par `allowedTools` explicite
+  (par exemple `snow_shot_recording_*`), avec confirmation obligatoire.
+- L’onglet **Documents et OCR** propose « Capturer avec Snow Shot » (écran principal ou fenêtre
+  active) puis l’OCR Tesseract par défaut, et « OCR avec Snow Shot » comme choix manuel local
+  seulement. Tesseract reste le moteur par défaut.
+- Pack statique `packs/snow-shot/` : compétence `capture-ecran` et commande `/capture-ecran`,
+  sans script exécutable, à importer depuis Compétences et Commandes.
+- Test réel réutilisable : `npm run test:integration:snow-shot` détecte `snow-shot-mcp.exe`
+  (PATH, dossiers d’installation courants ou `NEXUS_SNOW_SHOT_BIN`), vérifie la liste des outils,
+  la session persistante, la capture directe dans `<dossier autorisé>/Captures` et les refus des
+  outils sensibles et des chemins hors dossier. Sans binaire, il est ignoré avec un message clair,
+  sans faux serveur MCP.
+- La configuration MCP et la liste blanche passent par la validation de structure ; l’auto-évolution peut modifier `mcpServers`.
+
+**Hex (optionnel, externe, lecture seule)** : NEXUS-01 ne l’installe jamais, ne le met pas à jour
+et ne télécharge aucun modèle. Le bouton « Insérer le modèle Hex » ajoute une entrée d’exemple
+(`name: "hex"`, `command: "hex"`, `args: ["mcp"]`) à la configuration MCP existante dans
+**Serveurs MCP externes**, sans remplacer les autres serveurs et sans créer de doublon.
+
+- Détection locale en lecture seule (`hex --version`, `hex status --json`) : « Hex absent »,
+  « Hex installé, application arrêtée », « Modèle Hex manquant » ou « Hex prêt ». Bouton
+  **Rafraîchir le statut Hex** et diagnostic copiable dans **Documents et OCR → Hex**.
+- MCP Hex : liste blanche stricte `list_meetings`, `search_transcripts`, `get_transcript`,
+  `get_meeting_notes` et `get_chapters`, même avec `allowedTools: ["*"]`. Tout autre outil est
+  refusé. `mcpServers` est accessible à l’auto-évolution et il n’y a aucun nouvel outil agent
+  (toujours 62 outils).
+- Import humain des réunions vers `<dossier autorisé>/Hex/Reunions/`, dédoublonné par identifiant,
+  avec notes, chapitres, locuteurs, tags et transcription. Export SRT/VTT sur clic humain vers
+  `Hex/Sous-titres/`. Taille et sortie bornées, index documentaire et note Obsidian si activés,
+  audit. Aucune synchronisation automatique ; aucune suppression de réunion.
+- Transcription locale audio et vidéo avec `hex transcribe` depuis **Documents et OCR → Hex** :
+  chemin vérifié dans le dossier autorisé, tableau d’arguments sans shell, 200 Mo et 10 minutes
+  maximum, sortie bornée. Tesseract reste le moteur des images. Un modèle Hex déjà installé est
+  obligatoire ; un modèle absent ou un fichier sans parole donne un message clair, sans blocage.
+- Dictée : bouton **Dictée Hex** dans le chat et la saisie de l’agent, avec consentement
+  microphone obligatoire. Seules les commandes CLI `dictation start` et `dictation stop --print`
+  sont utilisées (`stop --print` sur Windows). Aucun déclenchement autonome et aucun jeton de
+  `local-api.json` n’est lu ni journalisé. Le texte dicté s’insère dans la saisie ou une note.
+- Enregistrement de réunion Hex : aucun contrôle start/stop dans NEXUS-01. Seul le statut Hex est
+  affiché en lecture seule.
+- Vocabulaire `.hexwords` : glossaire NEXUS (`hexGlossary`, 8000 caractères maximum) exporté sur
+  clic humain vers `Hex/vocabulaire.hexwords` au format `hex.words` v1, avec `madeBy` NEXUS-01.
+  Relire avant import dans Hex. L’export reste manuel ; l’auto-évolution peut modifier le glossaire.
+- Historique de dictée : aperçu filtré par date et application (`hex history --json`), puis import
+  humain des dictées sélectionnées vers `Hex/Historique/` et le cerveau si activé. Aucune
+  surveillance continue. Rétention Hex de 7 jours par défaut.
+- Captures Annotate `.hexannotation` : import humain uniquement ; lecture bornée de `summary.md`,
+  `annotation.json` (64 Mo maximum) et des images, OCR Tesseract NEXUS réutilisé, rapport écrit
+  dans `Hex/Annotations/`. Optionnel, Snow Shot restant le moyen par défaut pour les captures.
+- Pack statique `packs/hex/` : compétence `reunion-hex` et commandes `/reunion-hex` et
+  `/chercher-hex`, Markdown seulement, sans script ni `allowed-tools`, import manuel via
+  Compétences et Commandes. Les commandes citent l’identifiant et la plage horaire.
+- Test réel réutilisable : `npm run test:integration:hex` détecte la commande `hex` (`NEXUS_HEX`
+  ou PATH). S’il la trouve, il vérifie le statut en lecture seule, la liste réelle des réunions
+  (`hex meetings list --json`), un export SRT réel vers `<dossier autorisé>/Hex/Sous-titres/`
+  et le refus des outils MCP hors liste blanche, même avec `allowedTools: ["*"]`. Sans `hex`,
+  il est ignoré avec un message clair, sans faux binaire et sans installer Hex. Sans réunion
+  disponible, seul le test d’export SRT est ignoré avec un message clair.
+
+**MarkItDown (optionnel, externe, stdio)** : le bouton « Insérer le modèle MarkItDown » ajoute
+une entrée d’exemple (`name: "markitdown"`, `command: "markitdown-mcp"`, `args: []`,
+`allowedTools: ["convert_to_markdown"]`) à la configuration MCP existante, sans remplacer les
+autres serveurs et sans créer de doublon. NEXUS-01 n’installe ni Python ni MarkItDown et
+n’active rien par défaut. Prérequis : Python 3.10 à 3.14 et `pip install markitdown-mcp` ;
+utilisez la commande `markitdown-mcp` ou le chemin complet de `markitdown-mcp.exe`. Mode stdio
+uniquement : n’ajoutez pas `--http` ni `--sse`. MarkItDown reste un serveur local séparé,
+licence MIT, Copyright Microsoft Corporation.
+
+- Liste blanche stricte : `convert_to_markdown` seulement, même avec `allowedTools: ["*"]`.
+  La règle s’applique à tout serveur nommé `markitdown` ou `markitdown-mcp` ou dont la commande
+  est `markitdown-mcp(.exe)`.
+- Fichiers : l’argument `uri` doit désigner un fichier local du `<dossier autorisé>`, sous forme
+  d’URI `file:///...` ou de chemin local. L’URI est normalisée avant l’envoi. Les URI `http:`,
+  `https:`, `data:`, les hôtes distants, les dossiers, les chemins `..` et les liens qui sortent
+  du dossier sont refusés. Le dossier autorisé doit être choisi dans l’onglet Agent.
+- Adaptateur local optionnel pour `fs_convert` et l’index documentaire : NEXUS-01 essaie dans
+  cet ordre `NEXUS_MARKITDOWN_BIN` (chemin de `markitdown.exe` ou d’un script), l’adaptateur
+  Python si `NEXUS_MARKITDOWN_PYTHON` ou `NEXUS_MARKITDOWN_ENGINE` est défini, puis la commande
+  `markitdown` du PATH. **Application empaquetée** : le dossier `tools/` n’est pas embarqué.
+  Utilisez la CLI `markitdown` du PATH (ou `NEXUS_MARKITDOWN_BIN`), ou copiez
+  `markitdown_engine.py` hors de l’application et pointez `NEXUS_MARKITDOWN_ENGINE` vers ce
+  fichier, avec `NEXUS_MARKITDOWN_PYTHON` vers le `python.exe` du venv. Depuis le dépôt source,
+  `NEXUS_MARKITDOWN_PYTHON` suffit : `tools/markitdown-engine/markitdown_engine.py` est utilisé
+  automatiquement. Commandes d’installation et variables pour l’application installée : voir
+  `tools/markitdown-engine/README.md`. Formats ajoutés : PPTX, XLS, MSG, EPUB, ZIP et images
+  (métadonnées) ; PDF, DOCX, XLSX, HTML, CSV, JSON et XML profitent d’une conversion Markdown
+  plus structurée quand le moteur est présent. Appel sans shell, fichier vérifié dans le
+  dossier autorisé, 50 Mo maximum, délai borné (30 s par défaut, 120 s maximum), sortie bornée,
+  plugins désactivés. Si Python ou MarkItDown manque ou échoue sur un format déjà pris en
+  charge, l’extracteur intégré reste utilisé. Installation opt-in et extras locaux seulement :
+  voir `tools/markitdown-engine/README.md`.
+- Volontairement non activés : plugins tiers, `markitdown-ocr`, Azure Document Intelligence,
+  Azure Content Understanding, transcription audio, YouTube et Docker. Aucun client LLM, aucune
+  URI réseau et aucun extra cloud ne sont utilisés par l’adaptateur.
+- Toujours 62 outils et 12 onglets ; `mcpServers` reste accessible à l’auto-évolution.
+- Vérifications : `npx vitest run test/markitdown-mcp.test.ts test/markitdown-engine.test.ts`. Tests réels optionnels : `NEXUS_MARKITDOWN_PYTHON=<python du venv> npx vitest run test/markitdown-real.test.ts` (ignorés si MarkItDown n’est pas installé).
 
 ## Prérequis
 
@@ -229,17 +497,27 @@ avant `npm run dist:win`.
 | `npm run smoke` | Test de démarrage sans fenêtre visible |
 | `npm run verify:wipe` | Crée des données par les opérations réelles, vérifie l'effacement et l'assistant, puis restaure la copie locale |
 | `npm run verify:chat-ui` | Ouvre le chat dans Electron avec un faux fournisseur, arrête pendant le classement et vérifie l'affichage |
-| `npm run verify:agent-ui` | Ouvre la page Agent dans Electron et vérifie les 8 onglets, la confirmation, les réglages et l'audit |
-| `npm run verify:sculta-ui` | Ouvre Paramètres, Agent, Chat et Journal dans Electron avec de fausses CLI Sculta et sculta-print et un faux serveur MCP : panneau, Atelier 3D, bibliothèque, impression et outils |
+| `npm run verify:agent-ui` | Ouvre la page Agent dans Electron et vérifie les 12 onglets (dont Instincts, Évaluations et Revue), l'installation de la bibliothèque libre, les 21 scénarios d'évaluation, l'import manuel des packs Enquête, AAS, Design DNA (6) et Stickman (7, 4 compétences et 3 commandes, /video-stickman) avec leurs épingles SHA-256, l'import réel de `ui-ux-pro-max`, de la commande `/design-plan` et de quatre fiches de données (`donnees-styles`, `donnees-palettes`, `donnees-typographie`, `donnees-ux`) par « Importer la sélection (4) » (source, contenus, 6 épingles SHA-256, audit `uiux_import`, expansion de `/design-plan` sans modèle réel, recherche BM25 réelle via `skill_read` avec `query` : résultat attendu en tête, limite de lignes, cas sans résultat, corps intact, 62 outils, auto-évolution intacte) et le contrôle du catalogue Pack UI UX Pro Max (18, 16 compétences et 2 commandes), la confirmation, les réglages, le scan et l'alerte de mesure dégradée de l'auto-évolution (second scan après 4 échecs, `role="alert"`, toast, aucun retrait automatique), le retrait manuel de toutes les évolutions et l'audit, le bouton « Ajouter « Fidélité visuelle » » (sans ajout), l'ajout manuel idempotent du scénario « Stickman - Portes d'approbation » (21 scénarios par défaut intacts) et le panneau des passeports Design DNA (sans enregistrement) |
+| `npm run verify:pages-ui` | Ouvre Setup, Console, Modèles, Paramètres, Chat, Évolution et Journal dans Electron : synchronisation complète des modèles (ajout, doublon, nettoyage), trio de modèles, panneau MCP avec insertion du modèle MarkItDown (62 outils et 12 onglets Agent inchangés), carte 3D de l'évolution (repli WebGL), sauvegardes, restauration et audit |
+| `npm run verify:sculta-ui` | Ouvre Paramètres, Agent, Chat et Journal dans Electron avec de fausses CLI Sculta et sculta-print et un faux serveur MCP : panneau, Atelier 3D, visualiseur 3D local (repli PNG/SVG, WebGL 2, WebGPU/TSL), GLB temporaire borné (valide, optionnel, invalide ou trop gros rejeté, supprimé), GLB réel Draco + KTX2 Basis et GLB animé (AnimationMixer), clic souris Raycaster et glissement OrbitControls dans le canevas, bibliothèque, impression et outils |
 | `npm run test` | Tests unitaires, puis le scénario complet |
 | `npm run test:unit` | Tests unitaires seuls |
-| `npm run test:coverage` | Tests unitaires avec couverture de `electron/` et `src/` (rapport texte et HTML dans `coverage/`) |
+| `npm run test:coverage` | Tests unitaires avec couverture de `electron/` et `src/` (rapport texte et HTML dans `coverage/`, seuils dans `vitest.config.ts`) |
+| `npm run test:a11y` | Audit d'accessibilité automatisé de l'interface |
+| `npm run verify:architecture` | Contrôle de taille des fichiers, frontières renderer/preload et présence des modules et documents |
+| `npm run test:integration:hex` | Test réel optionnel avec la commande `hex` : statut en lecture seule, liste des réunions, export SRT vers `<dossier autorisé>/Hex/Sous-titres/` et refus des outils MCP hors liste blanche, même avec `allowedTools: ["*"]`. Ignoré avec un message clair si `hex` et `NEXUS_HEX` sont absents ; rien n’est installé |
 | `npm run test:integration:sculta-print` | Test d’intégration optionnel avec un vrai binaire `sculta-print` : profils, 3MF multi-couleur et pièces modificateurs. Ignoré avec un message si `NEXUS_SCULTA_PRINT_BIN` et `sculta-print` sont absents |
+| `npm run test:integration:snow-shot` | Test réel optionnel avec un vrai `snow-shot-mcp.exe` : liste des outils, session persistante, capture directe dans le dossier autorisé, refus des outils sensibles et des chemins hors dossier. Ignoré avec un message clair si le binaire est absent ; aucun faux serveur |
 | `npm run verify:local` | Vérifie le noyau de bout en bout avec un faux fournisseur local |
 | `npm run verify:live` | Teste un vrai fournisseur : liste, flux, juge, mémoire, arrêt |
-| `npm run check` | Lint, types et tests locaux, sans Electron |
+| `npm run check` | Lint, types, architecture et tests locaux, sans Electron |
 | `npm run lint` | ESLint sur `src`, `electron`, `test` |
 | `npm run icon` | Régénère `build/icon.png` et `build/icon.ico` depuis `public/favicon.svg` |
+
+Avec `NEXUS_VERIFY_WEBGL=1`, `verify:sculta-ui` et `verify:pages-ui` activent WebGL 2 pour
+vérifier le moteur three.js réel, les interactions, le clic souris Raycaster et le glissement
+OrbitControls dans le canevas, le basculement WebGPU + TSL, la lecture d’un GLB Draco + KTX2 Basis,l’AnimationMixer d’un GLB animé et la carte 3D de l'évolution.
+Sans cette variable, les scripts coupent WebGL et vérifient le repli PNG/SVG.
 
 GitHub Actions (`.github/workflows/ci.yml`) exécute cette suite, mesure la couverture des
 tests unitaires (`npm run test:coverage`), publie le rapport HTML en artefact
@@ -292,7 +570,8 @@ fichier léger.
 et la clé réseau Magnitude chiffrées, le coffre chiffré, la clé locale des artefacts protégée par
 Windows et les fichiers de
 travail chiffrés (traces, audit, journal du coffre, index, mémoire projet, propositions, plannings,
-métriques, budget, auto-évolution, autonomie, notifications, transactions, captures, exécutions).
+métriques, budget, auto-évolution, autonomie, notifications, transactions, captures, exécutions,
+pool de clés API par modèle).
 Le manifeste de la sauvegarde et le cerveau Obsidian en clair, s'il est activé, ne sont pas
 chiffrés. Le dossier de sauvegarde n'est pas chiffré en entier. Restaurer sur le même compte
 Windows remet les clés API et la clé réseau Magnitude ; sur un autre compte, le fichier de données
@@ -371,7 +650,7 @@ unités qu'elle contrôle, pas la facture.
   refusés.
 - Aucun port réseau n'est ouvert : l'interface parle au noyau par IPC, avec un pont limité.
 - Rendering isolé (`contextIsolation`), `sandbox` actif, pas de Node dans la page.
-- CSP stricte dans le build, navigation externe bloquée : seuls les liens `http(s)` et `mailto` sont ouverts par le système.
+- CSP stricte dans le build (`script-src 'self' 'wasm-unsafe-eval'`, `worker-src 'self' blob:`, `img-src 'self' data:`, `connect-src 'none'`), navigation externe bloquée : seuls les liens `http(s)` et `mailto` sont ouverts par le système. Les décodeurs WASM de three.js sont intégrés au build local ; les textures GLB sont converties en data URL locale.
 - Aucune permission du navigateur n'est accordée, les webviews et devtools sont refusés en production.
 - Les imports du processus principal sont validés et bornés (longueur, URL, plage numérique).
 - `http://` n'est accepté que pour `localhost`, `127.0.0.1` et `[::1]` (utile pour Ollama).
@@ -407,6 +686,11 @@ poids, en pourcentage.
 ## Licence
 
 Logiciel propriétaire, tous droits réservés. Voir `LICENSE`.
+
+NEXUS-01 utilise three.js 0.187.0 pour le visualiseur 3D local et la carte 3D de l’évolution,
+sous licence MIT, Copyright © 2010-2026 three.js authors. Le texte complet est fourni dans
+`node_modules/three/LICENSE` après installation ; la page Conditions de l’application le
+mentionne aussi.
 
 ## Structure
 
@@ -444,7 +728,7 @@ electron/              noyau (pas de dépendance externe, uniquement Node)
   project-memory.cjs   mémoire projet
   memory.cjs           cerveau Obsidian, sources, modèles 3D, journal, tâches, chats
   proposals.cjs        propositions (note, fichier, commande)
-  evolution.cjs        auto-évolution bornée, mesures et retrait
+  evolution.cjs        auto-évolution autonome encadrée, mesures et retrait
   skills.cjs           compétences versionnées sans script
   commands.cjs         commandes utilisateur /nom
   context.cjs          compaction et archives chiffrées
@@ -454,6 +738,8 @@ electron/              noyau (pas de dépendance externe, uniquement Node)
   connections.cjs      connexions nommées sans identifiants
   suggestions.cjs      suggestions de question suivante
   evolution.cjs        propositions, mesures et retrait
+  library-pack.cjs     fiches compactes, sources et installation de la bibliothèque
+  model-presets.cjs    trio dynamique de modèles candidats pour l’évolution du noyau
   budget.cjs           budgets et coûts
   notifications.cjs    notifications
   traces.cjs           traces des exécutions
@@ -465,17 +751,61 @@ electron/              noyau (pas de dépendance externe, uniquement Node)
   web-tools.cjs        recherche et lecture web (HTTPS public, DNS et redirections contrôlés)
   browser-tools.cjs    navigateur intégré et domaines autorisés
   shell-tools.cjs      commandes shell avec confirmation
-  extract.cjs          extraction de texte bornée (PDF, DOCX, XLSX)
+  extract.cjs          extraction de texte bornée (PDF, DOCX, XLSX ; MarkItDown optionnel)
+  markitdown.cjs       adaptateur MarkItDown local optionnel (CLI ou Python), sans shell
   doc-index.cjs        index et recherche documentaire
   ocr.cjs              OCR Tesseract des images
+  mcp.cjs              sessions MCP persistantes, liste blanche et transport local
+  mcp-policy.cjs       liste blanche, blocage des outils sensibles et contrôle des chemins
+  mcp-media.cjs        images et artefacts MCP locaux (Captures, taille, SHA-256, base64)
+  snow-shot.cjs        capture directe Snow Shot et OCR local complémentaire
+  hex.cjs              Hex lecture seule : statut, réunions, audio, dictée, vocabulaire
+  hex-library.cjs      historique de dictée Hex et captures .hexannotation
   vault.cjs            coffre AES-256-GCM et scrypt
   paths.cjs            confinement des chemins et adresses privées
   security.cjs         masquage des secrets
 src/                   interface React (pages, composants agent, pont IPC)
-  pages/Agent.tsx      page Agent à 9 onglets
+  components/model-viewer/  visualiseur 3D local (moteur three.js différé, chargeurs, décodeurs WASM)
+  components/evolution-map/ carte 3D en lecture seule de l'évolution
+packs/                 catalogues locaux (ecc, bibliotheque libre CC BY 4.0, snow-shot et hex statiques)
+  pages/Agent.tsx      page Agent à 12 onglets
 scripts/               vérifications locales et tests Electron
 test/                  tests unitaires du noyau et de l'agent
 ```
+
+## Documentation
+
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) : modules, frontières et règles vérifiées.
+- [`docs/SECURITY.md`](docs/SECURITY.md) : protections Electron, données et réseau.
+- [`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md) : règles et corrections d'accessibilité.
+- [`docs/TESTING.md`](docs/TESTING.md) : commandes, organisation des tests et couverture.
+- [`docs/REVUE_VISUELLE.md`](docs/REVUE_VISUELLE.md) : revue des captures d'écran.
+
+## Fine-tuning LoRA : condition préalable
+
+Le fine-tuning LoRA n’est pas activé. Il ne se justifie que si les évaluations montrent un
+plafond stable que la mémoire (notes Obsidian, bibliothèque indexée) et les procédures
+(compétences, commandes, réglages) ne règlent pas. Avant d’envisager LoRA :
+
+1. lancer les 21 scénarios d’évaluation avec 2 à 3 essais et un juge ; le candidat et le juge
+   reçoivent le contexte NEXUS (notes, compétences, commandes, noms d’outils) sans autorité sur la sécurité ;
+2. constater un échec répété sur une même famille de tâches malgré des notes et procédures
+   ajoutées ;
+3. vérifier que le plafond ne vient pas du fournisseur, du budget ou d’un prompt trop long ;
+4. comparer les trois modèles candidats ; LoRA ne devient utile que si aucun modèle disponible
+   ne dépasse le plafond sans lui.
+
+Les données d’entraînement restent locales et ne quittent pas la machine sans accord explicite.
+
+## Tests et couverture
+
+- Suites d'auto-évolution (6 fichiers, 24 tests) : `test/evolution-measurement.test.ts` (seuils de réussite et de coût, 4 exécutions minimum, stabilité), `test/evolution-rollback-integrity.test.ts` (retrait exact et échec sans état à moitié modifié), `test/evolution-loop-guards.test.ts` (limite quotidienne, blocage de 7 jours, aucun retrait automatique, reprise après échec partiel), `test/evolution-resilience.test.ts` (5 000 métriques et 5 000 traces, trace corrompue, magasins verrouillés puis restaurés, absence de secrets), `test/evolution-statistics.test.ts` (taux de fausses alertes, comparaison par modèle et par type de tâche, historique des mesures) et `test/ui-evolution-journey.test.ts` (parcours jsdom avec alerte `role="alert"`, toast, retrait confirmé et audit).
+- Le parcours Electron réel `npm run verify:agent-ui` couvre l'alerte de mesure dégradée : 4 métriques en échec après application, second scan, alerte `role="alert"`, toast, aucun retrait automatique, puis retrait manuel de toutes les évolutions et audit.
+- 687 tests unitaires et UI passent (75 fichiers réussis, 4 fichiers ignorés) ; 13 tests sont ignorés sans installation : 10 tests d'intégration externes sans binaire (Sculta Print, Hex, Snow Shot) et 3 tests MarkItDown réels optionnels (XLS, MSG et index documentaire).
+- Le visualiseur 3D local et la carte 3D de l'évolution sont couverts par `test/model-viewer.test.ts` (9 tests, dont la conversion des textures GLB en data URL et l'absence de couplage auto-évolution), `test/model-loaders.test.ts` (6 tests), `test/viewer-engines.test.ts` (9 tests avec un faux module three.js : cycle complet des deux moteurs, WebGL/WebGPU, sélection, coupe, arêtes, AnimationMixer, nettoyage), `test/helpers/glb.ts`, les parcours UI Chat, Journal, Atelier et Évolution, et `test/sculta-extensions.test.ts` (GLB temporaire valide, optionnel, invalide et trop gros).
+- Couverture mesurée sur `electron/**/*.cjs` et `src/**/*.{ts,tsx}` : lignes 88,14 %, instructions 85,48 %, fonctions 82,01 %, branches 77,00 %.
+- `electron/main.cjs` est testé avec une fausse API Electron dans `test/main-electron.test.ts` (protections de fenêtre, menus, export et erreurs).
+- Seuils minimaux appliqués par `npm run test:coverage` : lignes 83 %, instructions 81 %, fonctions 80 %, branches 75 %.
 
 ## Problèmes courants
 

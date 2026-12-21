@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Activity, BookMarked, Bot, Box, CalendarClock, Database, Inbox, KeyRound } from 'lucide-react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Activity, BookMarked, BookOpenCheck, Bot, Box, Brain, CalendarClock, Database, FlaskConical, Inbox, KeyRound } from 'lucide-react';
 import AgentTask from '../components/agent/AgentTask';
 import DocsPanel from '../components/agent/DocsPanel';
 import MemoryPanel from '../components/agent/MemoryPanel';
@@ -10,10 +10,13 @@ import StudioPanel from '../components/agent/StudioPanel';
 import VaultPanel from '../components/agent/VaultPanel';
 import { useToast } from '../components/toast-context';
 import CapabilitiesPanel from '../components/agent/CapabilitiesPanel';
+import InstinctsPanel from '../components/agent/InstinctsPanel';
+import EvaluationsPanel from '../components/agent/EvaluationsPanel';
+import ReviewPanel from '../components/agent/ReviewPanel';
 import { api, errorMessage } from '../lib/ipc';
 import type { ModelRow, SettingsView } from '../lib/types';
 
-type TabId = 'task' | 'schedule' | 'memory' | 'vault' | 'docs' | 'proposals' | 'capabilities' | 'traces' | 'studio';
+type TabId = 'task' | 'schedule' | 'memory' | 'vault' | 'docs' | 'proposals' | 'capabilities' | 'instincts' | 'evals' | 'review' | 'traces' | 'studio';
 
 const TABS: { id: TabId; label: string; icon: typeof Bot }[] = [
   { id: 'task', label: 'Tâche et autonomie', icon: Bot },
@@ -23,6 +26,9 @@ const TABS: { id: TabId; label: string; icon: typeof Bot }[] = [
   { id: 'docs', label: 'Documents et OCR', icon: Database },
   { id: 'proposals', label: 'Propositions', icon: Inbox },
   { id: 'capabilities', label: 'Compétences et options', icon: BookMarked },
+  { id: 'instincts', label: 'Instincts', icon: Brain },
+  { id: 'evals', label: 'Évaluations', icon: FlaskConical },
+  { id: 'review', label: 'Revue', icon: BookOpenCheck },
   { id: 'traces', label: 'Traces et audit', icon: Activity },
   { id: 'studio', label: 'Atelier 3D', icon: Box },
 ];
@@ -32,6 +38,7 @@ export default function Agent() {
   const [tab, setTab] = useState<TabId>('task');
   const [settings, setSettings] = useState<SettingsView | null>(null);
   const [models, setModels] = useState<ModelRow[]>([]);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
     let alive = true;
@@ -49,15 +56,34 @@ export default function Agent() {
     };
   }, [push]);
 
+  const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex = index;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % TABS.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + TABS.length) % TABS.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = TABS.length - 1;
+    else return;
+    event.preventDefault();
+    setTab(TABS[nextIndex].id);
+    tabRefs.current[nextIndex]?.focus();
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Sections de l’agent">
-        {TABS.map(({ id, label, icon: Icon }) => (
+        {TABS.map(({ id, label, icon: Icon }, index) => (
           <button
             key={id}
+            ref={(element) => {
+              tabRefs.current[index] = element;
+            }}
+            id={`agent-tab-${id}`}
             type="button"
             role="tab"
             aria-selected={tab === id}
+            aria-controls={tab === id ? `agent-panel-${id}` : undefined}
+            tabIndex={tab === id ? 0 : -1}
+            onKeyDown={(event) => onTabKeyDown(event, index)}
             onClick={() => setTab(id)}
             className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
               tab === id
@@ -70,15 +96,20 @@ export default function Agent() {
         ))}
       </div>
 
-      {tab === 'task' && <AgentTask models={models} settings={settings} />}
-      {tab === 'schedule' && <SchedulePanel />}
-      {tab === 'memory' && <MemoryPanel />}
-      {tab === 'vault' && <VaultPanel />}
-      {tab === 'docs' && <DocsPanel />}
-      {tab === 'proposals' && <ProposalsPanel />}
-      {tab === 'capabilities' && <CapabilitiesPanel />}
-      {tab === 'traces' && <TracesPanel />}
-      {tab === 'studio' && <StudioPanel />}
+      <div role="tabpanel" id={`agent-panel-${tab}`} aria-labelledby={`agent-tab-${tab}`}>
+        {tab === 'task' && <AgentTask models={models} settings={settings} />}
+        {tab === 'schedule' && <SchedulePanel />}
+        {tab === 'memory' && <MemoryPanel />}
+        {tab === 'vault' && <VaultPanel />}
+        {tab === 'docs' && <DocsPanel />}
+        {tab === 'proposals' && <ProposalsPanel />}
+        {tab === 'capabilities' && <CapabilitiesPanel />}
+        {tab === 'instincts' && <InstinctsPanel />}
+        {tab === 'evals' && <EvaluationsPanel />}
+        {tab === 'review' && <ReviewPanel />}
+        {tab === 'traces' && <TracesPanel />}
+        {tab === 'studio' && <StudioPanel />}
+      </div>
     </div>
   );
 }

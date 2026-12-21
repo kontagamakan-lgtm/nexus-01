@@ -287,7 +287,7 @@ describe('pagination Agent', () => {
     const proposals = renderWithProviders(createElement(ProposalsPanel));
     expect(proposals).toContain('Propositions à approuver');
     expect(proposals).toContain('Aucune proposition.');
-    expect(proposals).toContain('Auto-évolution limitée');
+    expect(proposals).toContain('Auto-évolution autonome');
 
     const traces = renderWithProviders(createElement(TracesPanel));
     expect(traces).toContain('Traces, audit et rejeu');

@@ -1,0 +1,240 @@
+# Architecture de NEXUS-01
+
+NEXUS-01 est une application Windows Electron. Le rendu React (dossier `src/`) ne parle jamais
+directement au système : il passe par un pont IPC limité exposé par `electron/preload.cjs` et
+consommé uniquement dans `src/lib/ipc.ts`.
+
+## Vue d'ensemble
+
+```text
+src/ (React + Vite)
+  └─ src/lib/ipc.ts ── window.nexus ── electron/preload.cjs
+                                           │ IPC validé (ipc.cjs, ipc-guard.cjs)
+                                           ▼
+electron/ (noyau Node, sans dépendance externe)
+  ├─ main.cjs            fenêtre, menu, sécurité, export
+  ├─ core.cjs            orchestration, juge, évolution, arrêt des runs
+  ├─ agent.cjs           boucle ReAct, outils, pause, reprise, annulation
+  ├─ browser-tools.cjs   navigateur intégré et domaines autorisés
+  ├─ store.cjs           stockage local atomique et chiffré
+  └─ ...                 modules métier (Sculta, MCP, audit, coffre, etc.)
+```
+
+## Règles vérifiées automatiquement
+
+Le script `scripts/verify-architecture.cjs` (commande `npm run verify:architecture`) échoue si :
+
+- un fichier source `electron/**/*.cjs` ou `src/**/*.{ts,tsx}` dépasse **1 000 lignes**
+  (dernier relevé : 136 fichiers, maximum 938 lignes) ;
+- le rendu importe `electron`, `node:*` ou utilise `require()` ;
+- `window.nexus` apparaît ailleurs que dans `src/lib/ipc.ts` ;
+- `contextBridge` ou `ipcRenderer` est utilisé hors de `electron/preload.cjs` ;
+- un module extrait listé ci-dessous ou `docs/ARCHITECTURE.md` manque.
+
+## Modules extraits
+
+Pour garder des fichiers lisibles et testables, les responsabilités suivantes sont isolées :
+
+| Module | Rôle |
+| --- | --- |
+| `electron/window-security.cjs` | URL externes sûres, CSP, en-têtes, permissions, navigation et webviews |
+| `electron/capture.cjs` | Capture de pages pour le navigateur intégré |
+| `electron/test-provider.cjs` | Faux fournisseur local pour les tests et captures |
+| `electron/agent-state.cjs` | Persistance des exécutions, runs et prompt système |
+| `electron/core-helpers.cjs` | Prompts, limites, `ensureReady`, budget et hints Sculta |
+| `electron/memory-utils.cjs` | Bornes, formatage, slug, horodatage et YAML du cerveau |
+| `electron/store-codec.cjs` | Chiffrement, sérialisation, clés de jour et fichiers temporaires |
+| `electron/free-providers.cjs` | Catalogue unique des fournisseurs gratuits, filtres `/models`, avertissements et `allowNoKey` |
+| `electron/key-pool.cjs` | Pools de clés API par modèle, chiffrés, rotation sur quota ou refus |
+| `electron/memory-recall.cjs` | Lecture, classement et extraits des notes Obsidian |
+| `electron/store-settings.cjs` | Réglages masqués et bornes de taille du cerveau |
+| `electron/store-export.cjs` | Export JSON chiffré et écriture atomique |
+| `electron/sculta-utils.cjs` | Nettoyage des formats, profils d’impression et sortie JSON |
+| `electron/core-evolution.cjs` | Sélection des modèles et cycle d’auto-évolution |
+| `electron/evolution-signals.cjs` | Lecture des audits, traces, sauvegardes et signaux sûrs |
+| `electron/magnitude-validate.cjs` | Validation des URL, identifiants, versions et options Magnitude |
+| `electron/mcp-policy.cjs` | Détection Snow Shot, Hex et MarkItDown, listes blanches strictes, blocage des outils sensibles, chemins forcés dans le dossier autorisé |
+| `electron/markitdown.cjs` | Adaptateur MarkItDown local optionnel pour `fs_convert` et l’index : CLI ou Python, sans shell, plugins désactivés, délai et sortie bornés |
+| `electron/mcp-media.cjs` | Décodage base64 borné, contrôle du type réel, images et artefacts locaux sous `Captures/`, SHA-256 |
+| `electron/snow-shot.cjs` | Capture directe Snow Shot, OCR Tesseract par défaut, OCR local Snow Shot en choix manuel |
+| `src/components/BrainSettings.tsx` | Section Cerveau et mémoire Obsidian des Paramètres |
+| `src/components/MagnitudeFooter.tsx` | Dossiers GGUF, compte HF, mises à jour et diagnostics Magnitude |
+| `src/components/MagnitudeShared.tsx` | Petits blocs et styles partagés du panneau Magnitude |
+| `src/components/magnitude-utils.ts` | Helpers purs du panneau Magnitude |
+| `src/lib/types-core.ts`, `types-extra.ts` | Types partagés scindés ; `types.ts` les réexporte |
+
+## Sécurité Electron
+
+- `app.enableSandbox()` et `sandbox: true` pour toutes les fenêtres.
+- `contextIsolation: true`, `nodeIntegration: false`, `webviewTag: false`, `webSecurity: true`.
+- CSP et en-têtes de sécurité injectés par `applyResponseSecurity` (`window-security.cjs`).
+- Permissions, Bluetooth, etc. refusés par défaut dans `hardenSession`.
+- Navigation externe : seuls `http(s)` et `mailto` sont ouverts par le système, le reste est bloqué.
+- Le test `test/window-security.test.ts` couvre le module. Voir `docs/SECURITY.md`.
+
+## Stockage et données
+
+Les données et artefacts restent locaux (`%APPDATA%\NEXUS-01`). Le fichier principal et les
+artefacts sont chiffrés (DPAPI / AES-256-GCM) ; sans chiffrement Windows disponible, aucune
+écriture en clair n'a lieu. Voir `README.md` pour le détail des chemins et sauvegardes.
+
+## Tests et contrôles
+
+- `npm run test:unit` : tests unitaires et UI (Vitest).
+- `npm run test:coverage` : couverture de `electron/` et `src/` (seuils dans `vitest.config.ts`).
+- `npm run test:a11y` : audit d'accessibilité automatisé de l'interface.
+- `npm run verify:architecture` : règles ci-dessus.
+- `npm run check` : lint, types, architecture et tests locaux.
+- La CI GitHub Actions épingle les actions par SHA, applique `permissions: contents: read`,
+  un délai maximal, `npm audit --audit-level=moderate`, `verify:architecture` et `test:a11y`.
+
+## Ajouts ECC adaptés
+
+- Modules noyau : `instincts.cjs`, `evals.cjs`, `extension-audit.cjs`, `skill-review.cjs`,
+  `checkpoints.cjs`, `autonomy-guard.cjs`, `cross-review.cjs`, `ecc-pack.cjs`, `context-tools.cjs`,
+  `ipc-ecc.cjs`, `library-pack.cjs`, `model-presets.cjs`. `agent.cjs` délègue `context_manage` à `context-tools.cjs` pour rester sous
+  1 000 lignes. Toujours 62 outils agent.
+- Canaux IPC validés : `instincts:*`, `evals:*`, `skill-review:*`, `checkpoints:*`,
+  `cross-review:run`, `ecc:list`, `ecc:import`.
+- Interface Agent : 12 onglets (`InstinctsPanel`, `EvaluationsPanel`, `ReviewPanel`), revue
+  croisée optionnelle dans `ProposalsPanel`, point de reprise et garde-fou dans `AgentTask`,
+  réglage `instinctObserverEnabled` (défaut false) dans `AgentSettings`.
+- Stockage chiffré : `instincts.json`, `evals.json`, `skill-review.json`,
+  `commands-usage.json`, `context-checkpoints.jsonl` (sauvegarde, test de restauration et
+  effacement inclus).
+- Packs ECC Markdown dans `packs/ecc/` (LICENSE MIT, NOTICE.md, 7 compétences, 2 commandes).
+- Snow Shot externe optionnel : `electron/mcp.cjs` garde des sessions persistantes par serveur et
+  empreinte de configuration, sans limite de 50 outils (plafond 300) et avec arrêt propre,
+  délai par appel et redémarrage après crash. `mcp-policy.cjs` applique la liste blanche Snow
+  Shot et bloque toujours les outils sensibles ; `mcp-media.cjs` écrit les images et artefacts
+  dans `<dossier autorisé>/Captures/` avec taille maximale et SHA-256. Aucun outil agent
+  supplémentaire : toujours 62 outils. `mcpServers` est accessible à l’auto-évolution (validation de structure conservée).
+  Interface : bouton « Insérer le modèle Snow Shot » dans `McpPanel`, boutons « Capturer avec
+  Snow Shot » et « OCR avec Snow Shot » dans `DocsPanel` (canaux `documents:snow-shot-capture`
+  et `documents:snow-shot-ocr`). Pack statique `packs/snow-shot/` (compétence `capture-ecran`
+  et commande `/capture-ecran`, sans script). Scénario d’évaluation « Snow Shot et OCR local ».
+- MarkItDown externe optionnel : `mcp-policy.cjs` force la liste blanche `convert_to_markdown`
+  et limite l’argument `uri` à un fichier local du dossier autorisé (`file:` ou chemin local,
+  sans URI réseau). Bouton « Insérer le modèle MarkItDown » dans `McpPanel`, mode stdio
+  uniquement. `markitdown.cjs` appelle en option la CLI `markitdown` (PATH ou
+  `NEXUS_MARKITDOWN_BIN`) ou l’adaptateur Python (`NEXUS_MARKITDOWN_ENGINE`, ou par défaut
+  `tools/markitdown-engine/markitdown_engine.py` depuis le dépôt source) pour `fs_convert` et
+  `doc-index.cjs` ; l’extracteur intégré reste le repli. Le dossier `tools/` n’est pas embarqué
+  par `electron-builder` : dans l’application empaquetée, il faut la CLI ou une copie externe
+  de l’adaptateur Python pointée par `NEXUS_MARKITDOWN_ENGINE`. Toujours 62 outils, aucun
+  nouvel onglet, aucune modification des fichiers protégés de l’auto-évolution.
+## Ajouts inspirés de Decepticon (sécurité, contrats, preuves)
+
+- Modules noyau : `untrusted.cjs` (enveloppe `<UNTRUSTED_TOOL_OUTPUT>` et détecteur d’injection),
+  `hitl-policy.cjs` (règles allow/deny/redirect, refus par défaut), `scope-guard.cjs` (périmètre
+  unique, mode `observe` par défaut et `enforce` fail-closed), `audit.cjs` (signature HMAC locale
+  facultative par époque de clé : les anciennes entrées restent valides, une entrée non signée
+  après activation est refusée, et désactiver/réactiver ne casse pas l’historique ; chaîne
+  SHA-256 conservée ; si la clé manque pour des entrées signées, la vérification échoue avec un
+  message explicite). Une sauvegarde puis restauration conserve le journal d’audit et sa clé HMAC ;
+  si le journal restauré n’a pas de clé, l’ancienne clé est retirée et la vérification signale la
+  clé manquante. `vaccine.cjs` (incident → proposition d’évaluation
+  manuelle), `opplan.cjs` (plan DAG par exécution), `evidence.cjs` (preuves révocables),
+  `conclusion-verifier.cjs`, `model-profiles.cjs` (eco/max/test + repli), `skill-graph.cjs`,
+  `knowledge-links.cjs`, `pack-manifest.cjs` et `enquete-pack.cjs`. Canaux IPC dans
+  `ipc-decepticon.cjs`. Toujours 62 outils agent.
+- Agent : toute sortie d’outil non sensible est enveloppée comme donnée non fiable et une injection
+  est journalisée (`injection_detected`). Un plan OPPLAN est créé et avancé par exécution.
+  L’onglet Revue expose les contrats de sécurité, les preuves et le vérificateur ; `AgentTask`
+  affiche le plan et le résultat de vérification.
+- Auto-évolution : accès complet aux réglages (`set_setting`), y compris les règles HITL (`hitlRules`/`hitlPolicy`), le contrat de périmètre (`scopePolicy`), la signature HMAC (`auditHmacEnabled`) et tous les réglages de sécurité, identifiants, fournisseurs et prix. La boucle vaccin
+  crée des propositions `manualOnly` pour chaque catégorie d’incident : refus, injection
+  détectée et évolution retirée → scénario d’évaluation (`propose_eval`) ; erreurs répétées
+  (2 événements ou arrêt du garde-fou) → instinct (`propose_instinct`). Un scan ne les applique
+  jamais ; seul un clic humain ajoute le scénario ou l’instinct, avec retrait possible.
+- Pack Markdown `packs/enquete/` (LICENSE Apache-2.0, NOTICE.md, manifeste, 2 compétences et
+  2 commandes) avec épingles SHA-256 dans `pack-pins.json`. Manifeste identique pour `packs/ecc/`.
+  Aucun script ni hook. Le pack Enquête est listé et importable dans le même catalogue manuel que
+  le pack ECC dans l’onglet Revue (sélection au cas par cas, « Tout importer », audit et épingles).
+- Pack Markdown `packs/aas/` (14 compétences françaises adaptées d’Agentic Awesome Skills,
+  licences mixtes détaillées dans NOTICE.md, manifeste et épingles SHA-256). Module
+  `aas-pack.cjs`, canaux IPC `aas:list` et `aas:import`, section AAS dans le catalogue manuel
+  de l’onglet Revue. Aucun script ni hook ; aucun nouvel outil agent (toujours 62).
+- Pack Markdown `packs/design-dna/` (5 compétences françaises et commande `/design-dna`,
+  adapté de Design DNA, Copyright (c) 2026 OzyAcc, licence MIT, manifeste et épingles
+  SHA-256). Module `design-dna-pack.cjs`, canaux IPC `design:list` et `design:import`,
+  section « Pack Design DNA » dans le catalogue manuel de l’onglet Revue. Import manuel
+  uniquement, source `design-dna` distincte de `evolution`, aucune entrée écrasée, limite
+  de 20 éléments. Aucun script ni hook ; aucun nouvel outil agent (toujours 62).
+- Pack Markdown `packs/ui-ux-pro-max/` (16 compétences françaises — 7 méthodes et 9 fiches de données distillées — et 2 commandes `/design-plan` et `/design-review`, adapté de UI UX Pro Max 2.15.0, Copyright (c) 2024 Next Level Builder, licence MIT, manifeste et épingles SHA-256). Module `ui-ux-pro-max-pack.cjs` (source `ui-ux-pro-max`, audit, limite de 20 éléments), canaux IPC `uiux:list` et `uiux:import`, section « Pack UI UX Pro Max » dans le catalogue manuel de l’onglet Revue. Import manuel uniquement, aucune entrée écrasée. Aucun script, aucun asset lourd ni service externe ; `routage-design` reprend seulement le routage et les checklists du skill `design` source. Recherche BM25 en lecture seule dans `skill-search.cjs`, intégrée au paramètre optionnel `query` de l’outil existant `skill_read` (sans index persisté, 8 lignes maximum, extraits de 600 caractères). Aucun nouvel outil agent (toujours 62) et toujours 12 onglets.
+- Stockage des compétences et commandes : `extension-store.cjs` garde un index léger
+  (`skills.json`, `commands.json`, format `layout: "split"`) sans corps ni modèles, un fichier
+  chiffré par élément dans `skills/` et `commands/`, et les compteurs d’usage dans
+  `skills-usage.json` et `commands-usage.json`. Une lecture, une commande ou un contexte ne
+  relit plus tout le stockage et n’incrémente qu’un petit fichier d’usage ; la revue lit chaque
+  élément une seule fois au lieu de relire tout le corpus par entrée. Les caches mémoire sont
+  invalidés par taille et date des fichiers. L’ancien format monolithique reste lisible et
+  migre à la première écriture ; les nouveaux fichiers et dossiers sont chiffrés, sauvegardés,
+  migrés et effacés comme les autres artefacts. Tests : `test/extension-storage-load.test.ts`
+  (charge et migration) et `test/extension-storage-lifecycle.test.ts` (sauvegarde complète,
+  restauration et effacement).
+- Compétences et commandes anglaises ou françaises : `skills.cjs` et `commands.cjs` lisent
+  un frontmatter YAML simple (valeurs simples, guillemets, blocs repliés ou littéraux) et
+  déduisent un nom manquant depuis le titre Markdown ou le nom de fichier transmis par
+  `ipc.cjs` (`SKILL.md` utilise le dossier parent). Aucun plafond de nombre (`MAX_SKILLS` et
+  `MAX_COMMANDS` valent `Number.MAX_SAFE_INTEGER`, aucune troncature à l’enregistrement) ;
+  bornes techniques : 200 000 caractères par compétence, 100 000 par commande, 4 000 par
+  description, 250 000 caractères audités. Les scripts actifs, shebangs, `allowed-tools`,
+  secrets et injections restent refusés ; une balise `<script>` dans un bloc de code Markdown
+  est seulement signalée en avertissement non bloquant. La revue met en cache les jetons pour
+  comparer un grand corpus et le contexte des commandes ne rend que les procédures qui
+  tiennent dans le budget.
+- Commandes automatiques : `commands.promptContext` place les commandes actives dans le
+  prompt système de l’agent (`agent-state.cjs`), classées par mots de la demande, avec
+  procédure complète ou liste courte selon un budget de 5000 caractères. L’agent applique
+  seul une commande pertinente sans taper `/nom`. `expandPrompt` remplace `{{prompt}}` et
+  `$ARGUMENTS` pour les commandes explicites. Les archives sont exclues, les textes sont
+  masqués et aucune commande ne donne de droit supplémentaire ; toujours 62 outils.
+  `commands.promptContextInfo` renvoie aussi les commandes pertinentes dont la procédure
+  complète entre dans le prompt (score > 0, hors commande explicite `/nom`, 8 maximum).
+  `agent.cjs` les enregistre dans `autoCommands` (état, résultat, historique et événement
+  `status`) ; `AgentTask.tsx` affiche leurs badges dans l’activité, le résultat et
+  l’historique.
+- Compétence manuelle du chat : `chat:send` transporte un `skillId` optionnel (préload et
+  `src/lib/ipc.ts`). `core.runChat` lit la compétence active avec `skills.read` (masquage des
+  secrets et compteur de lecture), ajoute sa procédure bornée au prompt système avec la mention
+  « COMPÉTENCE CHOISIE MANUELLEMENT » et l’enregistre en `skill_name` / `skill_title` sur le
+  message utilisateur. Une compétence archivée ou absente est refusée. `Chat.tsx` charge
+  `skills.list`, filtre les compétences actives et propose un sélecteur au-dessus de la zone
+  d’envoi. Aucun droit supplémentaire, aucun outil agent ajouté.
+- Design DNA phase 2 : module `design-dna-scenario.cjs` (scénario utilisateur
+  « Design DNA - Fidélité visuelle », ajout idempotent après clic, `mustContainAll`
+  vérifié par `evals.cjs`, 21 scénarios par défaut intacts) ; module `design-passports.cjs`
+  (passeports dans l’artefact chiffré `design-passports.json` ou, sur demande, note
+  Obsidian via `memory.rememberKnowledge`, recherche par mots, textes masqués et bornés).
+  Canaux IPC `design:visual-scenario`, `design:passports-list`, `design:passports-save`.
+  Interface : bouton dans `EvaluationsPanel.tsx`, panneau `DesignPassportsPanel.tsx`
+  intégré à `ReviewPanel.tsx` (toujours 12 onglets). Adaptateur externe optionnel
+  `tools/design-dna-engine/` (Python/Pillow/numpy/Playwright, hors Electron, non importé
+  par le noyau) : mesure, comparaison de pixels, SVG, rendu PNG Chromium et bundles `.dnab`.
+- Pack Markdown `packs/stickman-video/` (4 compétences françaises et 3 commandes
+  `/video-stickman`, `/verifier-video-stickman`, `/kit-video-stickman`, adapté de
+  Stickman Video Director, Copyright (c) 2026 Stickman Video Director contributors,
+  licence MIT pour le code, médias sous licences séparées, manifeste et épingles
+  SHA-256). Module `stickman-pack.cjs`, canaux IPC `stickman:list`, `stickman:import` et
+  `stickman:eval-scenario`, section « Pack Stickman » dans le catalogue manuel de
+  l’onglet Revue. Import manuel uniquement, source `stickman-video` distincte de
+  `evolution`, aucune entrée écrasée, limite de 20 éléments. Aucun script, aucun asset
+  binaire et aucun nouvel outil agent (toujours 62).
+- Scénario Stickman : module `stickman-scenario.cjs` (scénario utilisateur
+  « Stickman - Portes d’approbation », ajout idempotent après clic dans Évaluations,
+  21 scénarios par défaut intacts). Adaptateur externe optionnel
+  `tools/stickman-engine/` : Python standard seulement, hors Electron et hors bundle,
+  commandes `doctor`, `inventory` et `run` (relais vers une installation séparée du
+  dépôt source, refus de `approve` et `deliver`), wrapper MCP local en lecture seule
+  `mcp_server.py` (`stickman_doctor`, `stickman_inventory`). Sélection légère externe
+  `tools/stickman-engine/selection/` : 3 polices OFL 1.1 et 5 sons CC0 1.0 avec
+  preuves, hors bundle ; aucune bibliothèque audio, aucune police et aucune image ne
+  sont embarquées dans l’application ; toujours 12 onglets.
+- Stockage chiffré : `hitl-policy.json`, `scope-policy.json`, `pack-pins.json`, `opplan.json`,
+  `evidence.json`, `design-passports.json`, `audit/audit-hmac.key` (clé locale) et journaux habituels.
+
+- Bibliothèque libre dans `packs/bibliotheque/` (LICENSE CC BY 4.0, NOTICE.md, manifeste,
+  5 fiches compactes, 7 sources anglaises, commande `/ressource` et compétence
+  `bibliotheque-ressources`). Canaux IPC `library:list` et `library:install` ; import
+  `models:add-trio` ; notes de bibliothèque toujours incluses dans le rappel mémoire.

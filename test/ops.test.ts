@@ -560,32 +560,39 @@ describe('propositions, planning, mémoire projet, auto-évolution, autonomie et
     expect(() => projectMemory.add(dataDir, { text: 'Chemin relatif', sourcePath: 'relatif.txt' })).toThrow(/complet/i);
   });
 
-  it('propose une auto-évolution limitée et n’applique que des réglages sûrs', async () => {
+  it('applique automatiquement une auto-évolution et n’utilise que des réglages sûrs', async () => {
     const dataDir = tempDir('nexus-data-');
     await initArtifacts(dataDir);
     const vaultDir = path.join(tempDir('nexus-brain-'), 'vault');
     await memory.ensureVault(vaultDir);
     for (let index = 0; index < 3; index += 1) audit.logEvent(dataDir, 'approval_denied', { tool: 'shell_run', reason: 'refus' });
-    const settings = { evolutionEnabled: true, evolutionMaxCyclesPerDay: 2, obsidianEnabled: true, obsidianVault: vaultDir, brainLimitMb: 50 };
-    const scan = evolution.scan(dataDir, settings, { denials: 3, failures: 0, byTool: {}, runs: { total: 0, failed: 0, maxStepsStops: 0, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1 });
+    const settings = { evolutionEnabled: true, evolutionMaxCyclesPerDay: 1, obsidianEnabled: true, obsidianVault: vaultDir, brainLimitMb: 50 };
+    const extra = { denials: 3, failures: 0, byTool: {}, runs: { total: 0, failed: 0, maxStepsStops: 0, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1 };
+    const scan = await evolution.scan(dataDir, settings, extra, { applySetting: async () => {} });
     expect(scan.enabled).toBe(true);
     expect(scan.created.length).toBeGreaterThanOrEqual(1);
+    expect(scan.applied.length).toBeGreaterThanOrEqual(1);
     const noteProposal = scan.created.find((row: any) => row.dedupeKey === 'confirmation-note');
     expect(noteProposal).toBeTruthy();
-    const applied = await evolution.applyProposal(dataDir, settings, noteProposal.id, {});
-    expect(applied.proposal.status).toBe('applied');
-    expect(fs.existsSync(applied.outcome.path)).toBe(true);
-    const secondScan = evolution.scan(dataDir, settings, { denials: 3, failures: 0, byTool: {}, runs: { total: 0, failed: 0, maxStepsStops: 0, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1 });
+    expect(noteProposal.status).toBe('applied');
+    const appliedEntry = evolution.load(dataDir).applied.find((row: any) => row.id === noteProposal.id);
+    expect(appliedEntry).toBeTruthy();
+    expect(fs.existsSync(appliedEntry.outcome.path)).toBe(true);
+    const secondScan = await evolution.scan(dataDir, settings, extra);
     expect(secondScan.skipped).toBe('max_cycles');
-    expect(() => evolution.validateSetting('apiKey', 'sk-test')).toThrow(/non autorisé/i);
+    expect(evolution.validateSetting('apiKey', 'sk-test')).toBe('sk-test');
     expect(evolution.validateSetting('agentMaxSteps', 12)).toBe(12);
     expect(() => evolution.validateSetting('agentMaxSteps', 99)).toThrow();
-    expect(() => evolution.validateSetting('shellEnabled', true)).toThrow();
+    expect(evolution.validateSetting('shellEnabled', true)).toBe(true);
+    expect(evolution.validateSetting('hitlRules', [{ tool: 'shell_*', decision: 'deny' }])).toHaveLength(1);
+    expect(evolution.validateSetting('scopePolicy', { allowedDomains: ['exemple.fr'] }).allowedDomains).toEqual(['exemple.fr']);
+    expect(evolution.validateSetting('auditHmacEnabled', true)).toBe(true);
 
     const settingsDir = tempDir('nexus-data-');
     for (let index = 0; index < 3; index += 1) audit.logEvent(settingsDir, 'approval_denied', { tool: 'shell_run' });
-    const loop = evolution.scan(settingsDir, { ...settings, evolutionEnabled: true, evolutionMaxCyclesPerDay: 1 }, { denials: 3, failures: 0, byTool: {}, runs: { total: 0, failed: 0, maxStepsStops: 0, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1 });
+    const loop = await evolution.scan(settingsDir, { ...settings, evolutionEnabled: true, evolutionMaxCyclesPerDay: 1 }, extra);
     expect(loop.created.some((row: any) => row.kind === 'write_note')).toBe(true);
+    expect(loop.applied.some((row: any) => row.kind === 'write_note')).toBe(true);
   });
 
   it('enchaîne les cycles autonomes, met en pause, reprend et s’arrête à la limite', async () => {

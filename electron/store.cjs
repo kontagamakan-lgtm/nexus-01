@@ -3,7 +3,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { log } = require('./logger.cjs');
 const { ValidationError } = require('./errors.cjs');
-const { createModelInput, updateModelInput, settingsPatch, BRAIN_LIMIT } = require('./validate.cjs');
+const { createModelInput, updateModelInput, settingsPatch } = require('./validate.cjs');
 const { DB_VERSION, CAPS, PALETTE, DEFAULT_GENOME, defaults } = require('./store-defaults.cjs');
 const {
   importModel,
@@ -15,6 +15,9 @@ const {
 } = require('./store-import.cjs');
 const storeWipe = require('./store-wipe.cjs');
 const storeBackup = require('./store-backup.cjs');
+const storeExport = require('./store-export.cjs');
+const { redactSettings } = require('./store-settings.cjs');
+const { createStoreCodec, dayKey, nextTempFile } = require('./store-codec.cjs');
 
 let filePath = null;
 let encrypt = null;
@@ -27,23 +30,6 @@ let lockReason = '';
 let writeError = null;
 let statusListener = null;
 
-function dayKey() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-let tempSeq = 0;
-
-function nextTempFile(file) {
-  tempSeq += 1;
-  return `${file}.tmp-${process.pid}-${tempSeq}`;
-}
-
-function encodedSecret(value) {
-  if (typeof value === 'string') return value;
-  if (Buffer.isBuffer(value)) return value.toString('base64');
-  return String(value ?? '');
-}
-
 function decodedSecret(value) {
   if (value && typeof value === 'object' && value.shouldReEncrypt === true) {
     reEncryptRequested = true;
@@ -53,69 +39,15 @@ function decodedSecret(value) {
   return String(value ?? '');
 }
 
-async function encryptSecret(value) {
-  if (!value) return '';
-  if (!encryptEnabled) throw new Error('Chiffrement indisponible.');
-  const secret = encodedSecret(await encrypt(value));
-  if (!secret) throw new Error('Chiffrement vide.');
-  return secret;
-}
-
-async function snapshotForDisk() {
-  const source = structuredClone(state);
-  const mainKey = source.settings.apiKey || '';
-  const mainCipher = source.settings.apiKeyCipher || '';
-  const providers = Array.isArray(source.settings.providers) ? source.settings.providers : [];
-  source.settings.apiKey = '';
-  source.settings.apiKeyCipher = mainKey ? await encryptSecret(mainKey) : mainCipher;
-  const magnitudeKey = source.settings.magnitudeRemoteKey || '';
-  const magnitudeCipher = source.settings.magnitudeRemoteKeyCipher || '';
-  source.settings.magnitudeRemoteKey = '';
-  source.settings.magnitudeRemoteKeyCipher = magnitudeKey
-    ? await encryptSecret(magnitudeKey)
-    : magnitudeCipher;
-  const rows = [];
-  for (const provider of providers) {
-    const key = provider.apiKey || '';
-    const cipher = key ? await encryptSecret(key) : provider.apiKeyCipher || '';
-    rows.push({
-      id: provider.id || randomUUID(),
-      name: provider.name || 'Fournisseur',
-      baseUrl: provider.baseUrl || '',
-      model: provider.model || '',
-      enabled: provider.enabled !== false,
-      ...(provider.local === true ? { local: true } : {}),
-      ...(provider.priceInputPerM !== undefined ? { priceInputPerM: provider.priceInputPerM } : {}),
-      ...(provider.priceOutputPerM !== undefined ? { priceOutputPerM: provider.priceOutputPerM } : {}),
-      apiKeyCipher: cipher,
-    });
-  }
-  source.settings.providers = rows;
-  return source;
-}
-
-async function serializeState() {
-  if (!encryptEnabled) {
-    throw new ValidationError('Chiffrement des données indisponible : aucune écriture en clair.');
-  }
-  let copy;
-  try {
-    copy = await snapshotForDisk();
-  } catch (err) {
-    log.warn('Chiffrement des clés impossible, écriture annulée.', { message: err?.message });
-    throw new ValidationError('Chiffrement des données impossible : aucune écriture en clair.');
-  }
-  const json = JSON.stringify(copy);
-  try {
-    // Tout le fichier est chiffre : taches et messages ne restent pas en clair sur le disque.
-    const payload = encodedSecret(await encrypt(json));
-    if (!payload) throw new Error('Chiffrement vide.');
-    return JSON.stringify({ format: 'nexus-enc', version: DB_VERSION, payload });
-  } catch (err) {
-    log.warn('Chiffrement du fichier impossible, écriture annulée, aucune donnée en clair.', { message: err?.message });
-    throw new ValidationError('Chiffrement des données impossible : aucune écriture en clair.');
-  }
-}
+const codec = createStoreCodec({
+  getState: () => state,
+  canEncrypt: () => encryptEnabled,
+  encrypt: (value) => encrypt(value),
+  log,
+  ValidationError,
+  DB_VERSION,
+});
+const { encodedSecret, serializeState } = codec;
 
 let hold = 0;
 let dirty = false;
@@ -323,6 +255,7 @@ async function hydrateSettings() {
       apiKey: '',
       apiKeyCipher: typeof provider.apiKeyCipher === 'string' ? provider.apiKeyCipher : '',
     };
+    if (provider.allowNoKey === true) row.allowNoKey = true;
     if (provider.local === true) row.local = true;
     if (Number.isFinite(Number(provider.priceInputPerM)) && provider.priceInputPerM !== '' && provider.priceInputPerM !== null && provider.priceInputPerM !== undefined) {
       row.priceInputPerM = Number(provider.priceInputPerM);
@@ -366,6 +299,7 @@ async function loadState(raw) {
   for (const key of ['models', 'tasks', 'chat', 'generations', 'events']) {
     if (!Array.isArray(state[key])) state[key] = [];
   }
+  state.deletedModels = normalizeDeletedModels(raw.deletedModels);
   await hydrateSettings();
 }
 
@@ -463,78 +397,7 @@ function getSettings() {
 }
 
 function redactedSettings() {
-  const key = state.settings.apiKey || '';
-  return {
-    baseUrl: state.settings.baseUrl,
-    hasKey: key.length > 0,
-    keyHint: key ? `••••${key.slice(-4)}` : '',
-    judgeModel: state.settings.judgeModel,
-    autoJudge: state.settings.autoJudge,
-    maxParallel: state.settings.maxParallel,
-    timeoutMs: state.settings.timeoutMs,
-    dailyCallLimit: state.settings.dailyCallLimit,
-    dailyTokenLimit: state.settings.dailyTokenLimit,
-    expertMode: state.settings.expertMode !== false,
-    obsidianEnabled: Boolean(state.settings.obsidianEnabled),
-    obsidianVault: state.settings.obsidianVault || '',
-    brainLimitMb: brainLimitMbOf(state.settings),
-    allowedRoot: state.settings.allowedRoot || '',
-    webEnabled: Boolean(state.settings.webEnabled),
-    browserEnabled: Boolean(state.settings.browserEnabled),
-    browserAllowedDomains: state.settings.browserAllowedDomains || '',
-    shellEnabled: Boolean(state.settings.shellEnabled),
-    agentModel: state.settings.agentModel || '',
-    agentMaxSteps: Math.max(2, Math.min(20, Number(state.settings.agentMaxSteps) || 8)),
-    contextBudgetTokens: Math.max(1500, Math.min(32000, Number(state.settings.contextBudgetTokens) || 6000)),
-    weeklyBudgetUsd: Number(state.settings.weeklyBudgetUsd) || 0,
-    monthlyBudgetUsd: Number(state.settings.monthlyBudgetUsd) || 0,
-    priceInputPerM: Number(state.settings.priceInputPerM) || 0,
-    priceOutputPerM: Number(state.settings.priceOutputPerM) || 0,
-    evolutionEnabled: Boolean(state.settings.evolutionEnabled),
-    evolutionMaxCyclesPerDay: Math.max(1, Math.min(10, Number(state.settings.evolutionMaxCyclesPerDay) || 3)),
-    notifyDesktop: state.settings.notifyDesktop !== false,
-    autonomyMode: Boolean(state.settings.autonomyMode),
-    autonomyAllowDangerous: Boolean(state.settings.autonomyAllowDangerous),
-    autonomyMaxCyclesPerDay: Math.max(1, Math.min(20, Number(state.settings.autonomyMaxCyclesPerDay) || 5)),
-    providers: (Array.isArray(state.settings.providers) ? state.settings.providers : []).map((provider) => {
-      const key = provider.apiKey || '';
-      return {
-        id: provider.id,
-        name: provider.name,
-        baseUrl: provider.baseUrl,
-        model: provider.model,
-        enabled: provider.enabled !== false,
-        local: provider.local === true,
-        priceInputPerM: provider.priceInputPerM,
-        priceOutputPerM: provider.priceOutputPerM,
-        hasKey: Boolean(key),
-        keyHint: key ? `••••${key.slice(-4)}` : '',
-      };
-    }),
-    magnitudeBaseUrl: state.settings.magnitudeBaseUrl || 'http://127.0.0.1:10100/inference/v1',
-    magnitudeAutoStart: state.settings.magnitudeAutoStart !== false,
-    hasMagnitudeKey: Boolean(state.settings.magnitudeRemoteKey),
-    magnitudeKeyHint: state.settings.magnitudeRemoteKey
-      ? `••••${state.settings.magnitudeRemoteKey.slice(-4)}`
-      : '',
-    magnitudePinnedVersion: state.settings.magnitudePinnedVersion || '',
-    scultaEnabled: state.settings.scultaEnabled === true,
-    scultaPrintEnabled: state.settings.scultaPrintEnabled === true,
-    scultaUnit: ['m', 'cm', 'mm', 'um', 'in', 'ft'].includes(state.settings.scultaUnit)
-      ? state.settings.scultaUnit
-      : 'mm',
-    scultaPrinter: typeof state.settings.scultaPrinter === 'string' ? state.settings.scultaPrinter : '',
-    scultaMaterial: typeof state.settings.scultaMaterial === 'string' ? state.settings.scultaMaterial : '',
-    mcpServers: typeof state.settings.mcpServers === 'string' ? state.settings.mcpServers : '[]',
-    usage: getUsage(),
-    onboardingDone: state.settings.onboardingDone,
-  };
-}
-
-function brainLimitMbOf(settings) {
-  const limit = Number(settings?.brainLimitMb);
-  if (!Number.isFinite(limit)) return BRAIN_LIMIT.default;
-  return Math.min(BRAIN_LIMIT.max, Math.max(BRAIN_LIMIT.min, Math.round(limit)));
+  return redactSettings(state.settings, getUsage());
 }
 
 function getUsage() {
@@ -566,6 +429,7 @@ function mergeProviders(rows, existing) {
       baseUrl: String(row.baseUrl ?? previous?.baseUrl ?? '').slice(0, 400),
       model: String(row.model ?? previous?.model ?? '').slice(0, 120),
       enabled: row.enabled !== false,
+      allowNoKey: row.allowNoKey === true,
       apiKey: '',
       apiKeyCipher: '',
     };
@@ -635,6 +499,31 @@ function clearApiKey() {
   return redactedSettings();
 }
 
+function deletedModelKey(apiModel) {
+  return String(apiModel || '').trim().toLowerCase();
+}
+
+function normalizeDeletedModels(value) {
+  const rows = Array.isArray(value) ? value : [];
+  const seen = new Set();
+  const list = [];
+  for (const row of rows) {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+    const apiModel = typeof row.api_model === 'string' ? row.api_model.trim().slice(0, 120) : '';
+    const key = deletedModelKey(apiModel);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    list.push({
+      api_model: apiModel,
+      name: typeof row.name === 'string' ? row.name.trim().slice(0, 80) : '',
+      provider: typeof row.provider === 'string' ? row.provider.trim().slice(0, 60) : '',
+      deleted_at: typeof row.deleted_at === 'string' ? row.deleted_at : '',
+    });
+    if (list.length >= 1000) break;
+  }
+  return list;
+}
+
 function listModels() {
   return structuredClone(state.models);
 }
@@ -643,10 +532,28 @@ function getModel(id) {
   return state.models.find((m) => m.id === id) || null;
 }
 
+function listDeletedModels() {
+  return structuredClone(Array.isArray(state.deletedModels) ? state.deletedModels : []);
+}
+
+function isModelDeleted(apiModel) {
+  const key = deletedModelKey(apiModel);
+  if (!key) return false;
+  return (Array.isArray(state.deletedModels) ? state.deletedModels : []).some(
+    (row) => deletedModelKey(row?.api_model) === key,
+  );
+}
+
 function createModel(input) {
   const clean = createModelInput(input);
   if (state.models.some((m) => m.name.toLowerCase() === clean.name.toLowerCase())) {
     throw new ValidationError('Un modèle porte déjà ce nom.');
+  }
+  const key = deletedModelKey(clean.api_model);
+  if (key && Array.isArray(state.deletedModels) && state.deletedModels.length > 0) {
+    state.deletedModels = state.deletedModels.filter(
+      (row) => deletedModelKey(row?.api_model) !== key,
+    );
   }
   const model = {
     id: randomUUID(),
@@ -675,14 +582,33 @@ function updateModel(id, input) {
     if (clash) throw new ValidationError('Un modèle porte déjà ce nom.');
   }
   Object.assign(model, patch);
+  const key = deletedModelKey(model.api_model);
+  if (key && Array.isArray(state.deletedModels) && state.deletedModels.length > 0) {
+    state.deletedModels = state.deletedModels.filter(
+      (row) => deletedModelKey(row?.api_model) !== key,
+    );
+  }
   save();
   return structuredClone(model);
 }
 
 function deleteModel(id) {
-  const before = state.models.length;
+  const model = state.models.find((m) => m.id === id);
+  if (!model) throw new ValidationError('Modèle introuvable.');
   state.models = state.models.filter((m) => m.id !== id);
-  if (state.models.length === before) throw new ValidationError('Modèle introuvable.');
+  const key = deletedModelKey(model.api_model);
+  if (key) {
+    const previous = Array.isArray(state.deletedModels) ? state.deletedModels : [];
+    state.deletedModels = normalizeDeletedModels([
+      ...previous.filter((row) => deletedModelKey(row?.api_model) !== key),
+      {
+        api_model: String(model.api_model || '').trim().slice(0, 120),
+        name: String(model.name || '').trim().slice(0, 80),
+        provider: String(model.provider || '').trim().slice(0, 60),
+        deleted_at: new Date().toISOString(),
+      },
+    ]);
+  }
   if (state.settings.judgeModel === id) state.settings.judgeModel = '';
   save();
   return { ok: true };
@@ -753,6 +679,35 @@ function updateAgent(patch) {
   state.agent = { ...state.agent, ...patch, updated_at: new Date().toISOString() };
   save();
   return structuredClone(state.agent);
+}
+
+function getModelSync() {
+  const value = state.modelSync;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  return structuredClone(value);
+}
+
+function setModelSync(status) {
+  if (!status || typeof status !== 'object' || Array.isArray(status)) {
+    state.modelSync = null;
+  } else {
+    const addedNames = Array.isArray(status.addedNames)
+      ? status.addedNames.filter((name) => typeof name === 'string').slice(0, 12)
+      : [];
+    state.modelSync = {
+      at: typeof status.at === 'string' ? status.at : new Date().toISOString(),
+      mode: 'auto',
+      status: ['ok', 'empty', 'error', 'no_key'].includes(status.status) ? status.status : 'error',
+      provider: typeof status.provider === 'string' ? status.provider.slice(0, 80) : '',
+      total: Math.max(0, Math.round(Number(status.total) || 0)),
+      added: Math.max(0, Math.round(Number(status.added) || 0)),
+      skipped: Math.max(0, Math.round(Number(status.skipped) || 0)),
+      error: typeof status.error === 'string' ? status.error.replace(/\s+/g, ' ').slice(0, 200) : '',
+      addedNames,
+    };
+  }
+  save();
+  return getModelSync();
 }
 
 function stats() {
@@ -851,6 +806,7 @@ async function restore(raw) {
           : null,
     },
     models: models.rows,
+    deletedModels: normalizeDeletedModels(raw.deletedModels),
     tasks: tasks.rows,
     chat: chat.rows,
     generations: generations.rows,
@@ -870,60 +826,25 @@ async function restore(raw) {
 }
 
 function exportPayload() {
-  const copy = structuredClone(state);
-  copy.settings.apiKey = '';
-  copy.settings.apiKeyCipher = '';
-  copy.settings.magnitudeRemoteKey = '';
-  copy.settings.magnitudeRemoteKeyCipher = '';
-  copy.settings.providers = (Array.isArray(copy.settings.providers) ? copy.settings.providers : []).map((provider) => ({
-    id: provider.id,
-    name: provider.name,
-    baseUrl: provider.baseUrl,
-    model: provider.model,
-    enabled: provider.enabled !== false,
-    ...(provider.local === true ? { local: true } : {}),
-    ...(provider.priceInputPerM !== undefined ? { priceInputPerM: provider.priceInputPerM } : {}),
-    ...(provider.priceOutputPerM !== undefined ? { priceOutputPerM: provider.priceOutputPerM } : {}),
-    apiKeyCipher: '',
-  }));
-  return copy;
+  return storeExport.exportPayload(state);
 }
 
 /** Prepare l'export JSON chiffre. Aucun export en clair n'est produit. */
 async function serializeExport() {
-  if (!encryptEnabled) {
-    throw new ValidationError('Chiffrement de l’export indisponible : aucun export en clair.');
-  }
-  const json = JSON.stringify(exportPayload(), null, 2);
-  try {
-    const payload = encodedSecret(await encrypt(json));
-    if (!payload) throw new Error('Chiffrement vide.');
-    return JSON.stringify({ format: 'nexus-enc', version: DB_VERSION, payload });
-  } catch (err) {
-    log.warn('Chiffrement de l’export impossible', { message: err?.message });
-    throw new ValidationError('Chiffrement de l’export impossible : aucun export en clair.');
-  }
+  return storeExport.serializeExport({
+    state,
+    encryptEnabled,
+    encrypt,
+    encodedSecret,
+    log,
+    ValidationError,
+    DB_VERSION,
+  });
 }
 
 /** Ecrit l'export de facon atomique : fichier temporaire voisin puis renommage. */
 async function writeExport(target) {
-  if (typeof target !== 'string' || !target.trim()) {
-    throw new ValidationError('Chemin d’export invalide.');
-  }
-  const payload = await serializeExport();
-  const tmp = nextTempFile(target);
-  try {
-    await fs.promises.writeFile(tmp, payload, 'utf8');
-    fs.renameSync(tmp, target);
-  } catch (err) {
-    try {
-      fs.unlinkSync(tmp);
-    } catch {
-      /* temporaire deja absent */
-    }
-    throw err;
-  }
-  return { file: target, encrypted: true };
+  return storeExport.writeExport({ target, serializeExport, nextTempFile, ValidationError });
 }
 
 function dbFile() {
@@ -1021,6 +942,10 @@ module.exports = {
   setOnboarding,
   clearApiKey,
   listModels,
+  listDeletedModels,
+  isModelDeleted,
+  getModelSync,
+  setModelSync,
   getModel,
   createModel,
   updateModel,

@@ -35,12 +35,17 @@
           transform: scale(0.8);
         }
       }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-dot {
+          animation: none;
+        }
+      }
     </style>
   </head>
   <body>
     <div id="root">
       <div class="boot">
-        <span class="boot-dot"></span>
+        <span class="boot-dot" aria-hidden="true"></span>
         <p>Ouverture de NEXUS-01…</p>
       </div>
     </div>

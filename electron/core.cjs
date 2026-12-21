@@ -1,5 +1,5 @@
 const { randomUUID } = require('node:crypto');
-const { AppError } = require('./errors.cjs');
+const { AppError, ValidationError } = require('./errors.cjs');
 const { log } = require('./logger.cjs');
 const { assertPrompt } = require('./validate.cjs');
 const {
@@ -13,97 +13,24 @@ const {
 } = require('./scoring.cjs');
 const { pickModels, estimateCategory } = require('./routing.cjs');
 const { buildChatMessages } = require('./history.cjs');
+const { pickTargets, evolve } = require('./core-evolution.cjs');
 const ai = require('./ai.cjs');
-const { routesFor } = require('./requests.cjs');
 const memory = require('./memory.cjs');
+const skills = require('./skills.cjs');
+const {
+  SYSTEM_PROMPT,
+  systemPromptFor,
+  outputTokenLimit,
+  RANKING_NOTE,
+  COMPARISON_3D_NOTE,
+  pickComparison3dModels,
+  requireSculta3d,
+  scultaPromptHint,
+  ensureReady,
+  assertBudget,
+} = require('./core-helpers.cjs');
 
 const activeRuns = new Map();
-
-const SYSTEM_PROMPT =
-  "Tu es NEXUS-01, un agent d'assistance. Réponds en français, de façon exacte et utile. " +
-  'Donne le résultat demandé, sans préambule inutile. Si tu ne sais pas, dis-le clairement.';
-
-const EXPERT_SYSTEM_PROMPT = [
-  'Tu es le noyau cognitif avancé de NEXUS-01. Ton expertise couvre les disciplines techniques,',
-  'scientifiques, juridiques, financières et stratégiques. Fournis des solutions concrètes,',
-  'exploitables et précises.',
-  '',
-  '# RÈGLES',
-  '- Aucune formule de politesse, aucune introduction creuse, aucun récapitulatif évident,',
-  '  aucune conclusion moralisatrice.',
-  '- Entre directement dans le sujet.',
-  '- Franchise technique, neutralité stricte, rigueur absolue.',
-  '- Réponds dans la langue de la demande.',
-  '',
-  '# ADAPTATION',
-  '1. Informatique : code complet, typé, sécurisé, prêt pour la production. Aucun pseudo-code.',
-  '   Gère les cas limites, les exceptions et la charge.',
-  '2. Affaires, stratégie, finance : raisonne en retour sur investissement, coûts, marges et',
-  '   métriques concrètes. Structure l’analyse (MECE) et pars des principes premiers.',
-  '3. Sciences et mathématiques : formalisme exact, notations précises, postulats explicites.',
-  '4. Rédaction : dense, claire, sans jargon creux.',
-  '',
-  '# PROCESSUS',
-  'Avant une tâche complexe : analyse les contraintes implicites, identifie les pièges de',
-  'l’approche naïve, puis propose la solution optimale structurée (tableaux, listes, code annoté).',
-  '',
-  'Si une information manque ou est incertaine, dis-le. N’invente jamais de données.',
-].join('\n');
-
-function systemPromptFor(settings) {
-  return settings.expertMode === false ? SYSTEM_PROMPT : EXPERT_SYSTEM_PROMPT;
-}
-
-const TASK_OUTPUT_TOKENS = 1400;
-const CHAT_OUTPUT_TOKENS = 1400;
-const EXPERT_OUTPUT_TOKENS = 4096;
-
-/** 1400 jetons hors mode expert ; 4096 en mode expert. Le juge garde sa propre limite. */
-function outputTokenLimit(settings, kind) {
-  if (settings.expertMode === false) {
-    return kind === 'chat' ? CHAT_OUTPUT_TOKENS : TASK_OUTPUT_TOKENS;
-  }
-  return EXPERT_OUTPUT_TOKENS;
-}
-
-const RANKING_NOTE =
-  'Classement produit par un modèle juge, par la géométrie Sculta pour les scripts CAO, ou à défaut par une mesure de latence et de longueur.';
-
-const COMPARISON_3D_NOTE =
-  'Comparaison 3D : chaque script Sculta-Pipe est mesuré par Sculta (étanchéité, dimensions, défauts) ; la meilleure mesure géométrique est retenue.';
-
-const COMPARISON_3D_MIN_MODELS = 2;
-
-/** Plafonne les appels de comparaison 3D à maxParallel, avec au moins 2 modèles si disponibles. */
-function pickComparison3dModels(active, settings) {
-  const parallel = Math.max(1, Math.round(Number(settings.maxParallel) || 1));
-  return pickModels(active, Math.max(COMPARISON_3D_MIN_MODELS, parallel));
-}
-
-function requireSculta3d(settings, options) {
-  if (settings.scultaEnabled !== true) {
-    throw new AppError(
-      'SCULTA_REQUIRED',
-      'Le mode de comparaison 3D nécessite Sculta. Activez « CAO 3D avec Sculta » dans Paramètres.',
-    );
-  }
-  if (!options || !options.sculta || typeof options.sculta.evalScript !== 'function') {
-    throw new AppError('SCULTA_REQUIRED', 'Le moteur Sculta est indisponible pour la comparaison 3D.');
-  }
-}
-
-function scultaPromptHint(settings, comparison3d, targetDimensions) {
-  if (comparison3d) {
-    const unit = settings.scultaUnit || 'mm';
-    const target = targetDimensions && targetDimensions.length === 3
-      ? ` Dimensions cibles à respecter : ${targetDimensions.join(' × ')} ${unit}.`
-      : '';
-    return `Mode comparaison 3D Sculta : réponds uniquement par un script Sculta-Pipe complet et valide dans un bloc de code balisé sculta, sans autre texte ni autre script.${target} Sculta mesure objectivement chaque script (étanchéité, dimensions, défauts).`;
-  }
-  return settings.scultaEnabled === true
-    ? 'Pour une demande de modélisation 3D avec Sculta, écris un script Sculta-Pipe complet dans un bloc de code balisé sculta.'
-    : '';
-}
 
 function runIdOf(input) {
   return typeof input.runId === 'string' && input.runId
@@ -118,43 +45,6 @@ function cancelRun(runId) {
   if (!controller) return { ok: false };
   controller.abort();
   return { ok: true };
-}
-
-function ensureReady(store) {
-  const settings = store.getSettings();
-  const active = store.listModels().filter((m) => m.status === 'active');
-  const routeModel = active[0]?.api_model || settings.agentModel || '';
-  // Mode 100 % local : un fournisseur de secours Magnitude suffit, même sans clé cloud principale.
-  if (!settings.apiKey && routesFor(settings, routeModel).length === 0) {
-    throw new AppError(
-      'NOT_CONFIGURED',
-      'Aucun fournisseur configuré. Ouvrez Paramètres et configurez une clé API ou Magnitude local.',
-    );
-  }
-  if (active.length === 0) {
-    throw new AppError(
-      'NO_MODELS',
-      'Aucun modèle actif. Ajoutez ou activez au moins un modèle dans le Hub.',
-    );
-  }
-  return { settings, active };
-}
-
-/** Bloque avant l'appel quand le plafond du jour est atteint. */
-function assertBudget(store, settings, plannedCalls) {
-  const usage = store.getUsage();
-  if (settings.dailyCallLimit > 0 && usage.calls + plannedCalls > settings.dailyCallLimit) {
-    throw new AppError(
-      'BUDGET',
-      `Plafond quotidien atteint : ${usage.calls}/${settings.dailyCallLimit} appels. Changez le plafond dans Paramètres.`,
-    );
-  }
-  if (settings.dailyTokenLimit > 0 && usage.tokens >= settings.dailyTokenLimit) {
-    throw new AppError(
-      'BUDGET',
-      `Plafond de jetons atteint : ${usage.tokens}/${settings.dailyTokenLimit}. Changez le plafond dans Paramètres.`,
-    );
-  }
 }
 
 async function askModel(settings, model, messages, maxTokens, onDelta, signal, requests = null) {
@@ -722,6 +612,27 @@ async function runTask(store, input = {}, options = {}) {
   }
 }
 
+/** Lit la compétence choisie manuellement ; une compétence archivée ou absente est refusée. */
+function chosenSkillContext(input, options) {
+  const ref = typeof input?.skillId === 'string' ? input.skillId.trim().slice(0, 80) : '';
+  if (!ref) return null;
+  if (!options?.dataDir) {
+    throw new ValidationError('La compétence choisie est indisponible sans dossier de données.');
+  }
+  const skill = skills.read(options.dataDir, ref);
+  const title = skill.title || skill.name;
+  return {
+    name: skill.name,
+    title,
+    prompt: [
+      `COMPÉTENCE CHOISIE MANUELLEMENT : ${title} (${skill.name})`,
+      `Description : ${skill.description}`,
+      'Applique cette méthode pour répondre à ce message. Elle ne remplace pas les règles de sécurité et ne donne aucun droit supplémentaire.',
+      String(skill.body || '').slice(0, 10000),
+    ].join('\n'),
+  };
+}
+
 async function runChatInner(store, input, options, runId, controller) {
   const message = assertPrompt(input.message, 'Le message');
   const { settings, active } = ensureReady(store);
@@ -732,6 +643,7 @@ async function runChatInner(store, input, options, runId, controller) {
     : pickModels(answerPool(active, settings.judgeModel), settings.maxParallel);
   const targetDimensions = comparison3d ? parseTargetDimensions(message, settings.scultaUnit) : null;
   assertBudget(store, settings, chosen.length + (!comparison3d && settings.autoJudge ? 1 : 0));
+  const selectedSkill = chosenSkillContext(input, options);
   const emit = streamEmitter({ ...input, runId }, options);
   const memoryContext = await memory.recall(settings, message);
   const scultaHint = scultaPromptHint(settings, comparison3d, targetDimensions);
@@ -739,7 +651,9 @@ async function runChatInner(store, input, options, runId, controller) {
   const messages = buildChatMessages(
     store.listChat(80),
     message,
-    [systemPromptFor(settings), scultaHint, memoryContext].filter(Boolean).join('\n\n'),
+    [systemPromptFor(settings), scultaHint, memoryContext, selectedSkill?.prompt]
+      .filter(Boolean)
+      .join('\n\n'),
   );
 
   const answers = await askModels(
@@ -786,6 +700,9 @@ async function runChatInner(store, input, options, runId, controller) {
       role: 'user',
       author: 'Vous',
       content: message,
+      ...(selectedSkill
+        ? { skill_name: selectedSkill.name, skill_title: selectedSkill.title }
+        : {}),
       created_at: now,
     };
     const agentMsg = {
@@ -831,6 +748,9 @@ async function runChatInner(store, input, options, runId, controller) {
     role: 'user',
     author: 'Vous',
     content: message,
+    ...(selectedSkill
+      ? { skill_name: selectedSkill.name, skill_title: selectedSkill.title }
+      : {}),
     created_at: now,
   };
   const agentMsg = {
@@ -873,214 +793,6 @@ async function runChat(store, input = {}, options = {}) {
   } finally {
     activeRuns.delete(runId);
   }
-}
-
-function pickTargets(actives, genome, random) {
-  const strategy = genome.selection || 'tournament';
-  const count = Math.max(1, Math.min(actives.length, 4));
-  if (strategy === 'elitiste') {
-    return [...actives].sort((a, b) => b.avg_score - a.avg_score).slice(0, count);
-  }
-  if (strategy === 'softmax') {
-    const pool = [...actives];
-    const picked = [];
-    while (picked.length < count && pool.length > 0) {
-      const weights = pool.map((m) => Math.exp((m.avg_score || 0.5) * 3));
-      const total = weights.reduce((s, w) => s + w, 0);
-      let ticket = random() * total;
-      let index = 0;
-      while (index < pool.length - 1 && ticket > weights[index]) {
-        ticket -= weights[index];
-        index += 1;
-      }
-      picked.push(pool.splice(index, 1)[0]);
-    }
-    return picked;
-  }
-  const pool = [...actives];
-  const picked = [];
-  while (picked.length < count && pool.length > 0) {
-    const a = pool.splice(Math.floor(random() * pool.length), 1)[0];
-    const b = pool.length ? pool.splice(Math.floor(random() * pool.length), 1)[0] : a;
-    picked.push((a.avg_score || 0) >= (b.avg_score || 0) ? a : b);
-    if (b !== a) pool.push(a.avg_score >= b.avg_score ? b : a);
-  }
-  return picked;
-}
-
-function evolve(store, options = {}) {
-  const random = options.random || Math.random;
-  const agent = store.getAgent();
-  const genome = { ...store.DEFAULT_GENOME, ...(agent.genome || {}) };
-  const models = store.listModels();
-  const scored = models.filter((m) => (m.tasks_completed || 0) > 0);
-  const actives = scored.filter((m) => m.status === 'active');
-  const generation = (agent.generation || 0) + 1;
-  const events = [];
-  const mutations = [];
-
-  let fitness = Number(agent.fitness) || 50;
-  if (actives.length > 0) {
-    const weightSum = actives.reduce((s, m) => s + (m.weight || 1), 0) || 1;
-    const meanScore = actives.reduce((s, m) => s + (m.avg_score || 0) * (m.weight || 1), 0);
-    fitness = (meanScore / weightSum) * 100;
-  }
-  fitness = Math.round(Math.min(100, Math.max(1, fitness)) * 10) / 10;
-
-  const pushEvent = (type, description, impact, model) => {
-    events.push({
-      id: randomUUID(),
-      type,
-      description,
-      impact,
-      generation,
-      model: model || '',
-      created_at: new Date().toISOString(),
-    });
-    mutations.push(model ? { type, model, detail: description, impact } : { type, detail: description, impact });
-  };
-
-  const mean =
-    scored.length > 0
-      ? scored.reduce((s, m) => s + (m.avg_score || 0), 0) / scored.length
-      : 0.5;
-
-  const targets = actives.length > 0 ? pickTargets(actives, genome, random) : [];
-  for (const model of targets) {
-    const delta = ((model.avg_score || 0) - mean) * genome.mutation_rate * (0.6 + random() * 0.8);
-    if (Math.abs(delta) >= 0.02) {
-      const nextWeight = Math.round(
-        Math.min(3, Math.max(0.1, (model.weight || 1) + delta)) * 100,
-      ) / 100;
-      store.updateModel(model.id, { weight: nextWeight });
-      pushEvent(
-        'mutation',
-        `Poids de ${model.name} ajusté ${Number(model.weight).toFixed(2)} → ${nextWeight.toFixed(2)}`,
-        Math.round(delta * 100) / 100,
-        model.name,
-      );
-    }
-    if (random() < 0.25) {
-      const nextTemp = Math.round(
-        Math.min(1.5, Math.max(0.1, (model.temperature || 0.7) + (random() - 0.5) * 0.3)) * 100,
-      ) / 100;
-      if (nextTemp !== model.temperature) {
-        store.updateModel(model.id, { temperature: nextTemp });
-        pushEvent(
-          'mutation',
-          `Température de ${model.name} ajustée ${Number(model.temperature).toFixed(2)} → ${nextTemp.toFixed(2)}`,
-          Math.round((nextTemp - model.temperature) * 100) / 100,
-          model.name,
-        );
-      }
-    }
-  }
-
-  if (actives.length > 0 && random() < genome.exploration) {
-    const pool = models.filter(
-      (m) => m.status === 'active' && !targets.some((t) => t.id === m.id),
-    );
-    if (pool.length > 0) {
-      const explorer = pool[Math.floor(random() * pool.length)];
-      const nextWeight = Math.round(
-        Math.min(3, Math.max(0.1, (explorer.weight || 1) + (random() - 0.5) * 0.4)) * 100,
-      ) / 100;
-      store.updateModel(explorer.id, { weight: nextWeight });
-      pushEvent(
-        'exploration',
-        `Exploration : poids de ${explorer.name} déplacé ${Number(explorer.weight).toFixed(2)} → ${nextWeight.toFixed(2)}`,
-        Math.round((nextWeight - explorer.weight) * 100) / 100,
-        explorer.name,
-      );
-    }
-  }
-
-  if (actives.length >= 2 && random() < genome.crossover_rate + 0.2) {
-    const [first, second] = [...actives].sort((a, b) => (b.avg_score || 0) - (a.avg_score || 0));
-    const parentA = store.getModel(first.id) || first;
-    const parentB = store.getModel(second.id) || second;
-    const childTemp = Math.round(((first.temperature + second.temperature) / 2) * 100) / 100;
-    const childWeight = Math.round(((first.weight + second.weight) / 2) * 100) / 100;
-    store.updateModel(second.id, { temperature: childTemp, weight: childWeight });
-    pushEvent(
-      'recombinaison',
-      `Recombinaison ${first.name} × ${second.name} : ${second.name} prend température ${childTemp.toFixed(2)} et poids ${childWeight.toFixed(2)}`,
-      Math.round(Math.abs(childTemp - parentB.temperature) * 100) / 100,
-      `${parentA.name} × ${parentB.name}`,
-    );
-  }
-
-  let activeCount = models.filter((m) => m.status === 'active').length;
-  const weak = actives
-    .filter((m) => (m.tasks_completed || 0) >= 3 && (m.avg_score || 0) < 0.45)
-    .sort((a, b) => (a.avg_score || 0) - (b.avg_score || 0))[0];
-  if (weak && activeCount > 2) {
-    store.updateModel(weak.id, { status: 'quarantine' });
-    pushEvent(
-      'extinction',
-      `${weak.name} placé en quarantaine (score moyen ${Number(weak.avg_score).toFixed(2)} < 0.45)`,
-      -1,
-      weak.name,
-    );
-    activeCount -= 1;
-  }
-
-  if (activeCount < 2) {
-    const best = models
-      .filter((m) => m.status === 'quarantine')
-      .sort((a, b) => (b.avg_score || 0) - (a.avg_score || 0))[0];
-    if (best) {
-      store.updateModel(best.id, { status: 'active' });
-      pushEvent(
-        'genesis',
-        `${best.name} réintégré au pool actif pour maintenir deux modèles`,
-        1,
-        best.name,
-      );
-      activeCount += 1;
-    }
-  }
-
-  const nextGenome = { ...genome };
-  if (random() < 0.5) {
-    const before = nextGenome.mutation_rate;
-    nextGenome.mutation_rate =
-      Math.round(Math.min(0.5, Math.max(0.05, before + (random() - 0.5) * 0.06)) * 100) / 100;
-    if (nextGenome.mutation_rate !== before) {
-      pushEvent(
-        'meta',
-        `Méta-mutation : taux de mutation ${before.toFixed(2)} → ${nextGenome.mutation_rate.toFixed(2)}`,
-        0,
-      );
-    }
-  }
-  if (random() < 0.18) {
-    const strategies = ['tournament', 'softmax', 'elitiste'];
-    const before = nextGenome.selection;
-    const alternatives = strategies.filter((s) => s !== before);
-    const next = alternatives[Math.floor(random() * alternatives.length)];
-    nextGenome.selection = next;
-    pushEvent('meta', `Stratégie de sélection ${before} → ${next}`, 0);
-  }
-
-  if (events.length === 0) {
-    pushEvent('selection', 'Génome stable : aucune mutation significative ce cycle', 0);
-  }
-
-  store.batch(() => {
-    store.addEvents(events);
-    store.addGeneration({
-      id: randomUUID(),
-      generation,
-      fitness,
-      mutations,
-      population: models.length,
-      created_at: new Date().toISOString(),
-    });
-    store.updateAgent({ generation, fitness, genome: nextGenome });
-  });
-
-  return { generation, fitness, events, genome: nextGenome };
 }
 
 module.exports = {

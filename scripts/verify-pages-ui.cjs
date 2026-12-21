@@ -42,7 +42,13 @@ try {
 } catch {
   /* chemins système non modifiables */
 }
-app.commandLine.appendSwitch('disable-gpu');
+const webglSmoke = process.env.NEXUS_VERIFY_WEBGL === '1';
+if (!webglSmoke) {
+  app.commandLine.appendSwitch('disable-gpu');
+  app.commandLine.appendSwitch('disable-webgl');
+  app.commandLine.appendSwitch('disable-3d-apis');
+  app.commandLine.appendSwitch('disable-software-rasterizer');
+}
 app.commandLine.appendSwitch('no-sandbox');
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 
@@ -73,6 +79,7 @@ try {
 const store = require('../electron/store.cjs');
 const ipc = require('../electron/ipc.cjs');
 const artifacts = require('../electron/artifacts.cjs');
+const capabilities = require('../electron/capabilities.cjs');
 const backup = require('../electron/backup.cjs');
 const { createApproval } = require('../electron/approval.cjs');
 const { createNotifier } = require('../electron/notifications.cjs');
@@ -139,7 +146,14 @@ function startProvider() {
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(
             JSON.stringify({
-              data: [{ id: 'alpha' }, { id: 'beta' }, { id: 'gamma' }, { id: 'delta' }],
+              data: [
+                { id: 'alpha' },
+                { id: 'beta' },
+                { id: 'gamma' },
+                { id: 'delta' },
+                { id: 'epsilon' },
+                { id: 'zeta' },
+              ],
             }),
           );
           return;
@@ -500,11 +514,24 @@ app.whenReady().then(async () => {
       authHeaders.some((value) => value === 'Bearer sk-test-reel'),
       'La clé API n’est pas transmise au fournisseur local.',
     );
-    await setModelCheckbox('alpha', true);
-    await setField('input[aria-label="Identifiant du modèle à ajouter"]', 'beta');
-    await clickButton('Ajouter');
+    await waitCheck('tous les modèles détectés sélectionnés', () =>
+      js(`document.body.innerText.includes('6 modèle(s) sélectionné(s)')`),
+    );
+    await setModelCheckbox('gamma', false);
+    await setModelCheckbox('delta', false);
+    await setModelCheckbox('epsilon', false);
+    await setModelCheckbox('zeta', false);
     await waitCheck('deux modèles sélectionnés', () =>
-      js(`document.body.innerText.includes('2 sélectionné(s) sur 6 maximum')`),
+      js(`document.body.innerText.includes('2 modèle(s) sélectionné(s)')`),
+    );
+    await setField('input[aria-label="Identifiant du modèle à ajouter"]', 'manuel-test');
+    await clickButton('Ajouter');
+    await waitCheck('ajout manuel sans limite', () =>
+      js(`document.body.innerText.includes('3 modèle(s) sélectionné(s)')`),
+    );
+    await setModelCheckbox('manuel-test', false);
+    await waitCheck('retour à deux modèles sélectionnés', () =>
+      js(`document.body.innerText.includes('2 modèle(s) sélectionné(s)')`),
     );
     await setField('#setup-brain-folder', brainDir);
     await setField('#setup-brain-size', '256');
@@ -660,6 +687,118 @@ app.whenReady().then(async () => {
     );
     check(store.listModels().length === 2, 'La suppression du modèle n’est pas persistée.');
 
+    // 3b. Trio de comparaison : sélection dynamique via /models, sans écrasement, puis nettoyage.
+    const trioClick = await clickButton('Trio de comparaison');
+    const trioAdded = await waitCheck('trio de comparaison ajouté', async () => {
+      if (store.listModels().length !== 5) return false;
+      return js(`document.body.innerText.includes('5 modèle(s) enregistré(s)') &&
+        document.body.innerText.includes('gamma') &&
+        document.body.innerText.includes('delta') &&
+        document.body.innerText.includes('epsilon') &&
+        document.body.innerText.includes('Fournisseur local')`);
+    });
+    const trioAgainClick = await clickButton('Trio de comparaison');
+    const trioAlready = await waitCheck('trio déjà configuré', () =>
+      js(`document.body.innerText.includes('Trio Fournisseur local déjà configuré.')`),
+    );
+    const trioModels = store.listModels().filter((model) =>
+      ['gamma', 'delta', 'epsilon'].includes(model.name),
+    );
+    const trioKeptExisting = store.listModels().some((model) => model.name === 'alpha') &&
+      store.listModels().some((model) => model.name === 'beta');
+    checks.trio = Boolean(
+      trioClick === 'clicked' &&
+        trioAdded &&
+        trioAgainClick === 'clicked' &&
+        trioAlready &&
+        trioModels.length === 3 &&
+        trioModels.every((model) => model.status === 'active' && model.provider === 'Fournisseur local') &&
+        trioKeptExisting,
+    );
+    check(checks.trio, 'Le trio de comparaison ne s’ajoute pas correctement.');
+    for (const row of trioModels) store.deleteModel(row.id);
+    await nav('Journal', 'Journal de bord');
+    await nav('Modèles', 'Hub des modèles');
+    await waitCheck('retour à deux modèles après trio', () =>
+      js(`document.body.innerText.includes('2 modèle(s) enregistré(s)')`),
+    );
+
+    // 3c. Synchronisation complète : ajoute tous les modèles disponibles, sans doublon.
+    const syncClick = await clickButton('Ajouter tous les modèles disponibles');
+    const syncAdded = await waitCheck('tous les modèles disponibles ajoutés', async () => {
+      if (store.listModels().length !== 6) return false;
+      return js(`document.body.innerText.includes('6 modèle(s) enregistré(s)') &&
+        document.body.innerText.includes('gamma') &&
+        document.body.innerText.includes('delta') &&
+        document.body.innerText.includes('epsilon') &&
+        document.body.innerText.includes('zeta')`);
+    });
+    await waitCheck('bouton de synchronisation prêt', () =>
+      js(`(() => {
+        const button = [...document.querySelectorAll('button')].find((item) =>
+          item.textContent.includes('Ajouter tous les modèles disponibles'));
+        return Boolean(button && !button.disabled);
+      })()`),
+    );
+    const syncAgainClick = await clickButton('Ajouter tous les modèles disponibles');
+    const syncAlready = await waitCheck('synchronisation sans doublon', () =>
+      js(`document.body.innerText.includes('Tous les modèles disponibles sont déjà configurés (6).')`),
+    );
+    const syncModels = store.listModels().filter((model) =>
+      ['gamma', 'delta', 'epsilon', 'zeta'].includes(model.name),
+    );
+    checks.syncAll = Boolean(
+      syncClick === 'clicked' &&
+        syncAdded &&
+        syncAgainClick === 'clicked' &&
+        syncAlready &&
+        syncModels.length === 4 &&
+        syncModels.every((model) => model.status === 'active' && model.provider === 'Fournisseur local'),
+    );
+    check(checks.syncAll, 'L’ajout de tous les modèles disponibles ne fonctionne pas.');
+    // 3d. Dernière synchronisation automatique : résultat succès puis panne fournisseur.
+    store.setModelSync({
+      at: '2026-12-19T17:45:00.000Z',
+      status: 'ok',
+      provider: 'Fournisseur local',
+      total: 6,
+      added: 4,
+      skipped: 2,
+      error: '',
+      addedNames: ['gamma', 'delta', 'epsilon', 'zeta'],
+    });
+    await nav('Journal', 'Journal de bord');
+    await nav('Modèles', 'Hub des modèles');
+    const syncStatusOk = await waitCheck('dernière synchronisation réussie affichée', () =>
+      js(`document.body.innerText.includes('Dernière synchronisation automatique') &&
+        document.body.innerText.includes('4 nouveau(x) modèle(s) ajouté(s) (gamma, delta, epsilon, zeta) depuis Fournisseur local')`),
+    );
+    store.setModelSync({
+      at: '2026-12-19T17:50:00.000Z',
+      status: 'error',
+      provider: 'Fournisseur local',
+      total: 0,
+      added: 0,
+      skipped: 0,
+      error: 'Délai dépassé',
+      addedNames: [],
+    });
+    await nav('Journal', 'Journal de bord');
+    await nav('Modèles', 'Hub des modèles');
+    const syncStatusError = await waitCheck('panne de synchronisation affichée', () =>
+      js(`document.body.innerText.includes('Dernière synchronisation automatique') &&
+        document.body.innerText.includes('Le fournisseur Fournisseur local n’a pas répondu : Délai dépassé') &&
+        Boolean(document.querySelector('[data-sync-status="error"]'))`),
+    );
+    checks.syncStatus = Boolean(syncStatusOk && syncStatusError);
+    check(checks.syncStatus, 'La dernière synchronisation automatique ne s’affiche pas correctement.');
+    for (const row of syncModels) store.deleteModel(row.id);
+    await nav('Journal', 'Journal de bord');
+    await nav('Modèles', 'Hub des modèles');
+    await waitCheck('retour à deux modèles après synchronisation', () =>
+      js(`document.body.innerText.includes('2 modèle(s) enregistré(s)')`),
+    );
+
     await store.flush();
     const localBackupFile = `${store.dbFile()}.sauvegarde-e2e`;
     fs.copyFileSync(store.dbFile(), localBackupFile);
@@ -678,10 +817,10 @@ app.whenReady().then(async () => {
     );
     await clickButton('Tester');
     await waitCheck('test de connexion', () =>
-      js(`document.body.innerText.includes('4 modèle(s) disponible(s).')`),
+      js(`document.body.innerText.includes('6 modèle(s) disponible(s).')`),
     );
     check(
-      await js(`document.body.innerText.includes('4 modèle(s) disponible(s).')`),
+      await js(`document.body.innerText.includes('6 modèle(s) disponible(s).')`),
       'Le test de connexion des Paramètres échoue.',
     );
 
@@ -718,6 +857,182 @@ app.whenReady().then(async () => {
     check(
       (await js(`document.querySelector('#settings-key')?.value`)) === '',
       'Le champ de la clé API n’est pas vidé après enregistrement.',
+    );
+
+    // 4b. Panneau MCP : Snow Shot et Hex restent intacts après insertion de MarkItDown.
+    await waitCheck('panneau MCP chargé', () =>
+      js(`(() => {
+        const heading = [...document.querySelectorAll('h2')].find((item) =>
+          item.textContent.includes('Serveurs MCP externes'));
+        const section = heading?.closest('section');
+        const area = section?.querySelector('#mcp-servers');
+        return Boolean(section && area && area.value.trim() === '[]');
+      })()`),
+    );
+    const clickMcpTemplate = async (label) => {
+      const status = await js(`(() => {
+        const heading = [...document.querySelectorAll('h2')].find((item) =>
+          item.textContent.includes('Serveurs MCP externes'));
+        const section = heading?.closest('section');
+        const button = [...(section?.querySelectorAll('button') || [])].find((item) =>
+          item.textContent.replace(/\\s+/g, ' ').trim() === ${JSON.stringify(label)});
+        if (!button) return 'missing-button';
+        if (button.disabled) return 'disabled';
+        button.click();
+        return 'clicked';
+      })()`);
+      if (status !== 'clicked') throw new Error(`Bouton MCP « ${label} » : ${status}`);
+      return status;
+    };
+    await clickMcpTemplate('Insérer le modèle Snow Shot');
+    await waitCheck('modèle Snow Shot inséré dans le panneau MCP', () =>
+      js(`(() => {
+        const area = document.querySelector('#mcp-servers');
+        if (!area) return false;
+        try {
+          const rows = JSON.parse(area.value);
+          return Array.isArray(rows) && rows.length === 1 && rows[0].name === 'snow-shot';
+        } catch {
+          return false;
+        }
+      })()`),
+    );
+    await clickMcpTemplate('Insérer le modèle Hex');
+    await waitCheck('modèle Hex inséré dans le panneau MCP', () =>
+      js(`(() => {
+        const area = document.querySelector('#mcp-servers');
+        if (!area) return false;
+        try {
+          const rows = JSON.parse(area.value);
+          return Array.isArray(rows) && rows.length === 2 &&
+            rows[0].name === 'snow-shot' && rows[1].name === 'hex';
+        } catch {
+          return false;
+        }
+      })()`),
+    );
+    const mcpBeforeMarkItDown = await js(`(() => {
+      try {
+        return JSON.parse(document.querySelector('#mcp-servers').value);
+      } catch {
+        return null;
+      }
+    })()`);
+    const markitdownClick = await clickMcpTemplate('Insérer le modèle MarkItDown');
+    await waitCheck('modèle MarkItDown inséré dans le panneau MCP', () =>
+      js(`(() => {
+        const area = document.querySelector('#mcp-servers');
+        if (!area) return false;
+        try {
+          const rows = JSON.parse(area.value);
+          const row = Array.isArray(rows) && rows.length === 3 ? rows[2] : null;
+          return Boolean(
+            row &&
+              row.name === 'markitdown' &&
+              row.command === 'markitdown-mcp' &&
+              Array.isArray(row.args) && row.args.length === 0 &&
+              row.enabled === true &&
+              Array.isArray(row.allowedTools) &&
+              row.allowedTools.length === 1 &&
+              row.allowedTools[0] === 'convert_to_markdown'
+          );
+        } catch {
+          return false;
+        }
+      })()`),
+    );
+    const mcpAfterMarkItDown = await js(`(() => {
+      try {
+        return JSON.parse(document.querySelector('#mcp-servers').value);
+      } catch {
+        return null;
+      }
+    })()`);
+    const mcpOtherTemplatesPreserved = Boolean(
+      Array.isArray(mcpBeforeMarkItDown) &&
+        mcpBeforeMarkItDown.length === 2 &&
+        Array.isArray(mcpAfterMarkItDown) &&
+        mcpAfterMarkItDown.length === 3 &&
+        JSON.stringify(mcpAfterMarkItDown.slice(0, 2)) === JSON.stringify(mcpBeforeMarkItDown) &&
+        mcpBeforeMarkItDown[0].name === 'snow-shot' &&
+        mcpBeforeMarkItDown[1].name === 'hex',
+    );
+    const mcpPanelText = await js(`document.body.innerText.replace(/\\s+/g, ' ')`);
+    const mcpMarkitdownRendered = Boolean(
+      mcpPanelText.includes('Snow Shot (optionnel, externe)') &&
+        mcpPanelText.includes('Hex (optionnel, externe, lecture seule)') &&
+        mcpPanelText.includes('MarkItDown (optionnel, externe, stdio)') &&
+        mcpPanelText.includes('Liste blanche stricte appliquée même avec allowedTools') &&
+        mcpPanelText.includes('convert_to_markdown seulement') &&
+        mcpPanelText.includes('dossier autorisé') &&
+        mcpPanelText.includes('toujours 62 outils, aucun nouvel outil') &&
+        mcpPanelText.includes('Insérer le modèle MarkItDown'),
+    );
+    await clickButton('Enregistrer les serveurs MCP');
+    await waitCheck('serveurs MCP enregistrés avec MarkItDown', () => {
+      try {
+        const saved = JSON.parse(store.getSettings().mcpServers);
+        return Array.isArray(saved) && saved.length === 3 &&
+          JSON.stringify(saved) === JSON.stringify(mcpAfterMarkItDown);
+      } catch {
+        return false;
+      }
+    });
+    await waitCheck('notification MCP enregistrée', () =>
+      js(`document.body.innerText.includes('Serveurs MCP enregistrés.')`),
+    );
+    const mcpSavedRows = JSON.parse(store.getSettings().mcpServers);
+    const mcpSavedPreserved = Boolean(
+      Array.isArray(mcpSavedRows) &&
+        mcpSavedRows.length === 3 &&
+        mcpSavedRows[2].name === 'markitdown' &&
+        JSON.stringify(mcpSavedRows.slice(0, 2)) === JSON.stringify(mcpBeforeMarkItDown) &&
+        JSON.stringify(mcpSavedRows) === JSON.stringify(mcpAfterMarkItDown),
+    );
+    const modelsAfterMcp = store.listModels();
+    const modelsIntactAfterMcp =
+      modelsAfterMcp.length === 2 &&
+      modelsAfterMcp.map((model) => model.name).sort().join(',') === 'alpha,beta';
+    const toolNamesAfterMarkItDown = Object.keys(capabilities.CAPABILITIES);
+    const toolCountAfterMarkItDown = toolNamesAfterMarkItDown.length;
+    const markitdownToolAbsent = !toolNamesAfterMarkItDown.some((name) =>
+      name.toLowerCase().includes('markitdown'),
+    );
+    await nav('Agent', 'Agent');
+    await waitCheck('onglets Agent chargés après insertion MarkItDown', () =>
+      js(`document.querySelectorAll('[role="tab"]').length > 0`),
+    );
+    const tabCountAfterMarkItDown = await js(`document.querySelectorAll('[role="tab"]').length`);
+    await nav('Paramètres', 'Paramètres');
+    await waitCheck('paramètres rechargés après contrôle MCP', () =>
+      js(`Boolean(document.querySelector('#settings-calls')) && Boolean(document.querySelector('#mcp-servers'))`),
+    );
+    const mcpReloaded = await js(`(() => {
+      try {
+        return JSON.parse(document.querySelector('#mcp-servers').value);
+      } catch {
+        return null;
+      }
+    })()`);
+    const mcpReloadedWithMarkItDown = Boolean(
+      Array.isArray(mcpReloaded) &&
+        mcpReloaded.length === 3 &&
+        JSON.stringify(mcpReloaded) === JSON.stringify(mcpAfterMarkItDown),
+    );
+    checks.mcpPanel = Boolean(
+      markitdownClick === 'clicked' &&
+        mcpOtherTemplatesPreserved &&
+        mcpMarkitdownRendered &&
+        mcpSavedPreserved &&
+        mcpReloadedWithMarkItDown &&
+        modelsIntactAfterMcp &&
+        toolCountAfterMarkItDown === 62 &&
+        markitdownToolAbsent &&
+        tabCountAfterMarkItDown === 12,
+    );
+    check(
+      checks.mcpPanel,
+      `Panneau MCP ou contraintes invalides : autres=${mcpOtherTemplatesPreserved}, rendu=${mcpMarkitdownRendered}, enregistré=${mcpSavedPreserved}, rechargé=${mcpReloadedWithMarkItDown}, modèles=${modelsIntactAfterMcp}, outils=${toolCountAfterMarkItDown}, onglets=${tabCountAfterMarkItDown}.`,
     );
 
     await store.flush();
@@ -939,6 +1254,29 @@ app.whenReady().then(async () => {
       latestGeneration?.generation > 0 &&
       (await js(`document.body.innerText.includes('GÉNÉRATION')`));
     check(checks.evolution, 'Le cycle d’évolution n’est pas exécuté ou affiché.');
+    if (webglSmoke) {
+      await waitCheck('carte 3D évolution WebGL', () => js(`(() => {
+        const map = document.querySelector('#evolution-map');
+        const canvas = map?.querySelector('[data-evolution-map-canvas] canvas');
+        return Boolean(map) && map.getAttribute('data-evolution-map') === 'ready'
+          && Boolean(canvas && canvas.width > 0 && canvas.height > 0)
+          && !map.querySelector('[data-evolution-map-fallback="webgl2"]')
+          && Boolean(map.textContent && map.textContent.includes('Carte 3D de l’évolution'))
+          && Boolean(map.textContent && map.textContent.includes('génération(s)'))
+          && Boolean(document.querySelector('#evolution-map-title'));
+      })()`), 30000);
+      checks.evolutionMapWebgl = true;
+    } else {
+      await waitCheck('carte 3D évolution repli', () => js(`(() => {
+        const map = document.querySelector('#evolution-map');
+        return Boolean(map) && map.getAttribute('data-evolution-map') === 'fallback'
+          && Boolean(map.querySelector('[data-evolution-map-fallback="webgl2"]'))
+          && Boolean(map.textContent && map.textContent.includes('Carte 3D de l’évolution'))
+          && document.body.innerText.toLowerCase().includes('graphique svg et le json du génome restent affichés')
+          && Boolean(document.querySelector('#evolution-map-title'));
+      })()`));
+      checks.evolutionMapFallback = true;
+    }
     result.counts.generations = store.listGenerations().length;
 
     // 7. Journal : flux réel, filtres et compteurs.

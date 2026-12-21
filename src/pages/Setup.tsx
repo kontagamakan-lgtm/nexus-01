@@ -21,21 +21,22 @@ import {
   BRAIN_MIN_MB,
   BRAIN_PRESETS,
   formatBrainSize,
+  mergeProviderPresets,
   parseBrainSize,
   PROVIDERS,
 } from '../lib/constants';
-import type { BrainUnit } from '../lib/constants';
+import type { BrainUnit, ProviderPreset } from '../lib/constants';
 import { api, errorMessage } from '../lib/ipc';
-import type { MemoryStatus, Specialty } from '../lib/types';
+import type { MemoryStatus, ProviderCatalog, Specialty } from '../lib/types';
 
-const MAX_MODELS = 6;
+
 
 function isMagnitudeBase(value: string): boolean {
   return /\/inference\/v1\/?$/i.test(value.trim());
 }
 
-function providerLabel(baseUrl: string): string {
-  const preset = PROVIDERS.find((p) => p.baseUrl && baseUrl.startsWith(p.baseUrl));
+function providerLabel(baseUrl: string, presets: ProviderPreset[]): string {
+  const preset = presets.find((p) => p.baseUrl && baseUrl.startsWith(p.baseUrl.replace('{account_id}', '')));
   if (preset) return preset.label;
   try {
     return new URL(baseUrl).hostname.replace(/^www\./, '');
@@ -48,6 +49,8 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
   const { push } = useToast();
   const [baseUrl, setBaseUrl] = useState(PROVIDERS[0].baseUrl);
   const [apiKey, setApiKey] = useState('');
+  const [allowNoKey, setAllowNoKey] = useState(false);
+  const [catalog, setCatalog] = useState<ProviderCatalog | null>(null);
   const [testing, setTesting] = useState(false);
   const [testError, setTestError] = useState<string | null>(null);
   const [engine, setEngine] = useState<{ ready: boolean; busy?: boolean; error?: string } | null>(null);
@@ -68,6 +71,26 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const limitMb = parseBrainSize(sizeValue, sizeUnit);
+  const providerOptions = useMemo(() => mergeProviderPresets(catalog), [catalog]);
+  const matchedProvider = useMemo(
+    () => providerOptions.find((p) => p.baseUrl && baseUrl.trim().startsWith(p.baseUrl.replace('{account_id}', ''))) || null,
+    [baseUrl, providerOptions],
+  );
+
+  useEffect(() => {
+    let alive = true;
+    api.providers
+      .catalog()
+      .then((result) => {
+        if (alive) setCatalog(result);
+      })
+      .catch(() => {
+        /* catalogue facultatif : les presets locaux restent disponibles */
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -103,7 +126,7 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
       setSelected((current) => {
         const kept = current.filter((id) => status.models.includes(id));
         if (kept.length > 0) return kept;
-        return status.models.slice(0, Math.min(4, status.models.length));
+        return [...status.models];
       });
       setTestError(
         status.models.length === 0
@@ -186,10 +209,6 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
   const toggle = (id: string) => {
     setSelected((current) => {
       if (current.includes(id)) return current.filter((item) => item !== id);
-      if (current.length >= MAX_MODELS) {
-        push(`Six modèles maximum (${MAX_MODELS}).`, 'error');
-        return current;
-      }
       return [...current, id];
     });
   };
@@ -198,14 +217,14 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
     setTesting(true);
     setTestError(null);
     try {
-      const result = await api.settings.test({ baseUrl: baseUrl.trim(), apiKey });
+      const result = await api.settings.test({ baseUrl: baseUrl.trim(), apiKey, allowNoKey });
       if (result.models.length === 0) {
         setTestError(
           'Le service répond mais ne liste aucun modèle. Ajoutez un identifiant à la main.',
         );
       }
       setAvailable(result.models);
-      setSelected((current) => current.filter((id) => result.models.includes(id)));
+      setSelected([...result.models]);
     } catch (err) {
       setTestError(errorMessage(err));
       setAvailable([]);
@@ -218,7 +237,7 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
     const id = manual.trim();
     if (!id) return;
     if (!available.includes(id)) setAvailable((current) => [id, ...current]);
-    if (!selected.includes(id) && selected.length < MAX_MODELS) {
+    if (!selected.includes(id)) {
       setSelected((current) => [...current, id]);
     }
     setManual('');
@@ -226,8 +245,8 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
 
   const start = async () => {
     setError(null);
-    if (!apiKey.trim()) {
-      setError('Saisissez une clé API. Pour Magnitude ou Ollama, une valeur factice suffit.');
+    if (!apiKey.trim() && !allowNoKey) {
+      setError('Saisissez une clé API ou cochez explicitement « Autoriser sans clé » (allowNoKey).');
       return;
     }
     if (selected.length === 0) {
@@ -248,9 +267,10 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
     }
     setSaving(true);
     try {
-      const provider = providerLabel(baseUrl.trim());
-      const localParallel = parallelHint
-        ? Math.max(1, Math.min(parallelHint, selected.length))
+      const provider = providerLabel(baseUrl.trim(), providerOptions);
+      const hint = matchedProvider?.maxParallelHint || parallelHint;
+      const localParallel = hint
+        ? Math.max(1, Math.min(hint, selected.length))
         : Math.min(4, selected.length);
       const magnitudeBase = isMagnitudeBase(baseUrl);
       const remoteMagnitudeKey = magnitudeBase && apiKey.trim() !== 'magnitude-local' ? apiKey.trim() : '';
@@ -258,6 +278,7 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
         settings: {
           baseUrl: baseUrl.trim(),
           apiKey: apiKey.trim(),
+          allowNoKey,
           ...(magnitudeBase
             ? {
                 magnitudeBaseUrl: baseUrl.trim(),
@@ -313,13 +334,16 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
             Tout service compatible avec l'API OpenAI convient.
           </p>
           <div className="mb-3 flex flex-wrap gap-2">
-            {PROVIDERS.map((provider) => (
+            {providerOptions.map((provider) => (
               <button
                 key={provider.label}
                 type="button"
                 onClick={() => {
                   setBaseUrl(provider.baseUrl);
+                  setAllowNoKey(provider.keyless === true);
                   if (provider.defaultKey) setApiKey(provider.defaultKey);
+                  else if (provider.keyless || apiKey === 'magnitude-local') setApiKey('');
+                  setParallelHint(provider.maxParallelHint || null);
                   setAvailable([]);
                   setSelected([]);
                   setTestError(null);
@@ -334,6 +358,13 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
               </button>
             ))}
           </div>
+          {(matchedProvider?.warning || matchedProvider?.notes || matchedProvider?.quota) && (
+            <div className="mb-3 space-y-1 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">
+              {matchedProvider.warning && <p>{matchedProvider.warning}</p>}
+              {matchedProvider.notes && <p className="text-amber-100/80">{matchedProvider.notes}</p>}
+              {matchedProvider.quota && <p className="font-mono text-[11px] text-amber-100/80">Quota : {matchedProvider.quota}</p>}
+            </div>
+          )}
           {engine && isMagnitudeBase(baseUrl) && (
             <div className="mb-3 space-y-1.5">
               <p
@@ -375,7 +406,7 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
             onChange={(event) => setBaseUrl(event.target.value)}
             placeholder="https://api.openai.com/v1"
             spellCheck={false}
-            className="w-full rounded-xl border border-line bg-panel-2 px-3 py-2.5 font-mono text-sm outline-none focus:border-neon/60"
+            className="w-full rounded-xl border border-line bg-panel-2 px-3 py-2.5 font-mono text-sm focus:border-neon/60"
           />
         </li>
 
@@ -397,15 +428,15 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
               type="password"
               value={apiKey}
               onChange={(event) => setApiKey(event.target.value)}
-              placeholder="sk-…"
+              placeholder={allowNoKey ? 'Aucune clé (allowNoKey activé)' : 'sk-…'}
               autoComplete="off"
               spellCheck={false}
-              className="min-w-0 flex-1 rounded-xl border border-line bg-panel-2 px-3 py-2.5 font-mono text-sm outline-none focus:border-neon/60"
+              className="min-w-0 flex-1 rounded-xl border border-line bg-panel-2 px-3 py-2.5 font-mono text-sm focus:border-neon/60"
             />
             <button
               type="button"
               onClick={() => void test()}
-              disabled={testing || !apiKey.trim()}
+              disabled={testing || (!apiKey.trim() && !allowNoKey)}
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-panel-2 px-4 py-2.5 text-sm font-semibold text-ink transition hover:border-neon/50 disabled:opacity-40"
             >
               {testing ? (
@@ -416,6 +447,30 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
               {testing ? 'Test…' : 'Tester'}
             </button>
           </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={allowNoKey}
+            onClick={() => setAllowNoKey((value) => !value)}
+            className={`mt-3 flex w-full items-start gap-2.5 rounded-xl border p-3 text-left text-sm transition ${
+              allowNoKey ? 'border-neon/50 bg-neon/5' : 'border-line bg-panel-2'
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`mt-0.5 flex h-4 w-8 shrink-0 items-center rounded-full p-0.5 transition ${
+                allowNoKey ? 'justify-end bg-neon' : 'justify-start bg-line'
+              }`}
+            >
+              <span className="h-3 w-3 rounded-full bg-void" />
+            </span>
+            <span>
+              Autoriser sans clé (allowNoKey)
+              <span className="mt-0.5 block text-xs text-ink-dim">
+                Requis pour OVHcloud, Kilo et LLM7 en accès anonyme. Aucune fausse clé n’est envoyée.
+              </span>
+            </span>
+          </button>
           {testError && (
             <p role="alert" className="mt-2 flex items-start gap-2 text-sm text-rose-300">
               <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> {testError}
@@ -428,7 +483,7 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
             <Search className="h-4 w-4 text-neon" aria-hidden="true" /> 3. Modèles
           </h2>
           <p className="mb-3 text-sm text-ink-dim">
-            Choisissez deux à quatre modèles. Deux minimum pour un classement par un modèle juge.
+            Tous les modèles détectés sont sélectionnés par défaut. Deux minimum pour un classement par un modèle juge ; les nouveaux modèles disponibles seront ajoutés automatiquement.
           </p>
 
           {available.length > 8 && (
@@ -437,7 +492,7 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
               onChange={(event) => setFilter(event.target.value)}
               placeholder="Filtrer les modèles…"
               aria-label="Filtrer les modèles"
-              className="mb-2 w-full rounded-lg border border-line bg-panel-2 px-3 py-2 text-sm outline-none focus:border-neon/60"
+              className="mb-2 w-full rounded-lg border border-line bg-panel-2 px-3 py-2 text-sm focus:border-neon/60"
             />
           )}
 
@@ -482,12 +537,12 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
               placeholder="Identifiant exact, ex. gpt-4o-mini"
               aria-label="Identifiant du modèle à ajouter"
               spellCheck={false}
-              className="min-w-0 flex-1 rounded-xl border border-line bg-panel-2 px-3 py-2.5 font-mono text-sm outline-none focus:border-neon/60"
+              className="min-w-0 flex-1 rounded-xl border border-line bg-panel-2 px-3 py-2.5 font-mono text-sm focus:border-neon/60"
             />
             <button
               type="button"
               onClick={addManual}
-              disabled={!manual.trim() || selected.length >= MAX_MODELS}
+              disabled={!manual.trim()}
               className="rounded-xl border border-line px-4 py-2.5 text-sm text-ink transition hover:bg-panel-2 disabled:opacity-40"
             >
               Ajouter
@@ -495,7 +550,7 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
           </div>
 
           <p className="mt-3 font-mono text-xs text-ink-dim">
-            {selected.length} sélectionné(s) sur {MAX_MODELS} maximum
+            {selected.length} modèle(s) sélectionné(s)
           </p>
         </li>
 
@@ -521,7 +576,7 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
               onChange={(event) => setVaultPath(event.target.value)}
               placeholder={memory?.defaultVault ?? 'Documents\\OmniAgent_Brain'}
               spellCheck={false}
-              className="min-w-0 flex-1 rounded-xl border border-line bg-panel-2 px-3 py-2.5 font-mono text-xs outline-none focus:border-neon/60"
+              className="min-w-0 flex-1 rounded-xl border border-line bg-panel-2 px-3 py-2.5 font-mono text-xs focus:border-neon/60"
             />
             <button
               type="button"
@@ -578,14 +633,14 @@ export default function Setup({ onComplete }: { onComplete: () => void }) {
                 step="any"
                 value={sizeValue}
                 onChange={(event) => setSizeValue(event.target.value)}
-                className="w-32 rounded-xl border border-line bg-panel-2 px-3 py-2.5 font-mono text-sm outline-none focus:border-neon/60"
+                className="w-32 rounded-xl border border-line bg-panel-2 px-3 py-2.5 font-mono text-sm focus:border-neon/60"
               />
             </div>
             <select
               aria-label="Unité de taille du cerveau"
               value={sizeUnit}
               onChange={(event) => setSizeUnit(event.target.value as BrainUnit)}
-              className="rounded-xl border border-line bg-panel-2 px-3 py-2.5 text-sm outline-none focus:border-neon/60"
+              className="rounded-xl border border-line bg-panel-2 px-3 py-2.5 text-sm focus:border-neon/60"
             >
               <option value="Mo">Mo</option>
               <option value="Go">Go</option>

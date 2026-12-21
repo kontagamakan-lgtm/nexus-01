@@ -1,6 +1,5 @@
 const { app, BrowserWindow, Menu, dialog, safeStorage, screen, session, shell, Notification } = require('electron');
 const fs = require('node:fs');
-const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { init: initLog, log } = require('./logger.cjs');
@@ -18,7 +17,17 @@ const { createAgent } = require('./agent.cjs');
 const { createAutonomy } = require('./autonomy.cjs');
 const scheduler = require('./scheduler.cjs');
 const evolution = require('./evolution.cjs');
+const { createEvolutionSettingApplier } = require('./evolution-effects.cjs');
+const modelPresets = require('./model-presets.cjs');
 const artifacts = require('./artifacts.cjs');
+const {
+  applyResponseSecurity,
+  hardenSession,
+  hardenNavigation,
+  hardenWebContents,
+} = require('./window-security.cjs');
+const { createCapture } = require('./capture.cjs');
+const { startLocalTestProvider } = require('./test-provider.cjs');
 
 const APP_ID = 'com.nexus01.agent';
 const isSmoke = process.argv.includes('--smoke-test');
@@ -36,6 +45,11 @@ let runtime = null;
 let backgroundPaused = false;
 let scheduleBusy = false;
 const runtimeTimers = [];
+
+app.enableSandbox();
+app.on('web-contents-created', (_event, contents) => {
+  hardenWebContents(contents);
+});
 
 function broadcast(channel, payload) {
   for (const win of BrowserWindow.getAllWindows()) {
@@ -103,69 +117,7 @@ function saveBounds(win) {
   }, 400);
 }
 
-function applyCsp() {
-  // En developpement, React injecte un script en ligne : on l'autorise uniquement dans ce cas.
-  const scriptSrc = devUrl ? "script-src 'self' 'unsafe-inline'" : "script-src 'self'";
-  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-    const connectSrc = devUrl
-      ? "connect-src 'self' https: http://127.0.0.1:* ws://127.0.0.1:*"
-      : "connect-src 'none'";
-    const csp = [
-      "default-src 'self'",
-      scriptSrc,
-      "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data:",
-      "font-src 'self' data:",
-      connectSrc,
-      "object-src 'none'",
-      "base-uri 'none'",
-      "form-action 'none'",
-      "frame-ancestors 'none'",
-    ].join('; ');
-    callback({
-      responseHeaders: {
-        ...details.responseHeaders,
-        'Content-Security-Policy': [csp],
-        'X-Content-Type-Options': ['nosniff'],
-      },
-    });
-  });
-}
-
-function hardenSession() {
-  // L'application n'a besoin d'aucune permission du navigateur.
-  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
-    callback(false);
-  });
-  session.defaultSession.setPermissionCheckHandler(() => false);
-}
-
-/** Seuls http(s) et mailto sortent vers le systeme ; les autres schemas restent bloques. */
-function openExternalAllowed(url) {
-  if (typeof url !== 'string') return false;
-  if (/^https?:\/\//i.test(url)) {
-    shell.openExternal(url);
-    return true;
-  }
-  if (/^mailto:[^\s<>"']+$/i.test(url)) {
-    shell.openExternal(url);
-    return true;
-  }
-  return false;
-}
-
-function hardenNavigation(win) {
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    openExternalAllowed(url);
-    return { action: 'deny' };
-  });
-  win.webContents.on('will-navigate', (event, url) => {
-    const current = win.webContents.getURL();
-    if (url !== current) {
-      event.preventDefault();
-      openExternalAllowed(url);
-    }
-  });
+function attachRenderDiagnostics(win) {
   win.webContents.on('render-process-gone', async (_event, details) => {
     log.error('Processus de rendu interrompu', details);
     if (win.isDestroyed()) return;
@@ -190,222 +142,15 @@ function hardenNavigation(win) {
   });
 }
 
-function startLocalTestProvider() {
-  const sockets = new Set();
-  return new Promise((resolve) => {
-    const srv = http.createServer((req, res) => {
-      let raw = '';
-      req.setEncoding('utf8');
-      req.on('data', (chunk) => {
-        raw += chunk;
-      });
-      req.on('end', () => {
-        if (req.method === 'GET' && /\/models$/.test(String(req.url || ''))) {
-          res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ data: [{ id: 'alpha' }, { id: 'beta' }, { id: 'gamma' }] }));
-          return;
-        }
-        let body = {};
-        try {
-          body = JSON.parse(raw || '{}');
-        } catch {
-          body = {};
-        }
-        const messages = Array.isArray(body.messages) ? body.messages : [];
-        const system = String(messages[0]?.content ?? '');
-        const user = String(messages[messages.length - 1]?.content ?? '');
-        let text;
-        if (system.includes('évaluateur impartial')) {
-          const count = Math.max(1, (user.match(/^### Réponse/gm) || []).length);
-          text = JSON.stringify({
-            scores: Array.from({ length: count }, (_, index) => ({
-              index: index + 1,
-              score: 80 - index * 5,
-            })),
-          });
-        } else {
-          text = `Réponse de ${body.model || 'modele'} : voici une synthèse claire et vérifiable.`;
-        }
-        if (body.stream === true) {
-          res.writeHead(200, {
-            'Content-Type': 'text/event-stream',
-            'Cache-Control': 'no-cache',
-            Connection: 'keep-alive',
-          });
-          for (const chunk of text.split(/(\s+)/).filter(Boolean)) {
-            res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: chunk } }] })}\n\n`);
-          }
-          res.write('data: [DONE]\n\n');
-          res.end();
-          return;
-        }
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(
-          JSON.stringify({
-            choices: [{ message: { content: text } }],
-            usage: { total_tokens: 12 },
-          }),
-        );
-      });
-    });
-    srv.on('connection', (socket) => {
-      sockets.add(socket);
-      socket.on('close', () => sockets.delete(socket));
-    });
-    srv.listen(0, '127.0.0.1', () => {
-      resolve({
-        baseUrl: `http://127.0.0.1:${srv.address().port}/v1`,
-        close() {
-          for (const socket of sockets) {
-            try {
-              socket.destroy();
-            } catch {
-              /* socket déjà fermé */
-            }
-          }
-          sockets.clear();
-          try {
-            srv.close();
-          } catch {
-            /* serveur déjà fermé */
-          }
-        },
-      });
-    });
+function capturePages(win) {
+  const capture = createCapture({
+    captureDir,
+    store,
+    startLocalTestProvider,
+    cleanupSmoke,
+    exit: (code) => app.exit(code),
   });
-}
-
-async function prepareCaptureData(win) {
-  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  const js = (code) => win.webContents.executeJavaScript(code);
-  let screen = '';
-  for (let index = 0; index < 150 && !screen; index += 1) {
-    try {
-      screen = await js(`document.body.innerText.includes('Bienvenue dans NEXUS-01')
-        ? 'setup'
-        : (document.body.innerText.includes("Console d'orchestration") ? 'console' : '')`);
-    } catch {
-      /* interface en cours de chargement */
-    }
-    if (!screen) await wait(100);
-  }
-  if (screen === 'setup') {
-    const provider = await startLocalTestProvider();
-    try {
-      const setupPayload = {
-        settings: {
-          baseUrl: provider.baseUrl,
-          apiKey: 'cle-capture-locale',
-          onboardingDone: true,
-          maxParallel: 3,
-          autoJudge: false,
-          obsidianEnabled: false,
-          obsidianPrompted: true,
-          brainLimitMb: 500,
-        },
-        models: [
-          { name: 'Alpha', provider: 'Local', api_model: 'alpha', specialty: 'general', temperature: 0.4 },
-          { name: 'Beta', provider: 'Local', api_model: 'beta', specialty: 'code', temperature: 0.4 },
-          { name: 'Gamma', provider: 'Local', api_model: 'gamma', specialty: 'analyse', temperature: 0.4 },
-        ],
-      };
-      const setupResult = await js(
-        `window.nexus.settings.completeSetup(${JSON.stringify(setupPayload)})`,
-      );
-      if (!setupResult?.ok) {
-        throw new Error(`Configuration de capture en échec : ${JSON.stringify(setupResult?.error || null)}`);
-      }
-      win.reload();
-      let ready = false;
-      for (let index = 0; index < 150 && !ready; index += 1) {
-        try {
-          ready = await js(
-            `document.body.innerText.includes("Console d'orchestration") && Boolean(document.querySelector('#prompt'))`,
-          );
-        } catch {
-          /* rechargement en cours */
-        }
-        if (!ready) await wait(100);
-      }
-      if (!ready) throw new Error('Console indisponible après la configuration de capture.');
-      const taskResult = await js(
-        `window.nexus.tasks.run(${JSON.stringify('Préparer une synthèse sur les énergies renouvelables')}, 'capture-task-1')`,
-      );
-      if (!taskResult?.ok || !taskResult?.data?.task) {
-        throw new Error(`Tâche de capture en échec : ${JSON.stringify(taskResult?.error || null)}`);
-      }
-      const chatResult = await js(
-        `window.nexus.chat.send(${JSON.stringify('Comment choisis-tu la meilleure réponse ?')}, 'capture-chat-1')`,
-      );
-      if (!chatResult?.ok) {
-        throw new Error(`Chat de capture en échec : ${JSON.stringify(chatResult?.error || null)}`);
-      }
-      const evolutionResult = await js('window.nexus.evolve.run()');
-      if (!evolutionResult?.ok) {
-        throw new Error(`Cycle de capture en échec : ${JSON.stringify(evolutionResult?.error || null)}`);
-      }
-      await store.flush();
-    } finally {
-      provider.close();
-    }
-  } else if (screen !== 'console') {
-    throw new Error('Écran initial de capture introuvable.');
-  }
-  let ready = false;
-  for (let index = 0; index < 150 && !ready; index += 1) {
-    try {
-      ready = await js(
-        `Boolean(document.querySelector('#prompt')) && document.body.innerText.includes('Nouvelle tâche') && document.body.innerText.includes('Noyau prêt')`,
-      );
-    } catch {
-      /* interface en cours de chargement */
-    }
-    if (!ready) await wait(100);
-  }
-  if (!ready) throw new Error('Console de capture indisponible.');
-}
-
-async function capturePages(win) {
-  fs.mkdirSync(captureDir, { recursive: true });
-  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  const until = (selector, title) =>
-    win.webContents.executeJavaScript(`(async () => {
-      for (let index = 0; index < 80; index += 1) {
-        const heading = document.querySelector('h1')?.textContent?.trim() ?? '';
-        if (document.querySelector(${JSON.stringify(selector)}) && heading.includes(${JSON.stringify(title)})) {
-          return true;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      }
-      return false;
-    })()`);
-  await new Promise((resolve) => {
-    if (!win.webContents.isLoading()) return resolve();
-    win.webContents.once('did-finish-load', resolve);
-  });
-  await prepareCaptureData(win);
-  await wait(1200);
-  const pages = [
-    ['console', '/console', '#prompt', "Console d'orchestration"],
-    ['agent', '/agent', 'button[role="tab"]', 'Agent'],
-    ['chat', '/chat', '#chat-input', 'Chat'],
-    ['modeles', '/modeles', 'input[type="range"]', 'Hub des modèles'],
-    ['evolution', '/evolution', 'main section', 'Optimisation des paramètres'],
-    ['journal', '/journal', 'main section', 'Journal de bord'],
-    ['parametres', '/parametres', '#settings-base', 'Paramètres'],
-    ['confidentialite', '/confidentialite', 'main section', 'Confidentialité'],
-    ['conditions', '/conditions', 'main section', "Conditions d'utilisation"],
-  ];
-  for (const [name, route, selector, title] of pages) {
-    await win.webContents.executeJavaScript(`window.location.hash = ${JSON.stringify(route)};`);
-    await until(selector, title);
-    await wait(400);
-    const image = await win.webContents.capturePage();
-    fs.writeFileSync(path.join(captureDir, `${name}.png`), image.toPNG());
-  }
-  process.stdout.write(`CAPTURE ${captureDir}\n`);
-  cleanupSmoke();
-  app.exit(0);
+  return capture.capturePages(win);
 }
 
 function cleanupSmoke() {
@@ -550,13 +295,20 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      webSecurity: true,
+      webviewTag: false,
+      allowRunningInsecureContent: false,
+      nodeIntegrationInWorker: false,
+      nodeIntegrationInSubFrames: false,
+      safeDialogs: true,
       spellcheck: false,
       backgroundThrottling: false,
       devTools: Boolean(devUrl),
     },
   });
 
-  hardenNavigation(win);
+  hardenNavigation(win, shell);
+  attachRenderDiagnostics(win);
   if (store.windowBounds()?.maximized) win.maximize();
   win.once('ready-to-show', () => {
     if (!isSmoke && !isWipeTest) win.show();
@@ -982,8 +734,8 @@ if (!gotLock) {
     } catch (err) {
       log.warn('Migration des artefacts de travail impossible', { message: err?.message });
     }
-    applyCsp();
-    hardenSession();
+    applyResponseSecurity(session.defaultSession, { devUrl });
+    hardenSession(session.defaultSession);
     app.on('web-contents-created', (_event, contents) => {
       contents.on('will-attach-webview', (event) => event.preventDefault());
     });
@@ -1042,6 +794,72 @@ if (!gotLock) {
     const resumeBackground = () => {
       backgroundPaused = false;
     };
+    const syncModels = async () => {
+      if (backgroundPaused) return null;
+      const settings = store.getSettings();
+      const provider = modelPresets.providerFor(settings);
+      if (!settings.baseUrl || (!settings.apiKey && settings.allowNoKey !== true)) {
+        const status = {
+          at: new Date().toISOString(),
+          status: 'no_key',
+          provider,
+          total: 0,
+          added: 0,
+          skipped: 0,
+          error: '',
+          addedNames: [],
+        };
+        store.setModelSync(status);
+        broadcast('models:synced', status);
+        return null;
+      }
+      try {
+        const result = await modelPresets.syncAll(store, settings);
+        const status = {
+          at: new Date().toISOString(),
+          status: result.status,
+          provider: result.provider,
+          total: result.total,
+          added: result.created.length,
+          skipped: result.skipped.length,
+          error: result.error || '',
+          addedNames: result.created.slice(0, 12).map((row) => row.api_model || row.name || ''),
+        };
+        store.setModelSync(status);
+        broadcast('models:synced', status);
+        if (result.created.length > 0) {
+          log.info('Modèles ajoutés automatiquement', {
+            count: result.created.length,
+            provider: result.provider,
+          });
+        } else if (result.status === 'error') {
+          log.warn('Synchronisation des modèles sans réponse', {
+            provider: result.provider,
+            error: result.error,
+          });
+        }
+        return result;
+      } catch (err) {
+        const status = {
+          at: new Date().toISOString(),
+          status: 'error',
+          provider,
+          total: 0,
+          added: 0,
+          skipped: 0,
+          error: String(err?.message || 'Le fournisseur n’a pas répondu.').slice(0, 200),
+          addedNames: [],
+        };
+        try {
+          store.setModelSync(status);
+          broadcast('models:synced', status);
+        } catch {
+          // Statut non enregistré : le journal garde la trace.
+        }
+        log.warn('Synchronisation des modèles ignorée', { message: err?.message });
+        return null;
+      }
+    };
     const services = {
       dataDir,
       toolbox,
@@ -1054,6 +872,7 @@ if (!gotLock) {
       sculta,
       pauseBackground,
       resumeBackground,
+      syncModels,
       reloadStore: async () => {
         await store.init({ dir: dataDir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
         await artifacts.init({ dir: dataDir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
@@ -1070,6 +889,9 @@ if (!gotLock) {
       devUrl,
     });
     if (!isSmoke && !isCapture && !isWipeTest) {
+      const modelSyncTimer = setInterval(() => { void syncModels(); }, 900000);
+      runtimeTimers.push(modelSyncTimer);
+      void syncModels();
       const tickSchedules = async () => {
         if (backgroundPaused || scheduleBusy) return;
         scheduleBusy = true;
@@ -1102,12 +924,24 @@ if (!gotLock) {
           if (!result.ready) log.warn('Moteur Magnitude indisponible au démarrage', { error: result.error || '' });
         }).catch((err) => log.warn('Cycle de vie Magnitude en échec', { message: err?.message }));
       }
+      const applyEvolutionSetting = createEvolutionSettingApplier({
+        dataDir,
+        store,
+        toolbox,
+        magnitude,
+        syncModels,
+        evolution,
+        log,
+        isMagnitudeEndpoint,
+      });
       const runEvolution = async () => {
         if (backgroundPaused) return;
         const settings = store.getSettings();
         if (!settings.evolutionEnabled) return;
         try {
-          evolution.scan(dataDir, settings);
+          await evolution.scan(dataDir, settings, {}, {
+            applySetting: applyEvolutionSetting,
+          });
         } catch (err) {
           log.warn('Auto-évolution ignorée', { message: err?.message });
         }

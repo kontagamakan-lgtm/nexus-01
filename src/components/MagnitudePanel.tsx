@@ -2,10 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   CircleAlert,
-  Copy,
   Cpu,
   Download,
-  FolderPlus,
   HardDriveDownload,
   LoaderCircle,
   MemoryStick,
@@ -18,6 +16,21 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import { ConfirmDialog } from './Modal';
+import MagnitudeFooter from './MagnitudeFooter';
+import { inputClass, PreBlock, smallButton } from './MagnitudeShared';
+import {
+  acquisitionTag,
+  asRow,
+  compactFacts,
+  isLoaded,
+  modelStateText,
+  progressValue,
+  residencyTag,
+  rowId,
+  rowsFrom,
+  text,
+  type Row,
+} from './magnitude-utils';
 import { useToast } from './toast-context';
 import { api, errorMessage } from '../lib/ipc';
 import type {
@@ -27,155 +40,6 @@ import type {
   MagnitudeStatus,
   SettingsView,
 } from '../lib/types';
-
-type Row = Record<string, unknown>;
-
-function asRow(value: unknown): Row {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Row) : {};
-}
-
-function text(value: unknown, fallback = ''): string {
-  if (typeof value === 'string') return value;
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
-  return fallback;
-}
-
-function rowsFrom(action: unknown, preferred: string[] = []): Row[] {
-  const data = asRow(action).data;
-  if (Array.isArray(data)) return data.map((item) => (typeof item === 'object' && item ? asRow(item) : { name: text(item) }));
-  const obj = asRow(data);
-  for (const key of [...preferred, 'models', 'results', 'folders', 'devices', 'items', 'downloads', 'recommendations']) {
-    if (Array.isArray(obj[key])) {
-      return (obj[key] as unknown[]).map((item) => (typeof item === 'object' && item ? asRow(item) : { name: text(item) }));
-    }
-  }
-  return [];
-}
-
-function pretty(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  try {
-    const raw = JSON.stringify(value, null, 2);
-    return raw.length > 2400 ? `${raw.slice(0, 2400)}…` : raw;
-  } catch {
-    return String(value);
-  }
-}
-
-function rowId(row: Row, index: number, keys: string[] = ['modelId', 'id', 'name', 'model', 'path', 'repo_id']): string {
-  for (const key of keys) {
-    const value = text(row[key]);
-    if (value) return value;
-  }
-  return `#${index + 1}`;
-}
-
-function tagOf(value: unknown): string {
-  const row = asRow(value);
-  return text(row._tag || row.tag);
-}
-
-function residencyStateOf(row: Row): Row {
-  return asRow(asRow(row.acquisitionState).residencyState);
-}
-
-function residencyTag(row: Row): string {
-  return tagOf(residencyStateOf(row));
-}
-
-function acquisitionTag(row: Row): string {
-  return tagOf(row.acquisitionState);
-}
-
-function isLoaded(row: Row): boolean {
-  const residency = residencyTag(row).toLowerCase();
-  const serving = tagOf(row.servingState).toLowerCase();
-  return row.loaded === true
-    || row.running === true
-    || row.status === 'loaded'
-    || row.state === 'loaded'
-    || residency === 'ready'
-    || residency === 'loaded'
-    || serving === 'ready';
-}
-
-function modelStateText(row: Row): string {
-  const residency = residencyStateOf(row);
-  const residencyLabel = tagOf(residency);
-  if (residencyLabel) {
-    if (residencyLabel.toLowerCase() === 'loading') {
-      const stage = text(residency.stage);
-      const fraction = progressValue(row);
-      const details = [stage, fraction !== null ? `${Math.round(fraction)} %` : ''].filter(Boolean).join(' ');
-      return details ? `${residencyLabel} (${details})` : residencyLabel;
-    }
-    return residencyLabel;
-  }
-  const acquisition = acquisitionTag(row);
-  if (acquisition) return acquisition;
-  return text(row.status || row.state || row.phase || (isLoaded(row) ? 'loaded' : ''));
-}
-
-function progressValue(row: Row): number | null {
-  const residency = residencyStateOf(row);
-  const acquisition = asRow(row.acquisitionState);
-  const fraction = row.fraction ?? residency.fraction ?? acquisition.fraction;
-  if (typeof fraction === 'number' && Number.isFinite(fraction)) {
-    return Math.max(0, Math.min(100, fraction <= 1 ? fraction * 100 : fraction));
-  }
-  const raw = row.progress ?? row.percent ?? row.percentage;
-  if (typeof raw === 'number' && Number.isFinite(raw)) {
-    return Math.max(0, Math.min(100, raw <= 1 && row.progress !== undefined ? raw * 100 : raw));
-  }
-  if (typeof raw === 'string') {
-    const match = raw.match(/\d+(?:[.,]\d+)?/);
-    if (match) return Math.max(0, Math.min(100, Number(match[0].replace(',', '.'))));
-  }
-  return null;
-}
-
-function compactFacts(row: Row): string {
-  const source = { ...asRow(row.detail), ...row };
-  const keys: [string, string][] = [
-    ['size', 'Taille'],
-    ['size_gb', 'Taille (Go)'],
-    ['size_bytes', 'Taille (octets)'],
-    ['quantization', 'Quantification'],
-    ['quant', 'Quantification'],
-    ['speed', 'Vitesse'],
-    ['speed_tokens_per_s', 'Vitesse (jetons/s)'],
-    ['estimated_speed', 'Vitesse estimée'],
-    ['tokens_per_second', 'Jetons/s'],
-    ['placement', 'Placement'],
-    ['location', 'Emplacement'],
-    ['gpu_layers', 'Couches GPU'],
-    ['vram_gb', 'VRAM (Go)'],
-    ['ram_gb', 'RAM (Go)'],
-  ];
-  const parts: string[] = [];
-  for (const [key, label] of keys) {
-    const value = source[key];
-    if (value === undefined || value === null || value === '') continue;
-    const rendered = Array.isArray(value) ? value.map((item) => text(item)).join(', ') : text(value);
-    if (rendered) parts.push(`${label} : ${rendered}`);
-  }
-  return parts.join(' · ');
-}
-
-const smallButton =
-  'inline-flex items-center justify-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink transition hover:bg-panel-2 disabled:cursor-not-allowed disabled:opacity-40';
-const inputClass =
-  'w-full rounded-lg border border-line bg-panel-2 px-3 py-2 font-mono text-xs outline-none focus:border-neon/60';
-
-function PreBlock({ value }: { value: unknown }) {
-  const rendered = typeof value === 'string' ? value : pretty(value);
-  if (!rendered) return null;
-  return (
-    <pre className="mt-2 max-h-56 overflow-auto rounded-lg border border-line bg-void/60 p-2.5 font-mono text-[11px] leading-relaxed text-ink-dim">
-      {rendered}
-    </pre>
-  );
-}
 
 export default function MagnitudePanel({
   onSettingsUpdated,
@@ -495,6 +359,43 @@ export default function MagnitudePanel({
       window.dispatchEvent(new Event('nexus:refresh'));
       await refresh();
     }, 'Clé réseau Magnitude effacée.');
+
+  const checkUpdate = () =>
+    updateAction('update-check', async () => {
+      const result = await api.magnitude.updateCheck();
+      setUpdateInfo(result.data ?? result);
+    });
+
+  const checkUpdateStatus = () =>
+    updateAction('update-status', async () => {
+      const result = await api.magnitude.updateStatus();
+      setUpdateInfo(result.data ?? result);
+    });
+
+  const installUpdate = () =>
+    updateAction('update-install', async () => {
+      const result = await api.magnitude.updateInstall();
+      setUpdateInfo(result.data ?? result);
+      await refresh();
+    }, 'Mise à jour Magnitude installée.');
+
+  const unpinVersion = () =>
+    updateAction('update-unpin', async () => {
+      const result = await api.magnitude.updateUnpin();
+      setUpdateInfo({ unpinned: true, ...result });
+      setSettings((current) => (current ? { ...current, magnitudePinnedVersion: '' } : current));
+      await refresh();
+    }, 'Version Magnitude désépinglée.');
+
+  const pinVersion = () =>
+    updateAction('update-pin', async () => {
+      const result = await api.magnitude.updatePin();
+      setUpdateInfo({ pinned: true, ...result });
+      setSettings((current) => (current
+        ? { ...current, magnitudePinnedVersion: result.pinnedVersion || current.magnitudePinnedVersion }
+        : current));
+      await refresh();
+    }, 'Version Magnitude épinglée.');
 
   const loaded = models.some(isLoaded);
   const downloads = models.filter((row) => {
@@ -950,142 +851,28 @@ export default function MagnitudePanel({
         </details>
       </div>
 
-      <div className="mt-4 border-t border-line pt-4">
-        <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold">
-          <FolderPlus className="h-4 w-4 text-neon" aria-hidden="true" /> Dossiers GGUF existants
-        </h3>
-        <p className="mb-2 text-xs text-ink-dim">
-          Réutilisez les modèles déjà installés par Ollama, LM Studio, llama.cpp ou Hugging Face.
-        </p>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            value={folderPath}
-            onChange={(event) => setFolderPath(event.target.value)}
-            placeholder="C:\\Users\\vous\\.cache\\huggingface\\hub"
-            aria-label="Dossier GGUF à ajouter"
-            className={`${inputClass} min-w-0 flex-1`}
-          />
-          <button type="button" onClick={() => void addFolder()} disabled={Boolean(busy) || !folderPath.trim()} className={smallButton}>Ajouter</button>
-          <button type="button" onClick={() => void loadFolders()} disabled={Boolean(busy)} className={smallButton}>Lister</button>
-        </div>
-        {folders.length > 0 && (
-          <ul className="mt-2 space-y-1.5">
-            {folders.map((row, index) => {
-              const target = rowId(row, index, ['path', 'id', 'name']);
-              const active = row.enabled !== false;
-              return (
-                <li key={`${target}-${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-panel-2 px-3 py-2">
-                  <span className="break-all font-mono text-[11px] text-ink">{target}{row.models !== undefined ? ` · ${Array.isArray(row.models) ? row.models.length : text(row.models)} modèle(s)` : ''}</span>
-                  <button type="button" onClick={() => void toggleFolder(target, active)} disabled={Boolean(busy)} className={smallButton}>
-                    {active ? 'Désactiver' : 'Activer'}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-
-      <div className="mt-4 grid gap-4 border-t border-line pt-4 lg:grid-cols-2">
-        <div>
-          <h3 className="mb-1 text-sm font-semibold">Compte Hugging Face</h3>
-          <button type="button" onClick={() => void checkHf()} disabled={Boolean(busy)} className={smallButton}>
-            Vérifier le compte HF
-          </button>
-          <PreBlock value={hfInfo} />
-          <p className="mt-2 text-[11px] text-ink-dim">
-            Pour un modèle protégé, connectez-vous dans le terminal :{' '}
-            <code className="font-mono text-ink">magnitude hf login</code>. Pour vous déconnecter :{' '}
-            <code className="font-mono text-ink">magnitude hf logout</code>. NEXUS-01 ne stocke jamais le jeton Hugging Face.
-          </p>
-        </div>
-
-        <div>
-          <h3 className="mb-1 text-sm font-semibold">Mises à jour Magnitude</h3>
-          <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => updateAction('update-check', async () => { const r = await api.magnitude.updateCheck(); setUpdateInfo(r.data ?? r); })}
-              disabled={Boolean(busy) || !status?.installed}
-              className={smallButton}
-            >
-              Vérifier
-            </button>
-            <button
-              type="button"
-              onClick={() => updateAction('update-status', async () => { const r = await api.magnitude.updateStatus(); setUpdateInfo(r.data ?? r); })}
-              disabled={Boolean(busy) || !status?.installed}
-              className={smallButton}
-            >
-              Statut
-            </button>
-            <button
-              type="button"
-              onClick={() => updateAction('update-install', async () => {
-                const r = await api.magnitude.updateInstall();
-                setUpdateInfo(r.data ?? r);
-                await refresh();
-              }, 'Mise à jour Magnitude installée.')}
-              disabled={Boolean(busy) || !status?.installed}
-              className={smallButton}
-            >
-              Installer la mise à jour
-            </button>
-            {pinned ? (
-              <button
-                type="button"
-                onClick={() => updateAction('update-unpin', async () => {
-                  const r = await api.magnitude.updateUnpin();
-                  setUpdateInfo({ unpinned: true, ...r });
-                  setSettings((current) => (current ? { ...current, magnitudePinnedVersion: '' } : current));
-                  await refresh();
-                }, 'Version Magnitude désépinglée.')}
-                disabled={Boolean(busy)}
-                className={smallButton}
-              >
-                Désépingler {pinned}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => updateAction('update-pin', async () => {
-                  const r = await api.magnitude.updatePin();
-                  setUpdateInfo({ pinned: true, ...r });
-                  setSettings((current) => (current ? { ...current, magnitudePinnedVersion: r.pinnedVersion || current.magnitudePinnedVersion } : current));
-                  await refresh();
-                }, 'Version Magnitude épinglée.')}
-                disabled={Boolean(busy) || !status?.installed}
-                className={smallButton}
-              >
-                Épingler la version
-              </button>
-            )}
-          </div>
-          <PreBlock value={updateInfo} />
-        </div>
-      </div>
-
-      <div className="mt-4 border-t border-line pt-4">
-        <h3 className="mb-1 text-sm font-semibold">Journal et diagnostic du moteur</h3>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => void copyDiagnostic()} disabled={Boolean(busy)} className={smallButton}>
-            <Copy className="h-3.5 w-3.5" aria-hidden="true" /> Copier le diagnostic
-          </button>
-          <button type="button" onClick={() => void showDiagnostic()} disabled={Boolean(busy)} className={smallButton}>
-            Afficher le diagnostic
-          </button>
-        </div>
-        {diagnosticText && <PreBlock value={diagnosticText} />}
-        <div className="mt-2 rounded-lg border border-line bg-void/60 p-2.5">
-          {status?.logs && status.logs.length > 0 ? (
-            <pre className="max-h-40 overflow-auto font-mono text-[10px] leading-relaxed text-ink-dim">
-              {status.logs.slice(-14).map((row) => `${row.at.slice(11, 19)} ${row.line}`).join('\n')}
-            </pre>
-          ) : (
-            <p className="text-[11px] text-ink-dim">Aucune sortie du moteur capturée pour le moment.</p>
-          )}
-        </div>
-      </div>
+      <MagnitudeFooter
+        busy={busy}
+        status={status}
+        folderPath={folderPath}
+        setFolderPath={setFolderPath}
+        folders={folders}
+        loadFolders={loadFolders}
+        addFolder={addFolder}
+        toggleFolder={toggleFolder}
+        hfInfo={hfInfo}
+        checkHf={checkHf}
+        updateInfo={updateInfo}
+        pinned={pinned}
+        checkUpdate={checkUpdate}
+        checkUpdateStatus={checkUpdateStatus}
+        installUpdate={installUpdate}
+        unpinVersion={unpinVersion}
+        pinVersion={pinVersion}
+        diagnosticText={diagnosticText}
+        copyDiagnostic={copyDiagnostic}
+        showDiagnostic={showDiagnostic}
+      />
 
       <ConfirmDialog
         open={Boolean(confirmRemove)}
