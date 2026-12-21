@@ -959,9 +959,9 @@ app.whenReady().then(async () => {
     );
     const mcpPanelText = await js(`document.body.innerText.replace(/\\s+/g, ' ')`);
     const mcpMarkitdownRendered = Boolean(
-      mcpPanelText.includes('Snow Shot (optionnel, externe)') &&
-        mcpPanelText.includes('Hex (optionnel, externe, lecture seule)') &&
-        mcpPanelText.includes('MarkItDown (optionnel, externe, stdio)') &&
+      mcpPanelText.includes('Snow Shot (externe)') &&
+        mcpPanelText.includes('Hex (externe, lecture seule)') &&
+        mcpPanelText.includes('MarkItDown (externe, stdio)') &&
         mcpPanelText.includes('Liste blanche stricte appliquée même avec allowedTools') &&
         mcpPanelText.includes('convert_to_markdown seulement') &&
         mcpPanelText.includes('dossier autorisé') &&

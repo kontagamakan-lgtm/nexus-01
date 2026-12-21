@@ -3475,7 +3475,7 @@ app.whenReady().then(async () => {
     const evolutionMcpBefore = evolutionMcpShape(store.getSettings());
     await js(`window.location.hash = '#/parametres'; true`);
     const mcpPanelReady = await waitFor(
-      () => js(`!!document.getElementById('mcp-servers') && document.body.innerText.includes('Playwright MCP (optionnel, externe, stdio)') && [...document.querySelectorAll('select')].some((el) => el.getAttribute('aria-label') === 'Profil Playwright MCP')`),
+      () => js(`!!document.getElementById('mcp-servers') && document.body.innerText.includes('Playwright MCP (externe, stdio)') && [...document.querySelectorAll('select')].some((el) => el.getAttribute('aria-label') === 'Profil Playwright MCP')`),
       6000,
     );
     const mcpProfileSet = await setAria('Profil Playwright MCP', 'test-local');
