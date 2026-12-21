@@ -14,7 +14,8 @@ automatique avec GitHub n’est effectuée.
 - `skills/consommer-api-publique.md` : limites réelles de `web_fetch` (GET, HTTPS public, aucun en-tête, aucun POST, aucun secret) et extraction du JSON.
 - `commands/api-publique.md` : commande `/api-publique` pour proposer deux ou trois API adaptées.
 - `commands/verifier-api.md` : commande `/verifier-api` pour contrôler une API avant intégration.
-- `manifest.json` : manifeste déterministe avec empreintes SHA-256 des sept fichiers importables.
+- `manifest.json` : manifeste déterministe avec empreintes SHA-256 des sept fichiers importables (version 1.1.0).
+- `verification-2026-12-21.md` : note de vérification datée avec l’échantillon testé, les 13 blocages `robots.txt`, REST Countries à migrer vers la v5, Semantic Scholar en 429 sans clé et le budget OpenAlex de 0,10 $ par jour.
 - `NOTICE.md`, `LICENSE` et `provenance.md` : attribution, licence MIT du catalogue source et provenance datée.
 
 ## Contenu de l’annuaire
@@ -24,7 +25,8 @@ Les 87 entrées ont été sélectionnées dans le README du dépôt public-apis 
 comporte le nom, le lien vers la documentation, une description en français, les colonnes
 Auth, HTTPS, CORS et une remarque. La licence MIT du catalogue ne couvre pas les données
 servies par chaque API : vérifier les conditions, la licence et l’attribution propres à
-chaque service.
+chaque service. La version 1.1.0 du 21 décembre 2026 ajoute les remarques mesurées avec
+`web_fetch` ; la note `verification-2026-12-21.md` donne le détail du test.
 
 ## Utilisation
 

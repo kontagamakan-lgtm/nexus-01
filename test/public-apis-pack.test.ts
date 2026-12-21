@@ -56,6 +56,7 @@ describe('pack Markdown statique API publiques', () => {
     expect(catalog.id).toBe('public-apis');
     expect(catalog.title).toBe('Pack API publiques');
     expect(catalog.license).toBe('MIT');
+    expect(catalog.version).toBe('1.1.0');
     expect(catalog.items).toHaveLength(7);
     expect(catalog.items.filter((item: any) => item.kind === 'skill').map((item: any) => item.name).sort()).toEqual([
       'api-publiques-dev-data',
@@ -104,6 +105,7 @@ describe('pack Markdown statique API publiques', () => {
       'skills/api-publiques-science-societe.md',
       'skills/consommer-api-publique.md',
       'skills/methode-api-publique.md',
+      'verification-2026-12-21.md',
     ]);
     expect(files.some((file) => /\.(?:js|cjs|mjs|sh|ps1|bat|cmd|py|exe|dll|png|jpe?g|webp|svg|mp4|zip)$/i.test(file))).toBe(false);
 
@@ -151,6 +153,22 @@ describe('pack Markdown statique API publiques', () => {
     expect(bodies['consommer-api-publique']).toContain('15 secondes');
     expect(bodies['consommer-api-publique']).toContain('robots.txt');
     expect(bodies['consommer-api-publique']).toContain('web-tools.cjs');
+    expect(bodies['consommer-api-publique']).toContain('13 API du pack');
+    expect(bodies['consommer-api-publique']).toContain('api.frankfurter.dev');
+    expect(bodies['consommer-api-publique']).toContain('Open-Meteo');
+    const devBody = bodies['api-publiques-dev-data'] as string;
+    const scienceBody = bodies['api-publiques-science-societe'] as string;
+    const quotidienBody = bodies['api-publiques-quotidien'] as string;
+    const allSheets = [devBody, scienceBody, quotidienBody].join('\n');
+    expect(allSheets.match(/bloquée par `robots\.txt`/g)).toHaveLength(13);
+    expect(devBody).toMatch(/\| Agify\.io \|.*bloquée par `robots\.txt`/);
+    expect(devBody).toMatch(/\| REST Countries \|.*migrer vers la v5/);
+    expect(scienceBody).toMatch(/\| Semantic Scholar \|.*HTTP 429 sans clé/);
+    expect(scienceBody).toMatch(/\| OpenAlex \|.*0,10 \$ par jour/);
+    expect(scienceBody).toMatch(/\| arXiv \|.*bloquée par `robots\.txt`/);
+    expect(scienceBody).toMatch(/\| Sunrise and Sunset \|.*bloquée par `robots\.txt`/);
+    expect(quotidienBody).toMatch(/\| Open-Meteo \|.*bloquée par `robots\.txt`/);
+    expect(quotidienBody).toMatch(/\| Nager\.Date \|.*bloquée par `robots\.txt`/);
     expect(bodies['api-publique']).toContain('deux ou trois API');
     expect(bodies['api-publique']).toContain('skill_read');
     expect(bodies['verifier-api']).toContain('Verdict');
@@ -161,6 +179,18 @@ describe('pack Markdown statique API publiques', () => {
     expect(readme).toContain('21 décembre 2026');
     expect(readme).toContain('public-apis');
     expect(readme).toContain('MIT');
+    expect(readme).toContain('verification-2026-12-21.md');
+    expect(readme).toContain('0,10 $ par jour');
+    const verificationNote = fs.readFileSync(path.join(root, 'verification-2026-12-21.md'), 'utf8');
+    expect(verificationNote).toContain('21 décembre 2026');
+    expect(verificationNote).toContain('13');
+    expect(verificationNote).toContain('robots.txt');
+    expect(verificationNote).toContain('REST Countries');
+    expect(verificationNote).toContain('v5');
+    expect(verificationNote).toContain('Semantic Scholar');
+    expect(verificationNote).toContain('429');
+    expect(verificationNote).toContain('OpenAlex');
+    expect(verificationNote).toContain('0,10');
     const notice = fs.readFileSync(path.join(root, 'NOTICE.md'), 'utf8');
     expect(notice).toContain('2 788');
     expect(notice).toContain('1 315');
@@ -170,6 +200,8 @@ describe('pack Markdown statique API publiques', () => {
     expect(provenance).toContain('21 décembre 2026');
     expect(provenance).toContain('87 API');
     expect(provenance).toContain('Copyright (c) 2022 public-apis');
+    expect(provenance).toContain('verification-2026-12-21.md');
+    expect(provenance).toContain('13 API bloquées');
     expect(fs.readFileSync(path.join(root, 'LICENSE'), 'utf8')).toContain('MIT License');
 
     const tampered = {

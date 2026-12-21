@@ -110,6 +110,7 @@ const requiredModules = [
   'packs/public-apis/NOTICE.md',
   'packs/public-apis/LICENSE',
   'packs/public-apis/provenance.md',
+  'packs/public-apis/verification-2026-12-21.md',
   'packs/public-apis/manifest.json',
   'packs/public-apis/skills/api-publiques-dev-data.md',
   'packs/public-apis/skills/api-publiques-science-societe.md',

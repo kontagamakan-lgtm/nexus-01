@@ -6,7 +6,7 @@ description: Annuaire distillé d’API sans clé et en HTTPS pour le développe
 # API publiques : développement et données
 
 Catalogue distillé depuis le dépôt public-apis (snapshot du 21 décembre 2026).
-Toutes les lignes ont été filtrées sur Auth=Non et HTTPS=Oui dans la source. La colonne CORS et les remarques sont indicatives : vérifier la documentation avant usage. La licence MIT du catalogue ne couvre pas les données servies par chaque API. Les appels réels passent par `web_fetch` en GET uniquement, sans en-tête personnalisé et sans secret ; voir la compétence `consommer-api-publique`.
+Toutes les lignes ont été filtrées sur Auth=Non et HTTPS=Oui dans la source. La colonne CORS et les remarques sont indicatives : vérifier la documentation avant usage. La licence MIT du catalogue ne couvre pas les données servies par chaque API. Les remarques datées du 21/12/2026 proviennent d’un test réel avec `web_fetch` ; la note `verification-2026-12-21.md` détaille l’échantillon et les limites. Les appels réels passent par `web_fetch` en GET uniquement, sans en-tête personnalisé et sans secret ; voir la compétence `consommer-api-publique`.
 
 ## Développement et outils
 
@@ -20,7 +20,7 @@ Toutes les lignes ont été filtrées sur Auth=Non et HTTPS=Oui dans la source. 
 | DuckDuckGo Instant Answer | [DuckDuckGo](https://api.duckduckgo.com/) | Réponses instantanées, résumés et définitions. | Non | Oui | Oui | Ne remplace pas une recherche web complète. |
 | Common Crawl | [Common Crawl](https://index.commoncrawl.org/) | Interroger l’index des archives web de Common Crawl. | Non | Oui | Oui | Index volumineux ; réponses parfois lentes et bornées. |
 | base64hub | [base64hub](https://base64hub.com/docs/api/) | Encoder, décoder et valider du Base64. | Non | Oui | Oui | Ne jamais placer de secret dans l’URL ou la charge utile. |
-| Agify.io | [Agify.io](https://agify.io) | Estimer l’âge associé à un prénom. | Non | Oui | Oui | Estimation statistique ; ne pas en faire une donnée personnelle fiable. |
+| Agify.io | [Agify.io](https://agify.io) | Estimer l’âge associé à un prénom. | Non | Oui | Oui | Estimation statistique ; ne pas en faire une donnée personnelle fiable. Test `web_fetch` du 21/12/2026 : bloquée par `robots.txt`. |
 | Cloudflare Trace | [cloudflare-trace-api](https://github.com/fawazahmed0/cloudflare-trace-api) | Afficher l’IP, le pays, l’horodatage et la version HTTP/TLS vus par Cloudflare. | Non | Oui | Oui | Miroir documenté d’un point de terminaison Cloudflare. |
 
 ## Données ouvertes
@@ -31,7 +31,7 @@ Toutes les lignes ont été filtrées sur Auth=Non et HTTPS=Oui dans la source. 
 | CollegeScoreCard.ed.gov | [College Scorecard](https://collegescorecard.ed.gov/data/) | Données sur les établissements d’enseignement supérieur américains. | Non | Oui | Inconnu | Données officielles ; documentation orientée fichiers. |
 | Nobel Prize | [Nobel Prize](https://www.nobelprize.org/about/developer-zone-2/) | Lauréats, prix et événements Nobel. | Non | Oui | Oui | Citer la fondation Nobel et vérifier les conditions d’attribution. |
 | Callook.info | [Callook.info](https://callook.info) | Indicatifs et informations des radioamateurs américains. | Non | Oui | Inconnu | Données de test ou de démonstration ; couverture américaine. |
-| REST Countries | [REST Countries](https://restcountries.com) | Données sur les pays : drapeaux, langues, devises et régions. | Non | Oui | Oui | Vérifier la version des champs ; utile pour joints par code pays. |
+| REST Countries | [REST Countries](https://restcountries.com) | Données sur les pays : drapeaux, langues, devises et régions. | Non | Oui | Oui | Vérifier la version des champs ; utile pour joints par code pays. Test `web_fetch` du 21/12/2026 : API v3.1 dépréciée (HTTP 200 avec `success: false`) ; migrer vers la v5. |
 | Statistics of the World | [Statistics of the World](https://statisticsoftheworld.com/api-docs) | Indicateurs économiques de 218 pays : PIB, population, inflation. | Non | Oui | Oui | Source secondaire ; citer l’organisme d’origine. |
 | World Bank | [Banque mondiale](https://datahelpdesk.worldbank.org/knowledgebase/topics/125589) | Indicateurs de développement de la Banque mondiale. | Non | Oui | Non | CORS absent, sans effet pour `web_fetch` ; réponses XML ou JSON. |
 

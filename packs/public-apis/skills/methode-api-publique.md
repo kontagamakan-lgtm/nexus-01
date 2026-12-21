@@ -38,11 +38,14 @@ Checklist de décision avant d’intégrer ou d’interroger une API publique. E
 - Vérifier que la réponse contient la donnée attendue et non une page de connexion ou un message anti-robot.
 - Ne pas envoyer d’en-tête personnalisé, de cookie, de jeton ou de clé API ; ne pas tenter de POST ou d’autre méthode.
 - Respecter le délai de 15 secondes, la limite de 1,5 Mo, les cinq redirections et le fichier robots.txt appliqués par `web_fetch`.
+- Un refus pour `robots.txt` arrive avant l’appel réseau : le noter comme limite de `web_fetch`, pas comme panne de l’API.
+- Vérifier aussi les erreurs applicatives dans une réponse HTTP 200 (API dépréciée, `success: false`) et les plafonds annoncés (budget, quota, 429).
 
 ## 5. Décider et citer
 
 - Conclure par : utilisable sans clé, utilisable avec limites, ou non utilisable avec `web_fetch`.
 - Indiquer l’URL de documentation, la date du test, le code HTTP observé et les limites constatées.
+- Consulter la note de vérification datée du pack (`verification-2026-12-21.md`) et citer le test sans promettre que l’API restera disponible.
 - Citer la source et la licence des données ; ne pas présenter une donnée agrégée comme officielle.
 - En cas de doute ou de blocage, dire ce qui manque et proposer une alternative sans secret.
 - Utiliser `consommer-api-publique` pour extraire les données et signaler ce qui reste impossible.
