@@ -309,6 +309,16 @@ contextBridge.exposeInMainWorld('nexus', {
     list: () => invoke('public-apis:list'),
     importItems: (items, allowRepin) => invoke('public-apis:import', { items, allowRepin: allowRepin === true }),
   },
+  infisicalPack: {
+    list: () => invoke('infisical:list'),
+    importItems: (items, allowRepin) => invoke('infisical:import', { items, allowRepin: allowRepin === true }),
+  },
+  infisical: {
+    status: () => invoke('infisical:status'),
+    save: (payload) => invoke('infisical:save', payload),
+    names: (payload) => invoke('infisical:names', payload),
+    sync: (payload) => invoke('infisical:sync', payload),
+  },
   packs: {
     pins: () => invoke('packs:pins'),
   },

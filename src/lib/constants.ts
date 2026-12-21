@@ -20,6 +20,12 @@ export const STATUS_LABELS: Record<string, string> = {
   quarantine: 'Quarantaine',
 };
 
+export const KEY_STATE_LABELS: Record<string, string> = {
+  available: 'disponible',
+  exhausted: 'épuisée',
+  invalid: 'invalide',
+};
+
 export const MUT_COLORS: Record<string, string> = {
   mutation: '#22d3ee',
   recombinaison: '#2dd4bf',

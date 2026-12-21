@@ -30,6 +30,7 @@ const JSON_FILES = [
   'skill-review.json',
   'design-passports.json',
   'model-key-pools.json',
+  'infisical.json',
 ];
 const LINE_FILES = [
   'metrics.jsonl',

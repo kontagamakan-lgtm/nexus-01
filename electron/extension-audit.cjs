@@ -66,6 +66,13 @@ const SECRET_PATTERNS = [
     re: /\bsk-(?:proj-)?[A-Za-z0-9_-]{16,}\b|\b(?:ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{16,}\b|\bAIza[0-9A-Za-z_-]{20,}\b|\bAKIA[0-9A-Z]{16}\b|\bxox[baprs]-[A-Za-z0-9-]{10,}\b/,
     message: 'Clé API détectée : valeur masquée.',
   },
+  { code: 'secret.infisical_token', severity: 'high', re: /\bst\.[A-Za-z0-9_-]{1,}\.[A-Za-z0-9_-]{4,}\b/, message: 'Jeton Infisical détecté : valeur masquée.' },
+  {
+    code: 'secret.infisical_env',
+    severity: 'high',
+    re: /\bINFISICAL_(?!(?:ENABLED_TOOLS|MASK_SECRET_VALUES|HOST_URL)\b)[A-Z0-9_]+\s*[=:]\s*["']?(?!\[MASQU)(?!(?:your|example|placeholder|changeme|replace|dummy|sample|fake|process\.env|z\.|env\.|\$|%|<|\{\{))[^\s"'&,;]{8,}/i,
+    message: 'Variable d’environnement Infisical détectée : valeur masquée.',
+  },
   { code: 'secret.bearer', severity: 'high', re: /\bBearer\s+[A-Za-z0-9._~+/=-]{12,}/i, message: 'Jeton Bearer détecté : valeur masquée.' },
   {
     code: 'secret.assignment',

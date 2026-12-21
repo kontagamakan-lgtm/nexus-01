@@ -117,6 +117,37 @@ export function sampleProviderCatalog(patch: Record<string, any> = {}): any {
   };
 }
 
+export function sampleInfisicalStatus(patch: Record<string, any> = {}): any {
+  return {
+    configured: true, mode: 'cli', cliPath: 'infisical', apiUrl: 'https://app.infisical.com',
+    projectId: 'projet-demo', environment: 'dev', secretPath: '/', recursive: false,
+    targetModel: 'modele-a', selectedSecrets: ['CLE_API_A'], hasClientId: false, hasClientSecret: false,
+    clientIdHint: '', clientSecretHint: '', artifact: 'infisical.json',
+    mcpTools: ['list-projects', 'list-folders', 'list-secrets'], ...patch,
+  };
+}
+
+export function sampleInfisicalSync(patch: Record<string, any> = {}): any {
+  return {
+    ok: true, mode: 'cli', projectId: 'projet-demo', environment: 'dev', secretPath: '/', model: 'modele-a',
+    fetched: 2, selected: 1, added: 1, duplicates: 0, rejected: 0, capped: 0, total: 3, available: 3,
+    activeHint: '••••1111', missingCount: 0, missingNames: [],
+    addedKeys: [{ id: 'k3', label: 'CLE_API_A', hint: '••••9999', state: 'available' }], hints: ['••••9999'], ...patch,
+  };
+}
+
+export function sampleInfisicalPack(patch: Record<string, any> = {}): any {
+  return {
+    id: 'infisical', title: 'Pack Infisical', version: '1.0.0', license: 'MIT',
+    attribution: 'Distillé depuis Infisical/ai-skills, licence MIT.',
+    items: [
+      { id: 'skill:infisical-installation-cli', kind: 'skill', name: 'infisical-installation-cli', title: 'Installation et CLI Infisical', description: 'CLI Infisical.', chars: 1200, maxChars: 12000, valid: true, error: '', findings: [] },
+      { id: 'command:infisical-plan', kind: 'command', name: 'infisical-plan', title: '/infisical-plan', description: 'Plan Infisical.', chars: 800, maxChars: 14000, valid: true, error: '', findings: [] },
+    ],
+    limits: { maxSkills: 80, maxCommands: 80, maxSkillChars: 12000, maxCommandChars: 14000, maxImportItems: 20 }, ...patch,
+  };
+}
+
 export function sampleKeyPool(model = 'modele-a', patch: Record<string, any> = {}): any {
   return {
     model, total: 2, available: 2, exhausted: 0, invalid: 0, disabled: 0, activeHint: '••••1111',
@@ -208,6 +239,12 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'models.addFree': return { provider: 'Test', catalog: '', status: 'ok', total: 0, filtered: 0, created: [], skipped: [], inactive: 0, activePool: true, warning: '', error: '' };
     case 'models.syncAll': return { provider: 'Test', source: 'none', status: 'no_key', total: 0, created: [], skipped: [], error: '' };
     case 'models.syncStatus': return sampleModelSyncStatus();
+    case 'infisical.status': return sampleInfisicalStatus();
+    case 'infisical.save': return sampleInfisicalStatus(args[0] || {});
+    case 'infisical.names': return { names: ['CLE_API_A', 'CLE_API_B'], count: 2, mode: 'cli', projectId: 'projet-demo', environment: 'dev', secretPath: '/' };
+    case 'infisical.sync': return sampleInfisicalSync(args[0] || {});
+    case 'infisicalPack.list': return sampleInfisicalPack();
+    case 'infisicalPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Infisical' };
     case 'keyPools.list': return [];
     case 'keyPools.get': return sampleKeyPool(args[0]);
     case 'keyPools.add': return sampleKeyPool(args[0], { added: 0, duplicates: 0, rejected: 0, capped: 0 });

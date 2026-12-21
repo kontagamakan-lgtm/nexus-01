@@ -1,0 +1,74 @@
+{
+  "manifestVersion": 1,
+  "packVersion": "1.0.0",
+  "id": "infisical",
+  "title": "Pack Infisical",
+  "license": "MIT",
+  "attribution": "Distillé en français depuis Infisical/ai-skills (github.com/Infisical/ai-skills), Copyright (c) 2026 Infisical Inc., licence MIT. Compétences réécrites et commandes originales pour NEXUS-01 ; aucun secret, aucun script.",
+  "items": [
+    {
+      "kind": "skill",
+      "file": "skills/infisical-agent.md",
+      "name": "infisical-agent",
+      "title": "Agent Infisical",
+      "description": "Configurer l’Agent Infisical pour rendre des secrets dans des fichiers avec des modèles Go, gérer le cycle de vie des jetons, exit-after-auth, la révocation à l’arrêt et les limites de licence.",
+      "chars": 3144,
+      "sha256": "08383ed98ff52561ed14594733a89816358b7ccc8fce5d934d1b2b15a4e6bfd7"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/infisical-api.md",
+      "name": "infisical-api",
+      "title": "API Infisical et synchronisation",
+      "description": "Utiliser l’API v4 d’Infisical avec une identité machine Universal Auth pour lister ou lire des secrets, choisir entre CLI et API, et synchroniser vers un pool de clés NEXUS-01 sans fuite de valeur.",
+      "chars": 2877,
+      "sha256": "260a56d04316450c50bed90554e59bbce3aa2f441c26a965c2422d5a11562275"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/infisical-auto-hebergement.md",
+      "name": "infisical-auto-hebergement",
+      "title": "Auto-hébergement Infisical",
+      "description": "Déployer et exploiter Infisical auto-hébergé avec conteneurs, PostgreSQL et Redis, gérer la clé de chiffrement, la haute disponibilité, les sauvegardes et les limites de licence.",
+      "chars": 2982,
+      "sha256": "9d1edc801649ab0e6ebfbc8e1dec7913a73a9c57ac91f2e794f46167d6df4aa6"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/infisical-controle-acces.md",
+      "name": "infisical-controle-acces",
+      "title": "Contrôle d’accès Infisical",
+      "description": "Choisir les rôles, permissions granulaires et conditions d’accès Infisical, appliquer le moindre privilège aux identités machine et vérifier les droits sans exposer les valeurs.",
+      "chars": 3025,
+      "sha256": "a6ea326fe530b2755a4b7816c59d396a8f9076c17fb604d5a286186e2cfd63ec"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/infisical-installation-cli.md",
+      "name": "infisical-installation-cli",
+      "title": "Installation et CLI Infisical",
+      "description": "Choisir l’installation de la CLI Infisical, vérifier la version, s’authentifier avec une identité machine et utiliser secrets-manager run ou export sans exposer les valeurs.",
+      "chars": 3060,
+      "sha256": "3f70c338af602a2a1d4379af9717526e3818b35b318c5e74b54b9482bbc7f42d"
+    },
+    {
+      "kind": "command",
+      "file": "commands/infisical-diagnostic.md",
+      "name": "infisical-diagnostic",
+      "title": "/infisical-diagnostic",
+      "description": "Diagnostiquer un problème Infisical sans exposer de secret : version, authentification, permission, chemin, configuration Agent, MCP en lecture seule et licences.",
+      "chars": 2258,
+      "sha256": "9188ac2ade1e3c9f235f5322cee31d88f3f725e3b3d5010d42cd669f0e396e09"
+    },
+    {
+      "kind": "command",
+      "file": "commands/infisical-plan.md",
+      "name": "infisical-plan",
+      "title": "/infisical-plan",
+      "description": "Établir un plan pour choisir la méthode Infisical adaptée : identité machine, livraison des secrets, diagnostic, contrôle d’accès et limites de licence.",
+      "chars": 2112,
+      "sha256": "d6b90585a4be5797de6fe7ddc173a5e3e3e6049d17361625f4ffcfbae7c24910"
+    }
+  ],
+  "count": 7
+}

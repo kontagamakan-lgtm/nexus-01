@@ -152,6 +152,7 @@ function create(dataDir, options = {}) {
     'metrics.jsonl',
     'budget.json',
     'model-key-pools.json',
+    'infisical.json',
     'evolution.json',
     'instincts.json',
     'evals.json',
@@ -376,6 +377,7 @@ async function drill(dataDir, name) {
       'skills.json', 'commands.json', 'skills-usage.json', 'commands-usage.json',
       'snapshots.json', 'trusted-projects.json', 'hooks.json', 'connections.json',
       'instincts.json', 'evals.json', 'skill-review.json', 'model-key-pools.json',
+      'infisical.json',
     ]) {
       const file = path.join(temp, name);
       if (!fs.existsSync(file)) continue;

@@ -277,6 +277,14 @@ contacter le mainteneur du dépôt en privé.
 - Recherche BM25 en lecture seule via `skill_read` et son paramètre `query`, sans nouvel outil ni index persisté.
 - Vérifications : `npx vitest run test/public-apis-pack.test.ts test/ui-public-apis.test.ts`.
 
+## Infisical (pack, masquage, synchronisation et MCP lecture seule)
+
+- Pack `packs/infisical/` : 5 compétences françaises et 2 commandes (`/infisical-plan`, `/infisical-diagnostic`), Markdown seul sans script exécutable, dossier `reference/` non importable, manifeste SHA-256 vérifié avant import, audit d’extension, épingles `pack-pins.json`, aucune entrée existante écrasée, source `infisical` distincte de `evolution`, limite de 20 éléments. Canaux IPC `infisical:list` et `infisical:import`.
+- Masquage : `security.cjs` masque les jetons `st.<id>.<secret>`, les en-têtes `Bearer` et les variables `INFISICAL_*` dans le texte et les objets (toute clé préfixée `INFISICAL_` est sensible) ; `extension-audit.cjs` bloque les jetons Infisical, les variables d’environnement Infisical à valeur secrète et les en-têtes `Bearer`. Aucun fichier d’auto-évolution modifié.
+- Synchronisation manuelle : configuration dans l’artefact scellé `infisical.json` (AES-GCM via `artifacts.cjs`, sauvegardé, migré et effacé), jamais dans les réglages ; `infisical.cjs` n’accepte que HTTPS (HTTP local autorisé), valide projet/environnement/dossier, limite la taille des réponses, masque les erreurs et ne renvoie que compteurs et indices masqués. Elle n’écrit que dans `model-key-pools.json` via `key-pool.cjs` : ni `apiKey`, ni `providers`, ni `mcpServers`, ni `vault.enc`. Journal d’audit `infisical_config_saved`, `infisical_names_listed`, `infisical_sync` sans valeur ni jeton.
+- MCP optionnel : `@infisical/mcp` 0.1.0 (Apache-2.0) non embarqué ; `mcp-policy.cjs` impose la liste blanche stricte `list-projects`, `list-folders`, `list-secrets` même avec `allowedTools: ["*"]` ; `infisical-mcp-launcher.cjs` lit uniquement l’artefact scellé et impose `INFISICAL_ENABLED_TOOLS=list-projects,list-folders,list-secrets` et `INFISICAL_MASK_SECRET_VALUES=true`. Transport MCP central inchangé, appels confirmés et audités via `mcp_list_tools`/`mcp_call_tool`. Toujours 62 outils, 12 onglets et 21 scénarios.
+- Vérifications : `npx vitest run test/infisical-pack.test.ts test/infisical-security.test.ts test/infisical-sync.test.ts test/infisical-mcp.test.ts test/ui-infisical.test.ts`.
+
 ## Design DNA phase 2 et adaptateur externe (optionnel)
 
 - Scénario « Design DNA - Fidélité visuelle » : ajout manuel par clic dans Évaluations,

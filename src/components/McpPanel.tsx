@@ -48,6 +48,16 @@ const MARKITDOWN_EXAMPLE = `[
   }
 ]`;
 
+const INFISICAL_EXAMPLE = `[
+  {
+    "name": "infisical",
+    "command": "electron/infisical-mcp-launcher.cjs",
+    "args": ["--data-dir", "<dossier-de-donnees-NEXUS>"],
+    "enabled": true,
+    "allowedTools": ["list-projects", "list-folders", "list-secrets"]
+  }
+]`;
+
 const PLAYWRIGHT_OBSERVE = [
   'browser_navigate', 'browser_navigate_back', 'browser_snapshot', 'browser_find', 'browser_wait_for',
   'browser_take_screenshot', 'browser_console_messages', 'browser_network_requests', 'browser_network_request',
@@ -200,6 +210,7 @@ export default function McpPanel({
     'playwright',
     'Playwright MCP',
   );
+  const insertInfisical = () => insertTemplate(INFISICAL_EXAMPLE, 'infisical', 'Infisical MCP');
 
   const save = async () => {
     if (busy) return;
@@ -319,6 +330,33 @@ export default function McpPanel({
       </div>
       <div className="mt-3 rounded-xl border border-line bg-panel-2/50 p-3 text-xs">
         <strong className="flex items-center gap-1.5 font-semibold text-ink">
+          <ShieldCheck className="h-3.5 w-3.5 text-neon" aria-hidden="true" /> Infisical MCP (optionnel avancé, externe, lecture seule et masqué)
+        </strong>
+        <p className="mt-1 text-ink-dim">
+          Serveur officiel stdio <code className="font-mono">@infisical/mcp</code> version{' '}
+          <code className="font-mono">0.1.0</code> (licence Apache-2.0), non embarqué : à installer séparément
+          seulement si le besoin de dépannage est réel. Le lanceur local{' '}
+          <code className="font-mono">electron/infisical-mcp-launcher.cjs</code> lit l’artefact scellé{' '}
+          <code className="font-mono">infisical.json</code> (carte Paramètres → Infisical) et impose{' '}
+          <code className="font-mono">INFISICAL_ENABLED_TOOLS=list-projects,list-folders,list-secrets</code> ainsi que{' '}
+          <code className="font-mono">INFISICAL_MASK_SECRET_VALUES=true</code>.
+        </p>
+        <p className="mt-1 text-ink-dim">
+          Liste blanche stricte prioritaire sur <code className="font-mono">allowedTools</code> :{' '}
+          <code className="font-mono">list-projects</code>, <code className="font-mono">list-folders</code> et{' '}
+          <code className="font-mono">list-secrets</code> seulement. Aucune valeur de secret n’est renvoyée à l’agent.
+          Chaque appel passe par <code className="font-mono">mcp_list_tools</code> et{' '}
+          <code className="font-mono">mcp_call_tool</code>, avec confirmation et audit ; le transport MCP central reste inchangé.
+          Remplacez <code className="font-mono">&lt;dossier-de-donnees-NEXUS&gt;</code> par le dossier de données
+          de NEXUS-01 (ou laissez le lanceur le détecter sans <code className="font-mono">--data-dir</code>).
+        </p>
+        <details className="mt-2 rounded-lg border border-line bg-panel-2/40 px-3 py-2 text-ink-dim">
+          <summary className="cursor-pointer font-semibold text-ink">Voir le modèle Infisical prêt à adapter</summary>
+          <pre className="mt-2 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px]">{INFISICAL_EXAMPLE}</pre>
+        </details>
+      </div>
+      <div className="mt-3 rounded-xl border border-line bg-panel-2/50 p-3 text-xs">
+        <strong className="flex items-center gap-1.5 font-semibold text-ink">
           <ShieldCheck className="h-3.5 w-3.5 text-neon" aria-hidden="true" /> Playwright MCP (optionnel, externe, stdio)
         </strong>
         <p className="mt-1 text-ink-dim">
@@ -401,6 +439,10 @@ export default function McpPanel({
         <button type="button" onClick={insertMarkItDown} disabled={busy} className={smallButton}>
           <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
           Insérer le modèle MarkItDown
+        </button>
+        <button type="button" onClick={insertInfisical} disabled={busy} className={smallButton}>
+          <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
+          Insérer le modèle Infisical MCP
         </button>
         <button type="button" onClick={() => void save()} disabled={busy} className={smallButton}>
           {busy ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Save className="h-3.5 w-3.5" aria-hidden="true" />}

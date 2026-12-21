@@ -13,6 +13,9 @@ function normalizeKey(key) {
 }
 
 function isSecretKey(key) {
+  const raw = String(key || '').trim();
+  // Toute variable d’environnement Infisical est traitée comme sensible.
+  if (/^infisical[_-]/i.test(raw)) return true;
   const clean = normalizeKey(key);
   if (!clean) return false;
   if (SECRET_KEYS.has(clean)) return true;
@@ -27,7 +30,11 @@ function redactText(value) {
     '[MASQUÉ:clé privée]',
   );
   text = text.replace(/(https?:\/\/[^:\s/@]+:)[^@\s/]+@/gi, '$1[MASQUÉ:mot de passe]@');
+  // Jetons Infisical st.<id>.<secret> et variables d’environnement INFISICAL_*.
+  text = text.replace(/\bst\.[A-Za-z0-9_-]{1,}\.[A-Za-z0-9_-]{4,}\b/g, '[MASQUÉ:jeton Infisical]');
+  text = text.replace(/(\bINFISICAL_[A-Z0-9_]+)(["']?\s*[=:]\s*["']?)(?!\[MASQU)[^\s"',;}]+/gi, '$1$2[MASQUÉ:secret]');
   text = text.replace(/\b(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, '$1[MASQUÉ:jeton]');
+  text = text.replace(/\b(Bearer\s+)\[MASQUÉ:jeton Infisical\]/gi, '$1[MASQUÉ:jeton Infisical]');
   text = text.replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{5,}\b/g, '[MASQUÉ:jeton]');
   text = text.replace(/\bsk-(?:proj-)?[A-Za-z0-9_-]{12,}\b/g, '[MASQUÉ:clé API]');
   text = text.replace(/\b(?:ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{12,}\b/g, '[MASQUÉ:jeton]');

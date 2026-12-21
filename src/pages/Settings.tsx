@@ -21,6 +21,7 @@ import BrainSettings from '../components/BrainSettings';
 import MagnitudePanel from '../components/MagnitudePanel';
 import ScultaPanel from '../components/ScultaPanel';
 import McpPanel from '../components/McpPanel';
+import InfisicalPanel from '../components/InfisicalPanel';
 import FullBackups from '../components/FullBackups';
 import LocalBackups from '../components/LocalBackups';
 import { ConfirmDialog } from '../components/Modal';
@@ -420,6 +421,8 @@ export default function Settings() {
       />
 
       <ScultaPanel onSettingsUpdated={(next) => setSettings(next)} />
+
+      <InfisicalPanel />
 
       <McpPanel onSettingsUpdated={(next) => setSettings(next)} />
 

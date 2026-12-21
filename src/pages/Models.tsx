@@ -17,8 +17,9 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import Modal, { ConfirmDialog } from '../components/Modal';
+import InfisicalPoolSync from '../components/InfisicalPoolSync';
 import { useToast } from '../components/toast-context';
-import { CAT_LABELS, formatDate, SPECIALTIES, STATUS_LABELS } from '../lib/constants';
+import { CAT_LABELS, formatDate, KEY_STATE_LABELS, SPECIALTIES, STATUS_LABELS } from '../lib/constants';
 import { api, errorMessage } from '../lib/ipc';
 import type { ModelKeyPoolSummary, ModelRow, ModelSyncStatus, ProviderCatalog, SettingsView, Specialty } from '../lib/types';
 
@@ -26,12 +27,6 @@ const STATUS_STYLES: Record<string, string> = {
   active: 'bg-neon-lime/15 text-neon-lime border-neon-lime/30',
   inactive: 'bg-panel-2 text-ink-dim border-line',
   quarantine: 'bg-amber-400/15 text-amber-300 border-amber-400/30',
-};
-
-const KEY_STATE_LABELS: Record<string, string> = {
-  available: 'disponible',
-  exhausted: 'épuisée',
-  invalid: 'invalide',
 };
 
 interface FormState {
@@ -946,6 +941,13 @@ export default function Models() {
               </button>
             </div>
           </div>
+          {keyModel && (
+            <InfisicalPoolSync
+              model={keyModel.api_model}
+              disabled={keyBusy}
+              onSynced={(summary) => void refreshKeyPool(keyModel.api_model, summary)}
+            />
+          )}
           {keyPool && keyPool.keys.length > 0 ? (
             <ul className="max-h-56 space-y-1.5 overflow-y-auto rounded-xl border border-line bg-panel-2 p-2">
               {keyPool.keys.map((row, index) => (

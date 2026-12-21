@@ -35,6 +35,7 @@ const WIPE_TARGETS = [
   'evals.json',
   'skill-review.json',
   'model-key-pools.json',
+  'infisical.json',
   'context-checkpoints.jsonl',
   'notifications.json',
   'transactions',

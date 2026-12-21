@@ -19,6 +19,10 @@ import type {
   StickmanScenarioResult,
   EccCatalog,
   EccImportResult,
+  InfisicalNameList,
+  InfisicalSaveInput,
+  InfisicalStatus,
+  InfisicalSyncResult,
   EvalReport,
   EvalStatus,
   InstinctObserveResult,
@@ -424,6 +428,16 @@ interface NexusBridge {
   publicApis: {
     list: () => Promise<Envelope<EccCatalog>>;
     importItems: (items?: string[], allowRepin?: boolean) => Promise<Envelope<EccImportResult>>;
+  };
+  infisicalPack: {
+    list: () => Promise<Envelope<EccCatalog>>;
+    importItems: (items?: string[], allowRepin?: boolean) => Promise<Envelope<EccImportResult>>;
+  };
+  infisical: {
+    status: () => Promise<Envelope<InfisicalStatus>>;
+    save: (payload: InfisicalSaveInput) => Promise<Envelope<InfisicalStatus>>;
+    names: (payload?: { mode?: 'cli' | 'api'; projectId?: string; environment?: string; secretPath?: string; recursive?: boolean }) => Promise<Envelope<InfisicalNameList>>;
+    sync: (payload?: { model?: string; targetModel?: string; secrets?: string[]; mode?: 'cli' | 'api'; projectId?: string; environment?: string; secretPath?: string; recursive?: boolean }) => Promise<Envelope<InfisicalSyncResult>>;
   };
   packs: { pins: () => Promise<Envelope<Record<string, unknown>[]>> };
   hitl: {
@@ -837,6 +851,16 @@ export const api = {
   publicApis: {
     list: () => unwrap(bridge().publicApis.list()),
     importItems: (items?: string[], allowRepin?: boolean) => unwrap(bridge().publicApis.importItems(items, allowRepin)),
+  },
+  infisicalPack: {
+    list: () => unwrap(bridge().infisicalPack.list()),
+    importItems: (items?: string[], allowRepin?: boolean) => unwrap(bridge().infisicalPack.importItems(items, allowRepin)),
+  },
+  infisical: {
+    status: () => unwrap(bridge().infisical.status()),
+    save: (payload: InfisicalSaveInput) => unwrap(bridge().infisical.save(payload)),
+    names: (payload?: { mode?: 'cli' | 'api'; projectId?: string; environment?: string; secretPath?: string; recursive?: boolean }) => unwrap(bridge().infisical.names(payload)),
+    sync: (payload?: { model?: string; targetModel?: string; secrets?: string[]; mode?: 'cli' | 'api'; projectId?: string; environment?: string; secretPath?: string; recursive?: boolean }) => unwrap(bridge().infisical.sync(payload)),
   },
   packs: { pins: () => unwrap(bridge().packs.pins()) },
   hitl: {

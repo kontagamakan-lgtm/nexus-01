@@ -48,6 +48,10 @@ const HEX_ALLOWED_TOOLS = Object.freeze([
 // Liste blanche stricte du serveur MCP MarkItDown.
 const MARKITDOWN_ALLOWED_TOOLS = Object.freeze(['convert_to_markdown']);
 
+// Liste blanche stricte et lecture seule du serveur MCP Infisical.
+const INFISICAL_ALLOWED_TOOLS = Object.freeze(['list-projects', 'list-folders', 'list-secrets']);
+const INFISICAL_LAUNCHER = 'electron/infisical-mcp-launcher.cjs';
+
 const PLAYWRIGHT_LAUNCHER = 'electron/playwright-mcp-launcher.cjs';
 const PLAYWRIGHT_DEFAULT_ORIGINS = 'http://127.0.0.1:*;http://localhost:*';
 const CAPTURE_FOLDER = 'Captures';
@@ -254,6 +258,31 @@ function isMarkItDownToolAllowed(toolName) {
   return MARKITDOWN_ALLOWED_TOOLS.includes(String(toolName || '').trim());
 }
 
+function isInfisicalServer(server) {
+  if (!server || typeof server !== 'object') return false;
+  const name = String(server.name || '').trim().toLowerCase();
+  if (/^infisical(?:[-_]?mcp)?$/.test(name)) return true;
+  const command = String(server.command || '').trim().replace(/^["']|["']$/g, '');
+  const normalized = command.split(String.fromCharCode(92)).join('/').toLowerCase();
+  const base = path.win32.basename(command.split(String.fromCharCode(92)).join('/')).toLowerCase();
+  if (/^infisical[-_]?mcp(?:\.exe)?$/.test(base) || /^infisical-mcp-launcher\.c?js$/.test(base)) return true;
+  if (normalized.includes('@infisical/mcp') || normalized.endsWith(INFISICAL_LAUNCHER)) return true;
+  const args = Array.isArray(server.args) ? server.args.map((item) => String(item).trim()) : [];
+  return args.some((raw) => {
+    const item = raw.replace(/^["']|["']$/g, '');
+    const argNormalized = item.split(String.fromCharCode(92)).join('/').toLowerCase();
+    const argBase = path.win32.basename(item.split(String.fromCharCode(92)).join('/')).toLowerCase();
+    return argNormalized.includes('@infisical/mcp')
+      || argNormalized.endsWith(INFISICAL_LAUNCHER)
+      || /^infisical-mcp-launcher\.c?js$/.test(argBase)
+      || /^infisical[-_]?mcp(?:\.exe)?$/.test(argBase);
+  });
+}
+
+function isInfisicalToolAllowed(toolName) {
+  return INFISICAL_ALLOWED_TOOLS.includes(String(toolName || '').trim());
+}
+
 function isSnowShotBlocked(toolName) {
   const name = String(toolName || '');
   return SNOW_SHOT_BLOCKED.some((pattern) => pattern.test(name));
@@ -389,6 +418,8 @@ function isToolAllowed(server, toolName) {
   if (snow && isSnowShotBlocked(name)) return false;
   if (isHexServer(server)) return isHexToolAllowed(name);
   if (isMarkItDownServer(server)) return isMarkItDownToolAllowed(name);
+  // Liste blanche Infisical prioritaire sur allowedTools : lecture seule et masquée uniquement.
+  if (isInfisicalServer(server)) return isInfisicalToolAllowed(name);
   if (isPlaywrightServer(server)) {
     if (playwrightBlockedReason(server, name)) return false;
     if (!isPlaywrightToolCapabilityAllowed(server, name)) return false;
@@ -733,6 +764,8 @@ module.exports = {
   SNOW_SHOT_DEFAULT_SAFE,
   HEX_ALLOWED_TOOLS,
   MARKITDOWN_ALLOWED_TOOLS,
+  INFISICAL_ALLOWED_TOOLS,
+  INFISICAL_LAUNCHER,
   PLAYWRIGHT_LAUNCHER,
   PLAYWRIGHT_DEFAULT_ORIGINS,
   PLAYWRIGHT_OBSERVE_TOOLS,
@@ -746,6 +779,8 @@ module.exports = {
   isHexToolAllowed,
   isMarkItDownServer,
   isMarkItDownToolAllowed,
+  isInfisicalServer,
+  isInfisicalToolAllowed,
   isSnowShotServer,
   isSnowShotBlocked,
   isPlaywrightServer,
