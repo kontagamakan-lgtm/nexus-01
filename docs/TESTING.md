@@ -157,6 +157,8 @@ test et ne désactive pas l'isolation des fichiers.
   et intégration au paramètre optionnel `query` de `skill_read` sur la fiche
   `donnees-palettes` importée (réponse sans corps complet, plafond de lignes, compatibilité
   sans `query`, validation des arguments, 62 outils inchangés).
+- `test/public-apis-pack.test.ts` (4 tests) : catalogue du pack API publiques (3 annuaires totalisant 87 API dont chaque ligne est Auth=Non et HTTPS=Oui, 2 méthodes, 2 commandes, manifeste, licence MIT, provenance datée, absence de script ou d’asset), import manuel avec 7 épingles SHA-256 et audit `public_apis_import`, expansion de `/api-publique` et `/verifier-api`, source `public-apis`, entrée existante conservée, épingle modifiée refusée sans `allowRepin`, recherche BM25 réelle via `skill_read` avec `query` sur les trois annuaires, canaux IPC `public-apis:list` et `public-apis:import`, invariants 62 outils, 12 onglets et 21 scénarios.
+- `test/ui-public-apis.test.ts` (1 test) : catalogue « Pack API publiques (7) » dans Revue, attribution public-apis, import par sélection via `api.publicApis.importItems`.
 - `test/stickman-engine.test.ts` (5 tests, dont 4 ignorés si Python absent) : adaptateur
   externe `doctor` sans téléchargement ni écriture, `inventory` des styles et miniatures,
   `run` autorisé et refus de `approve`, `deliver` et commande inconnue, wrapper MCP
@@ -478,10 +480,8 @@ Visibility`) : réponse sans corps complet, source `ui-ux-pro-max`, lignes et ex
 (évolutions retirées, réglage restauré, 62 outils, 21 scénarios et audit valide). L’import
 complet des 18 éléments et leurs 18 épingles restent couverts par
 `test/ui-ux-pro-max-pack.test.ts`.
-Vérification du 21 décembre 2026 avec `npm run verify:agent-ui` : `ok: true`, aucun message
-d’erreur, import réel de `ui-ux-pro-max`, de `/design-plan` et des quatre fiches de données
-validé, recherches BM25 réelles via `skill_read` validées, 72 artefacts scellés et aucun
-artefact en clair.
+Le parcours contrôle aussi le catalogue « Pack API publiques (7) » dans Revue (attribution public-apis, 3 annuaires, 2 méthodes, 2 commandes, `/api-publique` et `/verifier-api`). Il sélectionne les 7 éléments puis clique sur « Importer la sélection (7) » : source `public-apis`, 5 compétences et 2 commandes importées, contenus identiques aux fichiers, 7 épingles SHA-256 vérifiées, événement d’audit `public_apis_import` sans erreur, expansion de `/api-publique API météo sans clé pour Paris` et `/verifier-api Open-Meteo` sans `{{prompt}}`, recherche BM25 réelle via `skill_read` avec `query` sur l’annuaire quotidien (`prévisions météo Open-Meteo` → `Open-Meteo`, puis `zzzz-introuvable` → 0 ligne), 62 outils, 12 onglets, 21 scénarios par défaut et auto-évolution intacte.
+Vérification du 21 décembre 2026 avec `npm run verify:agent-ui` : `ok: true`, aucun message d’erreur, import réel de `ui-ux-pro-max`, de `/design-plan`, des quatre fiches de données et du pack API publiques (5 compétences et 2 commandes, 7 épingles SHA-256) validé, recherches BM25 réelles via `skill_read` validées, 79 artefacts scellés et aucun artefact en clair.
 
 
 Le test UI `test/ui-ecc-panels.test.ts` vérifie aussi le catalogue « Pack Design DNA (2) »

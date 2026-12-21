@@ -55,6 +55,7 @@ const designPassports = require('../electron/design-passports.cjs');
 const packManifest = require('../electron/pack-manifest.cjs');
 const mcpPolicy = require('../electron/mcp-policy.cjs');
 const playwrightMcpPack = require('../electron/playwright-mcp-pack.cjs');
+const publicApisPack = require('../electron/public-apis-pack.cjs');
 const { createRealCrypto } = require('./e2e-crypto.cjs');
 
 const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-agent-ui-'));
@@ -1389,7 +1390,7 @@ app.whenReady().then(async () => {
     );
     const passportsBefore = designPassports.list(dataDir, store.getSettings(), {}).total;
     const catalogReady = await waitFor(
-      () => js(`document.body.innerText.includes('Catalogue ECC en import manuel (9)') && document.body.innerText.includes('Enquête et rapport (4)') && document.body.innerText.includes('Pack AAS (14)') && document.body.innerText.includes('Pack Design DNA (6)') && document.body.innerText.includes('Pack Stickman (7)') && document.body.innerText.includes('Pack UI UX Pro Max (18)') && document.body.innerText.includes('planificateur') && document.body.innerText.includes('Cadrer une enquête') && document.body.innerText.includes('Évaluer un agent') && document.body.innerText.includes('Cadrer une vidéo stickman')`),
+      () => js(`document.body.innerText.includes('Catalogue ECC en import manuel (9)') && document.body.innerText.includes('Enquête et rapport (4)') && document.body.innerText.includes('Pack AAS (14)') && document.body.innerText.includes('Pack Design DNA (6)') && document.body.innerText.includes('Pack Stickman (7)') && document.body.innerText.includes('Pack UI UX Pro Max (18)') && document.body.innerText.includes('Pack API publiques (7)') && document.body.innerText.includes('planificateur') && document.body.innerText.includes('Cadrer une enquête') && document.body.innerText.includes('Évaluer un agent') && document.body.innerText.includes('Cadrer une vidéo stickman')`),
       6000,
     );
     const designCatalogUi = await waitFor(
@@ -1410,6 +1411,10 @@ app.whenReady().then(async () => {
     })()`);
     const uiUxCatalogUi = await waitFor(
       () => js(`document.body.innerText.includes('Pack UI UX Pro Max (18)') && document.body.innerText.includes('Pack UI UX Pro Max adapté') && document.body.innerText.includes('Méthode UI/UX Pro Max') && document.body.innerText.includes('/design-plan') && document.body.innerText.includes('/design-review') && document.body.innerText.includes('Markdown seul, sans script ni asset.')`),
+      5000,
+    );
+    const publicApisCatalogUi = await waitFor(
+      () => js(`document.body.innerText.includes('Pack API publiques (7)') && document.body.innerText.includes('Pack API publiques : Adapté du catalogue public-apis') && document.body.innerText.includes('API publiques : développement et données') && document.body.innerText.includes('API publiques : science et société') && document.body.innerText.includes('API publiques : vie quotidienne') && document.body.innerText.includes('Méthode API publique') && document.body.innerText.includes('Consommer une API publique') && document.body.innerText.includes('/api-publique') && document.body.innerText.includes('/verifier-api') && document.body.innerText.includes('Markdown seul, sans script ni asset, source distincte de l’auto-évolution.')`),
       5000,
     );
     const contratsOpenClick = await clickButton('Ouvrir les contrats de sécurité');
@@ -2316,6 +2321,175 @@ app.whenReady().then(async () => {
       },
       evolutionIntact: uiUxEvolutionIntact,
     };
+    const expectedPublicApis = publicApisPack.list();
+    const publicApisTitles = expectedPublicApis.items.map((item) => item.title);
+    const publicApisSelection = await js(`(() => {
+      const titles = ${JSON.stringify(publicApisTitles)};
+      let clicked = 0;
+      for (const title of titles) {
+        const input = [...document.querySelectorAll('input[type="checkbox"]')].find((el) =>
+          el.getAttribute('aria-label') === 'Sélectionner ' + title,
+        );
+        if (!input) return 'missing:' + title;
+        if (input.disabled) return 'disabled:' + title;
+        if (!input.checked) {
+          input.click();
+          clicked += 1;
+        }
+      }
+      return clicked;
+    })()`);
+    const publicApisSelectionReady = await waitFor(
+      () => js(`(() => {
+        const button = [...document.querySelectorAll('button')].find((item) => item.textContent.includes('Importer la sélection (7)'));
+        return !!button && !button.disabled;
+      })()`),
+      4000,
+    );
+    const publicApisImportClick = await clickButton('Importer la sélection');
+    const publicApisImported = await waitFor(
+      () => skills.list(dataDir).filter((row) => row.source === 'public-apis').length === 5 &&
+        commands.list(dataDir).filter((row) => row.source === 'public-apis').length === 2 &&
+        packManifest.listPins(dataDir).filter((row) => row.pack === 'public-apis').length === 7,
+      8000,
+    );
+    const publicApisUiShown = await waitFor(
+      () => js(`document.body.innerText.includes('7 importé(s), 0 ignoré(s), 0 erreur(s).') &&
+        document.body.innerText.includes('api-publiques-dev-data : importé') &&
+        document.body.innerText.includes('api-publiques-science-societe : importé') &&
+        document.body.innerText.includes('api-publiques-quotidien : importé') &&
+        document.body.innerText.includes('methode-api-publique : importé') &&
+        document.body.innerText.includes('consommer-api-publique : importé') &&
+        document.body.innerText.includes('api-publique : importé') &&
+        document.body.innerText.includes('verifier-api : importé')`),
+      5000,
+    );
+    const publicApisAllSkills = skills.list(dataDir).filter((row) => row.source === 'public-apis');
+    const publicApisAllCommands = commands.list(dataDir).filter((row) => row.source === 'public-apis');
+    const publicApisAllPins = packManifest.listPins(dataDir).filter((row) => row.pack === 'public-apis');
+    const publicApisBodiesOk = expectedPublicApis.items.every((item) => {
+      const stored = item.kind === 'skill'
+        ? publicApisAllSkills.find((row) => row.name === item.name)
+        : publicApisAllCommands.find((row) => row.name === item.name);
+      if (!stored) return false;
+      try {
+        const markdown = fs.readFileSync(path.join(publicApisPack.packRoot(), item.file), 'utf8');
+        return item.kind === 'skill'
+          ? skills.get(dataDir, stored.id).body === skills.parseMarkdown(markdown).body
+          : commands.get(dataDir, stored.id).template === commands.parseMarkdown(markdown).template;
+      } catch {
+        return false;
+      }
+    });
+    const publicApisPinsOk = expectedPublicApis.items.every((item) => {
+      const pin = publicApisAllPins.find((row) => row.kind === item.kind && row.name === item.name);
+      return Boolean(
+        pin &&
+          pin.sha256 === item.sha256 &&
+          packManifest.verifyPin(dataDir, {
+            pack: 'public-apis', kind: item.kind, name: item.name, sha256: item.sha256,
+          }).ok,
+      );
+    });
+    const publicApisImportEvents = audit.listEvents(dataDir, 1000).filter((row) => row.type === 'public_apis_import');
+    const publicApisAuditOk = publicApisImportEvents.some((row) =>
+      Array.isArray(row.imported) &&
+      row.imported.length === 7 &&
+      expectedPublicApis.items.every((item) => row.imported.includes(`skill:${item.name}`) || row.imported.includes(`command:${item.name}`)) &&
+      Array.isArray(row.skipped) &&
+      row.skipped.length === 0 &&
+      Array.isArray(row.errors) &&
+      row.errors.length === 0,
+    );
+    const publicApisExpanded = commands.expandPrompt(dataDir, '/api-publique API météo sans clé pour Paris');
+    const publicApisVerifyExpanded = commands.expandPrompt(dataDir, '/verifier-api Open-Meteo');
+    const publicApisApiExpansionOk = Boolean(
+      publicApisExpanded.matched &&
+        publicApisExpanded.command === 'api-publique' &&
+        publicApisExpanded.prompt.includes('API météo sans clé pour Paris') &&
+        publicApisExpanded.prompt.includes('trois fiches d’annuaire') &&
+        !publicApisExpanded.prompt.includes('{{prompt}}'),
+    );
+    const publicApisVerifyExpansionOk = Boolean(
+      publicApisVerifyExpanded.matched &&
+        publicApisVerifyExpanded.command === 'verifier-api' &&
+        publicApisVerifyExpanded.prompt.includes('Open-Meteo') &&
+        publicApisVerifyExpanded.prompt.includes('Contrôles obligatoires') &&
+        !publicApisVerifyExpanded.prompt.includes('{{prompt}}'),
+    );
+    const publicApisStoredSummary = publicApisAllSkills.find((row) => row.name === 'api-publiques-quotidien') || null;
+    const publicApisStoredBefore = publicApisStoredSummary ? skills.get(dataDir, publicApisStoredSummary.id) : null;
+    const publicApisSearchResult = await toolbox.execute(
+      'skill_read',
+      { name: 'api-publiques-quotidien', query: 'prévisions météo Open-Meteo', limit: 3 },
+      { runId: 'public-apis-search', settings: store.getSettings() },
+    );
+    const publicApisSearchHits = Array.isArray(publicApisSearchResult.search?.hits) ? publicApisSearchResult.search.hits : [];
+    const publicApisSearchMiss = await toolbox.execute(
+      'skill_read',
+      { name: 'api-publiques-quotidien', query: 'zzzz-introuvable' },
+      { runId: 'public-apis-search-miss', settings: store.getSettings() },
+    );
+    const publicApisStoredAfter = publicApisStoredSummary ? skills.get(dataDir, publicApisStoredSummary.id) : null;
+    const publicApisSearchOk = Boolean(
+      publicApisSearchResult.name === 'api-publiques-quotidien' &&
+        publicApisSearchResult.source === 'public-apis' &&
+        publicApisSearchResult.body === undefined &&
+        Number(publicApisSearchResult.bodyChars) > 0 &&
+        publicApisSearchResult.search?.query === 'prévisions météo Open-Meteo' &&
+        publicApisSearchHits.length > 0 &&
+        publicApisSearchHits.length <= 3 &&
+        publicApisSearchHits.every((hit) =>
+          hit &&
+            Number.isInteger(hit.line) && hit.line > 0 &&
+            typeof hit.heading === 'string' &&
+            typeof hit.excerpt === 'string' && hit.excerpt.length > 0 && hit.excerpt.length <= 600 &&
+            Number.isFinite(hit.score) &&
+            Number.isInteger(hit.matchedTerms) && hit.matchedTerms > 0,
+        ) &&
+        (publicApisSearchHits[0]?.excerpt || '').includes('Open-Meteo') &&
+        publicApisSearchMiss.body === undefined &&
+        Array.isArray(publicApisSearchMiss.search?.hits) && publicApisSearchMiss.search.hits.length === 0 &&
+        String(publicApisSearchMiss.search?.message || '').includes('Aucune ligne') &&
+        Boolean(publicApisStoredBefore && publicApisStoredAfter && publicApisStoredBefore.body === publicApisStoredAfter.body && publicApisStoredBefore.updatedAt === publicApisStoredAfter.updatedAt) &&
+        toolbox.tools.length === 62,
+    );
+    const evolutionAfterPublicApis = evolution.status(dataDir, store.getSettings());
+    const publicApisEvolutionIntact = Boolean(
+      evolutionAfterPublicApis.applied.some((row) => row.id === evolutionSkill?.id && row.rolledBackAt) &&
+        evolutionAfterPublicApis.applied.some((row) => row.id === evolutionCommand?.id && row.rolledBackAt) &&
+        skills.list(dataDir).some((row) => row.name === skillName && row.source === 'evolution' && row.status === 'archived') &&
+        commands.list(dataDir).some((row) => row.name === commandName && row.source === 'evolution' && row.status === 'archived') &&
+        store.getSettings().agentMaxSteps === evolutionBefore &&
+        publicApisAllSkills.every((row) => !/^(sequence|reflexe|routine)-/.test(row.name)) &&
+        publicApisAllSkills.every((row) => !skills.list(dataDir).some((other) => other.source === 'evolution' && other.name === row.name)) &&
+        Object.keys(capabilities.CAPABILITIES).length === 62 &&
+        Array.isArray(result.tabLabels) && result.tabLabels.length === 12 &&
+        evals.status(dataDir).scenarios.filter((row) => row.name !== 'Scénario UI' && row.name !== stickmanScenario.SCENARIO_NAME).length === 21 &&
+        evals.status(dataDir).scenarios.filter((row) => row.name === stickmanScenario.SCENARIO_NAME && row.builtin === false).length === 1 &&
+        audit.verify(dataDir).ok,
+    );
+    const publicApisPackResult = {
+      catalogShown: Boolean(publicApisCatalogUi && expectedPublicApis.manifestStatus.ok && expectedPublicApis.items.length === 7),
+      items: expectedPublicApis.items.length,
+      manifestOk: Boolean(expectedPublicApis.manifestStatus.ok),
+      selection: publicApisSelection,
+      ready: Boolean(publicApisSelectionReady),
+      importClick: publicApisImportClick,
+      imported: Boolean(publicApisImported && publicApisUiShown),
+      skills: publicApisAllSkills.length,
+      commands: publicApisAllCommands.length,
+      pins: publicApisAllPins.length,
+      bodiesOk: publicApisBodiesOk,
+      pinsOk: publicApisPinsOk,
+      audit: publicApisAuditOk,
+      apiExpansionOk: publicApisApiExpansionOk,
+      verifyExpansionOk: publicApisVerifyExpansionOk,
+      searchOk: publicApisSearchOk,
+      searchTop: (publicApisSearchHits[0]?.excerpt || '').slice(0, 160),
+      searchTools: toolbox.tools.length,
+      evolutionIntact: publicApisEvolutionIntact,
+    };
     await waitFor(
       () => js(`(() => {
         const button = [...document.querySelectorAll('button')].find((item) => item.textContent.includes('Revue LLM optionnelle'));
@@ -2364,6 +2538,8 @@ app.whenReady().then(async () => {
       uiUxImported: uiUxPackResult.imported,
       uiUxCommandImportClick,
       uiUxCommandImported: uiUxPackResult.commandImported,
+      publicApisPack: publicApisPackResult,
+      publicApisCatalogShown: Boolean(publicApisCatalogUi),
       stickmanImportClick,
       stickmanImported: stickmanPackResult.imported,
       llmClick: llmReviewClick,
@@ -2380,8 +2556,9 @@ app.whenReady().then(async () => {
         intact: passportsIntact,
       },
     };
-    check(panels.review.catalogReady, 'Catalogue ECC, Enquête, Pack AAS, Design DNA, Stickman ou UI UX Pro Max non chargé dans l’onglet Revue.');
+    check(panels.review.catalogReady, 'Catalogue ECC, Enquête, Pack AAS, Design DNA, Stickman, UI UX Pro Max ou API publiques non chargé dans l’onglet Revue.');
     check(panels.review.uiUxCatalogShown, 'Catalogue « Pack UI UX Pro Max (18) » non chargé dans l’onglet Revue.');
+    check(panels.review.publicApisCatalogShown, 'Catalogue « Pack API publiques (7) » non chargé dans l’onglet Revue.');
     check(panels.review.imported, 'Import ECC au cas par cas en échec.');
     check(panels.review.skippedExisting, 'Réimport ECC non signalé comme déjà importé.');
     check(
@@ -2522,6 +2699,32 @@ app.whenReady().then(async () => {
       'Recherche BM25 réelle via skill_read avec query en échec sur les fiches UI UX Pro Max importées.',
     );
     check(panels.review.uiUxPack.evolutionIntact, 'Auto-évolution modifiée après l’import du pack UI UX Pro Max.');
+    check(
+      panels.review.publicApisPack.manifestOk &&
+        panels.review.publicApisPack.catalogShown &&
+        panels.review.publicApisPack.items === 7 &&
+        panels.review.publicApisPack.selection === 7 &&
+        panels.review.publicApisPack.ready &&
+        panels.review.publicApisPack.importClick === 'clicked' &&
+        panels.review.publicApisPack.imported &&
+        panels.review.publicApisPack.skills === 5 &&
+        panels.review.publicApisPack.commands === 2 &&
+        panels.review.publicApisPack.pins === 7 &&
+        panels.review.publicApisPack.bodiesOk &&
+        panels.review.publicApisPack.pinsOk,
+      'Import réel du pack API publiques (5 compétences et 2 commandes), source, contenus ou épingles SHA-256 en échec.',
+    );
+    check(panels.review.publicApisPack.audit, 'Audit public_apis_import manquant ou incomplet après l’import du pack API publiques.');
+    check(
+      panels.review.publicApisPack.apiExpansionOk &&
+        panels.review.publicApisPack.verifyExpansionOk,
+      'Expansion de /api-publique ou /verifier-api en échec.',
+    );
+    check(
+      panels.review.publicApisPack.searchOk && panels.review.publicApisPack.searchTools === 62,
+      'Recherche BM25 réelle via skill_read avec query en échec sur les fiches API publiques importées.',
+    );
+    check(panels.review.publicApisPack.evolutionIntact, 'Auto-évolution modifiée après l’import du pack API publiques.');
     check(panels.review.llmDone, 'Revue LLM optionnelle de l’onglet Revue en échec.');
     check(
       panels.review.passports.shown &&

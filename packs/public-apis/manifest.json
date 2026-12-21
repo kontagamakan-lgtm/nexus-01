@@ -1,0 +1,74 @@
+{
+  "manifestVersion": 1,
+  "packVersion": "1.0.0",
+  "id": "public-apis",
+  "title": "Pack API publiques",
+  "license": "MIT",
+  "attribution": "Adapté du catalogue public-apis (github.com/public-apis/public-apis), Copyright (c) 2022 public-apis, licence MIT. Sélection d’API sans clé et HTTPS, descriptions réécrites en français pour NEXUS-01.",
+  "items": [
+    {
+      "kind": "skill",
+      "file": "skills/api-publiques-dev-data.md",
+      "name": "api-publiques-dev-data",
+      "title": "API publiques : développement et données",
+      "description": "Annuaire distillé d’API sans clé et en HTTPS pour le développement, les données ouvertes, la sécurité et les jeux de test.",
+      "chars": 6749,
+      "sha256": "8b05aeaf5088b831c9c89c528b5a2d0febea5eec0b614bebc94684b64316f761"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/api-publiques-quotidien.md",
+      "name": "api-publiques-quotidien",
+      "title": "API publiques : vie quotidienne",
+      "description": "Annuaire distillé d’API sans clé et en HTTPS pour la météo, le change, le géocodage, les transports, l’alimentation, le calendrier et l’emploi.",
+      "chars": 8394,
+      "sha256": "c34265539f38dfdce6ab2ec71cfd47d7ae25e7c65c2e288ccdc516df95086594"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/api-publiques-science-societe.md",
+      "name": "api-publiques-science-societe",
+      "title": "API publiques : science et société",
+      "description": "Annuaire distillé d’API sans clé et en HTTPS pour les sciences, la santé, les données publiques, les livres, la presse et l’environnement.",
+      "chars": 7451,
+      "sha256": "58119d1449d5fbf0479cc990304d0f6f0490799ac206665a834921b3d7b94b6c"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/consommer-api-publique.md",
+      "name": "consommer-api-publique",
+      "title": "Consommer une API publique",
+      "description": "Expliquer les limites réelles de web_fetch et extraire les données d’une API publique sans secret, sans POST et sans modifier les outils réseau.",
+      "chars": 3505,
+      "sha256": "8ac559e98012405314cfebf7bee3b0cab065882a4899900cf84adf385468f29d"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/methode-api-publique.md",
+      "name": "methode-api-publique",
+      "title": "Méthode API publique",
+      "description": "Vérifier le besoin, la documentation, HTTPS, l’accès sans clé, les quotas, la licence et les données personnelles avant d’utiliser une API publique.",
+      "chars": 3064,
+      "sha256": "c721c6afc8fd12c6f4ffcf1355c55ce1bdfc7e0795da66017f2472a8f415bff0"
+    },
+    {
+      "kind": "command",
+      "file": "commands/api-publique.md",
+      "name": "api-publique",
+      "title": "/api-publique",
+      "description": "Chercher dans l’annuaire des API sans clé et proposer deux ou trois options vérifiées pour une demande.",
+      "chars": 1707,
+      "sha256": "c72472aae292a89c724b686fad095af617043fcb45950b3cbf2642500b92c516"
+    },
+    {
+      "kind": "command",
+      "file": "commands/verifier-api.md",
+      "name": "verifier-api",
+      "title": "/verifier-api",
+      "description": "Contrôler une API avant intégration : documentation, HTTPS, test web_fetch, licence, fraîcheur et source.",
+      "chars": 1646,
+      "sha256": "813a07c219fe3f548085ddebb21bc34dde05d0ed068e44c1bbd0923d2a8d6f32"
+    }
+  ],
+  "count": 7
+}

@@ -363,6 +363,8 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'uiux.importItems': return { imported: [], skipped: [], errors: [], attribution: '' };
     case 'playwrightPack.list': return { license: 'Interne NEXUS-01', attribution: 'Textes originaux écrits pour NEXUS-01.', manifestStatus: { ok: true, problems: [], checked: 0, total: 0 }, items: [], limits: { maxSkills: 50, maxCommands: 50, maxSkillChars: 200000, maxCommandChars: 100000, maxImportItems: 8 } };
     case 'playwrightPack.importItems': return { imported: [], skipped: [], errors: [], attribution: '' };
+    case 'publicApis.list': return { license: 'MIT', attribution: 'Adapté du catalogue public-apis', manifestStatus: { ok: true, problems: [], checked: 0, total: 0 }, items: [], limits: { maxSkills: 50, maxCommands: 50, maxSkillChars: 200000, maxCommandChars: 100000, maxImportItems: 20 } };
+    case 'publicApis.importItems': return { imported: [], skipped: [], errors: [], attribution: '' };
     case 'stickman.evaluationScenario': return { created: false, scenario: { id: 'eval-sc-stickman', name: 'Stickman - Portes d’approbation', prompt: '', minChars: 180, mustContain: '', mustNotContain: '', mustContainAll: ['aperçu', 'accord', 'licence', 'budget'], createdAt: '' } };
     case 'evolution.status': return { enabled: true, proposals: [], applied: [], cyclesToday: 0, maxPerDay: 3, stats: null };
     case 'evolution.scan': return { enabled: true, created: [], applied: [], errors: [] };

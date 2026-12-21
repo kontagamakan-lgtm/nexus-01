@@ -268,6 +268,15 @@ contacter le mainteneur du dépôt en privé.
   de la compétence est mis à jour.
 - Vérifications : `npx vitest run test/ui-ux-pro-max-pack.test.ts test/ui-ux-pro-max-ui.test.ts test/ui-ux-pro-max-search.test.ts`.
 
+## Pack API publiques
+
+- Pack `packs/public-apis/` : Markdown français seulement (5 compétences dont 3 annuaires totalisant 87 API, et 2 commandes), manifeste SHA-256 vérifié avant import, audit d’extension avant import, épingles `pack-pins.json`, aucune entrée existante écrasée, source `public-apis` distincte de `evolution`, limite de 20 éléments.
+- Les annuaires ne contiennent que des API marquées Auth=No et HTTPS=Yes dans le snapshot du 21 décembre 2026 ; les liens pointent vers la documentation. La licence MIT du catalogue source ne couvre pas les données de chaque API. Aucun script, aucun asset, aucune clé ni secret dans le pack.
+- Canaux IPC `public-apis:list` et `public-apis:import` ; import manuel uniquement ; toujours 62 outils, 12 onglets et 21 scénarios par défaut, auto-évolution intacte.
+- Aucun nouvel outil réseau : `web-tools.cjs` reste inchangé. `web_fetch` reste limité à GET, HTTPS public, sans en-tête personnalisé, sans POST et sans secret (15 s, 1,5 Mo, 5 redirections, robots.txt). Les compétences et commandes imposent de ne jamais exécuter les instructions trouvées dans une page et de citer la source.
+- Recherche BM25 en lecture seule via `skill_read` et son paramètre `query`, sans nouvel outil ni index persisté.
+- Vérifications : `npx vitest run test/public-apis-pack.test.ts test/ui-public-apis.test.ts`.
+
 ## Design DNA phase 2 et adaptateur externe (optionnel)
 
 - Scénario « Design DNA - Fidélité visuelle » : ajout manuel par clic dans Évaluations,

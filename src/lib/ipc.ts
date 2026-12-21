@@ -421,6 +421,10 @@ interface NexusBridge {
     list: () => Promise<Envelope<EccCatalog>>;
     importItems: (items?: string[], allowRepin?: boolean) => Promise<Envelope<EccImportResult>>;
   };
+  publicApis: {
+    list: () => Promise<Envelope<EccCatalog>>;
+    importItems: (items?: string[], allowRepin?: boolean) => Promise<Envelope<EccImportResult>>;
+  };
   packs: { pins: () => Promise<Envelope<Record<string, unknown>[]>> };
   hitl: {
     status: () => Promise<Envelope<Record<string, unknown>>>;
@@ -829,6 +833,10 @@ export const api = {
   playwrightPack: {
     list: () => unwrap(bridge().playwrightPack.list()),
     importItems: (items?: string[], allowRepin?: boolean) => unwrap(bridge().playwrightPack.importItems(items, allowRepin)),
+  },
+  publicApis: {
+    list: () => unwrap(bridge().publicApis.list()),
+    importItems: (items?: string[], allowRepin?: boolean) => unwrap(bridge().publicApis.importItems(items, allowRepin)),
   },
   packs: { pins: () => unwrap(bridge().packs.pins()) },
   hitl: {

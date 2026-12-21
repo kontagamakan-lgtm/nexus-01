@@ -305,6 +305,10 @@ contextBridge.exposeInMainWorld('nexus', {
     list: () => invoke('playwright-pack:list'),
     importItems: (items, allowRepin) => invoke('playwright-pack:import', { items, allowRepin: allowRepin === true }),
   },
+  publicApis: {
+    list: () => invoke('public-apis:list'),
+    importItems: (items, allowRepin) => invoke('public-apis:import', { items, allowRepin: allowRepin === true }),
+  },
   packs: {
     pins: () => invoke('packs:pins'),
   },

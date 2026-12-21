@@ -9,6 +9,7 @@ const designDnaPack = require('./design-dna-pack.cjs');
 const designDnaScenario = require('./design-dna-scenario.cjs');
 const uiUxProMaxPack = require('./ui-ux-pro-max-pack.cjs');
 const playwrightMcpPack = require('./playwright-mcp-pack.cjs');
+const publicApisPack = require('./public-apis-pack.cjs');
 const stickmanPack = require('./stickman-pack.cjs');
 const stickmanScenario = require('./stickman-scenario.cjs');
 const designPassports = require('./design-passports.cjs');
@@ -44,6 +45,8 @@ function registerDecepticon({ handle, dataDir, store, requests }) {
   registerChannel('uiux:import', (payload) => uiUxProMaxPack.importItems(dataDir, payload || {}));
   registerChannel('playwright-pack:list', () => playwrightMcpPack.list());
   registerChannel('playwright-pack:import', (payload) => playwrightMcpPack.importItems(dataDir, payload || {}));
+  registerChannel('public-apis:list', () => publicApisPack.list());
+  registerChannel('public-apis:import', (payload) => publicApisPack.importItems(dataDir, payload || {}));
   registerChannel('stickman:eval-scenario', () => stickmanScenario.addStickmanScenario(dataDir));
   registerChannel('design:passports-list', (payload) => designPassports.list(dataDir, settings(), payload || {}));
   registerChannel('design:passports-save', (payload) => designPassports.save(dataDir, settings(), payload || {}));

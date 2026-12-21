@@ -7,7 +7,7 @@ import type { EccCatalog, EccImportResult, SkillReviewReport } from '../../lib/t
 import ContratsPanel from './ContratsPanel';
 import DesignPassportsPanel from './DesignPassportsPanel';
 
-type PackId = 'ecc' | 'enquete' | 'aas' | 'design-dna' | 'stickman-video' | 'ui-ux-pro-max' | 'playwright-mcp';
+type PackId = 'ecc' | 'enquete' | 'aas' | 'design-dna' | 'stickman-video' | 'ui-ux-pro-max' | 'playwright-mcp' | 'public-apis';
 type PackEntry = EccCatalog['items'][number] & { pack: PackId; key: string; rawId: string };
 type PackImportPart = Pick<EccImportResult, 'imported' | 'skipped' | 'errors'>;
 
@@ -29,6 +29,7 @@ export default function ReviewPanel() {
   const [stickmanCatalog, setStickmanCatalog] = useState<EccCatalog | null>(null);
   const [uiuxCatalog, setUiuxCatalog] = useState<EccCatalog | null>(null);
   const [playwrightCatalog, setPlaywrightCatalog] = useState<EccCatalog | null>(null);
+  const [publicApisCatalog, setPublicApisCatalog] = useState<EccCatalog | null>(null);
   const [busy, setBusy] = useState('');
   const [imported, setImported] = useState('');
   const [selectedPack, setSelectedPack] = useState<string[]>([]);
@@ -36,7 +37,7 @@ export default function ReviewPanel() {
 
   const refresh = useCallback(async () => {
     try {
-      const [analysis, pack, enquete, aas, design, stickman, uiux, playwright] = await Promise.all([
+      const [analysis, pack, enquete, aas, design, stickman, uiux, playwright, publicApis] = await Promise.all([
         api.skillReview.analyze(),
         api.ecc.list(),
         api.enquete.list().catch(() => null),
@@ -45,6 +46,7 @@ export default function ReviewPanel() {
         api.stickman.list().catch(() => null),
         api.uiux.list().catch(() => null),
         api.playwrightPack.list().catch(() => null),
+        api.publicApis.list().catch(() => null),
       ]);
       setReport(analysis);
       setCatalog(pack);
@@ -54,6 +56,7 @@ export default function ReviewPanel() {
       setStickmanCatalog(stickman);
       setUiuxCatalog(uiux);
       setPlaywrightCatalog(playwright);
+      setPublicApisCatalog(publicApis);
     } catch (err) {
       push(errorMessage(err), 'error');
     }
@@ -61,8 +64,8 @@ export default function ReviewPanel() {
 
   useEffect(() => {
     let alive = true;
-    Promise.all([api.skillReview.analyze(), api.ecc.list(), api.enquete.list().catch(() => null), api.aas.list().catch(() => null), api.design.list().catch(() => null), api.stickman.list().catch(() => null), api.uiux.list().catch(() => null), api.playwrightPack.list().catch(() => null)])
-      .then(([analysis, pack, enquete, aas, design, stickman, uiux, playwright]) => {
+    Promise.all([api.skillReview.analyze(), api.ecc.list(), api.enquete.list().catch(() => null), api.aas.list().catch(() => null), api.design.list().catch(() => null), api.stickman.list().catch(() => null), api.uiux.list().catch(() => null), api.playwrightPack.list().catch(() => null), api.publicApis.list().catch(() => null)])
+      .then(([analysis, pack, enquete, aas, design, stickman, uiux, playwright, publicApis]) => {
         if (!alive) return;
         setReport(analysis);
         setCatalog(pack);
@@ -72,6 +75,7 @@ export default function ReviewPanel() {
         setStickmanCatalog(stickman);
         setUiuxCatalog(uiux);
         setPlaywrightCatalog(playwright);
+        setPublicApisCatalog(publicApis);
       })
       .catch((err: unknown) => {
         if (alive) push(errorMessage(err), 'error');
@@ -105,6 +109,7 @@ export default function ReviewPanel() {
     ...((stickmanCatalog?.items || []).map((item) => ({ ...item, pack: 'stickman-video' as const, key: `stickman-video:${item.id}`, rawId: item.id }))),
     ...((uiuxCatalog?.items || []).map((item) => ({ ...item, pack: 'ui-ux-pro-max' as const, key: `ui-ux-pro-max:${item.id}`, rawId: item.id }))),
     ...((playwrightCatalog?.items || []).map((item) => ({ ...item, pack: 'playwright-mcp' as const, key: `playwright-mcp:${item.id}`, rawId: item.id }))),
+    ...((publicApisCatalog?.items || []).map((item) => ({ ...item, pack: 'public-apis' as const, key: `public-apis:${item.id}`, rawId: item.id }))),
   ];
 
   const importSelection = (keys: string[]) => run('import', async () => {
@@ -117,6 +122,7 @@ export default function ReviewPanel() {
     const stickmanIds = chosen.filter((item) => item.pack === 'stickman-video').map((item) => item.rawId);
     const uiuxIds = chosen.filter((item) => item.pack === 'ui-ux-pro-max').map((item) => item.rawId);
     const playwrightIds = chosen.filter((item) => item.pack === 'playwright-mcp').map((item) => item.rawId);
+    const publicApisIds = chosen.filter((item) => item.pack === 'public-apis').map((item) => item.rawId);
     const parts: PackImportPart[] = [];
     if (eccIds.length > 0) parts.push(await api.ecc.importItems(eccIds));
     if (enqueteIds.length > 0) parts.push(await api.enquete.importItems(enqueteIds));
@@ -125,6 +131,7 @@ export default function ReviewPanel() {
     if (stickmanIds.length > 0) parts.push(await api.stickman.importItems(stickmanIds));
     if (uiuxIds.length > 0) parts.push(await api.uiux.importItems(uiuxIds));
     if (playwrightIds.length > 0) parts.push(await api.playwrightPack.importItems(playwrightIds));
+    if (publicApisIds.length > 0) parts.push(await api.publicApis.importItems(publicApisIds));
     const out: PackImportPart = {
       imported: parts.flatMap((part) => part.imported || []),
       skipped: parts.flatMap((part) => part.skipped || []),
@@ -215,7 +222,7 @@ export default function ReviewPanel() {
 
       <div className="rounded-xl border border-line bg-panel p-4">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-ink">Catalogue ECC en import manuel ({catalog?.items.length || 0}) · Enquête et rapport ({enqueteCatalog?.items?.length || 0}) · Pack AAS ({aasCatalog?.items?.length || 0}) · Pack Design DNA ({designCatalog?.items?.length || 0}) · Pack Stickman ({stickmanCatalog?.items?.length || 0}) · Pack UI UX Pro Max ({uiuxCatalog?.items?.length || 0}) · Pack Playwright MCP ({playwrightCatalog?.items?.length || 0})</h3>
+          <h3 className="text-sm font-semibold text-ink">Catalogue ECC en import manuel ({catalog?.items.length || 0}) · Enquête et rapport ({enqueteCatalog?.items?.length || 0}) · Pack AAS ({aasCatalog?.items?.length || 0}) · Pack Design DNA ({designCatalog?.items?.length || 0}) · Pack Stickman ({stickmanCatalog?.items?.length || 0}) · Pack UI UX Pro Max ({uiuxCatalog?.items?.length || 0}) · Pack Playwright MCP ({playwrightCatalog?.items?.length || 0}) · Pack API publiques ({publicApisCatalog?.items?.length || 0})</h3>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => void importSelection(selectedPack)} disabled={Boolean(busy) || selectedPack.length === 0} className="inline-flex items-center gap-1.5 rounded-lg border border-neon/50 bg-neon/10 px-3 py-2 text-xs font-semibold text-neon disabled:opacity-40">
               <Download className="h-3.5 w-3.5" aria-hidden="true" /> Importer la sélection ({selectedPack.length})
@@ -232,6 +239,7 @@ export default function ReviewPanel() {
         {stickmanCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack Stickman Vidéo adapté : {stickmanCatalog.attribution} {stickmanCatalog.license}. Markdown seul, sans script ni hook.</p>}
         {uiuxCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack UI UX Pro Max adapté : {uiuxCatalog.attribution} {uiuxCatalog.license}. Markdown seul, sans script ni asset.</p>}
         {playwrightCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack Playwright MCP : {playwrightCatalog.attribution} {playwrightCatalog.license}. Markdown seul, sans script ni asset, source distincte de l’auto-évolution.</p>}
+        {publicApisCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack API publiques : {publicApisCatalog.attribution} {publicApisCatalog.license}. Markdown seul, sans script ni asset, source distincte de l’auto-évolution.</p>}
         {imported && <p role="status" className="mt-2 text-xs text-neon">{imported}</p>}
         <ul className="mt-3 grid gap-2 md:grid-cols-2">
           {packEntries.map((item) => (
@@ -240,7 +248,7 @@ export default function ReviewPanel() {
                 <label className="flex min-w-0 items-start gap-2">
                   <input type="checkbox" checked={selectedPack.includes(item.key)} onChange={() => togglePack(item.key)} disabled={!item.valid} aria-label={`Sélectionner ${item.title}`} className="mt-0.5 h-3.5 w-3.5 accent-cyan-400" />
                   <span className="min-w-0">
-                    <span className="block font-semibold text-ink">{item.title} <span className="font-normal text-ink-dim">({item.pack === 'enquete' ? 'Enquête · ' : item.pack === 'aas' ? 'Pack AAS · ' : item.pack === 'design-dna' ? 'Pack Design DNA · ' : item.pack === 'stickman-video' ? 'Pack Stickman · ' : item.pack === 'ui-ux-pro-max' ? 'Pack UI UX Pro Max · ' : item.pack === 'playwright-mcp' ? 'Pack Playwright MCP · ' : ''}{item.kind === 'skill' ? 'compétence' : 'commande'} · {item.chars}/{item.maxChars} car.)</span></span>
+                    <span className="block font-semibold text-ink">{item.title} <span className="font-normal text-ink-dim">({item.pack === 'enquete' ? 'Enquête · ' : item.pack === 'aas' ? 'Pack AAS · ' : item.pack === 'design-dna' ? 'Pack Design DNA · ' : item.pack === 'stickman-video' ? 'Pack Stickman · ' : item.pack === 'ui-ux-pro-max' ? 'Pack UI UX Pro Max · ' : item.pack === 'playwright-mcp' ? 'Pack Playwright MCP · ' : item.pack === 'public-apis' ? 'Pack API publiques · ' : ''}{item.kind === 'skill' ? 'compétence' : 'commande'} · {item.chars}/{item.maxChars} car.)</span></span>
                     <span className="block text-ink-dim">{item.description}</span>
                     {!item.valid && <span className="mt-1 block text-rose-200">{item.error}</span>}
                     {itemMsg[item.key] && <span className="mt-1 block text-neon">{itemMsg[item.key]}</span>}
