@@ -31,6 +31,7 @@ const JSON_FILES = [
   'design-passports.json',
   'model-key-pools.json',
   'infisical.json',
+  'affine-docs.json',
 ];
 const LINE_FILES = [
   'metrics.jsonl',

@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
-import { BookOpen, Camera, Database, Download, FileSearch, LoaderCircle, ScanText, Search } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { Blocks, BookOpen, Camera, Database, Download, FileSearch, LoaderCircle, ScanText, Search } from 'lucide-react';
 import { useToast } from '../toast-context';
 import { api, errorMessage } from '../../lib/ipc';
 import { formatDate } from '../../lib/constants';
 import HexPanel from './HexPanel';
 import type { DocResult, DocStats, LibraryPackInfo, OcrStatus } from '../../lib/types';
+
+const AffineBlockEditorPoc = lazy(() => import('./AffineBlockEditorPoc'));
+const BlockSuiteEditorPoc = lazy(() => import('./BlockSuiteEditorPoc'));
 
 function inputClass(): string {
   return 'w-full rounded-xl border border-line bg-panel-2 px-3 py-2.5 text-sm focus:border-neon/60';
@@ -22,6 +25,7 @@ export default function DocsPanel() {
   const [ocrPath, setOcrPath] = useState('');
   const [ocrText, setOcrText] = useState('');
   const [captureTarget, setCaptureTarget] = useState<'current_monitor' | 'focused_window'>('current_monitor');
+  const [blockSuiteOpen, setBlockSuiteOpen] = useState(false);
   const [busy, setBusy] = useState('');
 
   const refresh = useCallback(async () => {
@@ -198,6 +202,7 @@ export default function DocsPanel() {
         {stats && (
           <p className="mb-3 break-words font-mono text-xs text-ink-dim">
             Moteur : {stats.engine} · {stats.files} fichier(s) · {stats.chunks} fragment(s)
+            {typeof stats.links === 'number' ? ` · ${stats.links} lien(s)` : ''}
             {stats.updatedAt ? ` · mis à jour ${formatDate(stats.updatedAt)}` : ' · jamais construit'}
             {stats.root ? ` · ${stats.root}` : ''}
           </p>
@@ -252,6 +257,15 @@ export default function DocsPanel() {
                 <p className="text-sm font-semibold">{row.title}</p>
                 <p className="break-all font-mono text-[11px] text-ink-dim">{row.path} · fragment {row.chunk} · score {row.score}</p>
                 <p className="mt-1 text-xs text-ink">{row.snippet}</p>
+                {(row.links?.length || 0) > 0 && (
+                  <p className="mt-1 break-words text-[11px] text-ink-dim">Liens : {row.links?.map((link) => `${link.title} (${link.path})`).join(' · ')}</p>
+                )}
+                {(row.backlinks?.length || 0) > 0 && (
+                  <p className="mt-1 break-words text-[11px] text-ink-dim">Rétroliens : {row.backlinks?.map((link) => link.title).join(' · ')}</p>
+                )}
+                {(row.related?.length || 0) > 0 && (
+                  <p className="mt-1 break-words text-[11px] text-ink-dim">Documents proches : {row.related?.map((doc) => `${doc.title} (${Math.round(doc.score * 100)} %)`).join(' · ')}</p>
+                )}
               </li>
             ))}
           </ul>
@@ -326,6 +340,44 @@ export default function DocsPanel() {
           </span>
         </div>
         {ocrText && <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-panel-2 p-3 text-sm text-ink">{ocrText}</pre>}
+      </section>
+
+      <section className="rounded-2xl border border-line bg-panel p-5">
+        <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold">
+          <FileSearch className="h-4 w-4 text-neon" aria-hidden="true" /> Éditeur de blocs local <span className="rounded border border-line px-1.5 py-0.5 font-mono text-[10px] text-ink-dim">POC</span>
+        </h2>
+        <p className="mb-3 text-sm text-ink-dim">
+          POC isolé inspiré de BlockSuite, chargé à la demande dans cet onglet. Blocs, tableaux Markdown, code, encadrés et LaTeX.
+          Stockage scellé <span className="font-mono text-xs">affine-docs.json</span>, exports Markdown/HTML et impression PDF. Aucune dépendance lourde, aucun nouvel onglet ni outil.
+        </p>
+        <Suspense fallback={<p className="text-xs text-ink-dim">Chargement de l’éditeur de blocs…</p>}>
+          <AffineBlockEditorPoc />
+        </Suspense>
+      </section>
+
+      <section aria-labelledby="blocksuite-poc-heading" className="rounded-2xl border border-line bg-panel p-5">
+        <h2 id="blocksuite-poc-heading" className="mb-1 flex flex-wrap items-center gap-2 text-sm font-semibold">
+          <Blocks className="h-4 w-4 text-neon" aria-hidden="true" /> Éditeur BlockSuite <span className="rounded border border-neon/40 px-1.5 py-0.5 font-mono text-[10px] text-neon">POC séparé</span>
+        </h2>
+        <p className="mb-3 text-sm text-ink-dim">
+          Vrai éditeur BlockSuite 0.22.4, isolé dans un module chargé à la demande et sans réseau. Il sert à mesurer le bundle, la CSP et l’accessibilité avant toute généralisation. Les données de ce POC restent en mémoire.
+        </p>
+        <button
+          type="button"
+          onClick={() => setBlockSuiteOpen((open) => !open)}
+          aria-expanded={blockSuiteOpen}
+          aria-controls="blocksuite-poc-panel"
+          className="inline-flex items-center justify-center gap-2 rounded-lg border border-neon/50 bg-neon/10 px-4 py-2 text-sm font-semibold text-neon transition hover:bg-neon/20"
+        >
+          {blockSuiteOpen ? 'Fermer le POC BlockSuite' : 'Ouvrir le POC BlockSuite'}
+        </button>
+        {blockSuiteOpen && (
+          <div id="blocksuite-poc-panel" className="mt-4">
+            <Suspense fallback={<p className="text-xs text-ink-dim">Chargement du POC BlockSuite…</p>}>
+              <BlockSuiteEditorPoc />
+            </Suspense>
+          </div>
+        )}
       </section>
 
       <HexPanel />

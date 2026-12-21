@@ -8,12 +8,14 @@ import {
   KeyRound,
   MessagesSquare,
   ScrollText,
+  Search,
   Settings as SettingsIcon,
   Terminal,
   WifiOff,
 } from 'lucide-react';
 import { api, errorMessage } from '../lib/ipc';
 import BrandMark from './BrandMark';
+import CommandPalette from './CommandPalette';
 import type { StatsPayload } from '../lib/types';
 
 const NAV = [
@@ -71,6 +73,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const previousPath = useRef(location.pathname);
   const [stats, setStats] = useState<StatsPayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   const refreshNow = useCallback(() => {
     api.stats
@@ -112,6 +115,19 @@ export default function Layout({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.title = `${meta.title} · NEXUS-01`;
   }, [meta.title]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+      } else if (event.key === 'Escape') {
+        setPaletteOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     if (previousPath.current === location.pathname) return;
@@ -197,6 +213,17 @@ export default function Layout({ children }: { children: ReactNode }) {
               <p className="hidden truncate text-xs text-ink-dim sm:block">{meta.sub}</p>
             </div>
             <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                aria-label="Rechercher (Ctrl+K)"
+                title="Rechercher (Ctrl+K)"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-xs text-ink-dim hover:text-ink"
+              >
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden lg:inline">Rechercher</span>
+                <kbd className="hidden rounded border border-line px-1 font-mono text-[10px] sm:inline">Ctrl+K</kbd>
+              </button>
               {state && configured && (
                 <>
                   <span className="hidden rounded-lg border border-line bg-panel px-3 py-1.5 font-mono text-xs text-ink-dim md:block">
@@ -273,6 +300,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           </div>
         </main>
       </div>
+      {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
     </div>
   );
 }

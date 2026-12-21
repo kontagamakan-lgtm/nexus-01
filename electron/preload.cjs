@@ -157,6 +157,12 @@ contextBridge.exposeInMainWorld('nexus', {
     snowShotCapture: (target) => invoke('documents:snow-shot-capture', { target }),
     snowShotOcr: (path, kind) => invoke('documents:snow-shot-ocr', { path, kind }),
   },
+  affineDocs: {
+    list: () => invoke('affine-docs:list'),
+    get: (id) => invoke('affine-docs:get', { id }),
+    save: (input) => invoke('affine-docs:save', input),
+    remove: (id) => invoke('affine-docs:delete', { id }),
+  },
   hex: {
     status: () => invoke('hex:status'),
     diagnostic: () => invoke('hex:diagnostic'),
@@ -312,6 +318,10 @@ contextBridge.exposeInMainWorld('nexus', {
   infisicalPack: {
     list: () => invoke('infisical:list'),
     importItems: (items, allowRepin) => invoke('infisical:import', { items, allowRepin: allowRepin === true }),
+  },
+  affinePack: {
+    list: () => invoke('affine:list'),
+    importItems: (items, allowRepin) => invoke('affine:import', { items, allowRepin: allowRepin === true }),
   },
   infisical: {
     status: () => invoke('infisical:status'),

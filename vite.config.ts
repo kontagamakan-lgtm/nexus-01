@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { transform } from 'esbuild';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -28,14 +31,94 @@ function cspPlugin(): Plugin {
   };
 }
 
+/**
+ * BlockSuite 0.22.4 publie ses exports vers des sources TypeScript et ses dist
+ * contiennent encore des champs `accessor` que Chromium n'exécute pas.
+ * Le POC est résolu vers les dist JS, puis ces champs sont abaissés par esbuild.
+ */
+function blocksuitePocPlugin(): Plugin {
+  const root = path.resolve(process.cwd(), 'node_modules', '@blocksuite');
+  const packages = new Map<string, { exports?: Record<string, unknown> }>();
+  return {
+    name: 'nexus-blocksuite-poc',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (importer && source.startsWith('.') && source.endsWith('.css')) {
+        const parent = importer.replace(/\\/g, '/');
+        if (parent.includes('/node_modules/@blocksuite/')) {
+          const candidate = path.resolve(path.dirname(importer), `${source}.js`);
+          if (fs.existsSync(candidate)) return `\0bs-css:${candidate.replace(/\\/g, '/')}`;
+        }
+      }
+      if (!source.startsWith('@blocksuite/')) return null;
+      const parts = source.split('/');
+      if (parts.length < 2) return null;
+      const dir = path.join(root, parts[1]);
+      const pkgFile = path.join(dir, 'package.json');
+      if (!fs.existsSync(pkgFile)) return null;
+      let pkg = packages.get(dir);
+      if (!pkg) {
+        pkg = JSON.parse(fs.readFileSync(pkgFile, 'utf8')) as { exports?: Record<string, unknown> };
+        packages.set(dir, pkg);
+      }
+      const key = parts.length > 2 ? `./${parts.slice(2).join('/')}` : '.';
+      const raw = pkg.exports?.[key];
+      let target: unknown = raw;
+      if (raw && typeof raw === 'object') {
+        const conditions = raw as { import?: unknown; default?: unknown };
+        target = conditions.import ?? conditions.default;
+      }
+      if (typeof target !== 'string' || !target.startsWith('./src/')) return null;
+      const distFile = path.join(dir, 'dist', target.slice(6).replace(/\.ts$/, '.js'));
+      return fs.existsSync(distFile) ? distFile : null;
+    },
+    load(id) {
+      if (!id.startsWith('\0bs-css:')) return null;
+      const file = id.slice(8);
+      if (file.endsWith('/affine-block-note/dist/note-edgeless-block.css.js')) {
+        return [
+          'export const ACTIVE_NOTE_EXTRA_PADDING = 20;',
+          "export const edgelessNoteContainer = 'nexus-bs-note-container';",
+          "export const collapseButton = 'nexus-bs-note-collapse';",
+          "export const noteBackground = 'nexus-bs-note-bg';",
+          "export const clipContainer = 'nexus-bs-note-clip';",
+          "export const collapsedContent = 'nexus-bs-note-collapsed';",
+        ].join('\n');
+      }
+      if (file.endsWith('/affine-block-note/dist/components/edgeless-note-background.css.js')) {
+        return "export const background = 'nexus-bs-note-background';";
+      }
+      if (file.endsWith('/affine-block-note/dist/components/edgeless-page-block-title.css.js')) {
+        return "export const pageBlockTitle = 'nexus-bs-page-title';";
+      }
+      const source = fs.readFileSync(file, 'utf8');
+      const names = [...source.matchAll(/export\s+const\s+([A-Za-z_$][\w$]*)\s*=/g)].map((match) => match[1]);
+      return names
+        .map((name) =>
+          name === 'ACTIVE_NOTE_EXTRA_PADDING'
+            ? `export const ${name} = 20;`
+            : `export const ${name} = 'nexus-bs-${name.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`)}';`,
+        )
+        .join('\n');
+    },
+    async transform(code, id) {
+      const file = id.replace(/\\/g, '/');
+      if (!file.includes('/node_modules/@blocksuite/') || !file.endsWith('.js')) return null;
+      if (!/\baccessor\s+[\w$]/.test(code)) return null;
+      const result = await transform(code, { loader: 'js', target: 'chrome130', format: 'esm', sourcefile: id });
+      return { code: result.code, map: null };
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [wasmInlinePlugin(), react(), tailwindcss(), cspPlugin()],
+  plugins: [blocksuitePocPlugin(), wasmInlinePlugin(), react(), tailwindcss(), cspPlugin()],
   server: { host: '127.0.0.1', port: 5199, strictPort: true },
   build: {
     outDir: 'dist',
     target: 'chrome130',
     sourcemap: false,
-    chunkSizeWarningLimit: 900,
+    chunkSizeWarningLimit: 3000,
   },
 });

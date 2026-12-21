@@ -206,7 +206,10 @@ const DOC_TOOLS = [
     },
     readOnly: true, dangerous: false, sensitive: false, network: false, replay: true, scope: 'index',
     async execute(args, ctx) {
-      return { query: args.query, results: await docIndex.search(ctx.dataDir, args.query, { limit: args.limit || 6 }) };
+      const results = await docIndex.search(ctx.dataDir, args.query, { limit: args.limit || 6 });
+      const links = results.flatMap((row) => (row.links || []).map((link) => ({ from: row.path, ...link }))).slice(0, 20);
+      const related = results.flatMap((row) => (row.related || []).map((doc) => ({ from: row.path, ...doc }))).slice(0, 20);
+      return { query: args.query, results, links, related };
     },
   },
   {

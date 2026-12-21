@@ -1,3 +1,4 @@
+import type { AffineDoc, AffineDocInput, AffineDocsList } from './types-affine';
 import type {
   AgentEvent,
   AgentRunResult,
@@ -277,6 +278,7 @@ interface NexusBridge {
     snowShotCapture: (target: 'current_monitor' | 'focused_window') => Promise<Envelope<SnowShotCaptureResult>>;
     snowShotOcr: (path: string, kind?: string) => Promise<Envelope<SnowShotOcrResult>>;
   };
+  affineDocs: { list: () => Promise<Envelope<AffineDocsList>>; get: (id: string) => Promise<Envelope<AffineDoc>>; save: (input: AffineDocInput) => Promise<Envelope<AffineDoc>>; remove: (id: string) => Promise<Envelope<{ ok: boolean; id: string }>> };
   hex: {
     status: () => Promise<Envelope<HexStatus>>;
     diagnostic: () => Promise<Envelope<HexDiagnostic>>;
@@ -433,6 +435,7 @@ interface NexusBridge {
     list: () => Promise<Envelope<EccCatalog>>;
     importItems: (items?: string[], allowRepin?: boolean) => Promise<Envelope<EccImportResult>>;
   };
+  affinePack: { list: () => Promise<Envelope<EccCatalog>>; importItems: (items?: string[], allowRepin?: boolean) => Promise<Envelope<EccImportResult>> };
   infisical: {
     status: () => Promise<Envelope<InfisicalStatus>>;
     save: (payload: InfisicalSaveInput) => Promise<Envelope<InfisicalStatus>>;
@@ -700,6 +703,7 @@ export const api = {
     snowShotCapture: (target: 'current_monitor' | 'focused_window') => unwrap(bridge().documents.snowShotCapture(target)),
     snowShotOcr: (path: string, kind?: string) => unwrap(bridge().documents.snowShotOcr(path, kind)),
   },
+  affineDocs: { list: () => unwrap(bridge().affineDocs.list()), get: (id: string) => unwrap(bridge().affineDocs.get(id)), save: (input: AffineDocInput) => unwrap(bridge().affineDocs.save(input)), remove: (id: string) => unwrap(bridge().affineDocs.remove(id)) },
   hex: {
     status: () => unwrap(bridge().hex.status()),
     diagnostic: () => unwrap(bridge().hex.diagnostic()),
@@ -856,6 +860,7 @@ export const api = {
     list: () => unwrap(bridge().infisicalPack.list()),
     importItems: (items?: string[], allowRepin?: boolean) => unwrap(bridge().infisicalPack.importItems(items, allowRepin)),
   },
+  affinePack: { list: () => unwrap(bridge().affinePack.list()), importItems: (items?: string[], allowRepin?: boolean) => unwrap(bridge().affinePack.importItems(items, allowRepin)) },
   infisical: {
     status: () => unwrap(bridge().infisical.status()),
     save: (payload: InfisicalSaveInput) => unwrap(bridge().infisical.save(payload)),

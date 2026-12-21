@@ -12,6 +12,7 @@ const { settingsPatch, assertUrl, assertApiKey, BRAIN_LIMIT } = require('./valid
 const projectMemory = require('./project-memory.cjs');
 const vault = require('./vault.cjs');
 const docIndex = require('./doc-index.cjs');
+const affineEditor = require('./affine-editor.cjs');
 const ocr = require('./ocr.cjs');
 const proposals = require('./proposals.cjs');
 const backup = require('./backup.cjs');
@@ -496,6 +497,10 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   handle('documents:ocr', (payload) => toolbox.execute('ocr_image', { path: payload?.path }, { runId: 'manual-ocr', settings: store.getSettings() }));
   handle('documents:snow-shot-capture', (payload) => snowShot.capture({ target: payload?.target }));
   handle('documents:snow-shot-ocr', (payload) => snowShot.ocrImage({ path: payload?.path, kind: payload?.kind }));
+  handle('affine-docs:list', () => affineEditor.list(dataDir));
+  handle('affine-docs:get', (payload) => affineEditor.get(dataDir, payload?.id));
+  handle('affine-docs:save', (payload) => affineEditor.save(dataDir, payload || {}));
+  handle('affine-docs:delete', (payload) => affineEditor.remove(dataDir, payload?.id));
 
   // Hex (optionnel, externe) : lecture seule, imports humains et sorties bornées.
   handle('hex:status', () => hex.status());

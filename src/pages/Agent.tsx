@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Activity, BookMarked, BookOpenCheck, Bot, Box, Brain, CalendarClock, Database, FlaskConical, Inbox, KeyRound } from 'lucide-react';
 import AgentTask from '../components/agent/AgentTask';
 import DocsPanel from '../components/agent/DocsPanel';
@@ -33,9 +34,15 @@ const TABS: { id: TabId; label: string; icon: typeof Bot }[] = [
   { id: 'studio', label: 'Atelier 3D', icon: Box },
 ];
 
+function tabFromSearch(search: string): TabId | null {
+  const requested = new URLSearchParams(search).get('tab');
+  return TABS.some((item) => item.id === requested) ? (requested as TabId) : null;
+}
+
 export default function Agent() {
   const { push } = useToast();
-  const [tab, setTab] = useState<TabId>('task');
+  const location = useLocation();
+  const [tab, setTab] = useState<TabId>(() => tabFromSearch(location.search) || 'task');
   const [settings, setSettings] = useState<SettingsView | null>(null);
   const [models, setModels] = useState<ModelRow[]>([]);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -55,6 +62,13 @@ export default function Agent() {
       alive = false;
     };
   }, [push]);
+
+  useEffect(() => {
+    const requested = tabFromSearch(location.search);
+    if (!requested) return;
+    const timer = window.setTimeout(() => setTab(requested), 0);
+    return () => window.clearTimeout(timer);
+  }, [location.search]);
 
   const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     let nextIndex = index;

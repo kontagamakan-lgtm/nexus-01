@@ -136,6 +136,19 @@ export function sampleInfisicalSync(patch: Record<string, any> = {}): any {
   };
 }
 
+export function sampleAffinePack(patch: Record<string, any> = {}): any {
+  return {
+    id: 'affine', title: 'Pack AFFiNE', version: '1.0.0', license: 'MIT',
+    attribution: 'Adapté en français des concepts publics d’AFFiNE (github.com/toeverything/affine), licence MIT.',
+    manifestStatus: { ok: true, problems: [], checked: 0, total: 0 },
+    items: [
+      { id: 'skill:affine-structuration-wiki', kind: 'skill', name: 'affine-structuration-wiki', title: 'Structurer un wiki et une base documentaire', description: 'Wiki et base documentaire.', chars: 1500, maxChars: 200000, valid: true, error: '', findings: [] },
+      { id: 'command:affine-plan', kind: 'command', name: 'affine-plan', title: '/affine-plan', description: 'Plan documentaire.', chars: 900, maxChars: 100000, valid: true, error: '', findings: [] },
+    ],
+    limits: { maxSkills: 80, maxCommands: 80, maxSkillChars: 200000, maxCommandChars: 100000, maxImportItems: 20 }, ...patch,
+  };
+}
+
 export function sampleInfisicalPack(patch: Record<string, any> = {}): any {
   return {
     id: 'infisical', title: 'Pack Infisical', version: '1.0.0', license: 'MIT',
@@ -245,6 +258,12 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'infisical.sync': return sampleInfisicalSync(args[0] || {});
     case 'infisicalPack.list': return sampleInfisicalPack();
     case 'infisicalPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Infisical' };
+    case 'affinePack.list': return { license: 'MIT', attribution: 'Adapté des concepts publics d’AFFiNE, licence MIT.', manifestStatus: { ok: true, problems: [], checked: 0, total: 0 }, items: [], limits: { maxSkills: 80, maxCommands: 80, maxSkillChars: 200000, maxCommandChars: 100000, maxImportItems: 20 } };
+    case 'affinePack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack AFFiNE' };
+    case 'affineDocs.list': return { documents: [], limits: { maxDocs: 50, maxBlocks: 500, maxTitle: 200, maxBlockText: 60000, maxTotalText: 320000 } };
+    case 'affineDocs.get': return { id: args[0], title: 'Document test', blocks: [{ id: 'b-1', type: 'paragraph', text: 'Texte test' }], createdAt: '2026-12-21T10:00:00.000Z', updatedAt: '2026-12-21T10:00:00.000Z' };
+    case 'affineDocs.save': return { id: args[0]?.id || 'doc-test', title: args[0]?.title || 'Document test', blocks: args[0]?.blocks || [], createdAt: '2026-12-21T10:00:00.000Z', updatedAt: '2026-12-21T10:00:00.000Z' };
+    case 'affineDocs.remove': return { ok: true, id: args[0] };
     case 'keyPools.list': return [];
     case 'keyPools.get': return sampleKeyPool(args[0]);
     case 'keyPools.add': return sampleKeyPool(args[0], { added: 0, duplicates: 0, rejected: 0, capped: 0 });

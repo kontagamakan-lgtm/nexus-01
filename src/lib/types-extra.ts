@@ -330,6 +330,7 @@ export interface DocStats {
   root: string;
   files: number;
   chunks: number;
+  links?: number;
   updatedAt: string;
 }
 
@@ -339,6 +340,9 @@ export interface DocResult {
   chunk: number;
   score: number;
   snippet: string;
+  links?: { path: string; title: string; label: string }[];
+  backlinks?: { path: string; title: string; label: string }[];
+  related?: { path: string; title: string; score: number }[];
 }
 
 export interface OcrStatus {
