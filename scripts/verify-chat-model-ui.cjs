@@ -9,6 +9,43 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
+
+function removeTempDir(target) {
+  try {
+    fs.rmSync(target, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+  } catch (err) {
+    process.stderr.write(`Nettoyage du dossier temporaire impossible : ${err?.message || String(err)}\n`);
+    return false;
+  }
+  if (fs.existsSync(target)) {
+    process.stderr.write(`Nettoyage incomplet du dossier temporaire : ${target}\n`);
+    return false;
+  }
+  return true;
+}
+
+if (!process.versions.electron) {
+  const { spawnSync } = require('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-chat-model-ui-'));
+  let status = 1;
+  try {
+    const run = spawnSync(require('electron'), [__filename], {
+      stdio: 'inherit',
+      env: { ...process.env, NEXUS_CHAT_MODEL_UI_DIR: dir },
+    });
+    if (run.error) {
+      process.stderr.write(`Lancement Electron impossible : ${run.error.message || String(run.error)}\n`);
+    }
+    status = typeof run.status === 'number' ? run.status : 1;
+  } catch (err) {
+    process.stderr.write(`Lancement Electron impossible : ${err?.message || String(err)}\n`);
+    status = 1;
+  } finally {
+    if (!removeTempDir(dir) && status === 0) status = 1;
+  }
+  process.exit(status);
+}
+
 const { app, BrowserWindow } = require('electron');
 
 const store = require('../electron/store.cjs');
@@ -25,7 +62,9 @@ const INACTIVE_HELPER =
   'Modèle inactif : utilisé pour ce message uniquement, sans l’activer dans la page Modèles.';
 const INACTIVE_GROUP = 'Modèles inactifs (pour ce message uniquement)';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-chat-model-ui-'));
+const dir =
+  process.env.NEXUS_CHAT_MODEL_UI_DIR ||
+  fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-chat-model-ui-'));
 const sockets = new Set();
 const calls = [];
 let server = null;
@@ -108,11 +147,6 @@ function cleanup() {
     server?.close();
   } catch {
     /* serveur deja ferme */
-  }
-  try {
-    fs.rmSync(dir, { recursive: true, force: true });
-  } catch {
-    /* nettoyage best effort */
   }
 }
 
