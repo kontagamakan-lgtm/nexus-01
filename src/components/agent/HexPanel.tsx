@@ -108,13 +108,21 @@ export default function HexPanel() {
     };
   }, [loadStatus]);
 
+  useEffect(() => {
+    const onFocus = () => {
+      if (!busy) void loadStatus();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [busy, loadStatus]);
+
   const ready = status?.ready === true;
   const notReadyHint = status?.state === 'absent'
-    ? 'Hex absent : les actions CLI sont désactivées. NEXUS-01 n’installe pas Hex.'
+    ? 'Hex absent : les actions CLI sont désactivées. Installez Hex depuis l’assistant de premier démarrage, ajoutez-le au PATH ou définissez NEXUS_HEX, puis rouvrez NEXUS-01.'
     : status?.state === 'model_missing'
-      ? 'Modèle Hex manquant : lecture et transcription désactivées.'
+      ? 'Modèle Hex manquant : ouvrez Hex, installez un modèle local, puis rafraîchissez le statut.'
       : !ready
-        ? 'Hex n’est pas prêt : ouvrez Hex puis rafraîchissez le statut.'
+        ? 'Hex n’est pas prêt : ouvrez Hex avec son modèle local, puis cliquez sur « Rafraîchir le statut Hex ».'
         : '';
 
   const run = async (name: string, fn: () => Promise<void>) => {
@@ -264,11 +272,11 @@ export default function HexPanel() {
       <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <AudioLines className="h-4 w-4 text-neon" aria-hidden="true" /> Hex (optionnel, externe, lecture seule)
+            <AudioLines className="h-4 w-4 text-neon" aria-hidden="true" /> Hex (externe, lecture seule)
           </h2>
           <p className="mt-1 text-sm text-ink-dim">
             Réunions locales, transcription audio, dictée, vocabulaire .hexwords, historique de dictée et captures Annotate.
-            NEXUS-01 n’installe jamais Hex, ne le met pas à jour et ne démarre ni n’arrête aucun enregistrement de réunion.
+            NEXUS-01 ne met pas Hex à jour et ne démarre ni n’arrête aucun enregistrement de réunion.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -404,6 +412,7 @@ export default function HexPanel() {
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <HexDictationButton
               disabled={!ready}
+              status={status}
               onText={(text) => {
                 setNoteText((current) => `${current ? `${current} ` : ''}${text}`);
                 setNoteMsg('Dictée insérée dans la note ci-dessous. Relisez puis enregistrez.');
@@ -529,7 +538,7 @@ export default function HexPanel() {
 
         <div className="rounded-xl border border-line bg-panel-2/40 p-3">
           <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold text-ink">
-            <FileImage className="h-3.5 w-3.5 text-neon" aria-hidden="true" /> Captures Annotate .hexannotation (optionnel)
+            <FileImage className="h-3.5 w-3.5 text-neon" aria-hidden="true" /> Captures Annotate .hexannotation
           </h3>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <div className="min-w-0 flex-1">

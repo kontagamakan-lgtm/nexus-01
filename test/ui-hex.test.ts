@@ -133,6 +133,7 @@ describe('Panneau Hex', () => {
     await flush(10);
     expect(bridge.handlers['hex.saveTranscript']).toHaveBeenCalledWith('Interview', 'Texte transcrit Hex', 'transcription');
 
+    await flush(20);
     await click(getButtonByAria('Démarrer la dictée Hex'));
     await flush(10);
     expect(document.body.textContent).toContain('Autoriser la dictée Hex ?');
@@ -221,10 +222,13 @@ describe('Panneau MCP et dictée', () => {
   it('demande le consentement, démarre puis insère le texte dicté', async () => {
     const onText = vi.fn();
     mount(createElement(HexDictationButton, { onText }));
+    await flush(20);
     await click(getButtonByAria('Démarrer la dictée Hex'));
     await flush(10);
     expect(document.body.textContent).toContain('Autoriser la dictée Hex ?');
-    expect(bridge.calls.filter((call) => call.group === 'hex')).toHaveLength(0);
+    expect(
+      bridge.calls.filter((call) => call.method === 'dictationStart' || call.method === 'dictationStop'),
+    ).toHaveLength(0);
     await clickButton('Démarrer la dictée');
     await flush(10);
     await waitFor(() => expect(bridge.handlers['hex.dictationStart']).toBeDefined());
@@ -235,5 +239,39 @@ describe('Panneau MCP et dictée', () => {
     await waitFor(() => expect(bridge.handlers['hex.dictationStop']).toBeDefined());
     expect(bridge.handlers['hex.dictationStop']).toHaveBeenCalledTimes(1);
     expect(onText).toHaveBeenCalledWith('Bonjour dictée');
+  });
+
+  it('grise la dictée quand Hex est absent, explique la correction et se réactive au retour du focus', async () => {
+    const onText = vi.fn();
+    bridge.handlers['hex.status'] = vi.fn(async () => ({
+      ok: true,
+      data: sampleHexStatus({
+        installed: false, ready: false, running: false, state: 'absent', label: 'Hex absent',
+        version: '', binary: '', model: null,
+        message: 'Hex est absent ou introuvable dans PATH.',
+      }),
+    }));
+    mount(createElement(HexDictationButton, { onText }));
+    await flush(20);
+    const button = getButtonByAria('Démarrer la dictée Hex');
+    expect(button.disabled).toBe(true);
+    expect(button.getAttribute('title')).toContain('NEXUS_HEX');
+    expect(document.body.textContent).toContain('assistant de premier démarrage');
+    await click(button);
+    await flush(10);
+    expect(document.body.textContent).not.toContain('Autoriser la dictée Hex ?');
+    expect(
+      bridge.calls.filter((call) => call.method === 'dictationStart' || call.method === 'dictationStop'),
+    ).toHaveLength(0);
+
+    bridge.handlers['hex.status'] = vi.fn(async () => ({ ok: true, data: sampleHexStatus() }));
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+      await new Promise((resolve) => setTimeout(resolve, 15));
+    });
+    expect(getButtonByAria('Démarrer la dictée Hex').disabled).toBe(false);
+    await click(getButtonByAria('Démarrer la dictée Hex'));
+    await flush(10);
+    expect(document.body.textContent).toContain('Autoriser la dictée Hex ?');
   });
 });

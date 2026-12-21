@@ -134,6 +134,7 @@ const requiredModules = [
   'src/components/agent/blocksuite-poc.css',
   'src/types/blocksuite-poc.d.ts',
   'scripts/blocksuite-poc-main.cjs',
+  'scripts/verify-affine-ui.cjs',
   'scripts/verify-chat-model-ui.cjs',
   'scripts/verify-blocksuite-poc.cjs',
   'src/lib/affine-markdown.ts',

@@ -14,8 +14,8 @@
 | `npm run check` | Lint, types, architecture et tests locaux |
 
 Les tests Electron réels (`verify:chat-ui`, `verify:chat-model-ui`, `verify:agent-ui`,
-`verify:pages-ui`, `verify:magnitude-ui`, `verify:sculta-ui`, etc.) sont décrits dans
-`README.md`.
+`verify:pages-ui`, `verify:magnitude-ui`, `verify:sculta-ui`, `verify:affine-ui`,
+`verify:blocksuite-poc`, etc.) sont décrits dans `README.md`.
 
 ## Limite sous Windows
 

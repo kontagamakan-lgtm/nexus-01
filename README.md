@@ -400,7 +400,10 @@ et ne télécharge aucun modèle. Le bouton « Insérer le modèle Hex » ajoute
 
 - Détection locale en lecture seule (`hex --version`, `hex status --json`) : « Hex absent »,
   « Hex installé, application arrêtée », « Modèle Hex manquant » ou « Hex prêt ». Bouton
-  **Rafraîchir le statut Hex** et diagnostic copiable dans **Documents et OCR → Hex**.
+  **Rafraîchir le statut Hex** et diagnostic copiable dans **Documents et OCR → Hex**. Le statut
+  est aussi actualisé au retour du focus dans NEXUS-01 ; les messages indiquent la correction
+  (installer Hex depuis l’assistant de premier démarrage, ajouter `hex` au PATH ou définir `NEXUS_HEX`, ouvrir Hex avec un
+  modèle local).
 - MCP Hex : liste blanche stricte `list_meetings`, `search_transcripts`, `get_transcript`,
   `get_meeting_notes` et `get_chapters`, même avec `allowedTools: ["*"]`. Tout autre outil est
   refusé. `mcpServers` est accessible à l’auto-évolution et il n’y a aucun nouvel outil agent
@@ -414,9 +417,12 @@ et ne télécharge aucun modèle. Le bouton « Insérer le modèle Hex » ajoute
   maximum, sortie bornée. Tesseract reste le moteur des images. Un modèle Hex déjà installé est
   obligatoire ; un modèle absent ou un fichier sans parole donne un message clair, sans blocage.
 - Dictée : bouton **Dictée Hex** dans le chat et la saisie de l’agent, avec consentement
-  microphone obligatoire. Seules les commandes CLI `dictation start` et `dictation stop --print`
-  sont utilisées (`stop --print` sur Windows). Aucun déclenchement autonome et aucun jeton de
-  `local-api.json` n’est lu ni journalisé. Le texte dicté s’insère dans la saisie ou une note.
+  microphone obligatoire. Le bouton vérifie le statut Hex avant le consentement : il est grisé
+  avec un message d’aide si Hex est absent, arrêté ou sans modèle local, puis se réactive au
+  retour dans NEXUS-01 (ou avec **Rafraîchir le statut Hex** dans Documents et OCR). Seules les
+  commandes CLI `dictation start` et `dictation stop --print` sont utilisées (`stop --print` sur
+  Windows). Aucun déclenchement autonome et aucun jeton de `local-api.json` n’est lu ni journalisé.
+  Le texte dicté s’insère dans la saisie ou une note.
 - Enregistrement de réunion Hex : aucun contrôle start/stop dans NEXUS-01. Seul le statut Hex est
   affiché en lecture seule.
 - Vocabulaire `.hexwords` : glossaire NEXUS (`hexGlossary`, 8000 caractères maximum) exporté sur
@@ -523,6 +529,7 @@ avant `npm run dist:win`.
 | `npm run verify:agent-ui` | Ouvre la page Agent dans Electron et vérifie les 12 onglets (dont Instincts, Évaluations et Revue), l'installation de la bibliothèque libre, les 21 scénarios d'évaluation, l'import manuel des packs Enquête, AAS, Design DNA (6) et Stickman (7, 4 compétences et 3 commandes, /video-stickman) avec leurs épingles SHA-256, l'import réel de `ui-ux-pro-max`, de la commande `/design-plan` et de quatre fiches de données (`donnees-styles`, `donnees-palettes`, `donnees-typographie`, `donnees-ux`) par « Importer la sélection (4) » (source, contenus, 6 épingles SHA-256, audit `uiux_import`, expansion de `/design-plan` sans modèle réel, recherche BM25 réelle via `skill_read` avec `query` : résultat attendu en tête, limite de lignes, cas sans résultat, corps intact, 62 outils, auto-évolution intacte) et le contrôle du catalogue Pack UI UX Pro Max (18, 16 compétences et 2 commandes), le catalogue Pack API publiques (7, 5 compétences et 2 commandes) avec import réel des 7 éléments (source, contenus, 7 épingles SHA-256, audit `public_apis_import`, expansion de `/api-publique` et `/verifier-api`, recherche BM25 via `skill_read` avec `query`, 62 outils, 12 onglets, 21 scénarios, auto-évolution intacte), la confirmation, les réglages, le scan et l'alerte de mesure dégradée de l'auto-évolution (second scan après 4 échecs, `role="alert"`, toast, aucun retrait automatique), le retrait manuel de toutes les évolutions et l'audit, le bouton « Ajouter « Fidélité visuelle » » (sans ajout), l'ajout manuel idempotent du scénario « Stickman - Portes d'approbation » (21 scénarios par défaut intacts) et le panneau des passeports Design DNA (sans enregistrement) |
 | `npm run verify:pages-ui` | Ouvre Setup, Console, Modèles, Paramètres, Chat, Évolution et Journal dans Electron : synchronisation complète des modèles (ajout, doublon, nettoyage), trio de modèles, panneau MCP avec insertion du modèle MarkItDown (62 outils et 12 onglets Agent inchangés), carte 3D de l'évolution (repli WebGL), sauvegardes, restauration et audit |
 | `npm run verify:sculta-ui` | Ouvre Paramètres, Agent, Chat et Journal dans Electron avec de fausses CLI Sculta et sculta-print et un faux serveur MCP : panneau, Atelier 3D, visualiseur 3D local (repli PNG/SVG, WebGL 2, WebGPU/TSL), GLB temporaire borné (valide, optionnel, invalide ou trop gros rejeté, supprimé), GLB réel Draco + KTX2 Basis et GLB animé (AnimationMixer), clic souris Raycaster et glissement OrbitControls dans le canevas, bibliothèque, impression et outils |
+| `npm run verify:affine-ui` | Ouvre Revue, la palette Ctrl+K et Documents et OCR dans Electron : catalogue Pack AFFiNE (7 éléments, 5 compétences et 2 commandes), import réel de `/affine-plan` et de la compétence wiki, palette (focus, recherche « affine » groupée, navigation clavier vers Compétences et options et Documents et OCR, document indexé `rapport-lunaire.md` trouvé), éditeur de blocs local (saisie, ajout d’un bloc Encadré, enregistrement scellé, rechargement, import Markdown en 4 blocs, exports Markdown/HTML, impression PDF, suppression) |
 | `npm run test` | Tests unitaires, puis le scénario complet |
 | `npm run test:unit` | Tests unitaires seuls |
 | `npm run test:coverage` | Tests unitaires avec couverture de `electron/` et `src/` (rapport texte et HTML dans `coverage/`, seuils dans `vitest.config.ts`) |
@@ -546,10 +553,10 @@ GitHub Actions (`.github/workflows/ci.yml`) exécute cette suite, mesure la couv
 tests unitaires (`npm run test:coverage`), publie le rapport HTML en artefact
 `couverture-html`, construit l'application, puis lance les tests
 Electron d'effacement (`npm run verify:wipe`), d'arrêt du chat (`npm run verify:chat-ui`), du
-sélecteur de modèle du chat (`npm run verify:chat-model-ui`), de la page Agent
-(`npm run verify:agent-ui`), des parcours des pages (`npm run verify:pages-ui`),
-du panneau Magnitude (`npm run verify:magnitude-ui`) et du panneau Sculta
-(`npm run verify:sculta-ui`).
+sélecteur de modèle du chat (`npm run verify:chat-model-ui`), de la page Agent (`npm run verify:agent-ui`), des parcours des pages (`npm run verify:pages-ui`),
+du panneau Magnitude (`npm run verify:magnitude-ui`), du panneau Sculta
+(`npm run verify:sculta-ui`), des ajouts AFFiNE (`npm run verify:affine-ui`) et du POC
+BlockSuite (`npm run verify:blocksuite-poc`).
 
 Le workflow séparé `.github/workflows/rea-analysis.yml` s'exécute à la demande
 (`workflow_dispatch`). Il installe REA 7.1.0, construit l'application Windows non empaquetée,

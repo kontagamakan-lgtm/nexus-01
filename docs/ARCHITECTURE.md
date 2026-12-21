@@ -31,12 +31,20 @@ Le script `scripts/verify-architecture.cjs` (commande `npm run verify:architectu
 - `contextBridge` ou `ipcRenderer` est utilisé hors de `electron/preload.cjs` ;
 - un module extrait listé ci-dessous ou `docs/ARCHITECTURE.md` manque.
 
-## Assistant d’installation des outils externes
+## Règles d’interface pour les outils externes
 
+- Avant une action qui dépend d’un outil externe optionnel (Hex, Sculta, Snow Shot, Magnitude,
+  MarkItDown), l’interface vérifie le prérequis et grise l’action avec un message d’aide
+  actionnable quand il manque. Elle ne laisse pas l’utilisateur consentir puis échouer.
+- Le contrôle est centralisé dans le composant partagé par tous les points d’entrée (Chat,
+  Agent, Documents et OCR) et testé pour les états absent, arrêté, modèle manquant et retour au
+  focus.
 - Au premier démarrage et depuis **Paramètres** (bouton « Relancer l’assistant d’installation des
   outils externes »), l’assistant guidé (`src/components/ExternalToolsSetup.tsx`) détecte les
   outils externes (Hex, Sculta, Snow Shot, Tesseract, Magnitude, MarkItDown, Infisical)
   et propose « Installer les outils manquants » en un clic, après accord explicite et UAC si nécessaire. Obsidian reste géré par son bouton séparé. Sculta Print est compilé avec `cargo` quand Rust (`rustc`) et cargo sont disponibles ; sinon la commande officielle `cargo install --git https://github.com/wrong-nebula/sculta sculta-print` est affichée. Le catalogue est fixe dans `electron/tool-install.cjs` : sources HTTPS officielles, winget, venv Python isolé ou cargo, aucun identifiant d’outil arbitraire, aucun shell, sorties et délais bornés. Les messages indiquent aussi la correction manuelle (ajout au PATH ou variable dédiée comme `NEXUS_HEX`).
+- Après un changement d’état externe, le statut est actualisé au retour du focus ou par le
+  bouton de rafraîchissement dédié.
 
 ## Modules extraits
 

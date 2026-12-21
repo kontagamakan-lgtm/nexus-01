@@ -52,5 +52,7 @@ jobs:
         run: npm run verify:magnitude-ui
       - name: Vérifier le panneau Sculta avec la CLI factice (interface)
         run: npm run verify:sculta-ui
+      - name: Vérifier le pack AFFiNE, la palette Ctrl+K et l’éditeur de blocs (interface)
+        run: npm run verify:affine-ui
       - name: Vérifier le POC BlockSuite dans Electron (interface)
         run: npm run verify:blocksuite-poc

@@ -39,6 +39,7 @@
     "verify:pages-ui": "electron scripts/verify-pages-ui.cjs",
     "verify:magnitude-ui": "electron scripts/verify-magnitude-ui.cjs",
     "verify:sculta-ui": "electron scripts/verify-sculta-ui.cjs",
+    "verify:affine-ui": "electron scripts/verify-affine-ui.cjs",
     "verify:blocksuite-poc": "node scripts/verify-blocksuite-poc.cjs",
     "capture": "electron . --capture=docs/screenshots",
     "dist:win": "npm run build && electron-builder --win"

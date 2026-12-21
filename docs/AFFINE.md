@@ -42,6 +42,34 @@ effacé avec les autres artefacts. Le POC BlockSuite réel reste volontairement
 en mémoire : il ne lit ni n’écrit `affine-docs.json` et disparaît à sa
 fermeture.
 
+## Vérification d’interface automatisée
+
+Commande : `npm run build && npm run verify:affine-ui` (fenêtre Electron réelle,
+preload et backend réels, dossiers temporaires, chiffrement AES-256-GCM,
+aucun appel réseau ; rapport JSON `AFFINE_UI` sur stdout, code de sortie 0 si
+le parcours est valide).
+
+Le script `scripts/verify-affine-ui.cjs` vérifie :
+
+- **Pack AFFiNE dans Revue** : catalogue « Pack AFFiNE (7) » (5 compétences,
+  2 commandes), attribution MIT, 7 boutons « Importer » ; sélection de
+  `/affine-plan` et de « Structurer un wiki et une base documentaire » puis
+  import réel (2 importés, 0 ignoré, 0 erreur, source `affine`).
+- **Palette Ctrl+K** : ouverture, champ de recherche focalisé, recherche
+  « affine » (2 résultats groupés Commandes et Compétences), navigation clavier
+  vers Compétences et options ; recherche « Documents » (2 résultats groupés
+  Navigation et Réglages) puis navigation clavier vers Documents et OCR ;
+  recherche du document indexé `rapport-lunaire.md` dans le groupe Documents.
+- **Documents et OCR, éditeur de blocs local** : surface complète (titre,
+  Nouveau/Enregistrer/Supprimer, 11 types de blocs dont Paragraphe et Encadré,
+  import/export Markdown, export HTML, impression PDF), index documentaire
+  construit, saisie d’un paragraphe, ajout d’un bloc Encadré, enregistrement
+  scellé de 2 blocs, rechargement depuis `affine-docs.json`, import Markdown
+  (4 blocs), exports Markdown et HTML interceptés
+  (`Note-importée-AFFiNE.md` et `.html`), appel d’impression PDF puis
+  suppression du document.
+- **Résultat** : 17 vérifications sur 17, 0 erreur, 0 erreur console.
+
 ## POC BlockSuite 0.22.4 : mesures et verdict
 
 Vérification reproductible : `npm run build && node scripts/verify-blocksuite-poc.cjs`
