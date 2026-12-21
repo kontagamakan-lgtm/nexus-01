@@ -52,7 +52,7 @@ rapport JSON sur stdout, code de sortie 0 si le POC est valide).
 |---|---|
 | Chunk initial JS `index-*.js` | 837 188 octets, 210 533 octets gzip (stable : +0,5 ko gzip environ par rapport à avant le POC). |
 | Chunk initial CSS `index-*.css` | 55 749 octets, 10 403 octets gzip. |
-| Chunk POC JS `BlockSuiteEditorPoc-*.js` | **6 314 978 octets, 1 494 389 octets gzip** (6,31 Mo / 1,49 Mo). |
+| Chunk POC JS `BlockSuiteEditorPoc-*.js` | **5 722 560 octets, 1 361 658 octets gzip** (5,72 Mo / 1,36 Mo). |
 | Chunk POC CSS `BlockSuiteEditorPoc-*.css` | 95 620 octets, 12 597 octets gzip. |
 | Chargement paresseux | `chunkBeforeOpen: false`, `chunkLoaded: true` : le JS et le CSS du POC ne sont demandés qu’après le clic sur « Ouvrir le POC BlockSuite ». |
 | CSP | 0 violation sur les modes Page, Edgeless et Data View ; `connect-src 'none'` respecté, aucun appel réseau. |
@@ -69,6 +69,12 @@ Points techniques du POC :
   telles quelles), abaisse les champs `accessor` avec esbuild et remplace trois
   modules CSS vanilla-extract de notes Edgeless par des classes locales
   (`blocksuite-poc.css`).
+- `package.json` force via `overrides` les versions corrigées des dépendances
+  transitives de BlockSuite (`zod` 4.6.7, `minimatch` 11.0.20, `katex` 0.18.11,
+  `css-what` 8.1.0, `vitest` 5.1.2) pour que `npm audit --audit-level=moderate`
+  ne signale aucune vulnérabilité. Zod 4 utilise `.input()`/`.output()` ; le
+  plugin Vite fournit un shim `zod` aux modules BlockSuite pour conserver
+  `.args()`/`.returns()` et activer `jitless: true` (CSP stricte sans `eval`).
 - Les extensions sont sélectionnées manuellement (Page, Edgeless, Data View,
   Latex/Liens/Références/Notes de bas de page inline) pour éviter les 306 chunks
   Shiki et les 6,76 Mo du bloc Code ; le chunk POC reste néanmoins très gros.
@@ -84,7 +90,7 @@ Points techniques du POC :
 **Verdict : le POC est validé comme démonstrateur isolé et optionnel** (Page
 éditable, whiteboard Edgeless déplaçable, Data View interactive, 0 violation
 CSP, 0 violation axe-core sérieuse/critique sur les trois modes). Il n’est pas
-généralisé : le coût du chunk (1,49 Mo gzip chargé à la demande), l’écart de
+généralisé : le coût du chunk (1,36 Mo gzip chargé à la demande), l’écart de
 version npm `0.22.4` vs AFFiNE `0.27.5` et les compléments d’accessibilité
 imposent de garder l’éditeur local scellé comme éditeur par défaut. Aucun
 stockage, outil agent, onglet ou scénario n’a été ajouté.
@@ -107,7 +113,7 @@ stockage, outil agent, onglet ou scénario n’a été ajouté.
 - Le POC BlockSuite réel n’est pas branché sur un stockage : il reste en
   mémoire et séparé de l’éditeur local scellé, qui conserve
   l’enregistrement dans `affine-docs.json`.
-- Le paquet npm `@blocksuite/affine@0.22.4` pèse 1,49 Mo gzip dans son chunk
+- Le paquet npm `@blocksuite/affine@0.22.4` pèse 1,36 Mo gzip dans son chunk
   paresseux et nécessite des contournements de build et d’accessibilité ; une
   intégration générale demanderait une version alignée sur AFFiNE, une revue
   de licence et une réduction du bundle.

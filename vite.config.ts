@@ -43,6 +43,9 @@ function blocksuitePocPlugin(): Plugin {
     name: 'nexus-blocksuite-poc',
     enforce: 'pre',
     resolveId(source, importer) {
+      if (source === 'zod' && importer?.replace(/\\/g, '/').includes('/node_modules/@blocksuite/')) {
+        return '\0zod-compat';
+      }
       if (importer && source.startsWith('.') && source.endsWith('.css')) {
         const parent = importer.replace(/\\/g, '/');
         if (parent.includes('/node_modules/@blocksuite/')) {
@@ -73,6 +76,19 @@ function blocksuitePocPlugin(): Plugin {
       return fs.existsSync(distFile) ? distFile : null;
     },
     load(id) {
+      if (id === '\0zod-compat') {
+        return [
+          "import { z, ZodFunction } from 'zod';",
+          'z.config({ jitless: true });',
+          "if (typeof ZodFunction.prototype.args !== 'function') {",
+          '  ZodFunction.prototype.args = function (...types) { return this.input(...types); };',
+          '  ZodFunction.prototype.returns = function (type) { return this.output(type); };',
+          '}',
+          'export { z };',
+          "export * from 'zod';",
+          'export default z;',
+        ].join('\n');
+      }
       if (!id.startsWith('\0bs-css:')) return null;
       const file = id.slice(8);
       if (file.endsWith('/affine-block-note/dist/note-edgeless-block.css.js')) {
