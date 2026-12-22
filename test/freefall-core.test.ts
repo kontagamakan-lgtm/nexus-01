@@ -668,6 +668,15 @@ describe('canaux IPC Freefall', () => {
     const savedNote = handlers.get('freefall:site-notes-save')?.({ kind: 'domain', target: 'exemple.fr', notes: 'Une ligne.' });
     expect(savedNote.entry.target).toBe('exemple.fr');
     expect(handlers.get('freefall:site-notes-list')?.().entries).toHaveLength(1);
+    expect(handlers.get('freefall:site-notes-remove')?.({ kind: 'domain', target: 'exemple.fr' })).toMatchObject({ ok: true });
+    expect(handlers.get('freefall:site-notes-list')?.().entries).toHaveLength(0);
+
+    expect(handlers.get('freefall:routines-list')?.().routines).toEqual([]);
+    expect(() => handlers.get('freefall:routine-remove')?.({ id: 'absente' })).toThrow(/introuvable/);
+    await expect(handlers.get('freefall:routine-replay')?.({ id: 'absente', confirm: true })).rejects.toThrow(/introuvable/);
+    const imported = handlers.get('freefall:import')?.({ items: ['inconnu'] });
+    expect(imported.imported).toHaveLength(0);
+    expect(imported.errors).toHaveLength(1);
   });
 });
 
