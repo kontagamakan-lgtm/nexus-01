@@ -7,7 +7,7 @@ import type { EccCatalog, EccImportResult, SkillReviewReport } from '../../lib/t
 import ContratsPanel from './ContratsPanel';
 import DesignPassportsPanel from './DesignPassportsPanel';
 
-type PackId = 'ecc' | 'enquete' | 'aas' | 'design-dna' | 'stickman-video' | 'ui-ux-pro-max' | 'playwright-mcp' | 'public-apis' | 'infisical' | 'affine' | 'yt-dlp';
+type PackId = 'ecc' | 'enquete' | 'aas' | 'design-dna' | 'stickman-video' | 'ui-ux-pro-max' | 'playwright-mcp' | 'public-apis' | 'infisical' | 'affine' | 'yt-dlp' | 'humanizer';
 type PackEntry = EccCatalog['items'][number] & { pack: PackId; key: string; rawId: string };
 type PackImportPart = Pick<EccImportResult, 'imported' | 'skipped' | 'errors'>;
 
@@ -33,6 +33,7 @@ export default function ReviewPanel() {
   const [infisicalCatalog, setInfisicalCatalog] = useState<EccCatalog | null>(null);
   const [affineCatalog, setAffineCatalog] = useState<EccCatalog | null>(null);
   const [ytdlpCatalog, setYtdlpCatalog] = useState<EccCatalog | null>(null);
+  const [humanizerCatalog, setHumanizerCatalog] = useState<EccCatalog | null>(null);
   const [busy, setBusy] = useState('');
   const [imported, setImported] = useState('');
   const [selectedPack, setSelectedPack] = useState<string[]>([]);
@@ -40,7 +41,7 @@ export default function ReviewPanel() {
 
   const refresh = useCallback(async () => {
     try {
-      const [analysis, pack, enquete, aas, design, stickman, uiux, playwright, publicApis, infisical, affine, ytdlp] = await Promise.all([
+      const [analysis, pack, enquete, aas, design, stickman, uiux, playwright, publicApis, infisical, affine, ytdlp, humanizer] = await Promise.all([
         api.skillReview.analyze(),
         api.ecc.list(),
         api.enquete.list().catch(() => null),
@@ -53,6 +54,7 @@ export default function ReviewPanel() {
         api.infisicalPack.list().catch(() => null),
         api.affinePack.list().catch(() => null),
         api.ytdlpPack.list().catch(() => null),
+        api.humanizerPack.list().catch(() => null),
       ]);
       setReport(analysis);
       setCatalog(pack);
@@ -66,6 +68,7 @@ export default function ReviewPanel() {
       setInfisicalCatalog(infisical);
       setAffineCatalog(affine);
       setYtdlpCatalog(ytdlp);
+      setHumanizerCatalog(humanizer);
     } catch (err) {
       push(errorMessage(err), 'error');
     }
@@ -73,8 +76,8 @@ export default function ReviewPanel() {
 
   useEffect(() => {
     let alive = true;
-    Promise.all([api.skillReview.analyze(), api.ecc.list(), api.enquete.list().catch(() => null), api.aas.list().catch(() => null), api.design.list().catch(() => null), api.stickman.list().catch(() => null), api.uiux.list().catch(() => null), api.playwrightPack.list().catch(() => null), api.publicApis.list().catch(() => null), api.infisicalPack.list().catch(() => null), api.affinePack.list().catch(() => null), api.ytdlpPack.list().catch(() => null)])
-      .then(([analysis, pack, enquete, aas, design, stickman, uiux, playwright, publicApis, infisical, affine, ytdlp]) => {
+    Promise.all([api.skillReview.analyze(), api.ecc.list(), api.enquete.list().catch(() => null), api.aas.list().catch(() => null), api.design.list().catch(() => null), api.stickman.list().catch(() => null), api.uiux.list().catch(() => null), api.playwrightPack.list().catch(() => null), api.publicApis.list().catch(() => null), api.infisicalPack.list().catch(() => null), api.affinePack.list().catch(() => null), api.ytdlpPack.list().catch(() => null), api.humanizerPack.list().catch(() => null)])
+      .then(([analysis, pack, enquete, aas, design, stickman, uiux, playwright, publicApis, infisical, affine, ytdlp, humanizer]) => {
         if (!alive) return;
         setReport(analysis);
         setCatalog(pack);
@@ -88,6 +91,7 @@ export default function ReviewPanel() {
         setInfisicalCatalog(infisical);
         setAffineCatalog(affine);
         setYtdlpCatalog(ytdlp);
+        setHumanizerCatalog(humanizer);
       })
       .catch((err: unknown) => {
         if (alive) push(errorMessage(err), 'error');
@@ -125,6 +129,7 @@ export default function ReviewPanel() {
     ...((infisicalCatalog?.items || []).map((item) => ({ ...item, pack: 'infisical' as const, key: `infisical:${item.id}`, rawId: item.id }))),
     ...((affineCatalog?.items || []).map((item) => ({ ...item, pack: 'affine' as const, key: `affine:${item.id}`, rawId: item.id }))),
     ...((ytdlpCatalog?.items || []).map((item) => ({ ...item, pack: 'yt-dlp' as const, key: `yt-dlp:${item.id}`, rawId: item.id }))),
+    ...((humanizerCatalog?.items || []).map((item) => ({ ...item, pack: 'humanizer' as const, key: `humanizer:${item.id}`, rawId: item.id }))),
   ];
 
   const importSelection = (keys: string[]) => run('import', async () => {
@@ -141,6 +146,7 @@ export default function ReviewPanel() {
     const infisicalIds = chosen.filter((item) => item.pack === 'infisical').map((item) => item.rawId);
     const affineIds = chosen.filter((item) => item.pack === 'affine').map((item) => item.rawId);
     const ytdlpIds = chosen.filter((item) => item.pack === 'yt-dlp').map((item) => item.rawId);
+    const humanizerIds = chosen.filter((item) => item.pack === 'humanizer').map((item) => item.rawId);
     const parts: PackImportPart[] = [];
     if (eccIds.length > 0) parts.push(await api.ecc.importItems(eccIds));
     if (enqueteIds.length > 0) parts.push(await api.enquete.importItems(enqueteIds));
@@ -153,6 +159,7 @@ export default function ReviewPanel() {
     if (infisicalIds.length > 0) parts.push(await api.infisicalPack.importItems(infisicalIds));
     if (affineIds.length > 0) parts.push(await api.affinePack.importItems(affineIds));
     if (ytdlpIds.length > 0) parts.push(await api.ytdlpPack.importItems(ytdlpIds));
+    if (humanizerIds.length > 0) parts.push(await api.humanizerPack.importItems(humanizerIds));
     const out: PackImportPart = {
       imported: parts.flatMap((part) => part.imported || []),
       skipped: parts.flatMap((part) => part.skipped || []),
@@ -243,7 +250,7 @@ export default function ReviewPanel() {
 
       <div className="rounded-xl border border-line bg-panel p-4">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-ink">Catalogue ECC en import manuel ({catalog?.items.length || 0}) · Enquête et rapport ({enqueteCatalog?.items?.length || 0}) · Pack AAS ({aasCatalog?.items?.length || 0}) · Pack Design DNA ({designCatalog?.items?.length || 0}) · Pack Stickman ({stickmanCatalog?.items?.length || 0}) · Pack UI UX Pro Max ({uiuxCatalog?.items?.length || 0}) · Pack Playwright MCP ({playwrightCatalog?.items?.length || 0}) · Pack API publiques ({publicApisCatalog?.items?.length || 0}) · Pack Infisical ({infisicalCatalog?.items?.length || 0}) · Pack AFFiNE ({affineCatalog?.items?.length || 0}) · Pack yt-dlp ({ytdlpCatalog?.items?.length || 0})</h3>
+          <h3 className="text-sm font-semibold text-ink">Catalogue ECC en import manuel ({catalog?.items.length || 0}) · Enquête et rapport ({enqueteCatalog?.items?.length || 0}) · Pack AAS ({aasCatalog?.items?.length || 0}) · Pack Design DNA ({designCatalog?.items?.length || 0}) · Pack Stickman ({stickmanCatalog?.items?.length || 0}) · Pack UI UX Pro Max ({uiuxCatalog?.items?.length || 0}) · Pack Playwright MCP ({playwrightCatalog?.items?.length || 0}) · Pack API publiques ({publicApisCatalog?.items?.length || 0}) · Pack Infisical ({infisicalCatalog?.items?.length || 0}) · Pack AFFiNE ({affineCatalog?.items?.length || 0}) · Pack yt-dlp ({ytdlpCatalog?.items?.length || 0}) · Pack Humanizer ({humanizerCatalog?.items?.length || 0})</h3>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => void importSelection(selectedPack)} disabled={Boolean(busy) || selectedPack.length === 0} className="inline-flex items-center gap-1.5 rounded-lg border border-neon/50 bg-neon/10 px-3 py-2 text-xs font-semibold text-neon disabled:opacity-40">
               <Download className="h-3.5 w-3.5" aria-hidden="true" /> Importer la sélection ({selectedPack.length})
@@ -264,6 +271,7 @@ export default function ReviewPanel() {
         {infisicalCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack Infisical : {infisicalCatalog.attribution} {infisicalCatalog.license}. Markdown seul, sans script ni asset, source distincte de l’auto-évolution ; les commandes sont des checklists sans droit supplémentaire.</p>}
         {affineCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack AFFiNE : {affineCatalog.attribution} {affineCatalog.license}. Markdown seul, sans script ni asset, source distincte de l’auto-évolution ; méthodes et modèles sans droit supplémentaire.</p>}
         {ytdlpCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack yt-dlp : {ytdlpCatalog.attribution} {ytdlpCatalog.license}. Markdown seul, sans script ni asset, source distincte de l’auto-évolution ; l’outil yt-dlp reste externe et optionnel.</p>}
+        {humanizerCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack Humanizer : {humanizerCatalog.attribution} {humanizerCatalog.license}. Markdown seul, sans script ni asset, source distincte de l’auto-évolution ; la méthode ne donne aucun droit nouveau et ne contourne aucun détecteur d’IA.</p>}
         {imported && <p role="status" className="mt-2 text-xs text-neon">{imported}</p>}
         <ul className="mt-3 grid gap-2 md:grid-cols-2">
           {packEntries.map((item) => (
@@ -272,7 +280,7 @@ export default function ReviewPanel() {
                 <label className="flex min-w-0 items-start gap-2">
                   <input type="checkbox" checked={selectedPack.includes(item.key)} onChange={() => togglePack(item.key)} disabled={!item.valid} aria-label={`Sélectionner ${item.title}`} className="mt-0.5 h-3.5 w-3.5 accent-cyan-400" />
                   <span className="min-w-0">
-                    <span className="block font-semibold text-ink">{item.title} <span className="font-normal text-ink-dim">({item.pack === 'enquete' ? 'Enquête · ' : item.pack === 'aas' ? 'Pack AAS · ' : item.pack === 'design-dna' ? 'Pack Design DNA · ' : item.pack === 'stickman-video' ? 'Pack Stickman · ' : item.pack === 'ui-ux-pro-max' ? 'Pack UI UX Pro Max · ' : item.pack === 'playwright-mcp' ? 'Pack Playwright MCP · ' : item.pack === 'public-apis' ? 'Pack API publiques · ' : item.pack === 'infisical' ? 'Pack Infisical · ' : item.pack === 'affine' ? 'Pack AFFiNE · ' : item.pack === 'yt-dlp' ? 'Pack yt-dlp · ' : ''}{item.kind === 'skill' ? 'compétence' : 'commande'} · {item.chars}/{item.maxChars} car.)</span></span>
+                    <span className="block font-semibold text-ink">{item.title} <span className="font-normal text-ink-dim">({item.pack === 'enquete' ? 'Enquête · ' : item.pack === 'aas' ? 'Pack AAS · ' : item.pack === 'design-dna' ? 'Pack Design DNA · ' : item.pack === 'stickman-video' ? 'Pack Stickman · ' : item.pack === 'ui-ux-pro-max' ? 'Pack UI UX Pro Max · ' : item.pack === 'playwright-mcp' ? 'Pack Playwright MCP · ' : item.pack === 'public-apis' ? 'Pack API publiques · ' : item.pack === 'infisical' ? 'Pack Infisical · ' : item.pack === 'affine' ? 'Pack AFFiNE · ' : item.pack === 'yt-dlp' ? 'Pack yt-dlp · ' : item.pack === 'humanizer' ? 'Pack Humanizer · ' : ''}{item.kind === 'skill' ? 'compétence' : 'commande'} · {item.chars}/{item.maxChars} car.)</span></span>
                     <span className="block text-ink-dim">{item.description}</span>
                     {!item.valid && <span className="mt-1 block text-rose-200">{item.error}</span>}
                     {itemMsg[item.key] && <span className="mt-1 block text-neon">{itemMsg[item.key]}</span>}

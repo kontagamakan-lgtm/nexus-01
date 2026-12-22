@@ -343,6 +343,10 @@ contextBridge.exposeInMainWorld('nexus', {
     list: () => invoke('ytdlp-pack:list'),
     importItems: (items, allowRepin) => invoke('ytdlp-pack:import', { items, allowRepin: allowRepin === true }),
   },
+  humanizerPack: {
+    list: () => invoke('humanizer:list'),
+    importItems: (items, allowRepin) => invoke('humanizer:import', { items, allowRepin: allowRepin === true }),
+  },
   ytdlp: {
     status: () => invoke('ytdlp:status'),
     inspect: (url) => invoke('ytdlp:inspect', { url }),

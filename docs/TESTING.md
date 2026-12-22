@@ -551,3 +551,15 @@ Les scripts de vérification coupent WebGL par défaut (`disable-gpu`, `disable-
 - `npx vitest run test/ui-pages-extra.test.ts test/ui-settings-extra.test.ts` : assistant des
   outils externes avec 10 entrées (8 outils requis + 2 optionnels) et compteurs `x/10 prêts`.
 - Aucun test réel yt-dlp/ffmpeg/Hex n’est nécessaire : les exécuteurs et réponses sont simulés.
+
+## Humanizer
+
+- `npx vitest run test/humanizer-pack.test.ts` : catalogue de 2 éléments (compétence
+  `humanizer`, commande `/humanizer`), fiche française de 20–30 Ko, 26 motifs A–F,
+  garde-fous (citations, faits, chiffres, dates, conclusions, données non fiables),
+  modes réécriture, revue, voix et fichier, commande étroite avec `{{prompt}}`, manifeste
+  SHA-256, audit, source `humanizer`, épingles, non-écrasement, `allowRepin`, refus d’un
+  manifeste invalide, canaux IPC `humanizer:*`, carte Revue et invariants 62 outils /
+  12 onglets / 21 scénarios. Les cas de contrôle repris de `tests/edits.md` servent de
+  fixtures, sans embarquement fonctionnel.
+- Aucun appel réseau, aucun script et aucun modèle réel ne sont nécessaires.

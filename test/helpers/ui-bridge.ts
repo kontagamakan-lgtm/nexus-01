@@ -136,6 +136,19 @@ export function sampleInfisicalSync(patch: Record<string, any> = {}): any {
   };
 }
 
+export function sampleHumanizerPack(patch: Record<string, any> = {}): any {
+  return {
+    id: 'humanizer', title: 'Pack Humanizer', version: '1.0.0', license: 'MIT',
+    attribution: 'Adaptation française de Humanizer (github.com/blader/humanizer), version 5.0.2, Copyright (c) 2025 Siqi Chen, licence MIT.',
+    manifestStatus: { ok: true, problems: [], checked: 0, total: 0 },
+    items: [
+      { id: 'skill:humanizer', kind: 'skill', name: 'humanizer', title: 'Réécrire un texte pour qu’il sonne humain', description: 'Méthode française de 26 motifs.', chars: 27000, maxChars: 200000, valid: true, error: '', findings: [] },
+      { id: 'command:humanizer', kind: 'command', name: 'humanizer', title: '/humanizer', description: 'Réécrire un texte sans changer les faits.', chars: 1500, maxChars: 100000, valid: true, error: '', findings: [] },
+    ],
+    limits: { maxSkills: 80, maxCommands: 80, maxSkillChars: 200000, maxCommandChars: 100000, maxImportItems: 20 }, ...patch,
+  };
+}
+
 export function sampleAffinePack(patch: Record<string, any> = {}): any {
   return {
     id: 'affine', title: 'Pack AFFiNE', version: '1.0.0', license: 'MIT',
@@ -239,6 +252,8 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'ytdlp.subtitles': return sampleYtdlpSubtitles(args[0] || {});
     case 'ytdlpPack.list': return { license: 'MIT', attribution: 'Contenus originaux NEXUS-01.', manifestStatus: { ok: true, problems: [], checked: 0, total: 0 }, items: [], limits: { maxSkills: 80, maxCommands: 80, maxSkillChars: 200000, maxCommandChars: 100000, maxImportItems: 20 } };
     case 'ytdlpPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack yt-dlp' };
+    case 'humanizerPack.list': return sampleHumanizerPack();
+    case 'humanizerPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Humanizer', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'settings.get': return sampleSettings();
     case 'settings.save': return sampleSettings(args[0] || {});
     case 'settings.clearKey': return sampleSettings({ hasKey: false, keyHint: '' });

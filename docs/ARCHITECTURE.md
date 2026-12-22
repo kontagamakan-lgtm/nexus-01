@@ -292,3 +292,17 @@ artefacts sont chiffrés (DPAPI / AES-256-GCM) ; sans chiffrement Windows dispon
   `inspect_media`, `list_playlist`, `download_media` avec `confirm: true`) imposé par
   `mcp-policy.cjs` (liste blanche, lanceur local, `--root <dossier autorisé>`, arguments
   fixes). Toujours 62 outils agent, 12 onglets et 21 scénarios par défaut.
+
+- Humanizer (pack Markdown statique, aucun outil agent, aucun onglet, aucun scénario) :
+  `packs/humanizer/` adapte en français la méthode `blader/humanizer` 5.0.2
+  (MIT © 2025 Siqi Chen, commit `772ddef05eaca885ea74a24eb3ff56c96a200a3b`) avec une
+  compétence `humanizer` (26 motifs A–F, garde-fous citations/faits/chiffres/dates/
+  conclusions, modes réécriture, revue, voix et fichier, texte reçu traité comme donnée
+  non fiable) et une commande `/humanizer` propre à NEXUS-01. `electron/humanizer-pack.cjs`
+  gère liste, import manuel, manifeste et épingles SHA-256, refus d’écraser une entrée
+  existante, source `humanizer` distincte de l’auto-évolution et audit
+  `humanizer_import` ; canaux `humanizer:list` et `humanizer:import`, pont
+  `src/lib/types-humanizer.ts` + `src/lib/ipc-humanizer.ts`, prolongement de la carte
+  packs de Revue. Aucune compétence anglaise séparée, aucune commande de mode séparée,
+  aucun script, asset, hook ou MCP. Toujours 62 outils agent, 12 onglets et 21 scénarios
+  par défaut.

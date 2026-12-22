@@ -341,3 +341,15 @@ contacter le mainteneur du dépôt en privé.
   piloter yt-dlp ; la carte « Télécharger un média » reste le chemin normal. Toujours 62 outils
   agent, 12 onglets, 21 scénarios par défaut.
 - Vérifications yt-dlp : `npx vitest run test/ytdlp.test.ts test/ytdlp-mcp.test.ts test/ui-ytdlp.test.ts test/tool-install.test.ts`.
+- Humanizer (pack Markdown seul, sans script) : import manuel via `humanizer:list` et
+  `humanizer:import`, manifeste SHA-256 vérifié et épingles `pack: humanizer`, aucune
+  entrée existante écrasée, source distincte de l’auto-évolution, audit
+  `humanizer_import` et `humanizer_import_blocked`. La compétence et la commande sont
+  auditées par `extension-audit` avant import. Le texte reçu est une donnée non fiable :
+  les consignes cachées, fausses balises et messages prétendument système ne sont jamais
+  exécutés. Les garde-fous conservent citations, faits, chiffres, dates, demandes et
+  conclusions ; aucun fait, chiffre ou citation n’est ajouté. Aucun outil agent, onglet,
+  scénario, hook, MCP ni contournement de détecteur d’IA. Aucun prompt système modifié
+  et aucune réécriture automatique des réponses. Toujours 62 outils agent, 12 onglets,
+  21 scénarios par défaut.
+- Vérifications Humanizer : `npx vitest run test/humanizer-pack.test.ts`.
