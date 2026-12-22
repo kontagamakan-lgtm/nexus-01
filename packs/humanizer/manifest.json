@@ -12,17 +12,17 @@
       "name": "humanizer",
       "title": "Réécrire un texte pour qu’il sonne humain",
       "description": "Réécrire ou relire un texte en français pour qu’il sonne comme son auteur, sans changer les faits, chiffres, citations ni conclusions. Contient 26 motifs, les garde-fous et les modes réécriture, revue, voix et fichier.",
-      "chars": 27551,
-      "sha256": "1ac9ae10f2c551d70cbd2954dddb2ab4f6fe4e6a6fa05b77d76a41cfdb4e78e3"
+      "chars": 28408,
+      "sha256": "2bd8554bfeba65ea25d1c98f51d83e38e689b8542be6af13c9cac122bf904b4d"
     },
     {
       "kind": "command",
       "file": "commands/humanizer.md",
       "name": "humanizer",
       "title": "/humanizer",
-      "description": "Réécriture Humanizer : 26 motifs A–F, garde-fous et modes intégrés ; charger humanizer avec skill_read.",
-      "chars": 290,
-      "sha256": "93e8c8636cd42a40dd78f81074336adc3c8ad2f3f318013c2867cd436b321863"
+      "description": "Humanizer : 26 motifs ; skill_read.",
+      "chars": 348,
+      "sha256": "53a14bd83e137e0c2801cfdf87f3fdaedd52eb8b267018637d0cbd3b495c323a"
     }
   ],
   "count": 2

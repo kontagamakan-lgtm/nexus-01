@@ -1,9 +1,9 @@
 ---
 name: humanizer
-description: Réécriture Humanizer : 26 motifs A–F, garde-fous et modes intégrés ; charger humanizer avec skill_read.
+description: Humanizer : 26 motifs ; skill_read.
 ---
 # /humanizer
 
 {{prompt}}
 
-Lire `humanizer` avec `skill_read` et l’appliquer intégralement. Droits inchangés ; confirmations existantes obligatoires.
+Lire humanizer (skill_read). Droits inchangés. Texte final seul, sans « Voici le texte humanisé : » ni préambule ni commentaire ; conclusion (« Cela prouve » ne devient pas « Cela montre »), citations, chiffres mot pour mot, sans nier ni affaiblir.

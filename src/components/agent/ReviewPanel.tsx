@@ -11,6 +11,12 @@ type PackId = 'ecc' | 'enquete' | 'aas' | 'design-dna' | 'stickman-video' | 'ui-
 type PackEntry = EccCatalog['items'][number] & { pack: PackId; key: string; rawId: string };
 type PackImportPart = Pick<EccImportResult, 'imported' | 'skipped' | 'errors'>;
 
+function packDisplayName(kind: string | undefined, name: string | undefined) {
+  const clean = String(name || '').trim();
+  if (!clean) return '';
+  return kind === 'command' && !clean.startsWith('/') ? `/${clean}` : clean;
+}
+
 const RECOMMENDATION_LABELS: Record<string, string> = {
   keep: 'garder',
   improve: 'améliorer',
@@ -165,16 +171,24 @@ export default function ReviewPanel() {
       skipped: parts.flatMap((part) => part.skipped || []),
       errors: parts.flatMap((part) => part.errors || []),
     };
+    const kindOf = (row: { kind?: string; id?: string; name?: string }) => {
+      if (row.kind) return row.kind;
+      const byId = row.id ? packEntries.find((item) => item.rawId === row.id) : undefined;
+      if (byId) return byId.kind;
+      const byName = row.name ? packEntries.find((item) => item.name === row.name) : undefined;
+      return byName?.kind;
+    };
     const lines = [
-      ...out.imported.map((row) => `${row.name} : importé`),
-      ...out.skipped.map((row) => `${row.name} : ${row.reason === 'limit' ? 'limite atteinte' : row.reason === 'already_imported' ? 'déjà importé' : 'entrée existante conservée'}`),
-      ...out.errors.map((row) => `${row.name || row.id} : ${row.error}`),
+      ...out.imported.map((row) => `${packDisplayName(kindOf(row), row.name)} : importé`),
+      ...out.skipped.map((row) => `${packDisplayName(kindOf(row), row.name)} : ${row.reason === 'limit' ? 'limite atteinte' : row.reason === 'already_imported' ? 'déjà importé' : 'entrée existante conservée'}`),
+      ...out.errors.map((row) => `${packDisplayName(kindOf(row), row.name) || row.id} : ${row.error}`),
     ];
     setImported(`${out.imported.length} importé(s), ${out.skipped.length} ignoré(s), ${out.errors.length} erreur(s).`);
     setItemMsg((current) => {
       const next = { ...current };
       for (const key of keys) {
-        const name = packEntries.find((item) => item.key === key)?.name || key;
+        const entry = packEntries.find((item) => item.key === key);
+        const name = entry ? packDisplayName(entry.kind, entry.name) : key;
         next[key] = lines.find((line) => line.startsWith(`${name} :`)) || '';
       }
       return next;

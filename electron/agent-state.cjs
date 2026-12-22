@@ -4,6 +4,8 @@ const { ValidationError } = require('./errors.cjs');
 const skills = require('./skills.cjs');
 const commands = require('./commands.cjs');
 const artifacts = require('./artifacts.cjs');
+const context = require('./context.cjs');
+const autoSkills = require('./skill-auto.cjs');
 
 const RUNS_DIR = 'agent-runs';
 
@@ -30,7 +32,10 @@ function stableStringify(value) {
 function compactMessages(messages) {
   return messages
     .slice(-48)
-    .map((message) => ({ ...message, content: String(message.content || '').slice(0, 16000) }));
+    .map((message) => ({
+      ...message,
+      content: String(message.content || '').slice(0, message.pinned === true ? context.FULL_SKILL_CHARS : 16000),
+    }));
 }
 
 function serializableState(state) {
@@ -145,9 +150,13 @@ function markInterrupted(dataDir, activeRuns = new Set()) {
 
 /** Commandes qui correspondent à la demande et dont la procédure complète entre dans le prompt. */
 function autoCommandsFor(dataDir, prompt, explicit = '') {
+  if (explicit) return [];
   try {
     const info = commands.promptContextInfo(dataDir, prompt, 5000);
-    return (info.auto || []).filter((row) => row.name !== explicit).slice(0, 8);
+    const requested = autoSkills.requestedSkills(dataDir, { prompt });
+    const names = new Set(requested.map((row) => row.name));
+    const rows = names.size ? (info.auto || []).filter((row) => names.has(row.name)) : (info.auto || []);
+    return rows.slice(0, 8);
   } catch {
     return [];
   }

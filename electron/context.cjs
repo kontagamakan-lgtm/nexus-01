@@ -11,6 +11,8 @@ const { redactValue } = require('./security.cjs');
 const DEFAULT_MAX_TOKENS = 24000;
 const SUMMARY_MAX_CHARS = 2000;
 const MAX_ARCHIVES = 80;
+const FULL_SKILL_CHARS = 40000;
+const MAX_PINNED_BUDGET_TOKENS = 12000;
 
 function countTokens(text) {
   return Math.ceil(String(text || '').length / 4);
@@ -27,6 +29,21 @@ function messageText(message) {
 
 function totalTokens(messages) {
   return (Array.isArray(messages) ? messages : []).reduce((sum, message) => sum + messageTokens(message), 0);
+}
+
+/** Une lecture complète de compétence sans query peut dépasser le plafond général. */
+function isFullSkillRead(call, ok, length) {
+  const query = call && call.arguments ? call.arguments.query : '';
+  return Boolean(ok && call && call.name === 'skill_read' && !String(query || '').trim() && Number(length) <= FULL_SKILL_CHARS);
+}
+
+/** Ajoute au budget la place nécessaire aux lectures complètes de compétences épinglées. */
+function budgetWithPinned(maxTokens, messages) {
+  const base = Math.max(600, Number(maxTokens) || DEFAULT_MAX_TOKENS);
+  const pinned = (Array.isArray(messages) ? messages : [])
+    .filter((message) => message?.pinned === true)
+    .reduce((sum, message) => sum + messageTokens(message), 0);
+  return base + Math.min(pinned, MAX_PINNED_BUDGET_TOKENS);
 }
 
 function safeRunId(runId) {
@@ -156,9 +173,9 @@ function trimMessagesDetailed(messages, maxTokens = DEFAULT_MAX_TOKENS, options 
   for (let index = turns.length - 1; index >= 0; index -= 1) {
     const turn = turns[index];
     const cost = turn.reduce((sum, msg) => sum + messageTokens(msg), 0);
-    if (cost <= available) {
+    if (turn.some((message) => message?.pinned === true) || cost <= available) {
       kept.unshift(turn);
-      available -= cost;
+      available = Math.max(0, available - cost);
     } else {
       dropped.unshift(...turn);
     }
@@ -189,6 +206,9 @@ function trimMessages(messages, maxTokens = DEFAULT_MAX_TOKENS, options = {}) {
 module.exports = {
   DEFAULT_MAX_TOKENS,
   SUMMARY_MAX_CHARS,
+  FULL_SKILL_CHARS,
+  isFullSkillRead,
+  budgetWithPinned,
   countTokens,
   messageTokens,
   totalTokens,

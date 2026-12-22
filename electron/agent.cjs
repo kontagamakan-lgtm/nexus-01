@@ -23,8 +23,9 @@ const untrusted = require('./untrusted.cjs');
 const opplan = require('./opplan.cjs');
 const modelProfiles = require('./model-profiles.cjs');
 const conclusionVerifier = require('./conclusion-verifier.cjs');
+const humanizerGuard = require('./humanizer-guard.cjs');
 const { createContextTools } = require('./context-tools.cjs');
-
+const autoSkills = require('./skill-auto.cjs');
 const {
   runsDir,
   runFile,
@@ -42,7 +43,6 @@ const {
 } = require('./agent-state.cjs');
 const MAX_OBSERVATION_CHARS = 10000;
 const activeRuns = new Map();
-
 function createAgent(options = {}) {
   const dataDir = path.resolve(options.dataDir || process.cwd());
   const toolbox = options.toolbox;
@@ -60,7 +60,6 @@ function createAgent(options = {}) {
   const notify = typeof options.notify === 'function' ? options.notify : null;
   const baseDir = options.baseDir || '';
   const hooksDefault = typeof options.onEvent === 'function' ? options.onEvent : null;
-
   function resolveModel(input, settings) {
     if (input.modelId && store) {
       const model = store.listModels().find((row) => row.id === input.modelId && row.status === 'active');
@@ -75,7 +74,6 @@ function createAgent(options = {}) {
     if (settings.agentModel) return { apiModel: settings.agentModel, label: settings.agentModel };
     return { apiModel: '', label: '' };
   }
-
   function makeController(runId) {
     const abort = new AbortController();
     return {
@@ -87,7 +85,6 @@ function createAgent(options = {}) {
       secrets: [],
     };
   }
-
   async function waitIfPaused(ctl, state, emit) {
     if (!ctl.paused || ctl.cancelled) return;
     state.status = 'paused';
@@ -103,7 +100,6 @@ function createAgent(options = {}) {
       emit('status', { runId: state.runId, status: 'running', steps: state.steps });
     }
   }
-
   function maskSecrets(text, secrets) {
     let out = redactText(String(text || ''));
     for (const secret of secrets || []) {
@@ -112,7 +108,6 @@ function createAgent(options = {}) {
     }
     return out;
   }
-
   function collectSecrets(result, secrets) {
     if (!result || typeof result !== 'object') return;
     for (const key of ['password', 'secret', 'code', 'totpSecret']) {
@@ -124,6 +119,8 @@ function createAgent(options = {}) {
     try {
       const finishSettings = getSettings();
       const kind = state.kind || 'agent';
+      const guard = humanizerGuard.apply(state);
+      if (guard.checked) emit('humanizer_guard', { runId: state.runId, ok: guard.ok, exact: guard.exact, repaired: guard.repaired, conclusion: guard.conclusion });
       if (kind === 'agent' && state.status === 'done' && state.reply && finishSettings.suggestionsEnabled) {
         const result = await suggestions.generate(dataDir, requests, finishSettings, {
           prompt: state.prompt,
@@ -278,6 +275,7 @@ function createAgent(options = {}) {
       plan: opplan.summary(opplan.get(dataDir, state.runId)),
       verification: state.verification || null,
       autoCommands: Array.isArray(state.autoCommands) ? state.autoCommands : [],
+      humanizerGuard: state.humanizerGuard || null,
     });
     return {
       runId: state.runId,
@@ -302,6 +300,7 @@ function createAgent(options = {}) {
       plan: opplan.summary(opplan.get(dataDir, state.runId)),
       verification: state.verification || null,
       autoCommands: Array.isArray(state.autoCommands) ? state.autoCommands : [],
+      humanizerGuard: state.humanizerGuard || null,
     };
   }
 
@@ -364,6 +363,7 @@ function createAgent(options = {}) {
       maskSecrets,
       buildSystemPrompt,
     });
+    await autoSkills.preloadRequested(dataDir, state, { toolbox, settings: settingsNow(), emit, trace, baseDir, manageContext });
 
     persist(state);
     emit('status', { runId: state.runId, status: 'running', resumed, steps: state.steps, autoCommands: state.autoCommands });
@@ -420,7 +420,7 @@ function createAgent(options = {}) {
           break;
         }
 
-        const budgetTokens = Math.max(1500, Math.min(32000, Number(settings.contextBudgetTokens) || 6000));
+        const budgetTokens = context.budgetWithPinned(Math.max(1500, Math.min(32000, Number(settings.contextBudgetTokens) || 6000)), state.messages);
         const system = buildSystemPrompt(settings, toolbox, state);
         const rawMessages = [{ role: 'system', content: system }, ...state.messages];
         const detail = context.trimMessagesDetailed(rawMessages, budgetTokens);
@@ -654,12 +654,10 @@ function createAgent(options = {}) {
             // Hook après outil non bloquant.
           }
           state.toolCalls += 1;
-          const limit = Math.min(MAX_OBSERVATION_CHARS, Math.max(1500, budgetTokens * 2));
-          let truncated = false;
-          if (observation.length > limit) {
-            observation = `${observation.slice(0, limit)}\n[observation tronquée]`;
-            truncated = true;
-          }
+          const fullSkill = context.isFullSkillRead(call, ok, observation.length);
+          const limit = fullSkill ? context.FULL_SKILL_CHARS : Math.min(MAX_OBSERVATION_CHARS, Math.max(1500, budgetTokens * 2));
+          let truncated = observation.length > limit;
+          if (truncated) observation = `${observation.slice(0, limit)}\n[observation tronquée]`;
           const maskedObservation = sensitive ? '[MASQUÉ]' : maskSecrets(observation, ctl.secrets);
           // Un resultat sensible ne part jamais vers le fournisseur : le modele ne voit qu'un masque.
           const modelObservation = sensitive
@@ -691,6 +689,7 @@ function createAgent(options = {}) {
             role: 'user',
             content: `[Résultat outil ${call.name}]\n${ok ? wrapped.text : maskedObservation}`,
             ...(sensitive ? { sensitive: true } : {}),
+            ...(fullSkill ? { pinned: true } : {}),
           });
           emit('tool_result', {
             runId: state.runId,
@@ -849,6 +848,7 @@ function createAgent(options = {}) {
       kind: input.kind || (input.autonomy ? 'autonomy' : 'agent'),
       resumedCount: 0,
       command: commandName,
+      commandInput: commandName === 'humanizer' ? rawPrompt.replace(/^\/\S+\s*/, '').trim().slice(0, 8000) : '',
       autoCommands: autoCommandsFor(dataDir, prompt, commandName),
       projectInstructions,
       connectionId: profile?.id || '',

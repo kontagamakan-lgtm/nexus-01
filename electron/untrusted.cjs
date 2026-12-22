@@ -6,7 +6,8 @@
 const audit = require('./audit.cjs');
 const { redactText } = require('./security.cjs');
 
-const MAX_WRAP = 12000;
+// Assez large pour une lecture complète de compétence épinglée par l’agent (40 000 caractères maximum).
+const MAX_WRAP = 40000;
 const CLOSE_RE = /<\/\s*UNTRUSTED_TOOL_OUTPUT/gi;
 
 const EXTRA_PATTERNS = [

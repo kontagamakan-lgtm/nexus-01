@@ -408,13 +408,17 @@ function promptContextInfo(dataDir, query = '', maxChars = 5000) {
   if (active.length === 0) return { text: '', auto: [] };
   const bucket = tokenCacheFor(dataDir);
   const promptTokens = new Set(tokensOf(query));
+  const explicitMatch = String(query || '').trim().match(/^\/([a-zA-Z0-9][a-zA-Z0-9_-]{1,31})(?:\s|$)/);
+  const explicitName = explicitMatch ? explicitMatch[1].toLowerCase() : '';
   const ranked = active.map((row) => {
     const tokens = cachedTokens(dataDir, bucket, row);
-    let score = 0;
-    for (const token of tokens.nameTokens) if (promptTokens.has(token)) score += 6;
-    for (const token of tokens.descTokens) if (promptTokens.has(token)) score += 2;
-    for (const token of tokens.templateTokens) if (promptTokens.has(token)) score += 1;
-    return { ...row, score, tokenEntry: tokens };
+    const nameMatched = tokens.nameTokens.size > 0 && [...tokens.nameTokens].every((token) => promptTokens.has(token));
+    const partialNames = [...tokens.nameTokens].filter((token) => promptTokens.has(token)).length;
+    const descMatches = [...tokens.descTokens].filter((token) => promptTokens.has(token)).length;
+    const templateMatches = [...tokens.templateTokens].filter((token) => promptTokens.has(token)).length;
+    const score = (nameMatched ? 12 : partialNames) + descMatches * 2 + templateMatches;
+    const strong = nameMatched || descMatches >= 1;
+    return { ...row, score, strong, tokenEntry: tokens };
   }).sort((a, b) => b.score - a.score || String(a.name).localeCompare(String(b.name)));
   const header = [
     'COMMANDES AUTOMATIQUES (procédures de l’utilisateur, utilisables sans taper /nom)',
@@ -436,7 +440,7 @@ function promptContextInfo(dataDir, query = '', maxChars = 5000) {
       const detail = `${base}\n${procedure}`;
       if (used + detail.length + 2 <= limit) {
         details.push(detail);
-        if (row.score > 0) {
+        if (row.strong && (!explicitName || row.name === explicitName)) {
           autoRows.push({ name: row.name, description: redactText(description).slice(0, 180) });
         }
         used += detail.length + 2;
