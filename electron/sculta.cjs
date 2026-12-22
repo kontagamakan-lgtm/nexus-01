@@ -255,14 +255,14 @@ function createSculta(options = {}) {
     if (/\.(c|m)?js$/i.test(configuredBin) && !fs.existsSync(path.resolve(configuredBin))) {
       return { installed: false, version: '', error: 'Script Sculta introuvable.' };
     }
-    const result = await runCli(['--version'], { quiet: true, timeoutMs: 5000 });
+    const result = await runCli(['--version'], { quiet: true, timeoutMs: 15000 });
     if (result.ok) {
       const raw = (result.stdout || '').trim();
       const match = raw.match(/\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?/);
       return { installed: true, version: match ? match[0] : raw.slice(0, 40), error: '' };
     }
     if (result.missing) return { installed: false, version: '', error: result.error };
-    const fallback = await runCli(['version'], { quiet: true, timeoutMs: 5000 });
+    const fallback = await runCli(['version'], { quiet: true, timeoutMs: 15000 });
     if (fallback.ok) {
       const raw = (fallback.stdout || '').trim();
       const match = raw.match(/\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?/);
@@ -275,7 +275,7 @@ function createSculta(options = {}) {
     if (/\.(c|m)?js$/i.test(configuredPrintBin) && !fs.existsSync(path.resolve(configuredPrintBin))) {
       return { installed: false, version: '', error: 'Script sculta-print introuvable.' };
     }
-    const result = await runPrintCli(['--version'], { quiet: true, timeoutMs: 5000 });
+    const result = await runPrintCli(['--version'], { quiet: true, timeoutMs: 15000 });
     if (result.ok) {
       const raw = (result.stdout || '').trim();
       const match = raw.match(/\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?/);
