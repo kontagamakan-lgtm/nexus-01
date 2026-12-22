@@ -22,7 +22,11 @@ Les tests Electron réels (`verify:chat-ui`, `verify:chat-model-ui`, `verify:age
 Sous Windows, Vitest est limité à 2 travailleurs (`maxWorkers: 2` dans `vitest.config.ts`).
 Cette limite évite les échecs de démarrage des processus de travail Vitest (erreurs de création
 de processus Windows) quand trop de travailleurs sont lancés en parallèle. Elle ne retire aucun
-test et ne désactive pas l'isolation des fichiers.
+test et ne désactive pas l'isolation des fichiers. Le délai global des tests est de 60 s
+(`hookTimeout: 30 s`) pour laisser une marge aux tests qui lancent Python, Electron ou une CLI
+externe pendant que l'autre travailleur exécute un test lourd. Les tests Python/Chromium de
+Design DNA gardent un délai de 180 s et le test Electron du navigateur autorisé un délai de
+120 s (délai interne Electron : 90 s).
 
 ## Organisation
 

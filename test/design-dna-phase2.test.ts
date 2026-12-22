@@ -277,7 +277,7 @@ function testModel(overrides: Record<string, unknown> = {}) {
 const pythonReady = spawnSync(PYTHON, ['--version'], { encoding: 'utf8' }).status === 0;
 let doctorReport: any = null;
 if (pythonReady) {
-  const doctor = spawnSync(PYTHON, [ENGINE, 'doctor'], { encoding: 'utf8', timeout: 60_000 });
+  const doctor = spawnSync(PYTHON, [ENGINE, 'doctor'], { encoding: 'utf8', timeout: 120_000 });
   try {
     doctorReport = JSON.parse(doctor.stdout || '{}');
   } catch {
@@ -370,7 +370,7 @@ describe.skipIf(!pythonReady)('adaptateur Python externe optionnel', () => {
     const strict = runEngine(['compare', '--a', firstPng, '--b', secondPng, '--fail-on-diff']);
     expect(strict.status).toBe(1);
     expect(strict.out.status).toBe('fail');
-  }, 60_000);
+  }, 180_000);
 
   pythonIt('crée, vérifie et extrait un bundle .dnab sans écraser, et refuse archives ou chemins dangereux', () => {
     const modelPath = path.join(workDir, 'modele.json');

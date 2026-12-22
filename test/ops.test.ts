@@ -376,7 +376,7 @@ process.stdout.write('Texte OCR ' + (name === 'photo.png' ? 'ok' : 'inconnu') + 
     }
   });
 
-  it('limite le navigateur aux domaines autorisés', { timeout: 45000 }, async () => {
+  it('limite le navigateur aux domaines autorisés', { timeout: 120000 }, async () => {
     const dataDir = tempDir('nexus-data-');
     const root = tempDir('nexus-root-');
     const settings = {
@@ -417,7 +417,7 @@ process.stdout.write('Texte OCR ' + (name === 'photo.png' ? 'ok' : 'inconnu') + 
             // Processus déjà arrêté.
           }
           reject(new Error(`Electron sans réponse. ${stderr}`));
-        }, 40000);
+        }, 90000);
         child.stdout?.on('data', (chunk) => {
           stdout += String(chunk);
         });

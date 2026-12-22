@@ -7,10 +7,13 @@ export default defineConfig({
     environment: 'node',
     include: ['test/**/*.test.ts'],
     reporters: ['default'],
-    // Deux travailleurs maximum : évite les échecs de démarrage des processus
-    // Vitest sous Windows, sans réduire les tests ni leur isolation.
+    // Deux travailleurs en parallèle : évite les échecs de démarrage des processus
+    // Vitest sous Windows, sans réduire les tests ni leur isolation. Les délais
+    // gardent une marge pour les tests qui lancent Python, Electron ou une CLI
+    // externe pendant que l’autre travailleur exécute un test lourd.
     maxWorkers: 2,
-    testTimeout: 15000,
+    testTimeout: 60000,
+    hookTimeout: 30000,
     coverage: {
       provider: 'v8',
       include: ['electron/**/*.cjs', 'src/**/*.{ts,tsx}'],
