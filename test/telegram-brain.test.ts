@@ -911,6 +911,47 @@ describe('synchronisation automatique Telegram', () => {
     await expect(running).resolves.toEqual({ downloaded: 1, skipped: 0, bytes: 10 });
     await expect(auto.waitForIdle()).resolves.toBeUndefined();
   });
+
+  it('attend la fin d’une synchronisation manuelle en cours avant de continuer', async () => {
+    let releaseSync: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      releaseSync = resolve;
+    });
+    let markStarted: () => void = () => {};
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    const fakeBrain = {
+      status: () => ({ loggedIn: true, channel: '@mon_canal' }),
+      sync: vi.fn(async () => {
+        markStarted();
+        await gate;
+        return { downloaded: 1, skipped: 0, bytes: 10 };
+      }),
+    };
+    const service = createTelegramService({
+      brain: fakeBrain,
+      store: { getSettings: () => ({ obsidianEnabled: true, obsidianVault: 'C:/vault' }) },
+      app: { getPath: () => 'C:/Users/test/Documents' },
+      memoryImpl: {
+        status: async () => ({ enabled: true, vault: 'C:/vault', usedBytes: 0, limitBytes: 1000 }),
+      },
+    });
+    const manual = service.syncNow({});
+    await started;
+    expect(fakeBrain.sync).toHaveBeenCalledTimes(1);
+    let continued = false;
+    const waiting = service.waitForIdle().then(() => {
+      continued = true;
+    });
+    await Promise.resolve();
+    expect(continued).toBe(false);
+    releaseSync();
+    await waiting;
+    expect(continued).toBe(true);
+    await expect(manual).resolves.toEqual({ downloaded: 1, skipped: 0, bytes: 10 });
+    await expect(service.waitForIdle()).resolves.toBeUndefined();
+  });
 });
 
 describe('canaux IPC Telegram', () => {

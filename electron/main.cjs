@@ -794,6 +794,7 @@ if (!gotLock) {
       if (typeof agent.cancelAll === 'function') agent.cancelAll();
       if (typeof autonomy.waitForIdle === 'function') await autonomy.waitForIdle();
       if (typeof agent.waitForIdle === 'function') await agent.waitForIdle();
+      if (typeof telegram?.waitForIdle === 'function') await telegram.waitForIdle();
       if (typeof runtime?.telegramAuto?.waitForIdle === 'function') {
         await runtime.telegramAuto.waitForIdle();
       }

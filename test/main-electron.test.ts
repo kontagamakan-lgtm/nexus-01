@@ -180,6 +180,7 @@ function loadMain(options: { argv?: string[]; setup?: (fakes: any) => void } = {
   const telegramServiceInstance = {
     brain: { status: vi.fn(() => ({ loggedIn: false, channel: '', autoSync: 'off' })) },
     syncNow: vi.fn(async () => ({ downloaded: 0, skipped: 0, bytes: 0 })),
+    waitForIdle: vi.fn(async () => {}),
   };
   const modules: Record<string, any> = {
     './logger.cjs': logger,
@@ -1174,6 +1175,7 @@ describe('processus principal Electron', () => {
     expect(h.agentInstance.cancelAll).toHaveBeenCalled();
     expect(h.autonomyInstance.waitForIdle).toHaveBeenCalled();
     expect(h.agentInstance.waitForIdle).toHaveBeenCalled();
+    expect(h.telegramServiceInstance.waitForIdle).toHaveBeenCalled();
     expect(h.telegramAutoInstance.waitForIdle).toHaveBeenCalled();
     services.resumeBackground();
     await services.reloadStore();

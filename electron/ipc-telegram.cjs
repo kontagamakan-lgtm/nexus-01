@@ -8,26 +8,43 @@ const { createTelegramBrain } = require('./telegram-brain.cjs');
 
 function createTelegramService({ dataDir, store, app, memoryImpl = memory, brain = null }) {
   const telegramBrain = brain || createTelegramBrain({ dataDir });
+  let activeSyncs = 0;
+  const idleWaiters = [];
 
   async function syncNow(payload = {}) {
-    const settings = store.getSettings();
-    if (!settings.obsidianEnabled || !settings.obsidianVault) {
-      throw new ValidationError('Activez d’abord le cerveau Obsidian.');
+    activeSyncs += 1;
+    try {
+      const settings = store.getSettings();
+      if (!settings.obsidianEnabled || !settings.obsidianVault) {
+        throw new ValidationError('Activez d’abord le cerveau Obsidian.');
+      }
+      const documents = typeof app?.getPath === 'function' ? app.getPath('documents') : '';
+      const current = await memoryImpl.status(settings, documents);
+      if (!current.enabled || !current.vault) {
+        throw new ValidationError('Activez d’abord le cerveau Obsidian.');
+      }
+      return await telegramBrain.sync({
+        vault: current.vault,
+        usedBytes: current.usedBytes,
+        limitBytes: current.limitBytes,
+        full: payload?.full === true,
+      });
+    } finally {
+      activeSyncs -= 1;
+      if (activeSyncs === 0) {
+        while (idleWaiters.length > 0) {
+          idleWaiters.shift()();
+        }
+      }
     }
-    const documents = typeof app?.getPath === 'function' ? app.getPath('documents') : '';
-    const current = await memoryImpl.status(settings, documents);
-    if (!current.enabled || !current.vault) {
-      throw new ValidationError('Activez d’abord le cerveau Obsidian.');
-    }
-    return telegramBrain.sync({
-      vault: current.vault,
-      usedBytes: current.usedBytes,
-      limitBytes: current.limitBytes,
-      full: payload?.full === true,
-    });
   }
 
-  return { brain: telegramBrain, syncNow };
+  function waitForIdle() {
+    if (activeSyncs === 0) return Promise.resolve();
+    return new Promise((resolve) => idleWaiters.push(resolve));
+  }
+
+  return { brain: telegramBrain, syncNow, waitForIdle };
 }
 
 function registerTelegram({ handle, dataDir, store, app, service = null }) {
