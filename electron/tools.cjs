@@ -695,7 +695,7 @@ function createToolbox(options = {}) {
   });
   const shellTools = shellToolsFactory.createShellTools({ spawnImpl: options.spawnImpl });
   const sculta = options.sculta || createSculta({ dataDir });
-  const mcp = options.mcp || createMcp({ env: options.env });
+  const mcp = options.mcp || createMcp({ env: options.env, dataDir });
 
   const tools = [
     ...fsTools.tools,

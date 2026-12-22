@@ -1,4 +1,4 @@
-export type ExternalToolMethod = 'winget' | 'script' | 'markitdown' | 'cargo' | 'manual';
+export type ExternalToolMethod = 'winget' | 'script' | 'markitdown' | 'cargo' | 'ytdlp' | 'manual';
 
 export interface ExternalToolStatus {
   id: string;
@@ -11,6 +11,8 @@ export interface ExternalToolStatus {
   command?: string;
   note: string;
   detail: string;
+  version?: string;
+  optional?: boolean;
 }
 
 export interface ExternalToolsStatus {

@@ -147,6 +147,7 @@ const services: any = {
   toolInstaller: {
     status: vi.fn(async () => ({ platform: 'win32', items: [], missing: 0, installableMissing: 0, allInstalled: true })),
     install: vi.fn(async (id: string) => ({ id, ok: true, installed: true, alreadyInstalled: false, restartRequired: true, message: 'Outil installé.' })),
+    update: vi.fn(async (id: string) => ({ id, ok: true, installed: true, alreadyInstalled: false, restartRequired: false, message: 'Outil mis à jour.' })),
   },
   agent: {
     run: vi.fn(async (input: any) => ({ runId: 'agent-1', status: 'completed', input })),

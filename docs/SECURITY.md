@@ -314,3 +314,30 @@ contacter le mainteneur du dépôt en privé.
   uniquement dans le dossier choisi et n’écrase aucun fichier existant. Un bundle ne protège
   ni la confidentialité ni l’authenticité contre un adversaire qui réécrit le manifeste.
 - Vérifications : `npx vitest run test/design-dna-phase2.test.ts test/design-dna-phase2-ui.test.ts`.
+- yt-dlp (optionnel, externe, non embarqué) : installation et mise à jour manuelles seulement
+  depuis l’assistant, source HTTPS officielle GitHub et empreinte SHA-256 vérifiée avant
+  remplacement (`ytdlp-install.cjs`), aucune option `-U`, confirmation humaine et audit
+  `tool_update`. `electron/ytdlp.cjs` est le seul lanceur : sans shell, options fixes,
+  `--ignore-config`, plugins désactivés (`YTDLP_NO_PLUGINS=1`, `--no-plugin-dirs`), aucun
+  cookie, refus de `--exec`, des configurations externes et des chemins libres, délai avec
+  arrêt du processus, sortie bornée vers `<dossier autorisé>/Medias`, noms nettoyés, plafonds
+  2 heures / 1 Go, un seul téléchargement lourd à la fois, URL http(s) publiques seulement
+  (adresses locales/privées, identifiants et ports non standards refusés). ffmpeg/ffprobe
+  restent optionnels (mode dégradé pour la vidéo simple et les sous-titres ; extraction audio
+  exige ffmpeg). Les sous-titres ne téléchargent pas la vidéo, distinguent manuels et
+  automatiques et produisent une note source (titre, URL, date, langue, texte) ; la miniature
+  est optionnelle, limitée à jpg/png/webp et 2 Mo. Les métadonnées sont traitées comme des
+  données non fiables. Chaque opération écrit un événement d’audit `ytdlp_*` avec
+  `tool: 'ytdlp'` et `ok: false` en cas d’échec, sans faux `tool_call` dans les traces ;
+  l’auto-évolution n’a aucune nouvelle action et ne peut ni installer ni mettre à jour
+  yt-dlp. Le pack `packs/yt-dlp/` est du Markdown seul, sans script, import manuel avec
+  manifeste et épingles SHA-256, entrées existantes jamais écrasées, source distincte de
+  l’auto-évolution. Le serveur MCP local `ytdlp-mcp-server.cjs` n’expose que trois outils
+  (liste blanche prioritaire même avec `allowedTools: ["*"]`), impose le lanceur local et
+  `--root <dossier autorisé>`, refuse tout argument inconnu et exige `confirm: true` pour
+  `download_media` ; chaque `mcp_call_tool` demande la confirmation humaine habituelle et
+  reste audité, avec un délai MCP plafonné à 120 s. Le serveur MCP yt-dlp reste désactivé par
+  défaut (`mcpServers: '[]'`) et n’est ajouté que par un clic humain, si l’agent doit vraiment
+  piloter yt-dlp ; la carte « Télécharger un média » reste le chemin normal. Toujours 62 outils
+  agent, 12 onglets, 21 scénarios par défaut.
+- Vérifications yt-dlp : `npx vitest run test/ytdlp.test.ts test/ytdlp-mcp.test.ts test/ui-ytdlp.test.ts test/tool-install.test.ts`.

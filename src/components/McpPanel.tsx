@@ -58,6 +58,16 @@ const INFISICAL_EXAMPLE = `[
   }
 ]`;
 
+const YTDLP_EXAMPLE = `[
+  {
+    "name": "yt-dlp",
+    "command": "electron/ytdlp-mcp-server.cjs",
+    "args": [],
+    "enabled": true,
+    "allowedTools": ["inspect_media", "list_playlist", "download_media"]
+  }
+]`;
+
 const PLAYWRIGHT_OBSERVE = [
   'browser_navigate', 'browser_navigate_back', 'browser_snapshot', 'browser_find', 'browser_wait_for',
   'browser_take_screenshot', 'browser_console_messages', 'browser_network_requests', 'browser_network_request',
@@ -211,6 +221,7 @@ export default function McpPanel({
     'Playwright MCP',
   );
   const insertInfisical = () => insertTemplate(INFISICAL_EXAMPLE, 'infisical', 'Infisical MCP');
+  const insertYtdlp = () => insertTemplate(YTDLP_EXAMPLE, 'yt-dlp', 'yt-dlp MCP');
 
   const save = async () => {
     if (busy) return;
@@ -422,6 +433,37 @@ export default function McpPanel({
           <pre className="mt-2 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px]">{playwrightExample(selectedPlaywrightProfile)}</pre>
         </details>
       </div>
+      <div className="mt-3 rounded-xl border border-line bg-panel-2/50 p-3 text-xs">
+        <strong className="flex items-center gap-1.5 font-semibold text-ink">
+          <ShieldCheck className="h-3.5 w-3.5 text-neon" aria-hidden="true" /> yt-dlp MCP (local, strict, avancé)
+        </strong>
+        <p className="mt-1 text-amber-200">
+          Désactivé par défaut. À n’ajouter que si l’agent doit vraiment piloter yt-dlp ; sinon, la carte
+          « Télécharger un média » de l’onglet Documents et OCR suffit. Aucune insertion automatique.
+        </p>
+        <p className="mt-1 text-ink-dim">
+          Serveur local <code className="font-mono">electron/ytdlp-mcp-server.cjs</code> (stdio), sans binaire
+          embarqué : yt-dlp reste optionnel et s’installe depuis l’assistant des outils externes. La politique{' '}
+          <code className="font-mono">mcp-policy.cjs</code> impose le lanceur local et{' '}
+          <code className="font-mono">--root &lt;dossier autorisé&gt;</code> ; les arguments libres sont refusés.
+        </p>
+        <p className="mt-1 text-ink-dim">
+          Liste blanche stricte : <code className="font-mono">inspect_media</code>,{' '}
+          <code className="font-mono">list_playlist</code> et <code className="font-mono">download_media</code> seulement.
+          URL publique obligatoire, qualité dans 1080p/720p/480p/360p, audio m4a/mp3, playlist 5 éléments maximum,
+          sortie dans <code className="font-mono">Medias</code>. <code className="font-mono">download_media</code> exige{' '}
+          <code className="font-mono">confirm: true</code> et chaque appel <code className="font-mono">mcp_call_tool</code>{' '}
+          demande votre confirmation humaine ; opérations tracées dans l’audit yt-dlp. Toujours 62 outils agent.
+        </p>
+        <p className="mt-1 text-ink-dim">
+          Délai MCP plafonné à 120 s pour <code className="font-mono">download_media</code> ; pour les fichiers
+          longs, préférez la carte « Télécharger un média » de l’onglet Documents et OCR.
+        </p>
+        <details className="mt-2 rounded-lg border border-line bg-panel-2/40 px-3 py-2 text-ink-dim">
+          <summary className="cursor-pointer font-semibold text-ink">Voir le modèle yt-dlp MCP prêt à adapter</summary>
+          <pre className="mt-2 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px]">{YTDLP_EXAMPLE}</pre>
+        </details>
+      </div>
       {error && (
         <p role="alert" className="mt-2 flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
           <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {error}
@@ -443,6 +485,10 @@ export default function McpPanel({
         <button type="button" onClick={insertInfisical} disabled={busy} className={smallButton}>
           <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
           Insérer le modèle Infisical MCP
+        </button>
+        <button type="button" onClick={insertYtdlp} disabled={busy} className={smallButton}>
+          <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
+          Insérer le modèle yt-dlp MCP
         </button>
         <button type="button" onClick={() => void save()} disabled={busy} className={smallButton}>
           {busy ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Save className="h-3.5 w-3.5" aria-hidden="true" />}

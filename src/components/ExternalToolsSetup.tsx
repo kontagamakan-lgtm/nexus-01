@@ -68,6 +68,32 @@ export default function ExternalToolsSetup() {
   const busyItem = items.find((item) => item.id === busyId);
   const busy = Boolean(busyId);
 
+  const updateYtdlp = async () => {
+    if (busy || loading) return;
+    if (typeof window !== 'undefined' && !window.confirm('Mettre à jour yt-dlp depuis la source officielle GitHub avec vérification SHA-256 ?')) {
+      return;
+    }
+    setBusyId('yt-dlp-update');
+    setNotice('');
+    setRestartNeeded(false);
+    try {
+      const result = await api.tools.update('yt-dlp', true);
+      setResults((previous) => ({ ...previous, 'yt-dlp': result }));
+      await refresh(false);
+      setNotice(result.message);
+      if (!result.ok) setRestartNeeded(false);
+    } catch (err) {
+      const message = errorMessage(err);
+      setResults((previous) => ({
+        ...previous,
+        'yt-dlp': { id: 'yt-dlp', ok: false, installed: false, alreadyInstalled: false, restartRequired: false, message },
+      }));
+      setNotice('Mise à jour de yt-dlp impossible.');
+    } finally {
+      setBusyId('');
+    }
+  };
+
   const installMissing = async () => {
     if (busy || loading) return;
     const targets = (status?.items || []).filter((item) => !item.installed && item.installable);
@@ -211,12 +237,36 @@ export default function ExternalToolsSetup() {
                           <LoaderCircle className="ml-2 inline h-3.5 w-3.5 animate-spin text-neon" aria-hidden="true" />
                         )}
                       </p>
-                      <p className="text-xs text-ink-dim">{item.description}</p>
+                      <p className="text-xs text-ink-dim">{item.description}{item.optional ? ' · Optionnel' : ''}</p>
+                      {item.installed && item.detail && (
+                        <p className="mt-1 break-all font-mono text-[11px] text-ink-dim">
+                          {item.detail}{item.version ? ` · version ${item.version}` : ''}
+                        </p>
+                      )}
                       {!item.installed && item.note && (
                         <p className="mt-1 text-xs text-ink-dim">{item.note}</p>
                       )}
+                      {!item.installed && item.version && (
+                        <p className="mt-1 text-xs text-ink-dim">Version : {item.version}</p>
+                      )}
                       {!item.installed && !item.installable && item.detail && (
                         <p className="mt-1 text-xs text-amber-200">{item.detail}</p>
+                      )}
+                      {item.id === 'yt-dlp' && item.installed && (
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            className={secondaryButton}
+                            onClick={() => void updateYtdlp()}
+                            disabled={loading || busy}
+                          >
+                            {busyId === 'yt-dlp-update'
+                              ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                              : <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+                            Mettre à jour yt-dlp
+                          </button>
+                          <span className="text-[11px] text-ink-dim">Manuel · SHA-256 vérifiée · aucune mise à jour -U.</span>
+                        </div>
                       )}
                       {!item.installed && item.command && (
                         <div className="mt-2 rounded-lg border border-line bg-panel-2 px-2.5 py-2">
@@ -254,7 +304,7 @@ export default function ExternalToolsSetup() {
               {busy ? (
                 <>
                   <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                  Installation de {busyItem?.label || 'l’outil'}…
+                  {busyId === 'yt-dlp-update' ? 'Mise à jour de yt-dlp…' : `Installation de ${busyItem?.label || 'l’outil'}…`}
                 </>
               ) : (
                 <>

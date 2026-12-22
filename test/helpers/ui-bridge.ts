@@ -231,6 +231,14 @@ function defaultData(group: string, method: string, args: any[]): any {
   switch (key) {
     case 'tools.status': return sampleExternalToolsStatus();
     case 'tools.install': return { id: args[0], ok: true, installed: true, alreadyInstalled: false, restartRequired: true, message: `${args[0]} installé.` };
+    case 'tools.update': return { id: args[0], ok: true, installed: true, alreadyInstalled: false, restartRequired: false, message: `${args[0]} mis à jour (SHA-256 vérifiée).` };
+    case 'ytdlp.status': return sampleYtdlpStatus();
+    case 'ytdlp.inspect': return sampleYtdlpInspect(args[0]);
+    case 'ytdlp.playlist': return sampleYtdlpPlaylist(args[0]);
+    case 'ytdlp.download': return sampleYtdlpDownload(args[0] || {});
+    case 'ytdlp.subtitles': return sampleYtdlpSubtitles(args[0] || {});
+    case 'ytdlpPack.list': return { license: 'MIT', attribution: 'Contenus originaux NEXUS-01.', manifestStatus: { ok: true, problems: [], checked: 0, total: 0 }, items: [], limits: { maxSkills: 80, maxCommands: 80, maxSkillChars: 200000, maxCommandChars: 100000, maxImportItems: 20 } };
+    case 'ytdlpPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack yt-dlp' };
     case 'settings.get': return sampleSettings();
     case 'settings.save': return sampleSettings(args[0] || {});
     case 'settings.clearKey': return sampleSettings({ hasKey: false, keyHint: '' });
@@ -699,6 +707,8 @@ export function sampleExternalToolsStatus(patch: Record<string, any> = {}): any 
     make('magnitude', 'Magnitude', 'Moteur de modèles locaux.'),
     make('markitdown', 'MarkItDown', 'Conversion locale PPTX, XLS, MSG, EPUB et ZIP.'),
     make('infisical', 'Infisical CLI', 'Synchronisation manuelle de secrets.'),
+    { ...make('yt-dlp', 'yt-dlp', 'Inspection et téléchargement contrôlé de médias (optionnel).'), method: 'ytdlp', optional: true, version: '2026.12.12', detail: 'C:/outils/yt-dlp.exe' },
+    { ...make('ffmpeg', 'ffmpeg + ffprobe', 'Fusion vidéo/audio, extraction audio et métadonnées (optionnel).'), method: 'winget', optional: true, version: '7.1', detail: 'C:/outils/ffmpeg.exe · C:/outils/ffprobe.exe' },
   ];
   const items = Array.isArray(patch.items) ? patch.items : defaults;
   const missing = items.filter((item: any) => !item.installed).length;
@@ -709,6 +719,59 @@ export function sampleExternalToolsStatus(patch: Record<string, any> = {}): any 
     allInstalled: missing === 0,
     ...patch,
     items,
+  };
+}
+
+export function sampleYtdlpStatus(patch: Record<string, any> = {}): any {
+  return {
+    installed: true, path: 'C:/outils/yt-dlp.exe', version: '2026.12.12',
+    ffmpeg: { available: true, ffmpeg: 'C:/outils/ffmpeg.exe', ffprobe: 'C:/outils/ffprobe.exe', version: 'ffmpeg version 7.1' },
+    degraded: false, mode: 'complet',
+    qualities: [{ id: '1080p', label: '1080p (Full HD)', maxHeight: 1080 }, { id: '720p', label: '720p (HD)', maxHeight: 720 }, { id: '480p', label: '480p (SD)', maxHeight: 480 }, { id: '360p', label: '360p (léger)', maxHeight: 360 }],
+    audioFormats: ['m4a', 'mp3'], maxDurationSeconds: 7200, maxFileBytes: 1073741824, maxThumbnailBytes: 2097152,
+    maxPlaylistEntries: 50, maxPlaylistSelect: 5, outputFolder: 'Medias', hint: '',
+    allowedRoot: 'C:/travail', destination: 'C:/travail/Medias', ...patch,
+  };
+}
+
+export function sampleYtdlpInspect(url = 'https://exemple.test/video', patch: Record<string, any> = {}): any {
+  return {
+    ok: true, url, id: 'abc123', title: 'Vidéo de démonstration', uploader: 'Auteur test', channel: 'Auteur test', extractor: 'Generic',
+    durationSeconds: 120, isLive: false, webpageUrl: url, thumbnail: 'https://exemple.test/thumb.jpg',
+    formats: [{ formatId: '18', ext: 'mp4', height: 720, fps: 30, size: 10485760, vcodec: 'avc1', acodec: 'mp4a', note: '720p' }],
+    subtitles: { manual: ['fr'], automatic: ['en'] }, estimatedBytes: 10485760, tooLong: false, maxDurationSeconds: 7200, maxFileBytes: 1073741824, ...patch,
+  };
+}
+
+export function sampleYtdlpPlaylist(url = 'https://exemple.test/playlist', patch: Record<string, any> = {}): any {
+  return {
+    ok: true, url, title: 'Playlist test', uploader: 'Auteur test', count: 2, truncated: false, maxSelect: 5,
+    entries: [
+      { index: 1, id: 'a', title: 'Élément 1', uploader: 'Auteur', durationSeconds: 60, url: 'https://exemple.test/v/1' },
+      { index: 2, id: 'b', title: 'Élément 2', uploader: 'Auteur', durationSeconds: 90, url: 'https://exemple.test/v/2' },
+    ], ...patch,
+  };
+}
+
+export function sampleYtdlpDownload(payload: Record<string, any> = {}): any {
+  const audio = payload.kind === 'audio';
+  const name = audio ? 'audio.m4a' : 'video.mp4';
+  return {
+    ok: true, kind: audio ? 'audio' : 'video', url: payload.url || 'https://exemple.test/video', title: 'Vidéo de démonstration', durationSeconds: 120,
+    quality: audio ? '' : (payload.quality || '720p'), audioFormat: audio ? (payload.audioFormat || 'm4a') : '',
+    name, relativePath: `Medias/${name}`, path: `C:/travail/Medias/${name}`, bytes: 2048,
+    files: [{ name, relativePath: `Medias/${name}`, path: `C:/travail/Medias/${name}`, bytes: 2048 }],
+  };
+}
+
+export function sampleYtdlpSubtitles(payload: Record<string, any> = {}): any {
+  return {
+    ok: true, url: payload.url || 'https://exemple.test/video', title: 'Vidéo de démonstration', uploader: 'Auteur test', durationSeconds: 120,
+    language: payload.lang || 'fr', auto: payload.auto === true, typeLabel: payload.auto === true ? 'automatiques' : 'manuels',
+    relativePath: 'Medias/video-sous-titres.md', path: 'C:/travail/Medias/video-sous-titres.md', name: 'video-sous-titres.md', bytes: 512,
+    chars: 42, truncated: false, textPreview: 'Bonjour tout le monde',
+    thumbnail: payload.includeThumbnail ? { name: 'video-miniature.jpg', relativePath: 'Medias/video-miniature.jpg', path: 'C:/travail/Medias/video-miniature.jpg', bytes: 1024, format: 'jpg' } : null,
+    thumbnailWarning: '', brain: { written: true, title: 'Vidéo de démonstration', path: 'C:/cerveau/01_Sources/note.md' },
   };
 }
 

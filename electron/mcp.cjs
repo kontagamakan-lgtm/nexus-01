@@ -4,6 +4,7 @@ const path = require('node:path');
 const { StringDecoder } = require('node:string_decoder');
 const { AppError, ValidationError } = require('./errors.cjs');
 const { log } = require('./logger.cjs');
+const audit = require('./audit.cjs');
 const policy = require('./mcp-policy.cjs');
 const media = require('./mcp-media.cjs');
 
@@ -53,6 +54,9 @@ const TOOL_TIMEOUT_MS = {
   snow_shot_document_export_recognition: 60000,
   snow_shot_recording_start: 60000,
   snow_shot_recording_stop: 60000,
+  inspect_media: 60000,
+  list_playlist: 60000,
+  download_media: 120000,
 };
 const MAX_RESPONSE_CHARS = 32 * 1024 * 1024;
 
@@ -516,7 +520,7 @@ function createMcp(options = {}) {
     };
   }
 
-  async function callTool(settings = {}, payload = {}) {
+  async function callToolInner(settings = {}, payload = {}) {
     prune(settings);
     const server = activeServer(settings, payload.server);
     const toolName = String(payload.tool || '').trim();
@@ -532,6 +536,11 @@ function createMcp(options = {}) {
       if (policy.isMarkItDownServer(server)) {
         throw new ValidationError(
           `Outil MarkItDown refusé : la liste blanche autorise seulement ${policy.MARKITDOWN_ALLOWED_TOOLS.join(', ')}.`,
+        );
+      }
+      if (policy.isYtDlpServer(server)) {
+        throw new ValidationError(
+          `Outil yt-dlp refusé : la liste blanche autorise seulement ${policy.YTDLP_MCP_ALLOWED_TOOLS.join(', ')}.`,
         );
       }
       if (policy.isPlaywrightServer(server)) {
@@ -578,6 +587,34 @@ function createMcp(options = {}) {
     };
     log.info('Appel MCP terminé', { server: server.name, tool: toolName, ok: result.ok, images: processed.images.length });
     return result;
+  }
+
+  async function callTool(settings = {}, payload = {}) {
+    let isYtdlp = false;
+    try {
+      const wanted = String(payload?.server || '').trim().toLowerCase();
+      isYtdlp = parseServers(settings).some((row) => String(row?.name || '').trim().toLowerCase() === wanted && policy.isYtDlpServer(row));
+    } catch {
+      isYtdlp = false;
+    }
+    const action = String(payload?.tool || '').slice(0, 40);
+    try {
+      const result = await callToolInner(settings, payload);
+      if (isYtdlp && options.dataDir) {
+        audit.logEvent(options.dataDir, 'ytdlp_mcp_call', { tool: 'ytdlp', action, ok: result?.ok !== false });
+      }
+      return result;
+    } catch (err) {
+      if (isYtdlp && options.dataDir) {
+        audit.logEvent(options.dataDir, 'ytdlp_mcp_call', {
+          tool: 'ytdlp',
+          action,
+          ok: false,
+          error: String(err?.message || 'erreur yt-dlp MCP').slice(0, 240),
+        });
+      }
+      throw err;
+    }
   }
 
   function close() {

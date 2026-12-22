@@ -1,6 +1,7 @@
 import type { ExternalToolInstallResult, ExternalToolsStatus } from './types-tools';
 import type { AffineDoc, AffineDocInput, AffineDocsList } from './types-affine';
 import { createTelegramApi, type TelegramBridge } from './ipc-telegram';
+import { createYtdlpApi, type YtdlpBridge } from './ipc-ytdlp';
 import type {
   AgentEvent,
   AgentRunResult,
@@ -148,6 +149,7 @@ interface NexusBridge {
   tools: {
     status: () => Promise<Envelope<ExternalToolsStatus>>;
     install: (id: string) => Promise<Envelope<ExternalToolInstallResult>>;
+    update: (id: string, confirm?: boolean) => Promise<Envelope<ExternalToolInstallResult>>;
   };
   app: {
     info: () => Promise<Envelope<AppInfo>>;
@@ -443,6 +445,7 @@ interface NexusBridge {
     importItems: (items?: string[], allowRepin?: boolean) => Promise<Envelope<EccImportResult>>;
   };
   affinePack: { list: () => Promise<Envelope<EccCatalog>>; importItems: (items?: string[], allowRepin?: boolean) => Promise<Envelope<EccImportResult>> };
+  ytdlp: YtdlpBridge['ytdlp']; ytdlpPack: YtdlpBridge['ytdlpPack'];
   infisical: {
     status: () => Promise<Envelope<InfisicalStatus>>;
     save: (payload: InfisicalSaveInput) => Promise<Envelope<InfisicalStatus>>;
@@ -567,9 +570,11 @@ function bridge(): NexusBridge {
 }
 
 export const api = {
+  ...createYtdlpApi(bridge, unwrap),
   tools: {
     status: () => unwrap(bridge().tools.status()),
     install: (id: string) => unwrap(bridge().tools.install(id)),
+    update: (id: string, confirm?: boolean) => unwrap(bridge().tools.update(id, confirm)),
   },
   app: {
     info: () => unwrap(bridge().app.info()),

@@ -23,6 +23,7 @@ describe('installation guidée des outils externes', () => {
     expect(ids()).toEqual([
       'hex', 'sculta', 'sculta-print', 'snow-shot',
       'tesseract', 'magnitude', 'markitdown', 'infisical',
+      'yt-dlp', 'ffmpeg',
     ]);
     expect(ids()).not.toContain('obsidian');
     for (const item of tools.CATALOG) {
@@ -45,8 +46,8 @@ describe('installation guidée des outils externes', () => {
     const status = installer.status();
     expect(status.platform).toBe('win32');
     expect(status.allInstalled).toBe(false);
-    expect(status.missing).toBe(6);
-    expect(status.installableMissing).toBe(5);
+    expect(status.missing).toBe(8);
+    expect(status.installableMissing).toBe(7);
     const byId = Object.fromEntries(status.items.map((item: any) => [item.id, item]));
     expect(byId.hex).toMatchObject({ installed: true, installable: false });
     expect(byId.sculta).toMatchObject({ installed: false, installable: true });
@@ -112,6 +113,42 @@ describe('installation guidée des outils externes', () => {
     expect(calls[0].opts.timeoutMs).toBeGreaterThan(0);
   });
 
+  it('détecte Rust installé par MSI winget et prépare PATH et RUSTC pour cargo', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'nexus-rust-msi-'));
+    try {
+      const bin = join(root, 'pf', 'Rust stable MSVC 1.100', 'bin');
+      mkdirSync(bin, { recursive: true });
+      const cargo = join(bin, 'cargo.exe');
+      const rustc = join(bin, 'rustc.exe');
+      writeFileSync(cargo, '');
+      writeFileSync(rustc, '');
+      const state = installedSet([]);
+      const calls: any[] = [];
+      const installer = tools.createToolInstaller({
+        platform: 'win32',
+        env: { ProgramFiles: join(root, 'pf'), PATH: 'C:/Windows/System32' },
+        dataDir: join(root, 'data'),
+        hasWinget: true,
+        detect: state.detect,
+        runProcess: vi.fn(async (command: string, args: string[], opts: any) => {
+          calls.push({ command, args, opts });
+          state.installed.add('sculta-print');
+          return { code: 0, stdout: 'ok', stderr: '', timedOut: false, error: '' };
+        }),
+      });
+      const item = installer.status().items.find((entry: any) => entry.id === 'sculta-print');
+      expect(item.installable).toBe(true);
+      const result = await installer.install('sculta-print');
+      expect(result).toMatchObject({ ok: true, installed: true });
+      expect(calls[0].command).toBe(cargo);
+      expect(calls[0].opts.env.CARGO_TERM_COLOR).toBe('never');
+      expect(calls[0].opts.env.RUSTC).toBe(rustc);
+      expect(calls[0].opts.env.PATH.split(';')[0]).toBe(bin);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('désactive les installations winget et non-Windows avec un motif clair', () => {
     const state = installedSet([]);
     const noWinget = tools.createToolInstaller({
@@ -135,7 +172,7 @@ describe('installation guidée des outils externes', () => {
     const state = installedSet([]);
     const calls: any[] = [];
     const downloads: string[] = [];
-    const order = ['hex', 'sculta', 'snow-shot', 'tesseract', 'magnitude', 'markitdown', 'infisical'];
+    const order = ['hex', 'sculta', 'snow-shot', 'tesseract', 'magnitude', 'markitdown', 'infisical', 'yt-dlp', 'ffmpeg'];
     const pending = [...order];
     const installer = tools.createToolInstaller({
       platform: 'win32',
@@ -146,6 +183,7 @@ describe('installation guidée des outils externes', () => {
       detect: state.detect,
       downloadText: vi.fn(async (url: string) => {
         downloads.push(url);
+        if (url.endsWith('SHA2-256SUMS')) return `${'a'.repeat(64)}  yt-dlp.exe\n${'b'.repeat(64)}  yt-dlp.tar.gz\n`;
         return '# script officiel';
       }),
       runProcess: vi.fn(async (command: string, args: string[], opts: any) => {
@@ -163,6 +201,7 @@ describe('installation guidée des outils externes', () => {
       'https://anoma.ly/hex/files/install-windows.ps1',
       'https://raw.githubusercontent.com/wrong-nebula/sculta/main/scripts/install.ps1',
       'https://magnitude.dev/install.ps1',
+      'https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS',
     ]);
     expect(calls[0].command).toBe('powershell.exe');
     expect(calls[0].args).toEqual(expect.arrayContaining(['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File']));
@@ -171,6 +210,8 @@ describe('installation guidée des outils externes', () => {
     expect(calls[3].args).toEqual(expect.arrayContaining(['--id', 'UB-Mannheim.TesseractOCR']));
     expect(calls[5].command).toBe('powershell.exe');
     expect(calls[6].args).toEqual(expect.arrayContaining(['--id', 'infisical.infisical']));
+    expect(calls[7].command).toBe('powershell.exe');
+    expect(calls[8].args).toEqual(expect.arrayContaining(['--id', 'Gyan.FFmpeg']));
     expect(installer.status().items.filter((item: any) => !item.installed).map((item: any) => item.id)).toEqual(['sculta-print']);
     expect(installer.status().installableMissing).toBe(0);
   });
@@ -251,6 +292,9 @@ describe('installation guidée des outils externes', () => {
       const magnitude = add(local, 'Programs', 'Magnitude CLI', 'magnitude.exe');
       const markitdown = add(user, 'NEXUS-01-markitdown', '.venv', 'Scripts', 'markitdown.exe');
       const infisical = add(local, 'Microsoft', 'WinGet', 'Links', 'infisical.exe');
+      const ytdlp = add(user, 'NEXUS-01-ytdlp', 'yt-dlp.exe');
+      const ffmpeg = add(local, 'Microsoft', 'WinGet', 'Links', 'ffmpeg.exe');
+      const ffprobe = add(local, 'Microsoft', 'WinGet', 'Links', 'ffprobe.exe');
       const installer = tools.createToolInstaller({
         platform: 'win32',
         env: {
@@ -276,6 +320,8 @@ describe('installation guidée des outils externes', () => {
       expect(byId.magnitude.detail).toBe(magnitude);
       expect(byId.markitdown.detail).toBe(markitdown);
       expect(byId.infisical.detail).toBe(infisical);
+      expect(byId['yt-dlp'].detail).toBe(ytdlp);
+      expect(byId.ffmpeg.detail).toBe(`${ffmpeg} · ${ffprobe}`);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -296,13 +342,16 @@ describe('installation guidée des outils externes', () => {
           NEXUS_MAGNITUDE_BIN: missing('magnitude'),
           NEXUS_MARKITDOWN_BIN: missing('markitdown'),
           NEXUS_INFISICAL_BIN: missing('infisical'),
+          NEXUS_YTDLP_BIN: missing('yt-dlp'),
+          NEXUS_FFMPEG_BIN: missing('ffmpeg'),
+          NEXUS_FFPROBE_BIN: missing('ffprobe'),
         },
         dataDir: join(root, 'data'),
         hasWinget: false,
         hasRust: false,
       });
       const absentStatus = absent.status();
-      expect(absentStatus.missing).toBe(8);
+      expect(absentStatus.missing).toBe(10);
       expect(
         absentStatus.items.every((item: any) => !item.installed && /introuvable/.test(item.detail)),
       ).toBe(true);

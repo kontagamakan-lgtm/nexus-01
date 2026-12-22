@@ -4,6 +4,7 @@ import { useToast } from '../toast-context';
 import { api, errorMessage } from '../../lib/ipc';
 import { formatDate } from '../../lib/constants';
 import HexPanel from './HexPanel';
+import MediaDownloadPanel from './MediaDownloadPanel';
 import type { DocResult, DocStats, LibraryPackInfo, OcrStatus } from '../../lib/types';
 
 const AffineBlockEditorPoc = lazy(() => import('./AffineBlockEditorPoc'));
@@ -379,6 +380,8 @@ export default function DocsPanel() {
           </div>
         )}
       </section>
+
+      <MediaDownloadPanel />
 
       <HexPanel />
     </div>

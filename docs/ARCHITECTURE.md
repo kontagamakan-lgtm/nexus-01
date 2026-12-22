@@ -274,3 +274,21 @@ artefacts sont chiffrés (DPAPI / AES-256-GCM) ; sans chiffrement Windows dispon
   5 fiches compactes, 7 sources anglaises, commande `/ressource` et compétence
   `bibliotheque-ressources`). Canaux IPC `library:list` et `library:install` ; import
   `models:add-trio` ; notes de bibliothèque toujours incluses dans le rappel mémoire.
+
+- yt-dlp optionnel (aucun binaire embarqué, aucun nouvel outil agent, aucun nouvel onglet,
+  aucun nouveau scénario par défaut) : `electron/ytdlp.cjs` est l’adaptateur unique (options
+  fixes, sans shell, délai borné, sortie `<dossier autorisé>/Medias`, noms nettoyés, refus
+  `--exec`, plugins, cookies, configurations externes et chemins libres). Installation et
+  mise à jour manuelles vérifiées SHA-256 via `electron/ytdlp-install.cjs` et le catalogue
+  `electron/tool-install.cjs` (`yt-dlp`, `ffmpeg + ffprobe` optionnels, variable
+  `NEXUS_YTDLP_BIN`). Service IPC `electron/ipc-ytdlp.cjs` (`ytdlp:*`) : statut, inspection
+  `-J --skip-download`, playlist `--flat-playlist -J` puis `--playlist-items` (5 max), vidéo
+  à qualité fixe, audio m4a/mp3 avec ffmpeg puis transcription Hex locale, sous-titres
+  manuels/automatiques convertis en Markdown et note source du cerveau Obsidian, miniature
+  optionnelle bornée. Carte UI `MediaDownloadPanel.tsx` dans l’onglet existant Documents et
+  OCR. Pack Markdown `packs/yt-dlp/` (6 éléments, manifeste SHA-256, import manuel, épingles,
+  source distincte de l’auto-évolution) via `electron/ytdlp-pack.cjs` et les canaux
+  `ytdlp-pack:*`. Serveur MCP local strict `electron/ytdlp-mcp-server.cjs` (stdio,
+  `inspect_media`, `list_playlist`, `download_media` avec `confirm: true`) imposé par
+  `mcp-policy.cjs` (liste blanche, lanceur local, `--root <dossier autorisé>`, arguments
+  fixes). Toujours 62 outils agent, 12 onglets et 21 scénarios par défaut.

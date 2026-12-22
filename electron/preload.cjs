@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('nexus', {
   tools: {
     status: () => invoke('tools:status'),
     install: (id) => invoke('tools:install', { id }),
+    update: (id, confirm) => invoke('tools:update', { id, confirm: confirm === true }),
   },
   app: {
     info: () => invoke('app:info'),
@@ -337,6 +338,17 @@ contextBridge.exposeInMainWorld('nexus', {
   affinePack: {
     list: () => invoke('affine:list'),
     importItems: (items, allowRepin) => invoke('affine:import', { items, allowRepin: allowRepin === true }),
+  },
+  ytdlpPack: {
+    list: () => invoke('ytdlp-pack:list'),
+    importItems: (items, allowRepin) => invoke('ytdlp-pack:import', { items, allowRepin: allowRepin === true }),
+  },
+  ytdlp: {
+    status: () => invoke('ytdlp:status'),
+    inspect: (url) => invoke('ytdlp:inspect', { url }),
+    playlist: (url) => invoke('ytdlp:playlist', { url }),
+    download: (payload) => invoke('ytdlp:download', payload),
+    subtitles: (payload) => invoke('ytdlp:subtitles', payload),
   },
   infisical: {
     status: () => invoke('infisical:status'),

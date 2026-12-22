@@ -538,3 +538,16 @@ Vérification du 20 décembre 2026 dans Electron réel :
 Les scripts de vérification coupent WebGL par défaut (`disable-gpu`, `disable-webgl`,
 `disable-3d-apis`, `disable-software-rasterizer`) pour forcer le repli. Le mode
 `NEXUS_VERIFY_WEBGL=1` retire ces interrupteurs et contrôle le rendu réel.
+
+## yt-dlp optionnel
+
+- `npx vitest run test/ytdlp.test.ts test/ytdlp-mcp.test.ts test/ui-ytdlp.test.ts test/tool-install.test.ts` :
+  adaptateur à exécuteur simulé (aucun réseau, aucun binaire réel), URL publiques, options
+  fixes sans `--exec`, inspection sans écriture, playlist limitée, téléchargement vidéo et
+  audio dans `Medias`, sous-titres manuels/automatiques et note Markdown, service IPC et audit
+  `tool: 'ytdlp'`, pack `packs/yt-dlp/` (manifeste, import, épingles, aucune entrée écrasée),
+  politique MCP stricte, serveur MCP local à trois outils, carte UI et assistant des outils
+  externes (`yt-dlp`, `ffmpeg + ffprobe` optionnels, mise à jour manuelle confirmée).
+- `npx vitest run test/ui-pages-extra.test.ts test/ui-settings-extra.test.ts` : assistant des
+  outils externes avec 10 entrées (8 outils requis + 2 optionnels) et compteurs `x/10 prêts`.
+- Aucun test réel yt-dlp/ffmpeg/Hex n’est nécessaire : les exécuteurs et réponses sont simulés.

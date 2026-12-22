@@ -7,6 +7,7 @@ const path = require('node:path');
 const { fileURLToPath, pathToFileURL } = require('node:url');
 const { ValidationError } = require('./errors.cjs');
 const { requiredRoot, resolveInside } = require('./paths.cjs');
+const ytdlp = require('./ytdlp.cjs');
 
 const SNOW_SHOT_BLOCKED = [
   /^snow_shot_app_action$/,
@@ -51,6 +52,10 @@ const MARKITDOWN_ALLOWED_TOOLS = Object.freeze(['convert_to_markdown']);
 // Liste blanche stricte et lecture seule du serveur MCP Infisical.
 const INFISICAL_ALLOWED_TOOLS = Object.freeze(['list-projects', 'list-folders', 'list-secrets']);
 const INFISICAL_LAUNCHER = 'electron/infisical-mcp-launcher.cjs';
+
+// Liste blanche stricte du serveur MCP local yt-dlp.
+const YTDLP_MCP_ALLOWED_TOOLS = Object.freeze(['inspect_media', 'list_playlist', 'download_media']);
+const YTDLP_MCP_SERVER = 'electron/ytdlp-mcp-server.cjs';
 
 const PLAYWRIGHT_LAUNCHER = 'electron/playwright-mcp-launcher.cjs';
 const PLAYWRIGHT_DEFAULT_ORIGINS = 'http://127.0.0.1:*;http://localhost:*';
@@ -283,6 +288,68 @@ function isInfisicalToolAllowed(toolName) {
   return INFISICAL_ALLOWED_TOOLS.includes(String(toolName || '').trim());
 }
 
+function isYtDlpServer(server) {
+  if (!server || typeof server !== 'object') return false;
+  const name = String(server.name || '').trim().toLowerCase();
+  if (/^(?:yt-?dlp|ytdlp)(?:[-_]?mcp)?$/.test(name)) return true;
+  const command = String(server.command || '').trim().replace(/^["']|["']$/g, '');
+  const normalized = command.split(String.fromCharCode(92)).join('/').toLowerCase();
+  const base = path.win32.basename(normalized).toLowerCase();
+  if (base === 'ytdlp-mcp-server.cjs' || normalized.endsWith(YTDLP_MCP_SERVER)) return true;
+  const args = Array.isArray(server.args) ? server.args.map((item) => String(item)) : [];
+  return args.some((raw) => {
+    const item = raw.trim().replace(/^["']|["']$/g, '').split(String.fromCharCode(92)).join('/').toLowerCase();
+    return item.endsWith(YTDLP_MCP_SERVER) || path.win32.basename(item).toLowerCase() === 'ytdlp-mcp-server.cjs';
+  });
+}
+
+function isYtDlpToolAllowed(toolName) {
+  return YTDLP_MCP_ALLOWED_TOOLS.includes(String(toolName || '').trim());
+}
+
+function prepareYtDlpServer(server, settings = {}) {
+  if (!isYtDlpServer(server)) return server;
+  const root = requiredRoot(settings);
+  return {
+    ...server,
+    command: path.join(__dirname, 'ytdlp-mcp-server.cjs'),
+    args: ['--root', root],
+  };
+}
+
+function prepareYtDlpArgs(toolName, rawArgs) {
+  const value = rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? rawArgs : {};
+  const keys = Object.keys(value);
+  const name = String(toolName || '').trim();
+  if (!YTDLP_MCP_ALLOWED_TOOLS.includes(name)) {
+    throw new ValidationError('Outil MCP yt-dlp refusé par la liste blanche.');
+  }
+  if (name === 'inspect_media' || name === 'list_playlist') {
+    if (keys.some((key) => key !== 'url')) {
+      throw new ValidationError('Argument MCP yt-dlp non autorisé : seule l’URL est acceptée.');
+    }
+    return { url: ytdlp.validateMediaUrl(value.url) };
+  }
+  const allowed = new Set(['url', 'kind', 'quality', 'audioFormat', 'items', 'confirm']);
+  if (keys.some((key) => !allowed.has(key))) {
+    throw new ValidationError('Argument MCP yt-dlp non autorisé.');
+  }
+  if (value.confirm !== true) {
+    throw new ValidationError('Confirmation humaine requise : download_media exige confirm: true.');
+  }
+  if (value.kind !== 'video' && value.kind !== 'audio') {
+    throw new ValidationError('Type de média refusé : choisissez video ou audio.');
+  }
+  return {
+    url: ytdlp.validateMediaUrl(value.url),
+    kind: value.kind,
+    quality: ytdlp.normalizeQuality(value.quality).id,
+    audioFormat: ytdlp.normalizeAudioFormat(value.audioFormat),
+    ...(value.items === undefined ? {} : { items: ytdlp.normalizePlaylistItems(value.items) }),
+    confirm: true,
+  };
+}
+
 function isSnowShotBlocked(toolName) {
   const name = String(toolName || '');
   return SNOW_SHOT_BLOCKED.some((pattern) => pattern.test(name));
@@ -420,6 +487,7 @@ function isToolAllowed(server, toolName) {
   if (isMarkItDownServer(server)) return isMarkItDownToolAllowed(name);
   // Liste blanche Infisical prioritaire sur allowedTools : lecture seule et masquée uniquement.
   if (isInfisicalServer(server)) return isInfisicalToolAllowed(name);
+  if (isYtDlpServer(server)) return isYtDlpToolAllowed(name);
   if (isPlaywrightServer(server)) {
     if (playwrightBlockedReason(server, name)) return false;
     if (!isPlaywrightToolCapabilityAllowed(server, name)) return false;
@@ -724,12 +792,14 @@ function preparePlaywrightServer(server, settings = {}) {
 }
 
 function prepareServer(server, settings = {}) {
+  if (isYtDlpServer(server)) return prepareYtDlpServer(server, settings);
   if (isPlaywrightServer(server)) return preparePlaywrightServer(server, settings);
   return server;
 }
 
 function prepareArgs(server, args, settings = {}, toolName = '') {
   const value = args && typeof args === 'object' && !Array.isArray(args) ? args : {};
+  if (isYtDlpServer(server)) return prepareYtDlpArgs(toolName, value);
   if (isMarkItDownServer(server)) return prepareMarkItDownArgs(value, settings);
   if (isPlaywrightServer(server)) return preparePlaywrightArgs(server, value, settings, toolName);
   if (!isSnowShotServer(server)) return value;
@@ -766,6 +836,8 @@ module.exports = {
   MARKITDOWN_ALLOWED_TOOLS,
   INFISICAL_ALLOWED_TOOLS,
   INFISICAL_LAUNCHER,
+  YTDLP_MCP_ALLOWED_TOOLS,
+  YTDLP_MCP_SERVER,
   PLAYWRIGHT_LAUNCHER,
   PLAYWRIGHT_DEFAULT_ORIGINS,
   PLAYWRIGHT_OBSERVE_TOOLS,
@@ -781,6 +853,8 @@ module.exports = {
   isMarkItDownToolAllowed,
   isInfisicalServer,
   isInfisicalToolAllowed,
+  isYtDlpServer,
+  isYtDlpToolAllowed,
   isSnowShotServer,
   isSnowShotBlocked,
   isPlaywrightServer,

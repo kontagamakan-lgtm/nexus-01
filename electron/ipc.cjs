@@ -45,6 +45,7 @@ const { registerDecepticon } = require('./ipc-decepticon.cjs');
 const { registerInfisical } = require('./ipc-infisical.cjs');
 const { createTelegramService, registerTelegram } = require('./ipc-telegram.cjs');
 const { registerTools } = require('./ipc-tools.cjs');
+const { registerYtdlp } = require('./ipc-ytdlp.cjs');
 const libraryPack = require('./library-pack.cjs');
 const modelPresets = require('./model-presets.cjs');
 const freeProviders = require('./free-providers.cjs');
@@ -991,6 +992,8 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   registerTelegram({ handle, dataDir, store, app, service: telegram });
   // Assistant de premier démarrage : statut et installation des outils externes.
   registerTools({ handle, dataDir, store, requests, services });
+  // Téléchargement de médias contrôlé par yt-dlp (optionnel, sans nouvel outil agent).
+  registerYtdlp({ handle, dataDir, store, requests, services });
 }
 
 module.exports = { register };

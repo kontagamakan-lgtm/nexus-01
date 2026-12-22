@@ -563,7 +563,7 @@ describe('Assistant outils externes au premier démarrage', () => {
     mount(createElement(Setup, { onComplete: vi.fn() }));
     await flush(25);
     expect(document.body.textContent).toContain('Outils externes');
-    expect(document.body.textContent).toContain('5/8 prêts');
+    expect(document.body.textContent).toContain('7/10 prêts');
     expect(document.body.textContent).toContain('Sculta Print');
     expect(document.body.textContent).toContain('Commande officielle à exécuter');
     expect(document.body.textContent).toContain('cargo install --git https://github.com/wrong-nebula/sculta sculta-print');
@@ -575,7 +575,7 @@ describe('Assistant outils externes au premier démarrage', () => {
     expect(install.mock.calls.map((call: any[]) => call[0])).toEqual(['hex', 'tesseract']);
     expect(document.body.textContent).toContain('2 outil(s) installé(s).');
     expect(document.body.textContent).toContain('Redémarrez NEXUS-01');
-    expect(document.body.textContent).toContain('8/8 prêts');
+    expect(document.body.textContent).toContain('10/10 prêts');
     expect(buttonByText('Installer les outils manquants').disabled).toBe(true);
   });
 
@@ -597,7 +597,7 @@ describe('Assistant outils externes au premier démarrage', () => {
     await flush(30);
     expect(document.body.textContent).toContain('Téléchargement refusé.');
     expect(document.body.textContent).toContain('1 outil(s) installé(s), 1 en échec.');
-    expect(document.body.textContent).toContain('8/8 prêts');
+    expect(document.body.textContent).toContain('10/10 prêts');
     const section = document.querySelector('section[aria-labelledby="external-tools-heading"]');
     expect(section?.textContent).toContain('Obsidian reste géré séparément');
     expect(Array.from(section?.querySelectorAll('li') || []).some((item) => item.textContent?.includes('Installer Obsidian'))).toBe(false);
@@ -619,11 +619,11 @@ describe('Assistant outils externes au premier démarrage', () => {
     await flush(25);
     expect(document.body.textContent).toContain('Commande officielle à exécuter');
     expect(document.body.textContent).toContain('cargo install --git https://github.com/wrong-nebula/sculta sculta-print');
-    expect(document.body.textContent).toContain('7/8 prêts');
+    expect(document.body.textContent).toContain('9/10 prêts');
     await click(buttonByText('Installer les outils manquants'));
     await flush(30);
     expect(install).toHaveBeenCalledWith('sculta-print');
-    expect(document.body.textContent).toContain('8/8 prêts');
+    expect(document.body.textContent).toContain('10/10 prêts');
   });
 });
 

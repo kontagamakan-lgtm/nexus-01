@@ -313,13 +313,13 @@ describe('Page Paramètres : fournisseur, mémoire, sauvegarde et effacement', (
     expect(status).toHaveBeenCalledTimes(1);
     expect(launcher.getAttribute('aria-expanded')).toBe('true');
     expect(document.querySelector('section[aria-labelledby="external-tools-heading"]')).toBeTruthy();
-    expect(document.body.textContent).toContain('7/8 prêts');
+    expect(document.body.textContent).toContain('9/10 prêts');
 
     await click(buttonByText('Installer les outils manquants'));
     await flush(30);
     expect(install).toHaveBeenCalledWith('hex');
     expect(status).toHaveBeenCalledTimes(2);
-    expect(document.body.textContent).toContain('8/8 prêts');
+    expect(document.body.textContent).toContain('10/10 prêts');
     expect(document.body.textContent).toContain('1 outil(s) installé(s).');
     expect(document.body.textContent).toContain('Redémarrez NEXUS-01');
 

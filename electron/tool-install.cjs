@@ -12,6 +12,8 @@ const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 const { ValidationError } = require('./errors.cjs');
 const { log } = require('./logger.cjs');
+const ytdlp = require('./ytdlp.cjs');
+const ytdlpInstall = require('./ytdlp-install.cjs');
 
 const INSTALL_TIMEOUT_MS = 15 * 60 * 1000;
 const DOWNLOAD_TIMEOUT_MS = 30 * 1000;
@@ -90,6 +92,25 @@ const CATALOG = Object.freeze([
     wingetId: 'infisical.infisical',
     source: 'https://infisical.com',
     note: 'Renseignez ensuite le projet dans Paramètres → Infisical.',
+  }),
+  Object.freeze({
+    id: 'yt-dlp',
+    label: 'yt-dlp',
+    description: 'Inspection et téléchargement contrôlé de médias (optionnel).',
+    method: 'ytdlp',
+    optional: true,
+    source: ytdlpInstall.YTDLP_EXE_URL,
+    note: 'Source officielle GitHub en HTTPS, empreinte SHA-256 vérifiée. Mise à jour manuelle depuis cet assistant, jamais automatique.',
+  }),
+  Object.freeze({
+    id: 'ffmpeg',
+    label: 'ffmpeg + ffprobe',
+    description: 'Fusion vidéo/audio, extraction audio et métadonnées (optionnel).',
+    method: 'winget',
+    wingetId: 'Gyan.FFmpeg',
+    optional: true,
+    source: 'https://ffmpeg.org/download.html',
+    note: 'Optionnel : sans ffmpeg, NEXUS-01 garde les téléchargements vidéo simples et les sous-titres, en mode dégradé.',
   }),
 ]);
 
@@ -219,17 +240,42 @@ function pathWithEnv(env, key, names) {
   return names.map((name) => path.join(base, name));
 }
 
-function cargoBinDirs(env) {
+function rustMsiBinDirs(env, platform) {
+  if (platform !== 'win32') return [];
+  const bases = [
+    env?.ProgramFiles,
+    env?.ProgramW6432,
+    env?.['ProgramFiles(x86)'],
+    env?.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'Programs') : '',
+  ].filter(Boolean);
+  const dirs = [];
+  for (const base of bases) {
+    let entries = [];
+    try {
+      entries = fs.readdirSync(base, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory() || !/^Rust(?:\s+stable\b.*)?$/i.test(entry.name)) continue;
+      dirs.push(path.join(base, entry.name, 'bin'));
+    }
+  }
+  return [...new Set(dirs)];
+}
+
+function cargoBinDirs(env, platform) {
   const dirs = [];
   if (env?.CARGO_HOME) dirs.push(path.join(env.CARGO_HOME, 'bin'));
   if (env?.USERPROFILE) dirs.push(path.join(env.USERPROFILE, '.cargo', 'bin'));
   if (env?.HOME) dirs.push(path.join(env.HOME, '.cargo', 'bin'));
+  dirs.push(...rustMsiBinDirs(env, platform));
   return [...new Set(dirs)];
 }
 
 function cargoBinFile(env, platform, name) {
   const exe = platform === 'win32' ? `${name}.exe` : name;
-  return firstFile(cargoBinDirs(env).map((dir) => path.join(dir, exe)));
+  return firstFile(cargoBinDirs(env, platform).map((dir) => path.join(dir, exe)));
 }
 
 function resolveRustToolchain(env, platform) {
@@ -237,6 +283,22 @@ function resolveRustToolchain(env, platform) {
   const cargo = resolveOne('cargo');
   const rustc = resolveOne('rustc');
   return { available: Boolean(cargo && rustc), cargo, rustc };
+}
+
+function cargoInstallEnv(env, rust) {
+  const extra = [];
+  if (rust.cargo && (path.isAbsolute(rust.cargo) || /[\\/]/.test(rust.cargo))) {
+    extra.push(path.dirname(rust.cargo));
+  }
+  if (rust.rustc && (path.isAbsolute(rust.rustc) || /[\\/]/.test(rust.rustc))) {
+    extra.push(path.dirname(rust.rustc));
+  }
+  const out = { CARGO_TERM_COLOR: 'never' };
+  if (extra.length === 0) return out;
+  const current = env?.PATH || env?.Path || process.env.PATH || process.env.Path || '';
+  out.PATH = [...new Set(extra), current].filter(Boolean).join(path.delimiter);
+  if (rust.rustc) out.RUSTC = rust.rustc;
+  return out;
 }
 
 function detectHex(ctx) {
@@ -397,6 +459,37 @@ function detectInfisical(ctx) {
   return { installed: Boolean(found), detail: found };
 }
 
+function detectYtdlp(ctx) {
+  const { env, platform } = ctx;
+  const override = cleanText(env.NEXUS_YTDLP_BIN, 1000);
+  if (override) {
+    const found = ytdlp.resolveYtdlpBinary(env, platform);
+    return {
+      installed: Boolean(found),
+      detail: found || 'NEXUS_YTDLP_BIN pointe vers un fichier introuvable.',
+      version: found ? ytdlp.ytdlpVersion(found, env) : '',
+    };
+  }
+  const found = ytdlp.resolveYtdlpBinary(env, platform);
+  return {
+    installed: Boolean(found),
+    detail: found || '',
+    version: found ? ytdlp.ytdlpVersion(found, env) : '',
+  };
+}
+
+function detectFfmpeg(ctx) {
+  const { env, platform } = ctx;
+  const status = ytdlp.ffmpegStatus(env, platform);
+  let detail = status.ffmpeg || '';
+  if (status.available) detail = `${status.ffmpeg} · ${status.ffprobe}`;
+  else if (env.NEXUS_FFMPEG_BIN && !status.ffmpeg) detail = 'NEXUS_FFMPEG_BIN pointe vers un fichier introuvable.';
+  else if (env.NEXUS_FFPROBE_BIN && !status.ffprobe) detail = 'NEXUS_FFPROBE_BIN pointe vers un fichier introuvable.';
+  else if (status.ffmpeg && !status.ffprobe) detail = 'ffmpeg détecté, mais ffprobe est introuvable.';
+  else if (status.ffprobe && !status.ffmpeg) detail = 'ffprobe détecté, mais ffmpeg est introuvable.';
+  return { installed: status.available, detail, version: status.version };
+}
+
 const DETECTORS = Object.freeze({
   hex: detectHex,
   sculta: detectSculta,
@@ -406,6 +499,8 @@ const DETECTORS = Object.freeze({
   magnitude: detectMagnitude,
   markitdown: detectMarkitdown,
   infisical: detectInfisical,
+  'yt-dlp': detectYtdlp,
+  ffmpeg: detectFfmpeg,
 });
 
 function defaultRunProcess(command, args, options = {}) {
@@ -512,6 +607,7 @@ function normalizeDetection(value) {
   return {
     installed: Boolean(value.installed ?? value.found),
     detail: cleanText(value.detail ?? value.path ?? '', 1000),
+    version: cleanText(value.version ?? '', 80),
   };
 }
 
@@ -579,6 +675,8 @@ function createToolInstaller(options = {}) {
         ...(tool.command ? { command: tool.command } : {}),
         note: tool.note,
         detail,
+        version: detection.version || '',
+        optional: tool.optional === true,
       };
     });
     const missing = items.filter((item) => !item.installed).length;
@@ -629,6 +727,15 @@ function createToolInstaller(options = {}) {
       ],
       { timeoutMs: INSTALL_TIMEOUT_MS, label: tool.label },
     );
+  }
+
+  async function runYtdlpScript(tool) {
+    const sums = await downloadText(ytdlpInstall.YTDLP_SUMS_URL, {
+      timeoutMs: DOWNLOAD_TIMEOUT_MS,
+      maxBytes: 256 * 1024,
+    });
+    const expected = ytdlpInstall.parseYtdlpSum(sums);
+    return runPowerShell(ytdlpInstall.buildYtdlpScript(expected), tool.label);
   }
 
   async function runScriptTool(tool) {
@@ -687,11 +794,12 @@ function createToolInstaller(options = {}) {
     try {
       if (tool.method === 'winget') result = await runWinget(tool);
       else if (tool.method === 'markitdown') result = await runPowerShell(MARKITDOWN_SCRIPT, tool.label);
+      else if (tool.method === 'ytdlp') result = await runYtdlpScript(tool);
       else if (tool.method === 'cargo') {
         result = await runProcess(
           rust.cargo || 'cargo',
           ['install', '--git', SCULTA_PRINT_REPO, SCULTA_PRINT_PACKAGE],
-          { timeoutMs: INSTALL_TIMEOUT_MS, label: tool.label, env: { CARGO_TERM_COLOR: 'never' } },
+          { timeoutMs: INSTALL_TIMEOUT_MS, label: tool.label, env: cargoInstallEnv(env, rust) },
         );
       } else {
         result = await runScriptTool(tool);
@@ -743,6 +851,43 @@ function createToolInstaller(options = {}) {
     };
   }
 
+  /** Mise à jour manuelle yt-dlp uniquement, avec vérification SHA-256. */
+  async function update(toolId) {
+    const id = cleanText(toolId, 80);
+    if (id !== 'yt-dlp') throw new ValidationError('Mise à jour manuelle disponible uniquement pour yt-dlp.');
+    const tool = CATALOG.find((item) => item.id === 'yt-dlp');
+    if (platform !== 'win32') {
+      return { id, ok: false, installed: false, alreadyInstalled: false, restartRequired: false, message: 'Mise à jour automatique disponible uniquement sous Windows.' };
+    }
+    if (pending.has('yt-dlp-update')) return pending.get('yt-dlp-update');
+    const task = (async () => {
+      let result;
+      try {
+        result = await runYtdlpScript(tool);
+      } catch (err) {
+        const reason = cleanText(err?.message || 'téléchargement impossible', MAX_DIAGNOSTIC_CHARS);
+        log.warn('Mise à jour yt-dlp : préparation impossible', { error: reason });
+        return { id, ok: false, installed: false, alreadyInstalled: false, restartRequired: false, message: `Mise à jour de yt-dlp impossible : ${reason}` };
+      }
+      if (!result || result.code !== 0) {
+        const diagnostic = diagnosticFrom(result);
+        log.warn('Mise à jour yt-dlp en échec', { code: result?.code ?? -1, timedOut: Boolean(result?.timedOut), diagnostic: diagnostic.slice(0, 300) });
+        return {
+          id, ok: false, installed: false, alreadyInstalled: false, restartRequired: false,
+          message: diagnostic ? `Mise à jour de yt-dlp en échec : ${diagnostic}` : `Mise à jour de yt-dlp en échec (code ${result?.code ?? -1}).`,
+        };
+      }
+      const detected = detectOne(tool);
+      log.info('yt-dlp mis à jour manuellement', { version: detected.version || '', detected: detected.installed });
+      return {
+        id, ok: true, installed: detected.installed, alreadyInstalled: false, restartRequired: false,
+        message: detected.installed ? 'yt-dlp mis à jour (SHA-256 vérifiée).' : 'yt-dlp mis à jour, mais sa commande n’est pas encore détectée.',
+      };
+    })().finally(() => pending.delete('yt-dlp-update'));
+    pending.set('yt-dlp-update', task);
+    return task;
+  }
+
   async function install(toolId) {
     const id = cleanText(toolId, 80);
     const tool = CATALOG.find((item) => item.id === id);
@@ -764,7 +909,7 @@ function createToolInstaller(options = {}) {
     return task;
   }
 
-  return { status, install };
+  return { status, install, update };
 }
 
 module.exports = {
