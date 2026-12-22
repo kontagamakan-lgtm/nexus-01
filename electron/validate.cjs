@@ -213,13 +213,21 @@ function settingsPatch(input = {}) {
       patch.allowedRoot = root.slice(0, 500);
     }
   }
-  for (const key of ['allowNoKey', 'webEnabled', 'browserEnabled', 'shellEnabled', 'evolutionEnabled', 'notifyDesktop', 'autonomyMode', 'autonomyAllowDangerous', 'magnitudeAutoStart', 'scultaEnabled', 'scultaPrintEnabled', 'contextControlEnabled', 'suggestionsEnabled', 'instinctObserverEnabled', 'vaccineLoopEnabled', 'auditHmacEnabled', 'conclusionVerifierEnabled', 'skillGraphEnabled']) {
+  for (const key of ['allowNoKey', 'webEnabled', 'browserEnabled', 'shellEnabled', 'evolutionEnabled', 'notifyDesktop', 'autonomyMode', 'autonomyAllowDangerous', 'magnitudeAutoStart', 'scultaEnabled', 'scultaPrintEnabled', 'contextControlEnabled', 'suggestionsEnabled', 'instinctObserverEnabled', 'vaccineLoopEnabled', 'auditHmacEnabled', 'conclusionVerifierEnabled', 'skillGraphEnabled', 'voiceSttEnabled', 'voiceTtsEnabled']) {
     if (input[key] !== undefined) patch[key] = Boolean(input[key]);
   }
   if (input.scopeGuardMode !== undefined) {
     const mode = String(input.scopeGuardMode || '').trim().toLowerCase();
     if (!['off', 'observe', 'enforce'].includes(mode)) throw new ValidationError('Mode du contrat de périmètre invalide (off, observe ou enforce).');
     patch.scopeGuardMode = mode;
+  }
+  if (input.riskGateMode !== undefined) {
+    const mode = String(input.riskGateMode || '').trim().toLowerCase();
+    if (!['off', 'advise', 'block'].includes(mode)) throw new ValidationError('Mode du détecteur de risque invalide (off, advise ou block).');
+    patch.riskGateMode = mode;
+  }
+  if (input.voiceSttUrl !== undefined) {
+    patch.voiceSttUrl = require('./voice.cjs').normalizeSttUrl(input.voiceSttUrl);
   }
   if (input.modelProfile !== undefined) {
     const profile = String(input.modelProfile || '').trim().toLowerCase();
@@ -374,7 +382,7 @@ function cleanMcpServers(value) {
       throw new ValidationError('Configuration MCP : serveur invalide.');
     }
     for (const key of Object.keys(row)) {
-      if (!['name', 'command', 'args', 'enabled', 'allowedTools'].includes(key)) {
+      if (!['name', 'command', 'args', 'enabled', 'allowedTools', 'allowActions'].includes(key)) {
         throw new ValidationError(`Configuration MCP : champ inconnu (${String(key).slice(0, 40)}).`);
       }
     }
@@ -420,11 +428,17 @@ function cleanMcpServers(value) {
         allowedTools.push(pattern);
       }
     }
+    const base = command.replace(/\\/g, '/').split('/').pop().toLowerCase();
+    const isFreefall = name === 'freefall' || /^freefall(?:\.(?:exe|com))?$/.test(base);
+    if (row.allowActions !== undefined && !isFreefall) {
+      throw new ValidationError('Configuration MCP : allowActions est réservé au serveur Freefall.');
+    }
     servers.push({
       name,
       command,
       args,
       enabled: row.enabled !== false,
+      ...(isFreefall && row.allowActions === true ? { allowActions: true } : {}),
       ...(allowedTools ? { allowedTools } : {}),
     });
   }

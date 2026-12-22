@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import BrandMark from '../components/BrandMark';
 import GeometricMetrics from '../components/GeometricMetrics';
-import HexDictationButton from '../components/HexDictationButton';
+import HexDictationButton from '../components/HexDictationButton'; import VoiceInputButton from '../components/VoiceInputButton'; import VoiceReadButton from '../components/VoiceReadButton';
 import ModelViewer3D from '../components/model-viewer/ModelViewer3D';
 import { ConfirmDialog } from '../components/Modal';
 import { useToast } from '../components/toast-context';
@@ -25,6 +25,10 @@ import { api, errorMessage } from '../lib/ipc';
 import { newId } from '../lib/id';
 import { scrollToEnd } from '../lib/scroll';
 import type { ChatMessage, LiveAnswer, ModelRow, ScultaLibraryEntry, SkillSummary } from '../lib/types';
+
+function monotonicNow(): number {
+  return Date.now();
+}
 
 const SUGGESTIONS = [
   'Comment choisis-tu la meilleure réponse ?',
@@ -41,6 +45,8 @@ export default function Chat() {
   const [parallel, setParallel] = useState(4);
   const [scultaEnabled, setScultaEnabled] = useState(false);
   const [scultaUnit, setScultaUnit] = useState('mm');
+  const [voiceSttEnabled, setVoiceSttEnabled] = useState(false);
+  const [voiceTtsEnabled, setVoiceTtsEnabled] = useState(false);
   const [comparison3d, setComparison3d] = useState(false);
   const [live, setLive] = useState<LiveAnswer[]>([]);
   const [cadItems, setCadItems] = useState<ScultaLibraryEntry[]>([]);
@@ -87,6 +93,8 @@ export default function Chat() {
         setParallel(stats.settings.maxParallel);
         setScultaEnabled(stats.settings.scultaEnabled === true);
         setScultaUnit(stats.settings.scultaUnit || 'mm');
+        setVoiceSttEnabled(stats.settings.voiceSttEnabled === true);
+        setVoiceTtsEnabled(stats.settings.voiceTtsEnabled === true);
       } catch (err) {
         if (alive) setError(errorMessage(err));
       }
@@ -139,6 +147,7 @@ export default function Chat() {
     const text = (raw ?? input).trim();
     if (!text || thinking) return;
     const runId = newId();
+    const startedAt = monotonicNow();
     runRef.current = runId;
     setLive([]);
     setError(null);
@@ -151,6 +160,7 @@ export default function Chat() {
       if (selectedSkill) options.skillId = selectedSkill.id;
       if (selectedModel) options.modelId = selectedModel.id;
       const result = (await api.chat.send(text, runId, options)) as { stopped?: boolean } | null;
+      void api.freefall.markTiming({ runId, ms: monotonicNow() - startedAt }).catch(() => undefined);
       if (result?.stopped) {
         setLive([]);
         try {
@@ -318,6 +328,11 @@ export default function Chat() {
                 >
                   {message.content}
                 </div>
+                {isAgent && (
+                  <div className="mt-1">
+                    <VoiceReadButton text={message.content} enabled={voiceTtsEnabled} />
+                  </div>
+                )}
 
                 {isAgent && message.scores && message.scores.length > 0 && (
                   <div className="mt-2 rounded-xl border border-line/70 bg-panel-2/60 px-3 py-2 text-left">
@@ -710,6 +725,10 @@ export default function Chat() {
             className="max-h-32 flex-1 resize-none rounded-xl border border-line bg-panel-2 px-4 py-3 text-sm transition focus:border-neon/60"
           />
           <HexDictationButton
+            onText={(text) => setInput((current) => `${current ? `${current} ` : ''}${text}`)}
+          />
+          <VoiceInputButton
+            enabled={voiceSttEnabled}
             onText={(text) => setInput((current) => `${current ? `${current} ` : ''}${text}`)}
           />
           {thinking ? (

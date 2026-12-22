@@ -1,4 +1,6 @@
 const { AppError } = require('./errors.cjs');
+const { createStreamGuard } = require('./stream-guard.cjs');
+const security = require('./security.cjs');
 const aiModule = require('./ai.cjs');
 const budget = require('./budget.cjs');
 const keyPool = require('./key-pool.cjs');
@@ -153,6 +155,7 @@ function createRequests(options = {}) {
 
   async function chat(request = {}) {
     const settings = request.settings || {};
+    security.syncSecrets(settings);
     const messages = Array.isArray(request.messages) ? request.messages : [];
     const maxTokens = Math.max(64, Math.min(8192, Number(request.maxTokens) || 1400));
     const promptTokensEstimate = messages.reduce((sum, message) => sum + countTokens(message?.content || '') + 6, 0);
@@ -222,11 +225,15 @@ function createRequests(options = {}) {
           };
           keyTries += 1;
         }
+        security.registerSecrets(route.apiKey);
         let emitted = false;
+        const guard = createStreamGuard();
         const wrappedDelta = typeof request.onDelta === 'function'
           ? (delta) => {
+              const accepted = guard.push(delta);
+              if (!accepted) return;
               emitted = true;
-              request.onDelta(delta);
+              request.onDelta(accepted);
             }
           : undefined;
         try {
@@ -278,6 +285,9 @@ function createRequests(options = {}) {
               route: publicRoute(route),
               attempts,
               latency_ms: answer.latency_ms || 0,
+              transportMs: Number(answer.transportMs) || 0,
+              firstTokenMs: Number(answer.firstTokenMs) || 0,
+              guardDiagnostics: guard.diagnostics().length,
             };
           }
           const usage = budget.record(dataDir, settings, {
@@ -315,6 +325,9 @@ function createRequests(options = {}) {
             route: publicRoute(route),
             attempts,
             latency_ms: answer.latency_ms || 0,
+            transportMs: Number(answer.transportMs) || 0,
+            firstTokenMs: Number(answer.firstTokenMs) || 0,
+            guardDiagnostics: guard.diagnostics().length,
           };
         } catch (err) {
           if (err?.code === 'RUN_CANCELLED' || request.signal?.aborted) {
@@ -325,7 +338,7 @@ function createRequests(options = {}) {
             route: route.label,
             model: route.model,
             ok: false,
-            error: String(err?.message || 'Erreur').slice(0, 160),
+            error: security.redactText(String(err?.message || 'Erreur')).slice(0, 160),
             local: Boolean(route.local),
             ...(route.keyHint ? { key: route.keyHint } : {}),
           });

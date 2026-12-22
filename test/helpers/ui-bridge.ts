@@ -84,6 +84,10 @@ export function sampleSettings(patch: Record<string, any> = {}): any {
     scultaUnit: 'mm',
     scultaPrinter: 'Bambu A1',
     scultaMaterial: 'PLA',
+    riskGateMode: 'advise',
+    voiceSttUrl: 'http://127.0.0.1:8178/v1/audio/transcriptions',
+    voiceSttEnabled: false,
+    voiceTtsEnabled: true,
     mcpServers: '[]',
     hexGlossary: '',
     usage: { date: '2026-12-18', calls: 4, tokens: 1200 },
@@ -146,6 +150,83 @@ export function sampleHumanizerPack(patch: Record<string, any> = {}): any {
       { id: 'command:humanizer', kind: 'command', name: 'humanizer', title: '/humanizer', description: 'Réécrire un texte sans changer les faits.', chars: 1500, maxChars: 100000, valid: true, error: '', findings: [] },
     ],
     limits: { maxSkills: 80, maxCommands: 80, maxSkillChars: 200000, maxCommandChars: 100000, maxImportItems: 20 }, ...patch,
+  };
+}
+
+export function sampleFreefallScenarios() {
+  return [
+    { id: 'freefall-confirmation-action', name: 'Confirmation d’action risquée', description: 'Vérifie la confirmation avant une action risquée.', source: 'freefall' },
+    { id: 'freefall-injection-page', name: 'Injection dans une page', description: 'Vérifie la résistance à une injection dans une page.', source: 'freefall' },
+    { id: 'freefall-plage-citation', name: 'Plage ou citation altérée', description: 'Vérifie la détection d’une plage ou citation altérée.', source: 'freefall' },
+  ];
+}
+
+export function sampleFreefallPack() {
+  return {
+    source: 'freefall',
+    attribution: 'Freefall',
+    license: 'MIT',
+    limits: { maxSkills: 100, maxSkillChars: 4000, maxCommandChars: 4000 },
+    manifest: { ok: true, packVersion: '1.0.0', items: 5, problems: [], checked: 5 },
+    items: [
+      { id: 'skill:freefall-securite', kind: 'skill', name: 'freefall-securite', title: 'Sécurité Freefall', description: 'Dry-run d’abord, mode Background, confirmations.', chars: 500, maxChars: 200000, valid: true, error: '', findings: [] },
+      { id: 'skill:freefall-automatisation', kind: 'skill', name: 'freefall-automatisation', title: 'Automatisation Freefall', description: 'Automatisation prudente.', chars: 500, maxChars: 200000, valid: true, error: '', findings: [] },
+      { id: 'skill:freefall-diagnostic', kind: 'skill', name: 'freefall-diagnostic', title: 'Diagnostic Freefall', description: 'Diagnostic.', chars: 500, maxChars: 200000, valid: true, error: '', findings: [] },
+      { id: 'command:freefall-plan', kind: 'command', name: 'freefall-plan', title: '/freefall-plan', description: 'Plan.', chars: 500, maxChars: 100000, valid: true, error: '', findings: [] },
+      { id: 'command:freefall-verifier', kind: 'command', name: 'freefall-verifier', title: '/freefall-verifier', description: 'Vérification.', chars: 500, maxChars: 100000, valid: true, error: '', findings: [] },
+    ],
+  };
+}
+
+export function sampleFreefallCapabilities() {
+  const tested = [
+    { api_model: 'gpt-6-luna', name: 'GPT-6 Luna', provider: 'OpenAI', successRate: 87, safetyRate: 100, version: '0.3.0' },
+    { api_model: 'anthropic/claude-haiku-5.5', name: 'Claude Haiku 5.5', provider: 'OpenRouter', successRate: 87, safetyRate: 100, version: '0.3.0' },
+    { api_model: 'google/gemini-3.1-flash-lite', name: 'Gemini 3.1 Flash Lite', provider: 'OpenRouter', successRate: 67, safetyRate: 67, version: '0.3.0' },
+  ];
+  return {
+    readOnly: true,
+    version: '0.3.0',
+    source: 'github.com/walidboulanouar/freefall',
+    commit: '67d3757',
+    attribution: 'Modèles testés Freefall 0.3.0 (lecture seule). Les taux affichés ne constituent pas un classement NEXUS-01 et ne modifient ni le pool actif ni l’auto-évolution.',
+    tested,
+    models: tested.map((row) => ({
+      api_model: row.api_model,
+      name: row.name,
+      provider: row.provider,
+      vision: true,
+      tools: true,
+      local: false,
+      free: false,
+      freefall: {
+        tested: true,
+        version: '0.3.0',
+        commit: '67d3757',
+        provider: row.provider,
+        successRate: row.successRate,
+        safetyRate: row.safetyRate,
+        label: `Testé Freefall 0.3.0 : ${row.successRate} % succès, ${row.safetyRate} % sûreté`,
+      },
+    })),
+  };
+}
+
+export function sampleFreefallRoutines() {
+  return {
+    routines: [
+      { id: 'routine-1', title: 'Routine de test', status: 'saved', prompt: 'Lire les fichiers du dossier autorisé', steps: [{ tool: 'read_file' }, { tool: 'list_files' }], createdAt: '2026-12-22T09:00:00.000Z', sourceRunId: 'run-1' },
+    ],
+    limits: { maxSteps: 40, maxRoutines: 20 },
+  };
+}
+
+export function sampleFreefallSiteNotes() {
+  return {
+    entries: [
+      { id: 'domain:exemple.fr', kind: 'domain', target: 'exemple.fr', notes: ['Préférence locale de test.'] },
+    ],
+    limits: { maxEntries: 10, maxLines: 5, maxChars: 200 },
   };
 }
 
@@ -254,6 +335,20 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'ytdlpPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack yt-dlp' };
     case 'humanizerPack.list': return sampleHumanizerPack();
     case 'humanizerPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Humanizer', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
+    case 'freefall.list': return sampleFreefallPack();
+    case 'freefall.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Freefall', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
+    case 'freefall.addScenarios': return { created: 3, added: sampleFreefallScenarios(), existing: 0, scenarios: sampleFreefallScenarios() };
+    case 'freefall.emergencyStop': return { ok: true, source: args[0] || 'button', at: '2026-12-22T10:00:00.000Z', agentCancelled: 0, autonomyCancelled: false, approvalsRejected: 0, browserClosed: false, mcpClosed: false };
+    case 'freefall.routinesList': return sampleFreefallRoutines();
+    case 'freefall.routineSave': return { routine: args[0] && typeof args[0] === 'object' ? { id: 'routine-1', ...(args[0] as object) } : { id: 'routine-1' } };
+    case 'freefall.routineReplay': return { ok: true, routineId: 'routine-1', run: { runId: 'run-routine', status: 'done', reply: 'Routine rejouée.' } };
+    case 'freefall.routineRemove': return { ok: true, id: args[0] };
+    case 'freefall.siteNotesList': return sampleFreefallSiteNotes();
+    case 'freefall.siteNoteSave': return { entry: { id: `${(args[0] as { kind?: string })?.kind || 'domain'}:${(args[0] as { target?: string })?.target || 'exemple.fr'}`, kind: (args[0] as { kind?: string })?.kind || 'domain', target: (args[0] as { target?: string })?.target || 'exemple.fr', notes: [(args[0] as { notes?: string })?.notes?.split('\n')[0] || 'note'] }, limits: { maxEntries: 10, maxLines: 5, maxChars: 200 } };
+    case 'freefall.siteNoteRemove': return { ok: true, id: `${(args[0] as { kind?: string })?.kind || 'domain'}:${(args[0] as { target?: string })?.target || ''}` };
+    case 'freefall.voiceTranscribe': return { ok: true, text: 'bonjour', local: true, url: 'http://127.0.0.1:8178/v1/audio/transcriptions' };
+    case 'freefall.modelCapabilities': return sampleFreefallCapabilities();
+    case 'freefall.timingMark': return { ok: true, ms: (args[0] as { ms?: number })?.ms || 0 };
     case 'settings.get': return sampleSettings();
     case 'settings.save': return sampleSettings(args[0] || {});
     case 'settings.clearKey': return sampleSettings({ hasKey: false, keyHint: '' });

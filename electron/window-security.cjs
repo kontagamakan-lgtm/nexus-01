@@ -41,12 +41,28 @@ function contentSecurityPolicy(options = {}) {
   ].join('; ');
 }
 
+function microphoneAllowed(value) {
+  if (typeof value === 'function') {
+    try {
+      return value() === true;
+    } catch {
+      return false;
+    }
+  }
+  return value === true;
+}
+
+function permissionsPolicy(options = {}) {
+  const microphone = microphoneAllowed(options.allowMicrophone) ? 'microphone=(self)' : 'microphone=()';
+  return `camera=(), ${microphone}, geolocation=(), payment=(), usb=(), serial=(), bluetooth=()`;
+}
+
 function securityHeaders(options = {}) {
   return {
     'Content-Security-Policy': [contentSecurityPolicy(options)],
     'X-Content-Type-Options': ['nosniff'],
     'Referrer-Policy': ['no-referrer'],
-    'Permissions-Policy': ['camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=()'],
+    'Permissions-Policy': [permissionsPolicy(options)],
   };
 }
 
@@ -54,12 +70,11 @@ function applyResponseSecurity(sessionImpl, options = {}) {
   if (!sessionImpl || !sessionImpl.webRequest || typeof sessionImpl.webRequest.onHeadersReceived !== 'function') {
     return false;
   }
-  const headers = securityHeaders(options);
   sessionImpl.webRequest.onHeadersReceived((details, callback) => {
     callback({
       responseHeaders: {
         ...(details && details.responseHeaders ? details.responseHeaders : {}),
-        ...headers,
+        ...securityHeaders(options),
       },
     });
   });
@@ -88,6 +103,32 @@ function hardenSession(sessionImpl) {
 
 function blockWebview(event) {
   if (event && typeof event.preventDefault === 'function') event.preventDefault();
+}
+
+function permissionAllowed(permission, details, allowMicrophone) {
+  if (!microphoneAllowed(allowMicrophone)) return false;
+  if (permission === 'media' || permission === 'microphone' || permission === 'audioCapture') {
+    const types = details && Array.isArray(details.mediaTypes) ? details.mediaTypes : null;
+    if (types && types.some((type) => type && type !== 'audio')) return false;
+    return true;
+  }
+  return false;
+}
+
+/** Autorise uniquement le microphone (dictée locale), après hardenSession, si le réglage l’autorise. */
+function allowMicrophoneSession(sessionImpl, options = {}) {
+  if (!sessionImpl || typeof sessionImpl !== 'object') return false;
+  const allowMicrophone = options.allowMicrophone;
+  if (typeof sessionImpl.setPermissionRequestHandler === 'function') {
+    sessionImpl.setPermissionRequestHandler((_webContents, permission, callback, details) => {
+      const allowed = permissionAllowed(permission, details, allowMicrophone);
+      if (typeof callback === 'function') callback(allowed);
+    });
+  }
+  if (typeof sessionImpl.setPermissionCheckHandler === 'function') {
+    sessionImpl.setPermissionCheckHandler((_webContents, permission, _origin, details) => permissionAllowed(permission, details, allowMicrophone));
+  }
+  return true;
 }
 
 function hardenWebContents(contents) {
@@ -128,6 +169,7 @@ module.exports = {
   securityHeaders,
   applyResponseSecurity,
   hardenSession,
+  allowMicrophoneSession,
   hardenWebContents,
   hardenNavigation,
 };

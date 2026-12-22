@@ -34,6 +34,8 @@ export default function TracesPanel() {
   const [verify, setVerify] = useState<{ audit: { ok: boolean; entries: number; problem: string }; chain: { ok: boolean; entries: number; problem: string } } | null>(null);
   const [metrics, setMetrics] = useState<MetricsPayload | null>(null);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [busy, setBusy] = useState('');
 
   const refresh = useCallback(async () => {
@@ -48,7 +50,10 @@ export default function TracesPanel() {
       setAudit(nextAudit);
       setMetrics(nextMetrics);
       setNotifications(nextNotifications);
+      setLoaded(true);
+      setLoadError(false);
     } catch (err) {
+      setLoadError(true);
       push(errorMessage(err), 'error');
     }
   }, [push]);
@@ -137,7 +142,9 @@ export default function TracesPanel() {
             {verify.chain.problem ? ` · ${verify.chain.problem}` : ''}
           </p>
         )}
-        {list.length === 0 ? (
+        {!loaded ? (
+          <p className="text-sm text-ink-dim">{loadError ? 'Traces indisponibles.' : 'Chargement des traces…'}</p>
+        ) : list.length === 0 ? (
           <p className="text-sm text-ink-dim">Aucune trace enregistrée.</p>
         ) : (
           <ul className="max-h-72 space-y-2 overflow-auto">
@@ -171,6 +178,23 @@ export default function TracesPanel() {
         <section className="rounded-2xl border border-line bg-panel p-5">
           <h2 className="mb-2 text-sm font-semibold">Trace {selected.id}</h2>
           <p className="mb-2 text-xs text-ink-dim">{selected.task}</p>
+          {selected.timings && (
+            <div className="mb-2 flex flex-wrap gap-1.5" aria-label="Chronométrage multi-phases">
+              {([
+                ['requête', selected.timings.phases.request_ms],
+                ['transport', selected.timings.phases.transport_ms],
+                ['premier jeton', selected.timings.phases.first_token_ms],
+                ['outil', selected.timings.phases.tool_ms],
+                ['réponse outil', selected.timings.phases.tool_response_ms],
+                ['retour utilisateur', selected.timings.phases.user_return_ms],
+                ['total', selected.timings.phases.total_ms],
+              ] as const).map(([label, value]) => (
+                <span key={label} className="rounded-lg border border-line bg-panel-2 px-2 py-1 font-mono text-[11px] text-ink-dim">
+                  {label} <span className="text-ink">{Math.round(Number(value) || 0)} ms</span>
+                </span>
+              ))}
+            </div>
+          )}
           <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-panel-2 p-3 font-mono text-[11px] text-ink">
             {selected.events
               .map((event) => {
@@ -259,7 +283,9 @@ export default function TracesPanel() {
         <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">
           <Activity className="h-4 w-4 text-neon" aria-hidden="true" /> Audit récent
         </h2>
-        {audit.length === 0 ? (
+        {!loaded ? (
+          <p className="text-sm text-ink-dim">{loadError ? 'Audit indisponible.' : 'Chargement de l’audit…'}</p>
+        ) : audit.length === 0 ? (
           <p className="text-sm text-ink-dim">Aucun événement d’audit.</p>
         ) : (
           <ul className="max-h-56 space-y-1 overflow-auto font-mono text-[11px] text-ink-dim">
@@ -280,7 +306,9 @@ export default function TracesPanel() {
         <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">
           <Bell className="h-4 w-4 text-neon" aria-hidden="true" /> Notifications
         </h2>
-        {notifications.length === 0 ? (
+        {!loaded ? (
+          <p className="text-sm text-ink-dim">{loadError ? 'Notifications indisponibles.' : 'Chargement des notifications…'}</p>
+        ) : notifications.length === 0 ? (
           <p className="text-sm text-ink-dim">Aucune notification.</p>
         ) : (
           <ul className="max-h-48 space-y-1 overflow-auto text-xs">

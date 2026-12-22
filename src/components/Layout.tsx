@@ -16,6 +16,7 @@ import {
 import { api, errorMessage } from '../lib/ipc';
 import BrandMark from './BrandMark';
 import CommandPalette from './CommandPalette';
+import EmergencyStop from './EmergencyStop';
 import type { StatsPayload } from '../lib/types';
 
 const NAV = [
@@ -213,6 +214,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               <p className="hidden truncate text-xs text-ink-dim sm:block">{meta.sub}</p>
             </div>
             <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+              <EmergencyStop />
               <button
                 type="button"
                 onClick={() => setPaletteOpen(true)}

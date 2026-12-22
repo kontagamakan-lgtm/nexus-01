@@ -41,7 +41,7 @@ const { safePreview } = require('./security.cjs');
 const artifacts = require('./artifacts.cjs');
 const extensionAudit = require('./extension-audit.cjs');
 const { registerAdvanced } = require('./ipc-ecc.cjs');
-const { registerDecepticon } = require('./ipc-decepticon.cjs');
+const { registerDecepticon } = require('./ipc-decepticon.cjs'); const { registerFreefall } = require('./ipc-freefall.cjs');
 const { registerInfisical } = require('./ipc-infisical.cjs');
 const { createTelegramService, registerTelegram } = require('./ipc-telegram.cjs');
 const { registerTools } = require('./ipc-tools.cjs');
@@ -984,7 +984,7 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   // Ajouts ECC adaptés : instincts, évaluations, revue, points de reprise, revue croisée, packs.
   registerAdvanced({ handle, dataDir, store, requests, services });
   // Ajouts Decepticon : sécurité, contrats, plans, preuves, graphes et packs.
-  registerDecepticon({ handle, dataDir, store, requests, services });
+  registerDecepticon({ handle, dataDir, store, requests, services }); registerFreefall({ handle, dataDir, store, requests, services, app });
   // Synchronisation manuelle Infisical : artefact scellé, pools de clés uniquement.
   registerInfisical({ handle, dataDir, store, requests, services });
   // Synchronisation Telegram → cerveau Obsidian (compte personnel, lecture seule).

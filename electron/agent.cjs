@@ -23,7 +23,7 @@ const untrusted = require('./untrusted.cjs');
 const opplan = require('./opplan.cjs');
 const modelProfiles = require('./model-profiles.cjs');
 const conclusionVerifier = require('./conclusion-verifier.cjs');
-const humanizerGuard = require('./humanizer-guard.cjs');
+const humanizerGuard = require('./humanizer-guard.cjs'); const freefallAgent = require('./freefall-agent.cjs');
 const { createContextTools } = require('./context-tools.cjs');
 const autoSkills = require('./skill-auto.cjs');
 const {
@@ -119,7 +119,7 @@ function createAgent(options = {}) {
     try {
       const finishSettings = getSettings();
       const kind = state.kind || 'agent';
-      const guard = humanizerGuard.apply(state);
+      const guard = humanizerGuard.apply(state); freefallAgent.noteFinish(dataDir, state, getSettings);
       if (guard.checked) emit('humanizer_guard', { runId: state.runId, ok: guard.ok, exact: guard.exact, repaired: guard.repaired, conclusion: guard.conclusion, quotes: guard.quotes || [], ranges: guard.ranges || [] });
       if (kind === 'agent' && state.status === 'done' && state.reply && finishSettings.suggestionsEnabled) {
         const result = await suggestions.generate(dataDir, requests, finishSettings, {
@@ -224,7 +224,7 @@ function createAgent(options = {}) {
         tool_calls: state.toolCalls,
         tool_errors: state.toolErrors || {},
         context_folds: state.contextFolds,
-        recoveries: state.recoveries || 0,
+        recoveries: state.recoveries || 0, ...freefallAgent.metricTimings(state),
       });
     } catch {
       // Métriques non bloquantes.
@@ -275,7 +275,7 @@ function createAgent(options = {}) {
       plan: opplan.summary(opplan.get(dataDir, state.runId)),
       verification: state.verification || null,
       autoCommands: Array.isArray(state.autoCommands) ? state.autoCommands : [],
-      humanizerGuard: state.humanizerGuard || null,
+      humanizerGuard: state.humanizerGuard || null, routineSuggestion: state.routineSuggestion || null,
     });
     return {
       runId: state.runId,
@@ -300,7 +300,7 @@ function createAgent(options = {}) {
       plan: opplan.summary(opplan.get(dataDir, state.runId)),
       verification: state.verification || null,
       autoCommands: Array.isArray(state.autoCommands) ? state.autoCommands : [],
-      humanizerGuard: state.humanizerGuard || null,
+      humanizerGuard: state.humanizerGuard || null, routineSuggestion: state.routineSuggestion || null,
     };
   }
 
@@ -501,7 +501,7 @@ function createAgent(options = {}) {
           outputTokens: Number(answer.completionTokens) || 0,
           tokens: Number(answer.tokens) || 0,
           costUsd: Number(answer.costUsd) || 0,
-          durationMs: Date.now() - callStarted,
+          durationMs: Date.now() - callStarted, ...freefallAgent.meterTiming(answer),
           contextTokens: detail.report.tokensAfter,
           contextBudgetTokens: budgetTokens,
           contextFolds: state.contextFolds,
@@ -594,7 +594,7 @@ function createAgent(options = {}) {
           let observation = '';
           let ok = true;
           let result = null;
-          const toolStarted = Date.now();
+          const toolStarted = Date.now(); let toolExecMs = 0;
           const mutates = caps.effect === 'write' && ['files', 'shell', 'cad', 'mcp'].includes(caps.scope);
           if (mutates && settings.allowedRoot && !state.snapshotId && !state.snapshotWarning) {
             try {
@@ -637,7 +637,7 @@ function createAgent(options = {}) {
             });
             if (sensitive) collectSecrets(result, ctl.secrets);
             const rawText = JSON.stringify(result ?? null);
-            observation = sensitive ? rawText : redactText(rawText);
+            observation = sensitive ? rawText : redactText(rawText); toolExecMs = Date.now() - toolStarted;
             try {
               opplan.advance(dataDir, state.runId, 'tool');
             } catch {
@@ -681,9 +681,10 @@ function createAgent(options = {}) {
             tool: call.name,
             ok,
             summary: ok ? (sensitive ? '[MASQUÉ]' : safePreview(result, 500)) : maskedObservation.slice(0, 500),
-            durationMs: Date.now() - toolStarted,
+            durationMs: toolExecMs || Date.now() - toolStarted,
+            responseMs: Math.max(0, Date.now() - toolStarted - toolExecMs),
           });
-          state.toolLog.push({ tool: call.name, ok, sensitive, step: state.steps, at: new Date().toISOString() });
+          state.toolLog.push({ tool: call.name, ok, sensitive, step: state.steps, at: new Date().toISOString(), durationMs: toolExecMs || Date.now() - toolStarted }); freefallAgent.noteTool(state, call.name, caps, ok, toolExecMs || Date.now() - toolStarted, Math.max(0, Date.now() - toolStarted - (toolExecMs || 0)));
           if (ok && caps.scope === 'files' && caps.effect === 'write') checkpoints.noteFile(state, call.arguments);
           state.messages.push({
             role: 'user',

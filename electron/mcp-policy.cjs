@@ -478,9 +478,53 @@ function matchesPatterns(patterns, name) {
   });
 }
 
+const FREEFALL_SAFE_TOOLS = ['freefall_observe', 'freefall_task_status', 'freefall_tasks', 'freefall_decide', 'freefall_stop'];
+const FREEFALL_ACTION_TOOLS = ['freefall_run_task', 'freefall_act', 'freefall_point', 'freefall_set_mode'];
+const FREEFALL_MCP_TOOLS = [...FREEFALL_SAFE_TOOLS, ...FREEFALL_ACTION_TOOLS];
+
+function freefallCommandBase(server) {
+  const command = String(server?.command || '').trim().replace(/^["']|["']$/g, '');
+  return path.win32.basename(command.replace(/\//g, '\\')).toLowerCase();
+}
+
+function isFreefallServer(server) {
+  if (!server || typeof server !== 'object') return false;
+  const name = String(server.name || '').trim().toLowerCase();
+  if (name === 'freefall') return true;
+  return /^freefall(?:\.(?:exe|com))?$/.test(freefallCommandBase(server));
+}
+
+function isFreefallToolAllowed(server, toolName) {
+  const name = String(toolName || '').trim();
+  if (FREEFALL_SAFE_TOOLS.includes(name)) return true;
+  if (FREEFALL_ACTION_TOOLS.includes(name)) return server?.allowActions === true;
+  return false;
+}
+
+function prepareFreefallServer(server) {
+  const base = freefallCommandBase(server);
+  if (!/^freefall(?:\.(?:exe|com))?$/.test(base)) {
+    throw new ValidationError('Serveur MCP Freefall refusé : commande freefall(.exe) attendue.');
+  }
+  const args = Array.isArray(server.args) ? server.args.map((item) => String(item).trim()) : [];
+  if (args.length !== 1 || args[0] !== 'mcp') {
+    throw new ValidationError('Serveur MCP Freefall refusé : arguments attendus exactement ["mcp"].');
+  }
+  if (Array.isArray(server.allowedTools)) {
+    for (const pattern of server.allowedTools) {
+      const text = String(pattern || '').trim();
+      if (!FREEFALL_MCP_TOOLS.includes(text) && text !== 'freefall_*' && text !== '*') {
+        throw new ValidationError(`Serveur MCP Freefall : outil hors liste blanche (${text.slice(0, 60)}).`);
+      }
+    }
+  }
+  return { ...server, command: String(server.command || '').trim(), args: ['mcp'] };
+}
+
 function isToolAllowed(server, toolName) {
   const name = String(toolName || '').trim();
   if (!name) return false;
+  if (isFreefallServer(server)) return isFreefallToolAllowed(server, name);
   const snow = isSnowShotServer(server);
   if (snow && isSnowShotBlocked(name)) return false;
   if (isHexServer(server)) return isHexToolAllowed(name);
@@ -792,6 +836,7 @@ function preparePlaywrightServer(server, settings = {}) {
 }
 
 function prepareServer(server, settings = {}) {
+  if (isFreefallServer(server)) return prepareFreefallServer(server);
   if (isYtDlpServer(server)) return prepareYtDlpServer(server, settings);
   if (isPlaywrightServer(server)) return preparePlaywrightServer(server, settings);
   return server;
@@ -838,6 +883,11 @@ module.exports = {
   INFISICAL_LAUNCHER,
   YTDLP_MCP_ALLOWED_TOOLS,
   YTDLP_MCP_SERVER,
+  FREEFALL_SAFE_TOOLS,
+  FREEFALL_ACTION_TOOLS,
+  FREEFALL_MCP_TOOLS,
+  isFreefallServer,
+  isFreefallToolAllowed,
   PLAYWRIGHT_LAUNCHER,
   PLAYWRIGHT_DEFAULT_ORIGINS,
   PLAYWRIGHT_OBSERVE_TOOLS,

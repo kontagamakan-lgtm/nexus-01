@@ -291,9 +291,12 @@ describe('pagination Agent', () => {
 
     const traces = renderWithProviders(createElement(TracesPanel));
     expect(traces).toContain('Traces, audit et rejeu');
-    expect(traces).toContain('Aucune trace enregistrée.');
+    expect(traces).toContain('Chargement des traces…');
+    expect(traces).not.toContain('Aucune trace enregistrée.');
     expect(traces).toContain('Audit récent');
-    expect(traces).toContain('Aucune notification.');
+    expect(traces).toContain('Chargement de l’audit…');
+    expect(traces).toContain('Chargement des notifications…');
+    expect(traces).not.toContain('Aucune notification.');
 
     const vault = renderWithProviders(createElement(VaultPanel));
     expect(vault).toContain('identifiants');

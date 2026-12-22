@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { ConfirmDialog } from '../Modal';
+import SiteNotesPanel from './SiteNotesPanel';
 import { useToast } from '../toast-context';
 import { api, errorMessage } from '../../lib/ipc';
 import { formatDate } from '../../lib/constants';
@@ -494,6 +495,8 @@ export default function CapabilitiesPanel() {
       {skillDetail && (
         <p className="flex items-center gap-1.5 text-xs text-neon-lime"><Check className="h-3.5 w-3.5" aria-hidden="true" /> Compétence {skillDetail.name} affichée dans sa fiche.</p>
       )}
+
+      <SiteNotesPanel />
 
       <ConfirmDialog
         open={Boolean(restoreTarget)}

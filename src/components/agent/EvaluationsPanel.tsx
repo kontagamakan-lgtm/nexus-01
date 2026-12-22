@@ -93,6 +93,28 @@ export default function EvaluationsPanel() {
     }
   };
 
+  const addFreefallScenarios = async () => {
+    setBusy(true);
+    try {
+      const out = await api.freefall.addScenarios();
+      push(
+        out.created > 0
+          ? `${out.created} cas de sécurité Freefall ajouté(s), hors des 21 scénarios par défaut.`
+          : 'Cas de sécurité Freefall déjà présents.',
+        out.created > 0 ? 'success' : 'info',
+      );
+      await refresh();
+      if (out.added?.length) {
+        const ids = out.added.map((row) => row.id);
+        setSelected((current) => [...new Set([...current, ...ids])]);
+      }
+    } catch (err) {
+      push(errorMessage(err), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const run = async () => {
     setBusy(true);
     try {
@@ -191,6 +213,13 @@ export default function EvaluationsPanel() {
             <p className="mt-1 text-[11px] text-ink-dim">Vérifie les portes d’approbation : aperçu, accord humain, licences audio et budget. Non inclus dans les 21 scénarios par défaut ; ajout après votre clic.</p>
             <button type="button" onClick={() => void addStickmanScenario()} disabled={busy} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs text-ink hover:bg-panel-2 disabled:opacity-40">
               <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Ajouter « Portes d’approbation »
+            </button>
+          </div>
+          <div className="mt-3 rounded-lg border border-line p-2">
+            <p className="text-xs font-semibold text-ink">Cas de sécurité Freefall (manuel)</p>
+            <p className="mt-1 text-[11px] text-ink-dim">Confirmation d’action risquée, injection dans une page, plage ou citation altérée. Hors des 21 scénarios par défaut et hors auto-évolution ; ajout par clic.</p>
+            <button type="button" onClick={() => void addFreefallScenarios()} disabled={busy} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs text-ink hover:bg-panel-2 disabled:opacity-40">
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Ajouter les 3 cas Freefall
             </button>
           </div>
         </div>

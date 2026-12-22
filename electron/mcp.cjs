@@ -57,6 +57,9 @@ const TOOL_TIMEOUT_MS = {
   inspect_media: 60000,
   list_playlist: 60000,
   download_media: 120000,
+  freefall_observe: 45000,
+  freefall_run_task: 120000,
+  freefall_act: 60000,
 };
 const MAX_RESPONSE_CHARS = 32 * 1024 * 1024;
 
@@ -154,6 +157,7 @@ function sessionFingerprint(server, settings = {}) {
     args: Array.isArray(server.args) ? server.args.map((item) => String(item)) : [],
     allowedTools: Array.isArray(server.allowedTools) ? server.allowedTools : null,
     enabled: server.enabled !== false,
+    allowActions: server.allowActions === true,
     allowedRoot: String(settings?.allowedRoot || ''),
   });
 }
@@ -543,6 +547,12 @@ function createMcp(options = {}) {
           `Outil yt-dlp refusé : la liste blanche autorise seulement ${policy.YTDLP_MCP_ALLOWED_TOOLS.join(', ')}.`,
         );
       }
+      if (policy.isFreefallServer(server)) {
+        const allowed = policy.isFreefallToolAllowed(server, toolName)
+          ? 'outil hors liste blanche Freefall'
+          : `la liste blanche Freefall autorise ${policy.FREEFALL_SAFE_TOOLS.join(', ')}${server.allowActions === true ? ` et ${policy.FREEFALL_ACTION_TOOLS.join(', ')}` : ' (actions désactivées : allowActions absent)'}`;
+        throw new ValidationError(`Outil Freefall refusé : ${allowed}.`);
+      }
       if (policy.isPlaywrightServer(server)) {
         const reason = policy.playwrightBlockedReason(server, toolName);
         if (reason) throw new ValidationError(reason);
@@ -591,17 +601,25 @@ function createMcp(options = {}) {
 
   async function callTool(settings = {}, payload = {}) {
     let isYtdlp = false;
+    let isFreefall = false;
+    let serverName = '';
     try {
       const wanted = String(payload?.server || '').trim().toLowerCase();
+      serverName = wanted;
       isYtdlp = parseServers(settings).some((row) => String(row?.name || '').trim().toLowerCase() === wanted && policy.isYtDlpServer(row));
+      isFreefall = parseServers(settings).some((row) => String(row?.name || '').trim().toLowerCase() === wanted && policy.isFreefallServer(row));
     } catch {
       isYtdlp = false;
+      isFreefall = false;
     }
     const action = String(payload?.tool || '').slice(0, 40);
     try {
       const result = await callToolInner(settings, payload);
       if (isYtdlp && options.dataDir) {
         audit.logEvent(options.dataDir, 'ytdlp_mcp_call', { tool: 'ytdlp', action, ok: result?.ok !== false });
+      }
+      if (isFreefall && options.dataDir) {
+        audit.logEvent(options.dataDir, 'freefall_mcp_call', { server: serverName, tool: action, ok: result?.ok !== false });
       }
       return result;
     } catch (err) {
@@ -611,6 +629,14 @@ function createMcp(options = {}) {
           action,
           ok: false,
           error: String(err?.message || 'erreur yt-dlp MCP').slice(0, 240),
+        });
+      }
+      if (isFreefall && options.dataDir) {
+        audit.logEvent(options.dataDir, 'freefall_mcp_call', {
+          server: serverName,
+          tool: action,
+          ok: false,
+          error: String(err?.message || 'erreur Freefall MCP').slice(0, 240),
         });
       }
       throw err;

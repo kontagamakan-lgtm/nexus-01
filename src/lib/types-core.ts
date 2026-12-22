@@ -216,6 +216,10 @@ export interface SettingsView {
   evolutionMaxCyclesPerDay: number;
   vaccineLoopEnabled: boolean;
   scopeGuardMode: 'off' | 'observe' | 'enforce';
+  riskGateMode: 'off' | 'advise' | 'block';
+  voiceSttUrl: string;
+  voiceSttEnabled: boolean;
+  voiceTtsEnabled: boolean;
   auditHmacEnabled: boolean;
   conclusionVerifierEnabled: boolean;
   skillGraphEnabled: boolean;
@@ -344,6 +348,10 @@ export interface SettingsPatch {
   evolutionMaxCyclesPerDay?: number;
   vaccineLoopEnabled?: boolean;
   scopeGuardMode?: 'off' | 'observe' | 'enforce';
+  riskGateMode?: 'off' | 'advise' | 'block';
+  voiceSttUrl?: string;
+  voiceSttEnabled?: boolean;
+  voiceTtsEnabled?: boolean;
   auditHmacEnabled?: boolean;
   conclusionVerifierEnabled?: boolean;
   skillGraphEnabled?: boolean;

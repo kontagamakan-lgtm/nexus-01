@@ -4,3 +4,4 @@ export * from './types-infisical';
 export * from './types-tools';
 export * from './types-telegram';
 export * from './types-ytdlp';
+export * from './types-freefall';

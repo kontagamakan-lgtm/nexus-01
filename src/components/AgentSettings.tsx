@@ -57,6 +57,10 @@ export default function AgentSettings() {
   const [contextControlEnabled, setContextControlEnabled] = useState(false);
   const [suggestionsEnabled, setSuggestionsEnabled] = useState(false);
   const [instinctObserverEnabled, setInstinctObserverEnabled] = useState(false);
+  const [riskGateMode, setRiskGateMode] = useState<'off' | 'advise' | 'block'>('advise');
+  const [voiceSttUrl, setVoiceSttUrl] = useState('http://127.0.0.1:8178/v1/audio/transcriptions');
+  const [voiceSttEnabled, setVoiceSttEnabled] = useState(false);
+  const [voiceTtsEnabled, setVoiceTtsEnabled] = useState(true);
   const [providers, setProviders] = useState<ProviderRow[]>([]);
   const [catalog, setCatalog] = useState<ProviderCatalog | null>(null);
 
@@ -83,6 +87,10 @@ export default function AgentSettings() {
     setContextControlEnabled(Boolean(config.contextControlEnabled));
     setSuggestionsEnabled(Boolean(config.suggestionsEnabled));
     setInstinctObserverEnabled(Boolean(config.instinctObserverEnabled));
+    setRiskGateMode(config.riskGateMode === 'off' || config.riskGateMode === 'block' ? config.riskGateMode : 'advise');
+    setVoiceSttUrl(config.voiceSttUrl || 'http://127.0.0.1:8178/v1/audio/transcriptions');
+    setVoiceSttEnabled(Boolean(config.voiceSttEnabled));
+    setVoiceTtsEnabled(config.voiceTtsEnabled !== false);
     setProviders(
       (config.providers || []).map((row) => ({
         id: row.id,
@@ -257,6 +265,10 @@ export default function AgentSettings() {
         contextControlEnabled,
         suggestionsEnabled,
         instinctObserverEnabled,
+        riskGateMode,
+        voiceSttUrl: voiceSttUrl.trim(),
+        voiceSttEnabled,
+        voiceTtsEnabled,
         providers: providerPayload,
       });
       applySettings(next);
@@ -367,6 +379,54 @@ export default function AgentSettings() {
           <div>
             <label htmlFor="agent-model" className="mb-1.5 block text-xs font-semibold text-ink-dim">Modèle par défaut (ID API)</label>
             <input id="agent-model" value={agentModel} onChange={(event) => setAgentModel(event.target.value)} placeholder="gpt-4o-mini" className={`${inputClass()} font-mono text-xs`} />
+          </div>
+        </div>
+
+        <div className="border-t border-line pt-4">
+          <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold">
+            <ShieldCheck className="h-4 w-4 text-neon" aria-hidden="true" /> Freefall : risque et voix locale
+          </h3>
+          <p className="mb-3 text-xs text-ink-dim">
+            Détecteur local de risque avant shell, navigateur et MCP (aucun appel modèle) : mode conseil ou blocage avec confirmation supplémentaire, sans remplacer HITL. La dictée envoie l’audio uniquement vers un serveur whisper.cpp local sur 127.0.0.1 ; la lecture vocale reste locale (Windows), sur clic « Lire ».
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="risk-gate-mode" className="mb-1.5 block text-xs font-semibold text-ink-dim">Détecteur de risque Freefall</label>
+              <select
+                id="risk-gate-mode"
+                value={riskGateMode}
+                onChange={(event) => setRiskGateMode(event.target.value === 'off' || event.target.value === 'block' ? event.target.value : 'advise')}
+                className={inputClass()}
+              >
+                <option value="off">Désactivé (off)</option>
+                <option value="advise">Conseil : journaliser seulement (advise)</option>
+                <option value="block">Blocage : confirmation supplémentaire (block)</option>
+              </select>
+            </div>
+            <label className="flex items-start gap-2.5 rounded-xl border border-line bg-panel-2 p-3 text-sm">
+              <input type="checkbox" checked={voiceTtsEnabled} onChange={(event) => setVoiceTtsEnabled(event.target.checked)} className="mt-0.5 h-4 w-4 accent-cyan-400" />
+              <span>
+                Lecture vocale (TTS Windows)
+                <span className="mt-0.5 block text-xs text-ink-dim">Bouton « Lire » explicite ; synthèse locale, aucun envoi réseau.</span>
+              </span>
+            </label>
+            <label className="flex items-start gap-2.5 rounded-xl border border-line bg-panel-2 p-3 text-sm sm:col-span-2">
+              <input type="checkbox" checked={voiceSttEnabled} onChange={(event) => setVoiceSttEnabled(event.target.checked)} className="mt-0.5 h-4 w-4 accent-cyan-400" />
+              <span>
+                Dictée locale (whisper.cpp optionnel)
+                <span className="mt-0.5 block text-xs text-ink-dim">Bouton micro dans Chat et Agent. Consentement micro demandé, serveur whisper.cpp externe sur 127.0.0.1 uniquement, 60 s et 8 Mo maximum, aucune donnée cloud.</span>
+              </span>
+            </label>
+            <div className="sm:col-span-2">
+              <label htmlFor="voice-stt-url" className="mb-1.5 block text-xs font-semibold text-ink-dim">Adresse du serveur whisper.cpp local (127.0.0.1 uniquement)</label>
+              <input
+                id="voice-stt-url"
+                value={voiceSttUrl}
+                onChange={(event) => setVoiceSttUrl(event.target.value)}
+                placeholder="http://127.0.0.1:8178/v1/audio/transcriptions"
+                className={`${inputClass()} font-mono text-xs`}
+              />
+            </div>
           </div>
         </div>
 

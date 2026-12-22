@@ -68,6 +68,16 @@ const YTDLP_EXAMPLE = `[
   }
 ]`;
 
+const FREEFALL_EXAMPLE = `[
+  {
+    "name": "freefall",
+    "command": "freefall",
+    "args": ["mcp"],
+    "enabled": false,
+    "allowedTools": ["freefall_observe", "freefall_task_status", "freefall_tasks", "freefall_decide", "freefall_stop"]
+  }
+]`;
+
 const PLAYWRIGHT_OBSERVE = [
   'browser_navigate', 'browser_navigate_back', 'browser_snapshot', 'browser_find', 'browser_wait_for',
   'browser_take_screenshot', 'browser_console_messages', 'browser_network_requests', 'browser_network_request',
@@ -222,6 +232,7 @@ export default function McpPanel({
   );
   const insertInfisical = () => insertTemplate(INFISICAL_EXAMPLE, 'infisical', 'Infisical MCP');
   const insertYtdlp = () => insertTemplate(YTDLP_EXAMPLE, 'yt-dlp', 'yt-dlp MCP');
+  const insertFreefall = () => insertTemplate(FREEFALL_EXAMPLE, 'freefall', 'Freefall MCP');
 
   const save = async () => {
     if (busy) return;
@@ -464,6 +475,12 @@ export default function McpPanel({
           <pre className="mt-2 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px]">{YTDLP_EXAMPLE}</pre>
         </details>
       </div>
+      <div className="mt-3 rounded-xl border border-line bg-panel-2/40 p-3 text-xs text-ink-dim">
+        <p className="flex items-center gap-1.5 font-semibold text-ink"><ShieldCheck className="h-3.5 w-3.5 text-neon" aria-hidden="true" /> Freefall MCP (externe, désactivé par défaut, liste blanche)</p>
+        <p className="mt-1">
+          Serveur <code className="font-mono">freefall mcp</code> installé séparément (Windows preview, MSI non signé ; capture écran et micro possibles). Le préréglage est inséré avec <code className="font-mono">enabled: false</code>. Liste blanche permanente : freefall_observe, freefall_task_status, freefall_tasks, freefall_decide, freefall_stop. Les actions freefall_run_task, freefall_act, freefall_point et freefall_set_mode exigent en plus <code className="font-mono">allowActions: true</code> et restent soumises à confirmation. Chaque appel passe par <code className="font-mono">mcp_call_tool</code>, avec confirmation et audit <code className="font-mono">freefall_mcp_call</code>. Toujours 62 outils, aucun 63e outil ; auto-évolution inchangée.
+        </p>
+      </div>
       {error && (
         <p role="alert" className="mt-2 flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
           <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {error}
@@ -489,6 +506,10 @@ export default function McpPanel({
         <button type="button" onClick={insertYtdlp} disabled={busy} className={smallButton}>
           <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
           Insérer le modèle yt-dlp MCP
+        </button>
+        <button type="button" onClick={insertFreefall} disabled={busy} className={smallButton}>
+          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+          Insérer le modèle Freefall MCP
         </button>
         <button type="button" onClick={() => void save()} disabled={busy} className={smallButton}>
           {busy ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Save className="h-3.5 w-3.5" aria-hidden="true" />}

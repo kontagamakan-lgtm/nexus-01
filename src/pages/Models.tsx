@@ -17,7 +17,7 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import Modal, { ConfirmDialog } from '../components/Modal';
-import InfisicalPoolSync from '../components/InfisicalPoolSync';
+import InfisicalPoolSync from '../components/InfisicalPoolSync'; import ModelCapabilities from '../components/ModelCapabilities';
 import { useToast } from '../components/toast-context';
 import { CAT_LABELS, formatDate, KEY_STATE_LABELS, SPECIALTIES, STATUS_LABELS } from '../lib/constants';
 import { api, errorMessage } from '../lib/ipc';
@@ -564,6 +564,7 @@ export default function Models() {
           </div>
         </div>
       ) : (
+        <div className="space-y-4"><ModelCapabilities models={models} />
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {ordered.map((model) => {
             const rate =
@@ -701,6 +702,7 @@ export default function Models() {
               </article>
             );
           })}
+        </div>
         </div>
       )}
 

@@ -27,6 +27,7 @@ const {
   hardenSession,
   hardenNavigation,
   hardenWebContents,
+  allowMicrophoneSession,
 } = require('./window-security.cjs');
 const { createCapture } = require('./capture.cjs');
 const { startLocalTestProvider } = require('./test-provider.cjs');
@@ -741,8 +742,12 @@ if (!gotLock) {
     } catch (err) {
       log.warn('Migration des artefacts de travail impossible', { message: err?.message });
     }
-    applyResponseSecurity(session.defaultSession, { devUrl });
+    // Le document peut demander le micro ; la permission n’est accordée que si la dictée locale est activée.
+    applyResponseSecurity(session.defaultSession, { devUrl, allowMicrophone: true });
     hardenSession(session.defaultSession);
+    allowMicrophoneSession(session.defaultSession, {
+      allowMicrophone: () => store.getSettings().voiceSttEnabled === true,
+    });
     app.on('web-contents-created', (_event, contents) => {
       contents.on('will-attach-webview', (event) => event.preventDefault());
     });

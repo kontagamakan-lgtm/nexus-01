@@ -27,6 +27,8 @@ const JSON_FILES = [
   'connections.json',
   'instincts.json',
   'evals.json',
+  'site-notes.json',
+  'routines.json',
   'skill-review.json',
   'design-passports.json',
   'model-key-pools.json',

@@ -102,6 +102,58 @@ describe('window-security', () => {
     expect(security.hardenSession(null)).toBe(false);
   });
 
+  it('n’accorde le microphone que si la dictée locale est activée', () => {
+    let enabled = false;
+    const session: any = {
+      setPermissionRequestHandler: vi.fn(),
+      setPermissionCheckHandler: vi.fn(),
+    };
+    expect(security.allowMicrophoneSession(session, { allowMicrophone: () => enabled })).toBe(true);
+    const onRequest = session.setPermissionRequestHandler.mock.calls[0][0];
+    const onCheck = session.setPermissionCheckHandler.mock.calls[0][0];
+    const requestCallback = vi.fn();
+    onRequest({}, 'media', requestCallback, { mediaTypes: ['audio'] });
+    expect(requestCallback).toHaveBeenCalledWith(false);
+    expect(onCheck({}, 'media', 'file://', { mediaTypes: ['audio'] })).toBe(false);
+
+    enabled = true;
+    requestCallback.mockClear();
+    onRequest({}, 'media', requestCallback, { mediaTypes: ['audio'] });
+    expect(requestCallback).toHaveBeenCalledWith(true);
+    expect(onCheck({}, 'media', 'file://', { mediaTypes: ['audio'] })).toBe(true);
+    expect(onCheck({}, 'microphone', 'file://', {})).toBe(true);
+
+    requestCallback.mockClear();
+    onRequest({}, 'media', requestCallback, { mediaTypes: ['audio', 'video'] });
+    expect(requestCallback).toHaveBeenCalledWith(false);
+    expect(onCheck({}, 'media', 'file://', { mediaTypes: ['video'] })).toBe(false);
+    expect(onCheck({}, 'camera', 'file://', {})).toBe(false);
+
+    const closed: any = {
+      setPermissionRequestHandler: vi.fn(),
+      setPermissionCheckHandler: vi.fn(),
+    };
+    expect(security.allowMicrophoneSession(closed)).toBe(true);
+    const closedCallback = vi.fn();
+    closed.setPermissionRequestHandler.mock.calls[0][0]({}, 'media', closedCallback, { mediaTypes: ['audio'] });
+    expect(closedCallback).toHaveBeenCalledWith(false);
+    expect(closed.setPermissionCheckHandler.mock.calls[0][0]({}, 'microphone', 'file://', {})).toBe(false);
+
+    const broken: any = {
+      setPermissionRequestHandler: vi.fn(),
+      setPermissionCheckHandler: vi.fn(),
+    };
+    security.allowMicrophoneSession(broken, {
+      allowMicrophone: () => {
+        throw new Error('réglage illisible');
+      },
+    });
+    const brokenCallback = vi.fn();
+    broken.setPermissionRequestHandler.mock.calls[0][0]({}, 'media', brokenCallback, { mediaTypes: ['audio'] });
+    expect(brokenCallback).toHaveBeenCalledWith(false);
+    expect(broken.setPermissionCheckHandler.mock.calls[0][0]({}, 'media', 'file://', { mediaTypes: ['audio'] })).toBe(false);
+  });
+
   it('bloque les fenêtres, navigations et webviews non autorisées', () => {
     const shell = { openExternal: vi.fn() };
     const handlers: Record<string, (...args: any[]) => void> = {};
@@ -173,6 +225,8 @@ describe('window-security', () => {
     expect(main).toContain('allowRunningInsecureContent: false');
     expect(main).toContain('applyResponseSecurity(session.defaultSession');
     expect(main).toContain('hardenSession(session.defaultSession)');
+    expect(main).toContain('allowMicrophoneSession(session.defaultSession, {');
+    expect(main).toContain('voiceSttEnabled === true');
     expect(browser).toContain('hardenSession(child.webContents.session)');
   });
 });

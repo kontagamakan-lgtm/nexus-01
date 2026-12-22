@@ -1,0 +1,56 @@
+{
+  "manifestVersion": 1,
+  "packVersion": "1.0.0",
+  "id": "freefall",
+  "title": "Pack Freefall",
+  "license": "MIT",
+  "attribution": "Adaptation française des méthodes et garde-fous Freefall (github.com/walidboulanouar/freefall), version 0.3.0, commit 67d3757, Copyright (c) 2026 Freefall contributors, licence MIT. Markdown seul, source distincte de l’auto-évolution, aucun outil ni droit nouveau.",
+  "items": [
+    {
+      "kind": "skill",
+      "file": "skills/freefall-automatisation.md",
+      "name": "freefall-automatisation",
+      "title": "Automatisation Freefall : routines et tâches encadrées",
+      "description": "Proposer une routine Freefall ou une tâche MCP sûre : dry-run, mode Background, 40 étapes maximum, validation humaine avant enregistrement et avant rejeu, sans secret ni valeur brute.",
+      "chars": 3587,
+      "sha256": "5c702808c3b726ee4c3cd20734597047000a19d922050c490af8dbc14be03a05"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/freefall-diagnostic.md",
+      "name": "freefall-diagnostic",
+      "title": "Diagnostic Freefall : latence, flux et capacités",
+      "description": "Diagnostiquer avec les observations Freefall de NEXUS-01 : chronométrage multi-phases, garde de flux SSE, détecteur de risque, journal d’audit et métadonnées de modèles en lecture seule.",
+      "chars": 4948,
+      "sha256": "074b4e7297b4bcad4c591bed926d37ae1cd4894a5f9ae2a0326bae4a0d1640b2"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/freefall-securite.md",
+      "name": "freefall-securite",
+      "title": "Sécurité Freefall : cadrer les actions sensibles",
+      "description": "Encadrer l’usage de Freefall dans NEXUS-01 : dry-run d’abord, mode Background, confirmations humaines, double Échap, secrets, injections et arrêt d’urgence. Markdown seul, sans outil ni droit nouveau.",
+      "chars": 5920,
+      "sha256": "dedf7c567353598208203b19711d6c33ce85aa6e293eceeef22e2befd8a2e9d2"
+    },
+    {
+      "kind": "command",
+      "file": "commands/freefall-plan.md",
+      "name": "freefall-plan",
+      "title": "/freefall-plan",
+      "description": "Freefall : plan sûr, dry-run d’abord, confirmations ; skill_read.",
+      "chars": 471,
+      "sha256": "fcbf24fe236a831b9af9ab932ed8ebba72d0108adc5d66044403b6520ea0f820"
+    },
+    {
+      "kind": "command",
+      "file": "commands/freefall-verifier.md",
+      "name": "freefall-verifier",
+      "title": "/freefall-verifier",
+      "description": "Freefall : vérifier sécurité, traces et limites ; skill_read.",
+      "chars": 553,
+      "sha256": "4aee5911885d16264109cb20b506423e05ce38a97f94b9375697f380f25991f8"
+    }
+  ],
+  "count": 5
+}

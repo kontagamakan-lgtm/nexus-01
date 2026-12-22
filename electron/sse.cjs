@@ -6,6 +6,7 @@
 function createSseReader(onPayload) {
   let buffer = '';
   let finished = false;
+  let seq = 0;
 
   return {
     push(chunk) {
@@ -23,7 +24,11 @@ function createSseReader(onPayload) {
             buffer = '';
             return;
           }
-          if (payload) onPayload(payload);
+          if (payload) {
+            const meta = { seq };
+            seq += 1;
+            onPayload(payload, meta);
+          }
         }
         newline = buffer.indexOf('\n');
       }

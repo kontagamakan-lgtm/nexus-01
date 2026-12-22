@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   Bot,
@@ -16,6 +16,9 @@ import {
 } from 'lucide-react';
 import { useToast } from '../toast-context';
 import HexDictationButton from '../HexDictationButton';
+import VoiceInputButton from '../VoiceInputButton';
+import VoiceReadButton from '../VoiceReadButton';
+import RoutinesPanel from './RoutinesPanel';
 import { api, errorMessage } from '../../lib/ipc';
 import { formatDate } from '../../lib/constants';
 import type {
@@ -122,6 +125,8 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
   const [liveRunId, setLiveRunId] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<AgentRunResult | null>(null);
+  const [routinesTick, setRoutinesTick] = useState(0);
+  const sentAtRef = useRef(0);
   const [autonomy, setAutonomy] = useState<AutonomyStatus | null>(null);
   const [autoGoal, setAutoGoal] = useState('');
   const [autoMax, setAutoMax] = useState('5');
@@ -164,7 +169,12 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
     const stop = api.agent.onEvent((event) => {
       setEvents((rows) => [event, ...rows].slice(0, 80));
       if (event.runId) setLiveRunId(event.runId);
+      if (event.runId && sentAtRef.current > 0 && ['assistant', 'tool_start', 'final'].includes(event.type)) {
+        void api.freefall.markTiming({ runId: event.runId, ms: Date.now() - sentAtRef.current }).catch(() => undefined);
+        sentAtRef.current = 0;
+      }
       if (event.type === 'final') {
+        setRoutinesTick((value) => value + 1);
         void refreshRuns();
         void refreshBudget();
         void refreshAutonomy();
@@ -187,6 +197,7 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
     setResult(null);
     setEvents([]);
     try {
+      sentAtRef.current = Date.now();
       const outcome = await api.agent.run({ prompt: text, modelId: modelId || undefined, profileId: connectionId || undefined });
       setResult(outcome);
       setLiveRunId(outcome.runId);
@@ -348,6 +359,10 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
           <HexDictationButton
             onText={(text) => setPrompt((current) => `${current ? `${current} ` : ''}${text}`)}
           />
+          <VoiceInputButton
+            enabled={settings?.voiceSttEnabled === true}
+            onText={(text) => setPrompt((current) => `${current ? `${current} ` : ''}${text}`)}
+          />
           <span className="text-xs text-ink-dim">
             Dictée Hex : clic humain, consentement microphone, puis « Arrêter et insérer ».
           </span>
@@ -415,6 +430,9 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
               <AutoCommandBadges rows={result.autoCommands} />
             </p>
           )}
+          <div className="mb-2">
+            <VoiceReadButton text={result.reply || result.error || ''} enabled={settings?.voiceTtsEnabled === true} />
+          </div>
           <pre className="whitespace-pre-wrap break-words rounded-xl bg-panel-2 p-3 text-sm leading-relaxed text-ink">{result.reply || result.error || '(réponse vide)'}</pre>
           <p className="mt-2 font-mono text-[11px] text-ink-dim">
             Statut : {result.status} · {result.steps ?? 0} étape(s) · {result.tokens} jeton(s) · {Number(result.costUsd || 0).toFixed(4)} $ · {result.route || result.model || 'modèle automatique'}
@@ -468,6 +486,13 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
           )}
         </section>
       )}
+
+      <RoutinesPanel
+        refreshKey={routinesTick}
+        onReplay={(run) => {
+          if (run && typeof run === 'object' && 'reply' in run) setResult(run as AgentRunResult);
+        }}
+      />
 
       <section className="rounded-2xl border border-neon-lime/25 bg-panel p-5">
         <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold">

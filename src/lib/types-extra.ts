@@ -510,6 +510,7 @@ export interface TraceDetail {
   result: string;
   events: TraceEvent[];
   toolCalls: TraceEvent[];
+  timings?: import('./types-freefall').FreefallTimingSummary;
   interrupted: boolean;
 }
 

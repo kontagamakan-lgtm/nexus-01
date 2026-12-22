@@ -43,11 +43,11 @@ function blocksuitePocPlugin(): Plugin {
     name: 'nexus-blocksuite-poc',
     enforce: 'pre',
     resolveId(source, importer) {
-      if (source === 'zod' && importer?.replace(/\\/g, '/').includes('/node_modules/@blocksuite/')) {
+      const parent = String(importer || '').replace(/\\/g, '/').split('?')[0];
+      if (source === 'zod' && parent.includes('/node_modules/@blocksuite/')) {
         return '\0zod-compat';
       }
       if (importer && source.startsWith('.') && source.endsWith('.css')) {
-        const parent = importer.replace(/\\/g, '/');
         if (parent.includes('/node_modules/@blocksuite/')) {
           const candidate = path.resolve(path.dirname(importer), `${source}.js`);
           if (fs.existsSync(candidate)) return `\0bs-css:${candidate.replace(/\\/g, '/')}`;
@@ -118,7 +118,7 @@ function blocksuitePocPlugin(): Plugin {
         .join('\n');
     },
     async transform(code, id) {
-      const file = id.replace(/\\/g, '/');
+      const file = id.split('?')[0].split('#')[0].replace(/\\/g, '/');
       if (!file.includes('/node_modules/@blocksuite/') || !file.endsWith('.js')) return null;
       if (!/\baccessor\s+[\w$]/.test(code)) return null;
       const result = await transform(code, { loader: 'js', target: 'chrome130', format: 'esm', sourcefile: id });
@@ -127,9 +127,29 @@ function blocksuitePocPlugin(): Plugin {
   };
 }
 
+/**
+ * L’optimiseur Rolldown résout les exports `@blocksuite/*` vers leurs sources
+ * TypeScript et conserve `override accessor`, que le parseur JavaScript refuse.
+ * En dev, on exclut ces paquets de la pré-compilation : Vite les sert via
+ * blocksuitePocPlugin (dist JS et champs `accessor` abaissés), comme au build.
+ */
+function blocksuiteDevExcludePlugin(): Plugin {
+  return {
+    name: 'nexus-blocksuite-dev-exclude',
+    config() {
+      const root = path.resolve(process.cwd(), 'node_modules', '@blocksuite');
+      if (!fs.existsSync(root)) return;
+      const exclude = fs.readdirSync(root, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => `@blocksuite/${entry.name}`);
+      return { optimizeDeps: { exclude } };
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [blocksuitePocPlugin(), wasmInlinePlugin(), react(), tailwindcss(), cspPlugin()],
+  plugins: [blocksuiteDevExcludePlugin(), blocksuitePocPlugin(), wasmInlinePlugin(), react(), tailwindcss(), cspPlugin()],
   server: { host: '127.0.0.1', port: 5199, strictPort: true },
   build: {
     outDir: 'dist',

@@ -4,6 +4,10 @@ const { ValidationError, AppError } = require('./errors.cjs');
 const capabilities = require('./capabilities.cjs');
 const { validateArgs } = require('./validate-tools.cjs');
 const { safePreview, redactValue, redactText } = require('./security.cjs');
+const security = require('./security.cjs');
+const riskGate = require('./risk-gate.cjs');
+const actionLock = require('./action-lock.cjs');
+const siteNotes = require('./site-notes.cjs');
 const { requiredRoot, resolveInside } = require('./paths.cjs');
 const { createApproval } = require('./approval.cjs');
 const audit = require('./audit.cjs');
@@ -789,15 +793,32 @@ function createToolbox(options = {}) {
       throw new ValidationError(`Action hors périmètre : ${(scopeCheck.violations[0] || 'portée non autorisée').slice(0, 160)}`);
     }
 
+    security.syncSecrets(settings);
+    // Détecteur local de risque (Freefall) : observation ou blocage, sans remplacer HITL.
+    const risk = riskGate.evaluate(tool.name, caps, args, dataDir, settings);
+    if (risk.applied && risk.findings.length > 0) {
+      audit.logEvent(dataDir, 'risk_gate_observed', {
+        runId: ctx.runId,
+        tool: tool.name,
+        mode: risk.mode,
+        level: risk.level,
+        codes: risk.findings.map((row) => row.code),
+      });
+    }
+    const riskBlocked = risk.blocked === true;
     const started = Date.now();
     const sensitive = Boolean(caps.sensitive);
     const loggedArgs = redactValue(args);
     const autonomy = Boolean(rawCtx.autonomy);
     const keepAutonomyDangerGuard = autonomy && caps.dangerous && !(settings.autonomyAllowDangerous || rawCtx.allowDangerous);
-    const needs = hitlAllowed && !keepAutonomyDangerGuard ? false : requiresApproval(tool.name, caps, settings, rawCtx);
+    const needs = riskBlocked || (hitlAllowed && !keepAutonomyDangerGuard ? false : requiresApproval(tool.name, caps, settings, rawCtx));
     let decision = { approved: true, reason: 'autorisé' };
-    if (needs && autonomy && caps.dangerous && !(settings.autonomyAllowDangerous || rawCtx.allowDangerous)) {
-      decision = { approved: false, reason: 'Action dangereuse refusée en mode autonome (réglage non autorisé).' };
+    if (needs && autonomy && (caps.dangerous || riskBlocked) && !(settings.autonomyAllowDangerous || rawCtx.allowDangerous)) {
+      if (riskBlocked) {
+        audit.logEvent(dataDir, 'risk_gate_blocked', { runId: ctx.runId, tool: tool.name, level: risk.level, codes: risk.findings.map((row) => row.code), autonomy: true });
+      }
+      decision = { approved: false, reason: riskBlocked ? 'Action refusée par le détecteur de risque en mode autonome (réglage non autorisé).' : 'Action dangereuse refusée en mode autonome (réglage non autorisé).' };
+      throw new AppError('APPROVAL_DENIED', decision.reason);
     } else if (needs) {
       const request = {
         runId: ctx.runId,
@@ -805,7 +826,8 @@ function createToolbox(options = {}) {
         description: tool.description,
         scope: caps.scope,
         effect: caps.effect,
-        risk: caps.dangerous ? 'danger' : 'modéré',
+        risk: caps.dangerous || riskBlocked ? 'danger' : 'modéré',
+        riskGate: riskBlocked ? { level: risk.level, codes: risk.findings.map((row) => row.code) } : null,
         argsPreview: safePreview(loggedArgs, 500),
         args: loggedArgs,
       };
@@ -821,9 +843,31 @@ function createToolbox(options = {}) {
       }
     }
 
+    if (riskBlocked) {
+      audit.logEvent(dataDir, 'risk_gate_confirmed', { runId: ctx.runId, tool: tool.name, codes: risk.findings.map((row) => row.code) });
+    }
     audit.logEvent(dataDir, 'tool_call', { runId: ctx.runId, tool: tool.name, args: loggedArgs, sensitive });
+    // Verrou d’action unique (Freefall) : une seule action sensible à la fois.
+    let lock = null;
+    if (actionLock.isSensitiveAction(tool.name, caps)) {
+      lock = actionLock.acquire(tool.name, { tool: tool.name, runId: ctx.runId });
+      if (!lock.ok) {
+        audit.logEvent(dataDir, 'action_locked', { runId: ctx.runId, tool: tool.name, holder: lock.holder?.tool || '' });
+        throw new AppError('ACTION_LOCKED', `Une autre action sensible est en cours (${String(lock.holder?.tool || 'action').slice(0, 60)}). Attendez sa fin avant de réessayer.`);
+      }
+    }
     try {
-      const result = await tool.execute(args, ctx, extra);
+      const rawResult = await tool.execute(args, ctx, extra);
+      let result = rawResult;
+      // Notes contextuelles (Freefall) : uniquement pour le domaine ou l’outil actif.
+      if (!sensitive && result && typeof result === 'object' && !Array.isArray(result)) {
+        const notes = siteNotes.forContext(dataDir, {
+          tool: tool.name,
+          url: result.url || result.href || args.url || '',
+          domain: result.domain || args.domain || '',
+        });
+        if (notes) result = { ...result, siteNotes: notes };
+      }
       const durationMs = Date.now() - started;
       audit.logEvent(dataDir, 'tool_result', {
         runId: ctx.runId,
@@ -842,6 +886,8 @@ function createToolbox(options = {}) {
         error: redactText(String(err?.message || 'Erreur')).slice(0, 400),
       });
       throw err;
+    } finally {
+      if (lock && lock.ok) lock.release();
     }
   }
 

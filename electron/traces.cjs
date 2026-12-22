@@ -3,6 +3,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { ValidationError } = require('./errors.cjs');
 const { redactValue } = require('./security.cjs');
+const timing = require('./timing.cjs');
 const artifacts = require('./artifacts.cjs');
 
 const MAX_TRACES = 80;
@@ -163,6 +164,7 @@ function get(dataDir, runId) {
     result: endEvent?.result || lastReply?.content || '',
     events,
     toolCalls,
+    timings: timing.summarizeEvents(events),
     interrupted: !endEvent,
   };
 }
