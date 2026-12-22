@@ -218,6 +218,14 @@ export function sampleMemoryStatus(patch: Record<string, any> = {}): any {
   };
 }
 
+export function sampleTelegramStatus(patch: Record<string, any> = {}): any {
+  return {
+    configured: false, loggedIn: false, hasCredentials: false, accountName: '', channel: '',
+    folder: '03_Telegram', autoSync: 'off', autoSyncInterval: 60, lastSyncAt: '', lastMessageId: 0, lastError: '', syncedFiles: 0,
+    syncedBytes: 0, pending: false, busy: false, ...patch,
+  };
+}
+
 function defaultData(group: string, method: string, args: any[]): any {
   const key = `${group}.${method}`;
   switch (key) {
@@ -245,6 +253,13 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'memory.setLimit': return sampleMemoryStatus({ limitMb: args[0] || 500 });
     case 'memory.disable': return sampleMemoryStatus({ enabled: false });
     case 'memory.open': return { ok: true, vault: 'C:/cerveau' };
+    case 'telegram.status': return sampleTelegramStatus();
+    case 'telegram.loginStart': return { codeSent: true, isCodeViaApp: true, codeLength: 5 };
+    case 'telegram.loginCode': return { ok: true, status: sampleTelegramStatus({ loggedIn: true, hasCredentials: true, accountName: '@moi', pending: false }) };
+    case 'telegram.logout': return sampleTelegramStatus();
+    case 'telegram.save': return sampleTelegramStatus({ ...(args[0] || {}), configured: Boolean(args[0]?.channel), loggedIn: true, hasCredentials: true });
+    case 'telegram.ignore': return { ok: true, ignored: (args[0]?.ids || []).length, status: sampleTelegramStatus({ loggedIn: true, hasCredentials: true, accountName: '@moi', configured: true, channel: '@mon_canal' }) };
+    case 'telegram.sync': return { ok: true, downloaded: 2, skipped: 1, bytes: 2048, lastMessageId: 12, folder: '03_Telegram', warnings: ['Format ignoré : photo.png.'], failed: [] };
     case 'models.list': return sampleModels();
     case 'models.create': return { ...sampleModels()[0], ...args[0], id: 'm-new' };
     case 'models.update': return { ...sampleModels()[0], ...args[1], id: args[0] };

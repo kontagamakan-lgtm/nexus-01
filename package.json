@@ -136,6 +136,7 @@
   },
   "dependencies": {
     "@blocksuite/affine": "^0.22.4",
-    "@playwright/mcp": "^0.0.88"
+    "@playwright/mcp": "^0.0.88",
+    "teleproto": "^1.237.0"
   }
 }

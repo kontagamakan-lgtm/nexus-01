@@ -1,5 +1,6 @@
 import type { ExternalToolInstallResult, ExternalToolsStatus } from './types-tools';
 import type { AffineDoc, AffineDocInput, AffineDocsList } from './types-affine';
+import { createTelegramApi, type TelegramBridge } from './ipc-telegram';
 import type {
   AgentEvent,
   AgentRunResult,
@@ -216,6 +217,7 @@ interface NexusBridge {
     open: () => Promise<Envelope<{ ok: boolean; vault: string }>>;
     onWriteError: (callback: (error: MemoryWriteError) => void) => () => void;
   };
+  telegram: TelegramBridge;
   stream: { onDelta: (callback: (delta: StreamDelta) => void) => () => void };
   evolve: {
     run: () => Promise<Envelope<{ generation: number; fitness: number; events: EventRow[]; genome: Record<string, unknown> }>>;
@@ -646,6 +648,7 @@ export const api = {
   stream: {
     onDelta: (callback: (delta: StreamDelta) => void) => bridge().stream.onDelta(callback),
   },
+  telegram: createTelegramApi(bridge, unwrap),
   evolve: {
     run: () => unwrap(bridge().evolve.run()),
   },

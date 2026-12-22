@@ -286,6 +286,13 @@ contacter le mainteneur du dépôt en privé.
 - Mode CLI : la CLI 0.46.3 refuse `--recursive` sur `secrets-manager secrets export` ; le mode récursif utilise `secrets-manager secrets get --output=json --recursive`. Les résultats et limites de la vérification réelle sont dans `packs/infisical/provenance.md`.
 - Vérifications : `npx vitest run test/infisical-pack.test.ts test/infisical-security.test.ts test/infisical-sync.test.ts test/infisical-mcp.test.ts test/ui-infisical.test.ts`.
 
+## Telegram → cerveau Obsidian (synchronisation manuelle ou automatique)
+
+- Configuration dans l’artefact scellé `telegram-brain.json` (AES-GCM via `artifacts.cjs`, sauvegardé, migré et effacé), hors réglages et hors auto-évolution. `apiId`, `apiHash`, téléphone, session et mot de passe 2FA ne sont jamais renvoyés à l’interface, aux modèles ou aux journaux ; les erreurs sont nettoyées.
+- Compte personnel MTProto via `teleproto` (MIT) : lecture seule du canal choisi, aucun envoi de message, synchronisation manuelle ou automatique. Seuls les `.md`, `.markdown`, `.txt` et `.json` de 10 Mo maximum sont importés dans un sous-dossier relatif validé du vault Obsidian ; noms nettoyés, écriture atomique, limite du cerveau respectée, incrémental par `lastMessageId`, avec liste bornée `ignoredIds` (500 identifiants) pour ignorer définitivement un fichier en échec depuis l’interface. Le mode automatique (`off`, `startup`, `interval`, 5 à 1440 minutes) est stocké dans le même artefact scellé ; `telegram-auto.cjs` réutilise le service unique, ignore les cycles si le cerveau Obsidian est désactivé, si le compte n’est pas connecté ou pendant une restauration, et n’ajoute aucun secret ni accès supplémentaire.
+- Canaux IPC `telegram:status`, `telegram:login-start`, `telegram:login-code`, `telegram:logout`, `telegram:save`, `telegram:ignore` et `telegram:sync` ; `telegram:sync` refuse si le cerveau Obsidian est désactivé. Toujours 62 outils, 12 onglets et 21 scénarios.
+- Vérifications : `npx vitest run test/telegram-brain.test.ts test/ui-telegram.test.ts`.
+
 ## Design DNA phase 2 et adaptateur externe (optionnel)
 
 - Scénario « Design DNA - Fidélité visuelle » : ajout manuel par clic dans Évaluations,

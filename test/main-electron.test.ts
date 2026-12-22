@@ -170,6 +170,17 @@ function loadMain(options: { argv?: string[]; setup?: (fakes: any) => void } = {
   };
   const notifierInstance = { notify: vi.fn(), list: vi.fn(() => []) };
   const captureInstance = { capturePages: vi.fn(async () => {}) };
+  const telegramAutoInstance = {
+    start: vi.fn(),
+    stop: vi.fn(),
+    tick: vi.fn(async () => ({})),
+    waitForIdle: vi.fn(async () => {}),
+    isRunning: vi.fn(() => false),
+  };
+  const telegramServiceInstance = {
+    brain: { status: vi.fn(() => ({ loggedIn: false, channel: '', autoSync: 'off' })) },
+    syncNow: vi.fn(async () => ({ downloaded: 0, skipped: 0, bytes: 0 })),
+  };
   const modules: Record<string, any> = {
     './logger.cjs': logger,
     './store.cjs': store,
@@ -186,6 +197,8 @@ function loadMain(options: { argv?: string[]; setup?: (fakes: any) => void } = {
     './sculta.cjs': { createSculta: vi.fn(() => scultaInstance) },
     './agent.cjs': { createAgent: vi.fn(() => agentInstance) },
     './autonomy.cjs': { createAutonomy: vi.fn(() => autonomyInstance) },
+    './ipc-telegram.cjs': { createTelegramService: vi.fn(() => telegramServiceInstance) },
+    './telegram-auto.cjs': { createTelegramAutoSync: vi.fn(() => telegramAutoInstance) },
     './scheduler.cjs': { tick: vi.fn(async () => {}) },
     './evolution.cjs': { scan: vi.fn(() => ({ changed: 0 })) },
     './artifacts.cjs': {
@@ -305,6 +318,8 @@ function loadMain(options: { argv?: string[]; setup?: (fakes: any) => void } = {
     approvalInstance,
     notifierInstance,
     captureInstance,
+    telegramAutoInstance,
+    telegramServiceInstance,
   };
   Object.defineProperty(fakes, 'menuTemplate', { get: () => builtMenu?.template });
   options.setup?.(fakes);
@@ -1159,6 +1174,7 @@ describe('processus principal Electron', () => {
     expect(h.agentInstance.cancelAll).toHaveBeenCalled();
     expect(h.autonomyInstance.waitForIdle).toHaveBeenCalled();
     expect(h.agentInstance.waitForIdle).toHaveBeenCalled();
+    expect(h.telegramAutoInstance.waitForIdle).toHaveBeenCalled();
     services.resumeBackground();
     await services.reloadStore();
     expect(h.store.init).toHaveBeenCalledTimes(2);

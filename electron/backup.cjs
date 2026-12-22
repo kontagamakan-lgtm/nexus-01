@@ -154,6 +154,7 @@ function create(dataDir, options = {}) {
     'model-key-pools.json',
     'infisical.json',
     'affine-docs.json',
+    'telegram-brain.json',
     'evolution.json',
     'instincts.json',
     'evals.json',

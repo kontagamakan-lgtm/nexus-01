@@ -269,6 +269,12 @@ const requiredModules = [
   'src/components/agent/EvaluationsPanel.tsx',
   'src/components/agent/ReviewPanel.tsx',
   'src/components/magnitude-utils.ts',
+  'electron/telegram-brain.cjs',
+  'electron/ipc-telegram.cjs',
+  'electron/telegram-auto.cjs',
+  'src/components/TelegramBrainSettings.tsx',
+  'src/lib/types-telegram.ts',
+  'src/lib/ipc-telegram.ts',
   'docs/ARCHITECTURE.md',
 ];
 for (const file of requiredModules) {

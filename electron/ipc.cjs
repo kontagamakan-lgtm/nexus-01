@@ -43,6 +43,7 @@ const extensionAudit = require('./extension-audit.cjs');
 const { registerAdvanced } = require('./ipc-ecc.cjs');
 const { registerDecepticon } = require('./ipc-decepticon.cjs');
 const { registerInfisical } = require('./ipc-infisical.cjs');
+const { createTelegramService, registerTelegram } = require('./ipc-telegram.cjs');
 const { registerTools } = require('./ipc-tools.cjs');
 const libraryPack = require('./library-pack.cjs');
 const modelPresets = require('./model-presets.cjs');
@@ -120,16 +121,25 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   handle('data:wipe', async (payload) => {
     const removeBackups = payload?.removeBackups === true;
     docIndex.closeAll();
-    if (typeof services.agent?.cancelAll === 'function') services.agent.cancelAll();
-    await store.flush();
-    const result = await store.wipe({ removeBackups });
-    try {
-      // Cle neuve apres l'effacement : aucun ancien artefact ne reste lisible.
-      await artifacts.rotate(dataDir);
-    } catch (err) {
-      log.warn('Nouvelle clé des artefacts impossible', { message: err?.message });
+    const canPause = typeof services.pauseBackground === 'function';
+    if (canPause) {
+      await services.pauseBackground();
+    } else if (typeof services.agent?.cancelAll === 'function') {
+      services.agent.cancelAll();
     }
-    return result;
+    try {
+      await store.flush();
+      const result = await store.wipe({ removeBackups });
+      try {
+        // Cle neuve apres l'effacement : aucun ancien artefact ne reste lisible.
+        await artifacts.rotate(dataDir);
+      } catch (err) {
+        log.warn('Nouvelle clé des artefacts impossible', { message: err?.message });
+      }
+      return result;
+    } finally {
+      if (canPause && typeof services.resumeBackground === 'function') services.resumeBackground();
+    }
   });
 
   handle('data:import', () => importData());
@@ -976,6 +986,9 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   registerDecepticon({ handle, dataDir, store, requests, services });
   // Synchronisation manuelle Infisical : artefact scellé, pools de clés uniquement.
   registerInfisical({ handle, dataDir, store, requests, services });
+  // Synchronisation Telegram → cerveau Obsidian (compte personnel, lecture seule).
+  const telegram = services.telegram || createTelegramService({ dataDir, store, app });
+  registerTelegram({ handle, dataDir, store, app, service: telegram });
   // Assistant de premier démarrage : statut et installation des outils externes.
   registerTools({ handle, dataDir, store, requests, services });
 }

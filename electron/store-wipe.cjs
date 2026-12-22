@@ -37,6 +37,7 @@ const WIPE_TARGETS = [
   'model-key-pools.json',
   'infisical.json',
   'affine-docs.json',
+  'telegram-brain.json',
   'context-checkpoints.jsonl',
   'notifications.json',
   'transactions',

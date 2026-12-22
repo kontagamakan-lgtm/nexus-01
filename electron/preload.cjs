@@ -97,6 +97,15 @@ contextBridge.exposeInMainWorld('nexus', {
     open: () => invoke('memory:open'),
     onWriteError: (callback) => subscribe('memory:write-error', callback),
   },
+  telegram: {
+    status: () => invoke('telegram:status'),
+    loginStart: (payload) => invoke('telegram:login-start', payload),
+    loginCode: (payload) => invoke('telegram:login-code', payload),
+    logout: () => invoke('telegram:logout'),
+    save: (payload) => invoke('telegram:save', payload),
+    ignore: (payload) => invoke('telegram:ignore', payload),
+    sync: (payload) => invoke('telegram:sync', payload),
+  },
   evolve: {
     run: () => invoke('evolve:run'),
   },

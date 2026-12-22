@@ -908,10 +908,16 @@ describe('sauvegarde et effacement en fin de vie', () => {
   });
 
   it('efface les données et accepte les sauvegardes', async () => {
+    services.pauseBackground = undefined;
+    services.agent.cancelAll.mockClear();
     const restored = await invoke('data:wipe', { removeBackups: false });
     expect(restored.ok || restored.error?.code).toBeTruthy();
+    expect(services.agent.cancelAll).toHaveBeenCalled();
+    services.pauseBackground = vi.fn(async () => {});
+    services.resumeBackground.mockClear();
     const wiped = await invoke('data:wipe', { removeBackups: true });
     expect(wiped.ok || wiped.error?.code).toBeTruthy();
-    expect(services.agent.cancelAll).toHaveBeenCalled();
+    expect(services.pauseBackground).toHaveBeenCalled();
+    expect(services.resumeBackground).toHaveBeenCalled();
   });
 });

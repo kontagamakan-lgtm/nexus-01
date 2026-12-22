@@ -14,6 +14,7 @@ import {
 import type { BrainUnit } from '../lib/constants';
 import { api, errorMessage } from '../lib/ipc';
 import type { MemoryStatus } from '../lib/types';
+import TelegramBrainSettings from './TelegramBrainSettings';
 
 export default function BrainSettings({
   onEnabledChange,
@@ -326,6 +327,7 @@ export default function BrainSettings({
             : `Soit ${formatBrainSize(brainLimitMbInput)}. Si la limite est atteinte, les nouvelles notes ne sont pas écrites et une alerte s’affiche.`}
         </p>
       </div>
+      <TelegramBrainSettings brainEnabled={Boolean(memory?.enabled)} />
     </section>
   );
 }

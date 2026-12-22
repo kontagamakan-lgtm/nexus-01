@@ -7,6 +7,8 @@ const { AppError } = require('./errors.cjs');
 const store = require('./store.cjs');
 const memory = require('./memory.cjs');
 const ipc = require('./ipc.cjs');
+const { createTelegramService } = require('./ipc-telegram.cjs');
+const { createTelegramAutoSync } = require('./telegram-auto.cjs');
 const { createApproval } = require('./approval.cjs');
 const { createNotifier } = require('./notifications.cjs');
 const { createToolbox } = require('./tools.cjs');
@@ -636,6 +638,11 @@ if (!gotLock) {
     event.preventDefault();
     for (const timer of runtimeTimers) clearInterval(timer);
     try {
+      runtime?.telegramAuto?.stop();
+    } catch {
+      // Planificateur Telegram déjà arrêté.
+    }
+    try {
       runtime?.toolbox?.close();
     } catch {
       // Navigateur déjà fermé.
@@ -740,6 +747,7 @@ if (!gotLock) {
       contents.on('will-attach-webview', (event) => event.preventDefault());
     });
     const dataDir = path.dirname(store.dbFile());
+    const telegram = createTelegramService({ dataDir, store, app });
     const approval = createApproval();
     approval.setHandler(async (request) => {
       broadcast('approval:request', request);
@@ -786,6 +794,9 @@ if (!gotLock) {
       if (typeof agent.cancelAll === 'function') agent.cancelAll();
       if (typeof autonomy.waitForIdle === 'function') await autonomy.waitForIdle();
       if (typeof agent.waitForIdle === 'function') await agent.waitForIdle();
+      if (typeof runtime?.telegramAuto?.waitForIdle === 'function') {
+        await runtime.telegramAuto.waitForIdle();
+      }
       const started = Date.now();
       while (scheduleBusy && Date.now() - started < 5000) {
         await new Promise((resolve) => setTimeout(resolve, 20));
@@ -873,6 +884,7 @@ if (!gotLock) {
       pauseBackground,
       resumeBackground,
       syncModels,
+      telegram,
       reloadStore: async () => {
         await store.init({ dir: dataDir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
         await artifacts.init({ dir: dataDir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
@@ -916,6 +928,13 @@ if (!gotLock) {
       const scheduleTimer = setInterval(() => { void tickSchedules(); }, 30000);
       runtimeTimers.push(scheduleTimer);
       runtimeTimers.push(setTimeout(() => { void tickSchedules(); }, 6000));
+      const telegramAuto = createTelegramAutoSync({
+        service: telegram,
+        isPaused: () => backgroundPaused,
+        log,
+      });
+      telegramAuto.start();
+      runtime.telegramAuto = telegramAuto;
       const initSettings = store.getSettings();
       const usesMagnitude = isMagnitudeEndpoint(initSettings.baseUrl)
         || (Array.isArray(initSettings.providers) && initSettings.providers.some((row) => row && row.enabled !== false && isMagnitudeEndpoint(row.baseUrl)));
