@@ -228,7 +228,45 @@ function flexibleRangeSpan(text, range) {
   return match ? { start: match.index, end: match.index + match[0].length, text: match[0] } : null;
 }
 
-function repairQuotes(text, quotes) {
+function cleanSourceSentence(sentence) {
+  return String(sentence || '').replace(
+    /^.*?\b(?:humanizer|humanise|réécris|reecris|réécrire|réécrivez)\b[^:\n]*:\s*/i,
+    '',
+  ).trim();
+}
+
+function sourceSentenceFor(source, item) {
+  const span = sentenceSpans(source).find((row) => row.text.includes(item));
+  if (!span) return item;
+  return cleanSourceSentence(span.text) || span.text;
+}
+
+function replaceMissingSentence(value, item, source) {
+  const originalSentence = sourceSentenceFor(source, item);
+  const spans = sentenceSpans(value);
+  if (spans.length === 0) return originalSentence;
+  let target = null;
+  let bestScore = 0;
+  for (const span of spans) {
+    const score = overlap(originalSentence, span.text);
+    if (score > bestScore) {
+      bestScore = score;
+      target = span;
+    }
+  }
+  if (!target && spans.length === 1) target = spans[0];
+  if (!target) {
+    const content = sentenceSpans(source).filter((row) => !META_SENTENCE.test(row.text));
+    const order = content.findIndex((row) => row.text.includes(item));
+    if (order >= 0 && order < spans.length) target = spans[order];
+  }
+  if (!target) {
+    return value.trim() ? `${value.replace(/\s+$/, '')} ${originalSentence}` : originalSentence;
+  }
+  return `${value.slice(0, target.start)}${originalSentence}${value.slice(target.end)}`;
+}
+
+function repairQuotes(text, quotes, source) {
   let value = text;
   let changed = false;
   for (const quote of quotes) {
@@ -248,14 +286,14 @@ function repairQuotes(text, quotes) {
     if (target) {
       value = `${value.slice(0, target.start)}${quote}${value.slice(target.end)}`;
     } else {
-      value = value.trim() ? `${value.replace(/\s+$/, '')} ${quote}` : quote;
+      value = replaceMissingSentence(value, quote, source);
     }
     changed = true;
   }
   return { text: value, changed };
 }
 
-function repairRanges(text, ranges) {
+function repairRanges(text, ranges, source) {
   let value = text;
   let changed = false;
   const protectedTexts = new Set(ranges);
@@ -267,7 +305,7 @@ function repairRanges(text, ranges) {
     if (target) {
       value = `${value.slice(0, target.start)}${range}${value.slice(target.end)}`;
     } else {
-      value = value.trim() ? `${value.replace(/\s+$/, '')} ${range}` : range;
+      value = replaceMissingSentence(value, range, source);
     }
     changed = true;
   }
@@ -305,10 +343,10 @@ function checkReply(source, reply) {
   }
   let working = original.replace(/\r\n/g, '\n');
   let repaired = false;
-  const quoteResult = repairQuotes(working, quotes);
+  const quoteResult = repairQuotes(working, quotes, rawSource);
   working = quoteResult.text;
   repaired = repaired || quoteResult.changed;
-  const rangeResult = repairRanges(working, ranges);
+  const rangeResult = repairRanges(working, ranges, rawSource);
   working = rangeResult.text;
   repaired = repaired || rangeResult.changed;
   if (conclusion && !working.includes(conclusion)) {
