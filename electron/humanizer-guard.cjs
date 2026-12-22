@@ -1,8 +1,8 @@
 /**
- * Garde-fou déterministe de /humanizer.
- * Extrait la conclusion du texte source et vérifie qu’elle reste mot pour mot
- * dans la réponse finale. Si elle manque ou change, la conclusion d’origine est
- * remise à la place de la conclusion altérée. Aucun outil ni droit nouveau.
+ * Garde-fou déterministe de /humanizer et des demandes naturelles qui chargent humanizer.
+ * Extrait la conclusion, les citations directes et les plages numériques du texte source,
+ * vérifie qu’ils restent mot pour mot dans la réponse finale et remet les originaux si besoin.
+ * Aucun outil ni droit nouveau.
  */
 'use strict';
 
@@ -35,12 +35,18 @@ const MARKERS = [
 ];
 const REPLY_MARKERS = [...MARKERS, 'cela', 'ça'];
 const META_SENTENCE = /^(?:humanise|réécris|reecris|réécrire|réécrivez|corrige|améliore|relis|rédige|écris|ecris|traduis|mode)\b/i;
+const NUMBER = String.raw`(?:\d{1,3}(?:[ \u00A0\u202F]\d{3})+|\d+)(?:[.,]\d+)?`;
+const RANGE_PATTERN = String.raw`(?<![\p{L}\p{N}])${NUMBER}(?:[ \t\u00A0\u202F]?[–—−-][ \t\u00A0\u202F]?${NUMBER})+(?![\p{L}\p{N}])`;
+
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 function markerRegex(markers) {
   const alternatives = markers
     .slice()
     .sort((a, b) => b.length - a.length)
-    .map((item) => item.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .map((item) => escapeRegExp(item))
     .join('|');
   return new RegExp(
     `(^|[.!?…](?:\\s*[»"”')]+)?\\s+|\\n+)((?:${alternatives})(?![\\p{L}\\p{N}]))`,
@@ -124,8 +130,152 @@ function extractConclusion(source) {
   return '';
 }
 
+function quoteSpans(value) {
+  const text = String(value || '').replace(/\r\n/g, '\n');
+  const spans = [];
+  let index = 0;
+  while (index < text.length) {
+    const char = text[index];
+    let close = '';
+    if (char === '«') close = '»';
+    else if (char === '“') close = '”';
+    else if (char === '"' && text[index - 1] !== '\\') close = '"';
+    if (!close) {
+      index += 1;
+      continue;
+    }
+    const end = text.indexOf(close, index + 1);
+    if (end < 0) {
+      index += 1;
+      continue;
+    }
+    if (!text.slice(index + 1, end).trim()) {
+      index = end + 1;
+      continue;
+    }
+    spans.push({ start: index, end: end + 1, text: text.slice(index, end + 1) });
+    index = end + 1;
+  }
+  return spans;
+}
+
+function extractQuotes(source) {
+  const raw = String(source || '').replace(/\r\n/g, '\n').trim();
+  if (!raw || raw.length > MAX_SOURCE) return [];
+  const seen = new Set();
+  const quotes = [];
+  for (const span of quoteSpans(raw)) {
+    if (!seen.has(span.text)) {
+      seen.add(span.text);
+      quotes.push(span.text);
+    }
+  }
+  return quotes;
+}
+
+function rangeSpans(value) {
+  const text = String(value || '').replace(/\r\n/g, '\n');
+  const regex = new RegExp(RANGE_PATTERN, 'gu');
+  const spans = [];
+  let match;
+  while ((match = regex.exec(text))) {
+    spans.push({ start: match.index, end: match.index + match[0].length, text: match[0] });
+  }
+  return spans;
+}
+
+function extractRanges(source) {
+  const raw = String(source || '').replace(/\r\n/g, '\n').trim();
+  if (!raw || raw.length > MAX_SOURCE) return [];
+  const seen = new Set();
+  const ranges = [];
+  for (const span of rangeSpans(raw)) {
+    if (!seen.has(span.text)) {
+      seen.add(span.text);
+      ranges.push(span.text);
+    }
+  }
+  return ranges;
+}
+
+function wordSet(value) {
+  const words = String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .match(/[\p{L}\p{N}]+/gu);
+  return new Set(words || []);
+}
+
+function overlap(left, right) {
+  const a = wordSet(left);
+  const b = wordSet(right);
+  let count = 0;
+  for (const word of a) {
+    if (b.has(word)) count += 1;
+  }
+  return count;
+}
+
+function flexibleRangeSpan(text, range) {
+  const numbers = range.match(/\d+(?:[.,]\d+)?/g) || [];
+  if (numbers.length !== 2) return null;
+  const regex = new RegExp(
+    `(?<![\\p{L}\\p{N}])${escapeRegExp(numbers[0])}\\s*(?:[–—−-]|à|a|contre|vers|et|ou)\\s*${escapeRegExp(numbers[1])}(?![\\p{L}\\p{N}])`,
+    'u',
+  );
+  const match = regex.exec(text);
+  return match ? { start: match.index, end: match.index + match[0].length, text: match[0] } : null;
+}
+
+function repairQuotes(text, quotes) {
+  let value = text;
+  let changed = false;
+  for (const quote of quotes) {
+    if (value.includes(quote)) continue;
+    const candidates = quoteSpans(value).filter((span) => !quotes.includes(span.text));
+    let target = null;
+    if (candidates.length > 0) {
+      let best = -1;
+      for (const span of candidates) {
+        const score = overlap(quote, span.text);
+        if (score > best) {
+          best = score;
+          target = span;
+        }
+      }
+    }
+    if (target) {
+      value = `${value.slice(0, target.start)}${quote}${value.slice(target.end)}`;
+    } else {
+      value = value.trim() ? `${value.replace(/\s+$/, '')} ${quote}` : quote;
+    }
+    changed = true;
+  }
+  return { text: value, changed };
+}
+
+function repairRanges(text, ranges) {
+  let value = text;
+  let changed = false;
+  const protectedTexts = new Set(ranges);
+  for (const range of ranges) {
+    if (value.includes(range)) continue;
+    const spans = rangeSpans(value);
+    let target = spans.find((span) => span.text !== range && !protectedTexts.has(span.text)) || null;
+    if (!target) target = flexibleRangeSpan(value, range);
+    if (target) {
+      value = `${value.slice(0, target.start)}${range}${value.slice(target.end)}`;
+    } else {
+      value = value.trim() ? `${value.replace(/\s+$/, '')} ${range}` : range;
+    }
+    changed = true;
+  }
+  return { text: value, changed };
+}
+
 function repairReply(reply, conclusion) {
-  const text = String(reply || '');
+  const text = String(reply || '').replace(/\r\n/g, '\n');
   const marker = markerRegex(REPLY_MARKERS);
   let lastStart = -1;
   let match;
@@ -135,35 +285,63 @@ function repairReply(reply, conclusion) {
   if (lastStart >= 0) {
     return `${text.slice(0, lastStart)}${conclusion}`;
   }
-  const trimmed = text.trim();
-  return trimmed ? `${trimmed} ${conclusion}` : conclusion;
+  const spans = sentenceSpans(text);
+  if (spans.length > 0) {
+    const last = spans[spans.length - 1];
+    return `${text.slice(0, last.start)}${conclusion}`;
+  }
+  return conclusion;
 }
 
-function checkConclusion(source, reply) {
-  const conclusion = extractConclusion(source);
+function checkReply(source, reply) {
+  const rawSource = String(source || '').replace(/\r\n/g, '\n').trim();
+  const conclusion = extractConclusion(rawSource);
+  const quotes = extractQuotes(rawSource);
+  const ranges = extractRanges(rawSource);
   const original = String(reply ?? '');
-  if (!conclusion) {
-    return { checked: false, ok: true, exact: true, repaired: false, conclusion: '', reply: original };
+  const checked = Boolean(conclusion || quotes.length > 0 || ranges.length > 0);
+  if (!checked) {
+    return { checked: false, ok: true, exact: true, repaired: false, conclusion: '', quotes: [], ranges: [], reply: original };
   }
-  if (original.includes(conclusion)) {
-    return { checked: true, ok: true, exact: true, repaired: false, conclusion, reply: original };
+  let working = original.replace(/\r\n/g, '\n');
+  let repaired = false;
+  const quoteResult = repairQuotes(working, quotes);
+  working = quoteResult.text;
+  repaired = repaired || quoteResult.changed;
+  const rangeResult = repairRanges(working, ranges);
+  working = rangeResult.text;
+  repaired = repaired || rangeResult.changed;
+  if (conclusion && !working.includes(conclusion)) {
+    working = repairReply(working, conclusion);
+    repaired = true;
   }
-  const repaired = repairReply(original, conclusion);
+  const finalReply = repaired ? working : original;
+  const ok = (!conclusion || finalReply.includes(conclusion))
+    && quotes.every((quote) => finalReply.includes(quote))
+    && ranges.every((range) => finalReply.includes(range));
   return {
     checked: true,
-    ok: repaired.includes(conclusion),
-    exact: false,
-    repaired: true,
+    ok,
+    exact: !repaired,
+    repaired,
     conclusion,
-    reply: repaired,
+    quotes,
+    ranges,
+    reply: finalReply,
   };
 }
 
+const checkConclusion = checkReply;
+
 function apply(state) {
-  if (!state || state.command !== 'humanizer' || state.status !== 'done' || !state.reply) {
-    return { checked: false, ok: true, exact: true, repaired: false, conclusion: '', reply: String(state?.reply || '') };
+  const command = String(state?.command || '').toLowerCase();
+  const auto = Array.isArray(state?.autoCommands) ? state.autoCommands : [];
+  const natural = auto.some((row) => String(row?.name || '').toLowerCase() === 'humanizer');
+  if (!state || (command !== 'humanizer' && !natural) || state.status !== 'done' || !state.reply) {
+    return { checked: false, ok: true, exact: true, repaired: false, conclusion: '', quotes: [], ranges: [], reply: String(state?.reply || '') };
   }
-  const result = checkConclusion(state.commandInput || '', state.reply);
+  const source = state.commandInput || state.prompt || '';
+  const result = checkReply(source, state.reply);
   if (result.checked) {
     state.reply = result.reply;
     state.humanizerGuard = {
@@ -172,6 +350,8 @@ function apply(state) {
       exact: result.exact,
       repaired: result.repaired,
       conclusion: result.conclusion,
+      quotes: result.quotes,
+      ranges: result.ranges,
     };
   }
   return result;
@@ -181,6 +361,9 @@ module.exports = {
   MAX_SOURCE,
   MARKERS,
   extractConclusion,
+  extractQuotes,
+  extractRanges,
+  checkReply,
   checkConclusion,
   apply,
 };

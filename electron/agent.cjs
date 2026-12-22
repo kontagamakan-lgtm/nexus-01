@@ -120,7 +120,7 @@ function createAgent(options = {}) {
       const finishSettings = getSettings();
       const kind = state.kind || 'agent';
       const guard = humanizerGuard.apply(state);
-      if (guard.checked) emit('humanizer_guard', { runId: state.runId, ok: guard.ok, exact: guard.exact, repaired: guard.repaired, conclusion: guard.conclusion });
+      if (guard.checked) emit('humanizer_guard', { runId: state.runId, ok: guard.ok, exact: guard.exact, repaired: guard.repaired, conclusion: guard.conclusion, quotes: guard.quotes || [], ranges: guard.ranges || [] });
       if (kind === 'agent' && state.status === 'done' && state.reply && finishSettings.suggestionsEnabled) {
         const result = await suggestions.generate(dataDir, requests, finishSettings, {
           prompt: state.prompt,
