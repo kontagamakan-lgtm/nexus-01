@@ -12,6 +12,7 @@ import ReviewPanel from '../src/components/agent/ReviewPanel';
 import RoutinesPanel from '../src/components/agent/RoutinesPanel';
 import SiteNotesPanel from '../src/components/agent/SiteNotesPanel';
 import AgentTask from '../src/components/agent/AgentTask';
+import AgentSettings from '../src/components/AgentSettings';
 import TracesPanel from '../src/components/agent/TracesPanel';
 import Chat from '../src/pages/Chat';
 import {
@@ -49,6 +50,14 @@ function mount(node: any) {
   act(() => {
     root?.render(createElement(ToastProvider, null, node));
   });
+}
+
+function unmount() {
+  if (root) act(() => root?.unmount());
+  root = null;
+  if (container) container.remove();
+  container = null;
+  document.body.innerHTML = '';
 }
 
 async function click(el: Element | null | undefined) {
@@ -178,6 +187,11 @@ describe('lecture vocale locale', () => {
     expect(document.body.textContent).toContain('Arrêter');
     await click(buttonByText('Arrêter'));
     expect(cancel).toHaveBeenCalled();
+    act(() => {
+      utterance.onend?.();
+      utterance.onerror?.();
+    });
+    expect(buttonByText('Lire')).toBeTruthy();
   });
 });
 
@@ -193,11 +207,15 @@ describe('lecture vocale Chatterbox locale', () => {
       start = start;
       stop = stop;
     }
+    let lastSource: any = null;
     class FakeAudioContext {
-      state = 'running';
+      state = 'suspended';
       destination = {};
       decodeAudioData = vi.fn(async () => ({}));
-      createBufferSource() { return new FakeSource(); }
+      createBufferSource() {
+        lastSource = new FakeSource();
+        return lastSource;
+      }
       close = close;
       resume = vi.fn(async () => {});
     }
@@ -219,9 +237,108 @@ describe('lecture vocale Chatterbox locale', () => {
     expect(bridge!.handlers['freefall.voiceSynthesize']).toHaveBeenCalledWith({ text: 'Réponse Chatterbox.' });
     expect(start).toHaveBeenCalledTimes(1);
     expect(document.body.textContent).toContain('Arrêter');
+    act(() => { lastSource?.onended?.(); });
+    await flush(4);
+    expect(close).toHaveBeenCalled();
+    expect(buttonByText('Lire')).toBeTruthy();
+    await click(buttonByText('Lire'));
+    await flush(8);
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(document.body.textContent).toContain('Arrêter');
+    const secondEnded = lastSource?.onended;
     await click(buttonByText('Arrêter'));
     expect(stop).toHaveBeenCalled();
     expect(close).toHaveBeenCalled();
+    act(() => { secondEnded?.(); });
+  });
+
+  it('refuse la lecture si l’audio est vide ou sans AudioContext', async () => {
+    const speech = installSpeechMock();
+    bridge!.handlers['freefall.voiceSynthesize'] = vi.fn(async () => ({
+      ok: true,
+      data: { ok: true, audioBase64: '', model: 'multilingual', watermark: 'perth' },
+    }));
+    bridge!.install();
+    mount(createElement(VoiceReadButton, { text: 'Sans audio.', enabled: true, engine: 'chatterbox', fallback: false }));
+    await click(buttonByText('Lire'));
+    await flush(8);
+    expect(speech.speak).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain('Audio Chatterbox vide');
+
+    unmount();
+    bridge!.handlers['freefall.voiceSynthesize'] = vi.fn(async () => ({
+      ok: true,
+      data: { ok: true, audioBase64: 'UklGRgAAAABXQVZF', model: 'multilingual', watermark: 'perth' },
+    }));
+    bridge!.install();
+    mount(createElement(VoiceReadButton, { text: 'Sans AudioContext.', enabled: true, engine: 'chatterbox', fallback: false }));
+    await click(buttonByText('Lire'));
+    await flush(8);
+    expect(document.body.textContent).toContain('Lecture audio locale indisponible');
+  });
+
+  it('annule une synthèse Chatterbox en cours sur clic explicite', async () => {
+    let release: (value: any) => void = () => {};
+    bridge!.handlers['freefall.voiceSynthesize'] = vi.fn(() => new Promise((resolve) => { release = resolve; }));
+    bridge!.install();
+    mount(createElement(VoiceReadButton, { text: 'Annulation.', enabled: true, engine: 'chatterbox', fallback: false }));
+    await click(buttonByText('Lire'));
+    await flush(4);
+    expect(document.body.textContent).toContain('Synthèse…');
+    await click(buttonByText('Synthèse…'));
+    await flush(4);
+    release({
+      ok: true,
+      data: { ok: true, audioBase64: 'UklGRgAAAABXQVZF', model: 'multilingual', watermark: 'perth' },
+    });
+    await flush(8);
+    expect(document.body.textContent).toContain('Lire');
+  });
+
+  it('ignore les erreurs d’arrêt audio et de synthèse Windows', async () => {
+    class BadSource {
+      buffer: any = null;
+      onended: (() => void) | null = null;
+      connect = vi.fn();
+      start = vi.fn();
+      stop = vi.fn(() => { throw new Error('déjà arrêtée'); });
+    }
+    class BadContext {
+      state = 'running';
+      destination = {};
+      decodeAudioData = vi.fn(async () => ({}));
+      createBufferSource() { return new BadSource(); }
+      close = vi.fn(() => { throw new Error('déjà fermé'); });
+      resume = vi.fn(async () => {});
+    }
+    (window as any).AudioContext = BadContext;
+    (globalThis as any).AudioContext = BadContext;
+    bridge!.handlers['freefall.voiceSynthesize'] = vi.fn(async () => ({
+      ok: true,
+      data: { ok: true, audioBase64: 'UklGRgAAAABXQVZF', model: 'multilingual', watermark: 'perth' },
+    }));
+    bridge!.install();
+    mount(createElement(VoiceReadButton, { text: 'Erreurs ignorées.', enabled: true, engine: 'chatterbox', fallback: false }));
+    await click(buttonByText('Lire'));
+    await flush(8);
+    await click(buttonByText('Arrêter'));
+    expect(document.body.textContent).toContain('Lire');
+
+    unmount();
+    const speech = installSpeechMock();
+    (window as any).speechSynthesis.speak = vi.fn(() => { throw new Error('panne Windows'); });
+    mount(createElement(VoiceReadButton, { text: 'Panne Windows.', enabled: true }));
+    await click(buttonByText('Lire'));
+    expect(speech.cancel).toHaveBeenCalled();
+    expect(document.body.textContent).toContain('Lire');
+
+    unmount();
+    delete (globalThis as any).SpeechSynthesisUtterance;
+    const speech2 = installSpeechMock();
+    delete (globalThis as any).SpeechSynthesisUtterance;
+    mount(createElement(VoiceReadButton, { text: 'Sans API Windows.', enabled: true }));
+    await click(buttonByText('Lire'));
+    expect(speech2.speak).not.toHaveBeenCalled();
   });
 
   it('bascule sur la synthèse Windows locale si Chatterbox échoue', async () => {
@@ -238,6 +355,152 @@ describe('lecture vocale Chatterbox locale', () => {
     const utterance = speech.speak.mock.calls[0]?.[0] as { text?: string };
     expect(utterance.text).toBe('Repli local.');
     expect(document.body.textContent).toContain('Repli sur la synthèse Windows locale');
+  });
+});
+
+describe('réglages Chatterbox dans AgentSettings', () => {
+  it('configure, teste le pont et enregistre les réglages', async () => {
+    const save = vi.fn(async (payload: any) => ({ ok: true, data: sampleSettings(payload) }));
+    bridge!.handlers['settings.save'] = save;
+    const health = vi.fn(async () => ({
+      ok: true,
+      data: {
+        ok: true, reachable: true, url: 'http://127.0.0.1:8180', service: 'chatterbox-bridge',
+        version: 1, engine: 'chatterbox', watermark: 'perth', models: ['multilingual', 'turbo'],
+        languages: ['fr', 'en'], englishOnlyModels: ['turbo'], installed: true, device: 'auto',
+        referenceAllowed: false, loadedModels: [],
+      },
+    }));
+    bridge!.handlers['freefall.voiceChatterboxHealth'] = health;
+    bridge!.handlers['settings.get'] = vi.fn(async () => ({
+      ok: true,
+      data: sampleSettings({
+        riskGateMode: 'block',
+        voiceSttUrl: undefined,
+        voiceTtsEngine: undefined,
+        voiceChatterboxUrl: undefined,
+        voiceChatterboxModel: undefined,
+        voiceChatterboxLanguage: undefined,
+        voiceChatterboxExaggeration: undefined,
+        voiceChatterboxCfgWeight: undefined,
+        voiceChatterboxTemperature: undefined,
+        voiceChatterboxReferencePath: undefined,
+        voiceChatterboxCloningConsent: undefined,
+        voiceChatterboxAutoFallback: undefined,
+        providers: [{
+          id: 'p1', name: 'Fournisseur A', baseUrl: 'https://api.exemple.test/v1', model: 'modele-a',
+          enabled: true, allowNoKey: true, hasKey: true, keyHint: 'sk-…abcd',
+          priceInputPerM: undefined, priceOutputPerM: undefined,
+        }],
+      }),
+    }));
+    bridge!.install();
+    mount(createElement(AgentSettings));
+    await flush(25);
+    const engine = document.getElementById('voice-tts-engine') as HTMLSelectElement;
+    expect(engine).toBeTruthy();
+    await setField(engine, 'chatterbox');
+    await flush(5);
+    await setField(document.getElementById('voice-chatterbox-url') as HTMLInputElement, 'http://127.0.0.1:8180');
+    const model = document.getElementById('voice-chatterbox-model') as HTMLSelectElement;
+    await setField(model, 'turbo');
+    expect((document.getElementById('voice-chatterbox-language') as HTMLSelectElement).value).toBe('en');
+    await setField(model, 'multilingual');
+    await setField(document.getElementById('voice-chatterbox-language') as HTMLSelectElement, 'fr');
+    await setField(document.getElementById('voice-chatterbox-exaggeration') as HTMLInputElement, '0.7');
+    await setField(document.getElementById('voice-chatterbox-cfg') as HTMLInputElement, '0.3');
+    await setField(document.getElementById('voice-chatterbox-temperature') as HTMLInputElement, '');
+    await setField(document.getElementById('voice-chatterbox-reference') as HTMLInputElement, 'C:/travail/voix.wav');
+    const checkboxByLabel = (label: string) => Array.from(document.querySelectorAll('label'))
+      .find((item) => (item.textContent || '').includes(label))?.querySelector('input[type="checkbox"]') as HTMLInputElement | null;
+    const consent = checkboxByLabel('Je confirme avoir le droit');
+    const fallback = checkboxByLabel('Repli automatique sur la synthèse Windows');
+    expect(consent).toBeTruthy();
+    expect(fallback).toBeTruthy();
+    await click(consent);
+    await click(fallback);
+    for (const label of [
+      'Recherche web et lecture de pages',
+      'Navigateur intégré caché',
+      'Shell (PowerShell)',
+      'Notifications Windows',
+      'Contexte piloté par l’outil',
+      'Suggestions de question suivante',
+      'Observateur d’instincts LLM',
+      'Dictée locale (whisper.cpp optionnel)',
+    ]) {
+      const box = checkboxByLabel(label);
+      expect(box).toBeTruthy();
+      await click(box);
+    }
+    await setField(document.getElementById('agent-steps') as HTMLInputElement, '5');
+    await setField(document.getElementById('agent-context') as HTMLInputElement, '4000');
+    await setField(document.getElementById('agent-model') as HTMLInputElement, 'modele-test');
+    await setField(document.getElementById('voice-stt-url') as HTMLInputElement, 'http://127.0.0.1:9999/v1');
+    await click(checkboxByLabel('Effacer la clé enregistrée pour ce fournisseur'));
+    const catalogSelect = document.querySelector('select[aria-label="Ajouter un secours gratuit"]') as HTMLSelectElement;
+    await setField(catalogSelect, 'inconnu');
+    await setField(catalogSelect, 'gemini');
+    await flush(4);
+    expect(document.body.textContent).toContain('Confidentialité Gemini');
+
+    await click(buttonByText('Tester le pont Chatterbox'));
+    await flush(8);
+    expect(health).toHaveBeenCalledWith({ url: 'http://127.0.0.1:8180' });
+    expect(document.body.textContent).toContain('Pont joignable');
+
+    bridge!.handlers['freefall.voiceChatterboxHealth'] = vi.fn(async () => ({
+      ok: true,
+      data: { ok: false, reachable: false, url: 'http://127.0.0.1:8180', error: 'Pont absent.' },
+    }));
+    await click(buttonByText('Tester le pont Chatterbox'));
+    await flush(8);
+    expect(document.body.textContent).toContain('Pont injoignable : Pont absent.');
+
+    bridge!.handlers['freefall.voiceChatterboxHealth'] = vi.fn(async () => ({
+      ok: false,
+      error: { code: 'INVALID_INPUT', message: 'URL refusée' },
+    }));
+    await click(buttonByText('Tester le pont Chatterbox'));
+    await flush(8);
+    expect(document.body.textContent).toContain('Diagnostic impossible : URL refusée');
+
+    await click(buttonByText('Enregistrer les réglages agent'));
+    await flush(20);
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({
+      voiceTtsEngine: 'chatterbox',
+      voiceChatterboxUrl: 'http://127.0.0.1:8180',
+      voiceChatterboxModel: 'multilingual',
+      voiceChatterboxLanguage: 'fr',
+      voiceChatterboxExaggeration: 0.7,
+      voiceChatterboxCfgWeight: 0.3,
+      voiceChatterboxTemperature: 0.8,
+      voiceChatterboxReferencePath: 'C:/travail/voix.wav',
+      voiceChatterboxCloningConsent: true,
+      voiceChatterboxAutoFallback: false,
+      webEnabled: false,
+      browserEnabled: true,
+      shellEnabled: true,
+      notifyDesktop: false,
+      contextControlEnabled: true,
+      suggestionsEnabled: false,
+      instinctObserverEnabled: true,
+      voiceSttEnabled: true,
+      agentMaxSteps: 5,
+      contextBudgetTokens: 4000,
+      agentModel: 'modele-test',
+      voiceSttUrl: 'http://127.0.0.1:9999/v1',
+    }));
+    expect(document.body.textContent).toContain('Réglages agent enregistrés');
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({
+      providers: expect.arrayContaining([expect.objectContaining({ id: 'p1', clearKey: true })]),
+    }));
+    await setField(document.querySelector('[aria-label="Clé API du fournisseur de secours 1"]') as HTMLInputElement, 'sk-nouvelle');
+    await click(buttonByText('Enregistrer les réglages agent'));
+    await flush(20);
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({
+      providers: expect.arrayContaining([expect.objectContaining({ id: 'p1', apiKey: 'sk-nouvelle' })]),
+    }));
   });
 });
 
