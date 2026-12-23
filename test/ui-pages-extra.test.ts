@@ -474,6 +474,59 @@ describe('Chat : flux, arrêt, reprise, erreurs et effacement', () => {
     expect(sent[1]).toEqual({ comparison3d: false });
   });
 
+  it('joint un logiciel, un fichier ou un dossier et les affiche dans le message', async () => {
+    const history: any[] = [];
+    const sent: any[] = [];
+    const pickedKinds: string[] = [];
+    bridge.handlers['chat.list'] = vi.fn(async () => ok(history));
+    bridge.handlers['stats.get'] = vi.fn(async () => ok(sampleStats({ settings: sampleSettings({ scultaEnabled: false }) })));
+    bridge.handlers['sculta.library'] = vi.fn(async () => ok([]));
+    bridge.handlers['skills.list'] = vi.fn(async () => ok([]));
+    bridge.handlers['chat.pickAttachment'] = vi.fn(async (kind: string) => {
+      pickedKinds.push(kind);
+      return ok({
+        canceled: false,
+        attachments: kind === 'folder'
+          ? [{ id: 'att-dossier', kind: 'folder', name: 'projet', path: 'C:/travail/projet', size: 0, label: 'Dossier · 3 élément(s)' }]
+          : [{ id: 'att-exe', kind: 'software', name: 'setup.exe', path: 'C:/outils/setup.exe', size: 2048, label: 'Logiciel · 2 Ko' }],
+      });
+    });
+    bridge.handlers['chat.send'] = vi.fn(async (text: string, _runId: string, options: any) => {
+      sent.push({ text, options });
+      const attachment = options.attachmentIds?.[0] === 'att-dossier'
+        ? { id: 'att-dossier', kind: 'folder', name: 'projet', path: 'C:/travail/projet', label: 'Dossier · 3 élément(s)' }
+        : { id: 'att-exe', kind: 'software', name: 'setup.exe', path: 'C:/outils/setup.exe', label: 'Logiciel · 2 Ko' };
+      history.push(
+        { id: `u${sent.length}`, role: 'user', author: 'Vous', content: text, attachments: [attachment], created_at: '2026-12-23T10:00:00.000Z' },
+        { id: `a${sent.length}`, role: 'agent', author: 'NEXUS-01', content: 'Réponse jointe', created_at: '2026-12-23T10:00:01.000Z' },
+      );
+      return ok({ stopped: false });
+    });
+    mount(createElement(Chat));
+    await flush(25);
+
+    await click(buttonByAria('Joindre un fichier ou un logiciel'));
+    expect(pickedKinds).toEqual(['file']);
+    expect(document.body.textContent).toContain('setup.exe');
+    expect(document.querySelector('[aria-label="Pièces jointes prêtes à envoyer"]')?.textContent).toContain('Logiciel · 2 Ko');
+    await setField(field('chat-input') as HTMLTextAreaElement, 'Analyse ce logiciel');
+    await click(buttonByAria('Envoyer le message'));
+    await flush(20);
+    expect(sent[0]).toEqual({ text: 'Analyse ce logiciel', options: { comparison3d: false, attachmentIds: ['att-exe'] } });
+    expect(document.querySelector('[aria-label="Pièces jointes du message"]')?.textContent).toContain('Logiciel · 2 Ko');
+    expect(document.querySelector('[aria-label="Pièces jointes prêtes à envoyer"]')).toBeNull();
+
+    await click(buttonByAria('Joindre un dossier'));
+    expect(pickedKinds).toEqual(['file', 'folder']);
+    expect(document.querySelector('[aria-label="Pièces jointes prêtes à envoyer"]')?.textContent).toContain('Dossier · 3 élément(s)');
+    const sendButton = buttonByAria('Envoyer le message') as HTMLButtonElement;
+    expect(sendButton.disabled).toBe(false);
+    await click(sendButton);
+    await flush(20);
+    expect(sent[1]).toEqual({ text: 'Analyse les éléments joints.', options: { comparison3d: false, attachmentIds: ['att-dossier'] } });
+    expect(document.body.textContent).toContain('Analyse les éléments joints.');
+  });
+
   it('affiche l’erreur de chargement du chat', async () => {
     bridge.handlers['chat.list'] = vi.fn(async () => ok([]));
     bridge.handlers['stats.get'] = vi.fn(async () => ko('Stats indisponibles'));

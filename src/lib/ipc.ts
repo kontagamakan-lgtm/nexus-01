@@ -13,6 +13,7 @@ import type {
   AutonomyStatus,
   BackupFile,
   BudgetSummary,
+  ChatAttachment,
   ChatMessage,
   CommandDetail,
   CommandSummary,
@@ -206,7 +207,8 @@ interface NexusBridge {
   run: { cancel: (runId: string) => Promise<Envelope<{ ok: boolean }>> };
   chat: {
     list: () => Promise<Envelope<ChatMessage[]>>;
-    send: (message: string, runId: string, options?: { comparison3d?: boolean; skillId?: string; modelId?: string }) => Promise<Envelope<unknown>>;
+    pickAttachment: (kind: 'file' | 'folder') => Promise<Envelope<{ canceled?: boolean; attachments?: ChatAttachment[] }>>;
+    send: (message: string, runId: string, options?: { comparison3d?: boolean; skillId?: string; modelId?: string; attachmentIds?: string[] }) => Promise<Envelope<unknown>>;
     clear: () => Promise<Envelope<{ ok: boolean }>>;
   };
   memory: {
@@ -554,22 +556,18 @@ interface NexusBridge {
     printExport: (payload: { code: string; format?: string; path: string; printer?: string; material?: string; orient?: boolean; modifiers?: string[]; noThumbnail?: boolean }) => Promise<Envelope<ScultaPrintExportResult>>;
   };
 }
-
 declare global {
   interface Window {
     nexus?: NexusBridge;
   }
 }
-
 export const hasBridge = typeof window !== 'undefined' && typeof window.nexus === 'object';
-
 function bridge(): NexusBridge {
   if (!window.nexus) {
     throw new ApiError('NO_BRIDGE', "L'interface Windows n'est pas disponible.");
   }
   return window.nexus;
 }
-
 export const api = {
   ...createYtdlpApi(bridge, unwrap), ...createHumanizerApi(bridge, unwrap), ...createFreefallApi(bridge, unwrap), ...createUnslopApi(bridge, unwrap),
   tools: {
@@ -636,7 +634,8 @@ export const api = {
   },
   chat: {
     list: () => unwrap(bridge().chat.list()),
-    send: (message: string, runId: string, options?: { comparison3d?: boolean; skillId?: string; modelId?: string }) =>
+    pickAttachment: (kind: 'file' | 'folder') => unwrap(bridge().chat.pickAttachment(kind)),
+    send: (message: string, runId: string, options?: { comparison3d?: boolean; skillId?: string; modelId?: string; attachmentIds?: string[] }) =>
       unwrap(bridge().chat.send(message, runId, options)),
     clear: () => unwrap(bridge().chat.clear()),
   },

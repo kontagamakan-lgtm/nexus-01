@@ -71,15 +71,20 @@ contextBridge.exposeInMainWorld('nexus', {
   },
   chat: {
     list: () => invoke('chat:list'),
+    pickAttachment: (kind) => invoke('chat:pick-attachment', { kind: kind === 'folder' ? 'folder' : 'file' }),
     send: (message, runId, options) => {
       const skillId = typeof options?.skillId === 'string' ? options.skillId.trim().slice(0, 80) : '';
       const modelId = typeof options?.modelId === 'string' ? options.modelId.trim().slice(0, 80) : '';
+      const attachmentIds = Array.isArray(options?.attachmentIds)
+        ? options.attachmentIds.filter((id) => typeof id === 'string' && id).slice(0, 10)
+        : [];
       return invoke('chat:send', {
         message,
         runId,
         comparison3d: options?.comparison3d === true && !modelId,
         ...(skillId ? { skillId } : {}),
         ...(modelId ? { modelId } : {}),
+        ...(attachmentIds.length ? { attachmentIds } : {}),
       });
     },
     clear: () => invoke('chat:clear'),

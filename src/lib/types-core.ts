@@ -86,12 +86,24 @@ export interface RunResult {
   stopped?: boolean;
 }
 
+export type ChatAttachmentKind = 'file' | 'folder' | 'software';
+
+export interface ChatAttachment {
+  id: string;
+  kind: ChatAttachmentKind;
+  name: string;
+  path?: string;
+  size?: number;
+  label?: string;
+}
+
 export interface ChatMessage {
   id: string;
   conversation_id: string;
   role: 'user' | 'agent';
   content: string;
   author: string;
+  attachments?: ChatAttachment[];
   scores?: ModelResult[];
   judge_model?: string;
   score_source?: ScoreSource;

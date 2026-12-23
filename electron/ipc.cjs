@@ -50,7 +50,7 @@ const libraryPack = require('./library-pack.cjs');
 const modelPresets = require('./model-presets.cjs');
 const freeProviders = require('./free-providers.cjs');
 const keyPool = require('./key-pool.cjs');
-
+const { registerChatAttachment, chatAttachments } = require('./ipc-chat.cjs');
 function register({ app, openLog, exportData, importData, services = {}, devUrl = '' }) {
   const dataDir = services.dataDir || path.dirname(store.dbFile());
   const toolbox = services.toolbox;
@@ -419,7 +419,7 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   handleStream('tasks:run', (payload, emit) => core.runTask(store, payload, { onDelta: emit, requests, sculta: services.sculta || sculta }));
 
   handle('chat:list', () => store.listChat(200));
-  handleStream('chat:send', (payload, emit) => core.runChat(store, payload, { onDelta: emit, requests, sculta: services.sculta || sculta, dataDir }));
+  handleStream('chat:send', (payload, emit) => core.runChat(store, { ...(payload || {}), attachments: chatAttachments.resolve(payload?.attachmentIds) }, { onDelta: emit, requests, sculta: services.sculta || sculta, dataDir }));
   handle('chat:clear', () => {
     store.clearChat();
     return { ok: true };
@@ -994,6 +994,6 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   registerTools({ handle, dataDir, store, requests, services });
   // Téléchargement de médias contrôlé par yt-dlp (optionnel, sans nouvel outil agent).
   registerYtdlp({ handle, dataDir, store, requests, services });
+  registerChatAttachment({ handle, dialog });
 }
-
 module.exports = { register };

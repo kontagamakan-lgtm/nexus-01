@@ -4,9 +4,11 @@ import {
   Box,
   ChevronDown,
   ChevronUp,
+  FolderOpen,
   LoaderCircle,
   Cpu,
   MessagesSquare,
+  Paperclip,
   Scale,
   Send,
   Square,
@@ -15,6 +17,7 @@ import {
   Users,
 } from 'lucide-react';
 import BrandMark from '../components/BrandMark';
+import { MessageAttachments, PendingAttachments } from '../components/ChatAttachments';
 import GeometricMetrics from '../components/GeometricMetrics';
 import HexDictationButton from '../components/HexDictationButton'; import VoiceInputButton from '../components/VoiceInputButton'; import VoiceReadButton from '../components/VoiceReadButton';
 import ModelViewer3D from '../components/model-viewer/ModelViewer3D';
@@ -24,7 +27,7 @@ import { formatDate } from '../lib/constants';
 import { api, errorMessage } from '../lib/ipc';
 import { newId } from '../lib/id';
 import { scrollToEnd } from '../lib/scroll';
-import type { ChatMessage, LiveAnswer, ModelRow, ScultaLibraryEntry, SkillSummary } from '../lib/types';
+import type { ChatAttachment, ChatMessage, LiveAnswer, ModelRow, ScultaLibraryEntry, SkillSummary } from '../lib/types';
 
 function monotonicNow(): number {
   return Date.now();
@@ -54,6 +57,8 @@ export default function Chat() {
   const [skills, setSkills] = useState<SkillSummary[]>([]);
   const [skillId, setSkillId] = useState('');
   const [input, setInput] = useState('');
+  const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
+  const [attachingKind, setAttachingKind] = useState<'file' | 'folder' | null>(null);
   const [thinking, setThinking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string[]>([]);
@@ -143,9 +148,41 @@ export default function Chat() {
   const activeOptions = models.filter((model) => model.status === 'active');
   const inactiveOptions = models.filter((model) => model.status === 'inactive');
 
+  const attach = async (kind: 'file' | 'folder') => {
+    if (thinking || attachingKind) return;
+    setAttachingKind(kind);
+    try {
+      const picked = (await api.chat.pickAttachment(kind)) as {
+        canceled?: boolean;
+        attachments?: ChatAttachment[];
+      };
+      if (picked?.canceled) return;
+      const incoming = Array.isArray(picked?.attachments) ? picked.attachments : [];
+      if (incoming.length === 0) return;
+      const next = [...attachments];
+      let skipped = 0;
+      for (const item of incoming) {
+        if (!item?.id || next.some((row) => row.id === item.id || (item.path && row.path === item.path))) continue;
+        if (next.length >= 10) {
+          skipped += 1;
+          continue;
+        }
+        next.push(item);
+      }
+      if (next.length !== attachments.length) setAttachments(next);
+      if (skipped > 0) push('Maximum 10 pièces jointes par message.', 'info');
+    } catch (err) {
+      push(errorMessage(err), 'error');
+    } finally {
+      setAttachingKind(null);
+    }
+  };
+
   const send = async (raw?: string) => {
     const text = (raw ?? input).trim();
-    if (!text || thinking) return;
+    const currentAttachments = attachments;
+    if ((!text && currentAttachments.length === 0) || thinking) return;
+    const content = text || 'Analyse les éléments joints.';
     const runId = newId();
     const startedAt = monotonicNow();
     runRef.current = runId;
@@ -154,15 +191,17 @@ export default function Chat() {
     setInput('');
     setThinking(true);
     try {
-      const options: { comparison3d: boolean; skillId?: string; modelId?: string } = {
+      const options: { comparison3d: boolean; skillId?: string; modelId?: string; attachmentIds?: string[] } = {
         comparison3d: comparison3d && scultaEnabled && !selectedModel,
       };
       if (selectedSkill) options.skillId = selectedSkill.id;
       if (selectedModel) options.modelId = selectedModel.id;
-      const result = (await api.chat.send(text, runId, options)) as { stopped?: boolean } | null;
+      if (currentAttachments.length > 0) options.attachmentIds = currentAttachments.map((item) => item.id);
+      const result = (await api.chat.send(content, runId, options)) as { stopped?: boolean } | null;
       void api.freefall.markTiming({ runId, ms: monotonicNow() - startedAt }).catch(() => undefined);
       if (result?.stopped) {
         setLive([]);
+        setAttachments([]);
         try {
           const list = await api.chat.list();
           setMessages(list);
@@ -178,6 +217,7 @@ export default function Chat() {
       const list = await api.chat.list();
       setLive([]);
       setMessages(list);
+      setAttachments([]);
       const last = [...list].reverse().find((message) => message.role === 'agent');
       if (last) setExpanded((current) => [...new Set([...current, last.id])]);
       window.dispatchEvent(new Event('nexus:refresh'));
@@ -210,6 +250,7 @@ export default function Chat() {
     try {
       await api.chat.clear();
       setMessages([]);
+      setAttachments([]);
       setExpanded([]);
       push('Conversation effacée.', 'success');
       setConfirmClear(false);
@@ -328,6 +369,9 @@ export default function Chat() {
                 >
                   {message.content}
                 </div>
+                {!isAgent && message.attachments && message.attachments.length > 0 && (
+                  <MessageAttachments items={message.attachments} />
+                )}
                 {isAgent && (
                   <div className="mt-1">
                     <VoiceReadButton text={message.content} enabled={voiceTtsEnabled} />
@@ -695,13 +739,53 @@ export default function Chat() {
               key={suggestion}
               type="button"
               onClick={() => void send(suggestion)}
-              disabled={thinking}
+              disabled={thinking || Boolean(attachingKind)}
               className="rounded-lg border border-line bg-panel-2 px-3 py-1 text-xs text-ink-dim transition hover:border-neon/40 hover:text-ink disabled:opacity-40"
             >
               {suggestion}
             </button>
           ))}
         </div>
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-ink-dim">
+            <Paperclip className="h-3.5 w-3.5 text-neon" aria-hidden="true" />
+            Joindre
+          </span>
+          <button
+            type="button"
+            onClick={() => void attach('file')}
+            disabled={thinking || Boolean(attachingKind)}
+            aria-label="Joindre un fichier ou un logiciel"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-panel-2 px-2.5 py-1.5 text-[11px] font-semibold text-ink-dim transition hover:border-neon/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {attachingKind === 'file' ? (
+              <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            Fichier ou logiciel
+          </button>
+          <button
+            type="button"
+            onClick={() => void attach('folder')}
+            disabled={thinking || Boolean(attachingKind)}
+            aria-label="Joindre un dossier"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-panel-2 px-2.5 py-1.5 text-[11px] font-semibold text-ink-dim transition hover:border-neon/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {attachingKind === 'folder' ? (
+              <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            Dossier
+          </button>
+          <span className="text-[11px] text-ink-dim">Tous les types, sans filtre.</span>
+        </div>
+        <PendingAttachments
+          items={attachments}
+          disabled={thinking || Boolean(attachingKind)}
+          onRemove={(id) => setAttachments((current) => current.filter((item) => item.id !== id))}
+        />
         <div className="flex items-end gap-2">
           <label htmlFor="chat-input" className="sr-only">
             Votre message
@@ -750,7 +834,7 @@ export default function Chat() {
             <button
               type="button"
               onClick={() => void send()}
-              disabled={!input.trim()}
+              disabled={(!input.trim() && attachments.length === 0) || Boolean(attachingKind)}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-neon text-void transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
               aria-label="Envoyer le message"
             >
