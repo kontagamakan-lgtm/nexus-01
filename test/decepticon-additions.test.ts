@@ -453,8 +453,9 @@ describe('vérificateur de conclusions', () => {
     expect(none.verified).toBe(false);
     expect(audit.listEvents(dataDir, 20).some((row: any) => row.type === 'conclusion_verification')).toBe(true);
     const requests = { chat: vi.fn(async () => ({ content: '{"verdict":"supported","issues":[],"summary":"ok"}', tokens: 5, costUsd: 0.001, route: { model: 'juge' } })) };
-    const modeled = await verifier.verify(dataDir, settings(), requests, { text: 'Le serveur a coûté 420 euros en mars.', evidence: [{ source: 'facture', excerpt: 'Le serveur a coûté 420 euros en mars.' }], useModel: true });
+    const modeled = await verifier.verify(dataDir, settings(), requests, { text: 'Le serveur a coûté 420 euros en mars.', evidence: [{ source: 'facture', excerpt: 'Le serveur a coûté 420 euros en mars.' }], useModel: true, provider: 'Kilo Code' });
     expect(requests.chat).toHaveBeenCalledTimes(1);
+    expect(requests.chat.mock.calls[0][0].provider).toBe('Kilo Code');
     expect(modeled.model.verdict).toBe('supported');
     expect(modeled.modelCalls).toBe(1);
   });
@@ -570,11 +571,21 @@ describe('liens de connaissances', () => {
 describe('canaux IPC des ajouts', () => {
   it('enregistre les canaux attendus et relaie les actions humaines', async () => {
     const handlers = new Map<string, (payload?: any) => any>();
+    const seen: any[] = [];
     registerDecepticon({
       handle: (channel: string, fn: (payload?: any) => any) => handlers.set(channel, fn),
       dataDir,
-      store: { getSettings: () => settings(), saveSettings: () => {} },
-      requests: null,
+      store: {
+        getSettings: () => ({ ...settings(), agentModel: 'kilo-modele' }),
+        saveSettings: () => {},
+        listModels: () => [{ id: 'm-kilo', api_model: 'kilo-modele', provider: 'Kilo Code' }],
+      },
+      requests: {
+        chat: vi.fn(async (options: any) => {
+          seen.push(options);
+          return { content: '{"verdict":"supported","issues":[],"summary":"ok"}', tokens: 5, costUsd: 0.001, route: { model: 'kilo-modele' } };
+        }),
+      },
     });
     for (const channel of ['hitl:status', 'hitl:save', 'scope:save', 'audit:hmac-enable', 'security:injection-status', 'vaccine:status', 'opplan:get', 'evidence:add', 'verifier:run', 'model-profiles:list', 'skills:graph', 'skill-review:corpus', 'knowledge:graph', 'enquete:list', 'enquete:import', 'aas:list', 'aas:import', 'design:list', 'design:import', 'design:visual-scenario', 'design:passports-list', 'design:passports-save', 'uiux:list', 'uiux:import', 'packs:pins']) {
       expect(handlers.has(channel)).toBe(true);
@@ -590,7 +601,8 @@ describe('canaux IPC des ajouts', () => {
     expect(packImport.attribution).toContain('Apache-2.0');
     const evidenceRow = await handlers.get('evidence:add')?.({ runId: 'ipc', claim: 'Le serveur a coûté 420 euros en mars', source: 'test' });
     expect(evidenceRow.status).toBe('active');
-    const verified = await handlers.get('verifier:run')?.({ text: 'Le serveur a coûté 420 euros en mars.', evidence: [{ source: 'test', excerpt: 'Le serveur a coûté 420 euros en mars' }] });
+    const verified = await handlers.get('verifier:run')?.({ text: 'Le serveur a coûté 420 euros en mars.', evidence: [{ source: 'test', excerpt: 'Le serveur a coûté 420 euros en mars' }], useModel: true });
     expect(verified.verified).toBe(true);
+    expect(seen[0].provider).toBe('Kilo Code');
   });
 });

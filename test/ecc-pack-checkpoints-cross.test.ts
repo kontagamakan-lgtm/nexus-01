@@ -353,7 +353,9 @@ describe('cross-review : revue croisée multi-modèles', () => {
       reviewOk(93),
       reviewOk(95),
     ];
+    const seen: any[] = [];
     const requests = fakeChat((options, index) => {
+      seen.push(options);
       if (options.kind === 'cross_review_fix') {
         expect(options.messages[0].content).toContain('aucun outil');
         expect(options.messages[1].content).toContain('Corriger le titre');
@@ -365,6 +367,9 @@ describe('cross-review : revue croisée multi-modèles', () => {
       title: 'Proposition à corriger',
       content: 'Contenu initial à améliorer.',
       rounds: 2,
+      provider: 'Kilo Agent',
+      providerA: 'Kilo A',
+      providerB: 'Kilo B',
     });
     expect(result.rounds).toHaveLength(2);
     expect(result.rounds[0].bothPassed).toBe(false);
@@ -377,6 +382,9 @@ describe('cross-review : revue croisée multi-modèles', () => {
     expect(result.revisedContent).toBe('Contenu corrigé et propre.');
     expect(result.calls).toBe(5);
     expect(requests.chat).toHaveBeenCalledTimes(5);
+    const reviewers = seen.filter((row) => row.kind === 'cross_review');
+    expect(reviewers.map((row) => row.provider)).toEqual(['Kilo A', 'Kilo B', 'Kilo A', 'Kilo B']);
+    expect(seen.filter((row) => row.kind === 'cross_review_fix').every((row) => row.provider === 'Kilo Agent')).toBe(true);
   });
 
   it('échoue proprement sur réponse illisible, panne ou budget', async () => {
@@ -605,16 +613,31 @@ describe('ecc-pack : catalogue et import manuel au cas par cas', () => {
 describe('ipc-ecc : canaux IPC des ajouts ECC', () => {
   it('enregistre tous les canaux et relaie les actions humaines', async () => {
     const handlers = new Map<string, (payload?: any) => any>();
+    const seen: any[] = [];
     const requests = fakeChat((options) => {
+      seen.push(options);
       if (options.kind === 'cross_review') return reviewOk();
       if (options.kind === 'skill_review' || options.kind === 'instinct') return answer('[]');
+      if (options.kind === 'eval_judge') return answer('{"scores":[{"index":1,"score":90}]}');
       return answer('Réponse suffisamment longue pour le test.');
     });
-    const settings = { allowedRoot: allowedDir, agentModel: 'agent-modele', instinctObserverEnabled: false };
+    const settings = {
+      allowedRoot: allowedDir,
+      agentModel: 'agent-modele',
+      judgeModel: 'juge-modele',
+      instinctObserverEnabled: false,
+    };
+    const store = {
+      getSettings: () => settings,
+      listModels: () => [
+        { id: 'm-agent', api_model: 'agent-modele', provider: 'Kilo Code' },
+        { id: 'juge-modele', api_model: 'juge-kilo', provider: 'Kilo Code' },
+      ],
+    };
     registerAdvanced({
       handle: (channel: string, fn: (payload?: any) => any) => handlers.set(channel, fn),
       dataDir,
-      store: { getSettings: () => settings },
+      store,
       requests,
     });
     expect([...handlers.keys()].sort()).toEqual([
@@ -634,7 +657,7 @@ describe('ipc-ecc : canaux IPC des ajouts ECC', () => {
     expect(handlers.get('evals:status')!().scenarios).toHaveLength(21);
     const scenario = handlers.get('evals:save-scenario')!({ name: 'Scénario IPC', prompt: 'Réponds en une phrase complète.' });
     expect(scenario.id).toBeTruthy();
-    const evalReport = await handlers.get('evals:run')!({ scenarioIds: [scenario.id], attempts: 1 });
+    const evalReport = await handlers.get('evals:run')!({ scenarioIds: [scenario.id], attempts: 1, useJudge: true });
     expect(evalReport.results).toHaveLength(1);
     expect(handlers.get('evals:remove-scenario')!({ id: scenario.id })).toEqual({ ok: true, id: scenario.id });
 
@@ -658,6 +681,9 @@ describe('ipc-ecc : canaux IPC des ajouts ECC', () => {
       content: 'Contenu propre pour la revue croisée.',
     });
     expect(review.approved).toBe(true);
+    const ancillary = seen.filter((row) => ['eval', 'eval_judge', 'skill_review', 'cross_review'].includes(row.kind));
+    expect(ancillary.length).toBeGreaterThanOrEqual(4);
+    expect(ancillary.every((row) => row.provider === 'Kilo Code')).toBe(true);
     expect(audit.verify(dataDir).ok).toBe(true);
   });
 

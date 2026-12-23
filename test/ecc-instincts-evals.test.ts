@@ -224,10 +224,11 @@ describe('instincts : analyse déterministe, observateur et export', () => {
     ]);
     const requests = fakeChat((options: any) => {
       expect(options.kind).toBe('instinct');
+      expect(options.provider).toBe('Kilo Code');
       expect(options.messages[0].content).toContain('aucun outil');
       return answer(`\`\`\`json\n${validContent}\n\`\`\``);
     });
-    const observed = await instincts.observe(dataDir, enabled, requests);
+    const observed = await instincts.observe(dataDir, enabled, requests, { provider: 'Kilo Code' });
     expect(observed.added).toHaveLength(2);
     expect(observed.added.every((row: any) => row.source === 'observer')).toBe(true);
     expect(observed.skipped).toBe('');
@@ -641,6 +642,7 @@ describe('evals : scénarios, notation et exécution locale', () => {
     expect(failedReport.summary.calls).toBe(0);
 
     const badJudge = fakeChat((options: any) => {
+      expect(options.provider).toBe('Kilo Code');
       if (options.kind === 'eval_judge') return answer('réponse illisible');
       return answer('Réponse valide et suffisamment longue.');
     });
@@ -648,6 +650,8 @@ describe('evals : scénarios, notation et exécution locale', () => {
       scenarioIds: ['eval-sc-reponse'],
       attempts: 1,
       useJudge: true,
+      provider: 'Kilo Code',
+      judgeProvider: 'Kilo Code',
     });
     expect(judged.summary.judgeUsed).toBe(false);
     expect(judged.results[0].attempts[0].ruleReason).toContain('Juge indisponible');

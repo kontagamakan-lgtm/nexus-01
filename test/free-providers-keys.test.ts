@@ -569,3 +569,91 @@ describe('rotation de clés API par modèle', () => {
     expect(persisted.pools['bulk-success'].keys[0].lastUsedAt).toBeTruthy();
   });
 });
+
+describe('routage par fournisseur de chaque modèle', () => {
+  it('envoie un modèle Kilo vers Kilo même si le principal est Magnitude local', () => {
+    const settings = {
+      baseUrl: 'http://127.0.0.1:10100/inference/v1',
+      magnitudeBaseUrl: 'http://127.0.0.1:10100/inference/v1',
+      allowNoKey: true,
+      providers: [],
+    };
+    const routes = requestsModule.routesFor(settings, 'kilo-auto/free', { provider: 'Kilo Code' });
+    expect(routes).toHaveLength(1);
+    expect(routes[0]).toMatchObject({
+      baseUrl: 'https://api.kilo.ai/api/gateway',
+      apiKey: '',
+      allowNoKey: true,
+      model: 'kilo-auto/free',
+      provider: 'Kilo Code',
+      local: false,
+      magnitude: false,
+    });
+  });
+
+  it('garde Magnitude local pour un modèle local', () => {
+    const settings = {
+      baseUrl: 'http://127.0.0.1:10100/inference/v1',
+      magnitudeBaseUrl: 'http://127.0.0.1:10100/inference/v1',
+      allowNoKey: true,
+      providers: [],
+    };
+    const routes = requestsModule.routesFor(settings, 'hf:qwen/local', { provider: 'Fournisseur local' });
+    expect(routes[0]).toMatchObject({
+      baseUrl: 'http://127.0.0.1:10100/inference/v1',
+      apiKey: 'magnitude-local',
+      model: 'hf:qwen/local',
+      local: true,
+      magnitude: true,
+    });
+  });
+
+  it('route un modèle local vers Magnitude local quand le principal est distant', () => {
+    const settings = {
+      baseUrl: 'https://api.groq.com/openai/v1',
+      apiKey: 'sk-groq',
+      magnitudeBaseUrl: 'http://127.0.0.1:10100/inference/v1',
+      providers: [],
+    };
+    const routes = requestsModule.routesFor(settings, 'qwen-local', { provider: 'Fournisseur local' });
+    expect(routes).toHaveLength(1);
+    expect(routes[0]).toMatchObject({
+      baseUrl: 'http://127.0.0.1:10100/inference/v1',
+      apiKey: 'magnitude-local',
+      model: 'qwen-local',
+      local: true,
+      magnitude: true,
+    });
+  });
+
+  it('utilise le fournisseur configuré du modèle avant les secours', () => {
+    const settings = {
+      baseUrl: 'http://127.0.0.1:10100/inference/v1',
+      magnitudeBaseUrl: 'http://127.0.0.1:10100/inference/v1',
+      allowNoKey: true,
+      providers: [
+        { id: 'p-kilo', name: 'Kilo Code', baseUrl: 'https://api.kilo.ai/api/gateway', model: 'modele-secours', apiKey: 'sk-kilo', enabled: true },
+        { id: 'p-other', name: 'Autre', baseUrl: 'https://autre.test/v1', model: 'autre-modele', apiKey: 'sk-autre', enabled: true },
+      ],
+    };
+    const routes = requestsModule.routesFor(settings, 'kilo-auto/free', { provider: 'Kilo Code' });
+    expect(routes[0]).toMatchObject({
+      id: 'p-kilo',
+      baseUrl: 'https://api.kilo.ai/api/gateway',
+      apiKey: 'sk-kilo',
+      model: 'kilo-auto/free',
+      primary: true,
+    });
+    expect(routes.some((row: any) => row.baseUrl === settings.baseUrl)).toBe(false);
+    expect(routes[1]).toMatchObject({ id: 'p-other', model: 'autre-modele', primary: false });
+  });
+
+  it('garde le routage principal pour un fournisseur inconnu', () => {
+    const routes = requestsModule.routesFor(
+      { baseUrl: 'https://api.test/v1', apiKey: 'cle-test', providers: [] },
+      'modele-test',
+      { provider: 'Test' },
+    );
+    expect(routes[0]).toMatchObject({ baseUrl: 'https://api.test/v1', model: 'modele-test', primary: true });
+  });
+});

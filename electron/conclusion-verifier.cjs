@@ -91,7 +91,7 @@ function validEvidence(input) {
   return out;
 }
 
-async function modelPass(settings, requests, text, evidence) {
+async function modelPass(settings, requests, text, evidence, provider = '') {
   const messages = [
     {
       role: 'system',
@@ -111,6 +111,7 @@ async function modelPass(settings, requests, text, evidence) {
     settings,
     messages,
     model: settings.agentModel || '',
+    ...(provider ? { provider: String(provider).slice(0, 60) } : {}),
     temperature: 0,
     maxTokens: 600,
     timeoutMs: Math.min(30000, Number(settings.timeoutMs) || 30000),
@@ -145,7 +146,7 @@ async function verify(dataDir, settings = {}, requests = null, payload = {}) {
   let modelError = '';
   if (payload.useModel === true && requests && typeof requests.chat === 'function' && evidence.length > 0) {
     try {
-      model = await modelPass(settings, requests, text, evidence);
+      model = await modelPass(settings, requests, text, evidence, String(payload.provider || '').slice(0, 60));
     } catch (err) {
       modelError = clean(err?.message || 'Vérification modèle impossible.', 200);
     }

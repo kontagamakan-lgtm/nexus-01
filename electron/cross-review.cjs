@@ -83,7 +83,7 @@ function parseReview(content) {
   return { pass: Boolean(pass), score, issues, summary };
 }
 
-async function callReviewer({ settings, requests, role, model, kind, title, content, runId, maxTokens, temperature }) {
+async function callReviewer({ settings, requests, role, model, provider = '', kind, title, content, runId, maxTokens, temperature }) {
   const messages = [
     {
       role: 'system',
@@ -103,6 +103,7 @@ async function callReviewer({ settings, requests, role, model, kind, title, cont
     settings,
     messages,
     model: model || '',
+    ...(provider ? { provider: String(provider).slice(0, 60) } : {}),
     temperature,
     maxTokens,
     timeoutMs: Math.min(45000, Number(settings.timeoutMs) || 45000),
@@ -133,7 +134,7 @@ async function callReviewer({ settings, requests, role, model, kind, title, cont
   };
 }
 
-async function requestRevision({ settings, requests, content, issues, runId, maxTokens }) {
+async function requestRevision({ settings, requests, content, issues, runId, maxTokens, provider = '' }) {
   const messages = [
     {
       role: 'system',
@@ -152,6 +153,7 @@ async function requestRevision({ settings, requests, content, issues, runId, max
     settings,
     messages,
     model: settings.agentModel || '',
+    ...(provider ? { provider: String(provider).slice(0, 60) } : {}),
     temperature: 0.2,
     maxTokens,
     timeoutMs: Math.min(45000, Number(settings.timeoutMs) || 45000),
@@ -193,6 +195,9 @@ async function run(dataDir, settings = {}, requests = null, input = {}) {
   const maxCostUsd = Number.isFinite(maxCostRaw) ? Math.max(0.05, Math.min(MAX_COST_USD, maxCostRaw)) : 1;
   const modelA = String(input.modelA || settings.agentModel || '').slice(0, 120);
   const modelB = String(input.modelB || settings.agentModel || '').slice(0, 120);
+  const agentProvider = String(input.provider || '').slice(0, 60);
+  const providerA = String(input.providerA || agentProvider).slice(0, 60);
+  const providerB = String(input.providerB || agentProvider).slice(0, 60);
   const auditBefore = extensionAudit.auditExtension('evolution', { title, action: { type: 'cross_review', body: content } });
   const safetySensitive = kind === 'security' || auditBefore.blocked;
   const reviewId = `xrev-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
@@ -215,7 +220,7 @@ async function run(dataDir, settings = {}, requests = null, input = {}) {
     }
     const reviews = [];
     let failed = false;
-    for (const [role, model] of [['A', modelA], ['B', modelB]]) {
+    for (const [role, model, provider] of [['A', modelA, providerA], ['B', modelB, providerB]]) {
       if (!budgetState.ok || costUsd >= maxCostUsd) {
         stopped = 'budget';
         failed = true;
@@ -228,6 +233,7 @@ async function run(dataDir, settings = {}, requests = null, input = {}) {
           requests,
           role,
           model,
+          provider,
           kind: safetySensitive ? 'security' : kind,
           title,
           content: workingContent,
@@ -280,6 +286,7 @@ async function run(dataDir, settings = {}, requests = null, input = {}) {
           issues: lastIssues,
           runId: `${reviewId}-fix${round}`.slice(0, 80),
           maxTokens: 1200,
+          provider: agentProvider,
         });
         costUsd += revision.costUsd;
         tokens += revision.tokens;

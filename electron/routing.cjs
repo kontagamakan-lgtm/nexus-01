@@ -1,3 +1,18 @@
+const LOCAL_MODEL = /(fournisseur local|\blocal\b|magnitude|ollama|lm studio|llama\.cpp|llamacpp|vllm|:latest$)/i;
+
+/** Un modèle local ne doit pas ralentir les réponses des modèles distants. */
+function isLocalModel(model = {}) {
+  const text = `${model.provider || ''} ${model.api_model || ''} ${model.name || ''}`;
+  return LOCAL_MODEL.test(text);
+}
+
+/** Garde les modèles distants s’il y en a au moins un, sinon tous les modèles. */
+function preferRemoteModels(models) {
+  const list = Array.isArray(models) ? models : [];
+  const remote = list.filter((model) => !isLocalModel(model));
+  return remote.length > 0 ? remote : list;
+}
+
 /** Tirage sans remise, pondéré par le poids évolutif : tous les modèles peuvent être tirés. */
 function pickModels(models, limit, random = Math.random) {
   if (!Array.isArray(models) || models.length === 0) return [];
@@ -59,4 +74,4 @@ function estimateCategory(prompt) {
   return best;
 }
 
-module.exports = { pickModels, estimateCategory, CATEGORIES };
+module.exports = { pickModels, estimateCategory, isLocalModel, preferRemoteModels, CATEGORIES };

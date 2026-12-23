@@ -24,6 +24,7 @@ const audit = require('./audit.cjs');
 const opplan = require('./opplan.cjs');
 const evidence = require('./evidence.cjs');
 const modelProfiles = require('./model-profiles.cjs');
+const modelPresets = require('./model-presets.cjs');
 const conclusionVerifier = require('./conclusion-verifier.cjs');
 const skillGraph = require('./skill-graph.cjs');
 const knowledgeLinks = require('./knowledge-links.cjs');
@@ -121,7 +122,13 @@ function registerDecepticon({ handle, dataDir, store, requests }) {
   registerChannel('evidence:revoke', (payload) => evidence.revoke(dataDir, payload?.id, payload?.reason || ''));
 
   // Vérificateur de conclusions : déterministe, second passage LLM sur demande explicite.
-  registerChannel('verifier:run', (payload) => conclusionVerifier.verify(dataDir, settings(), requests, payload || {}));
+  registerChannel('verifier:run', (payload) => {
+    const current = settings();
+    return conclusionVerifier.verify(dataDir, current, requests, {
+      ...(payload || {}),
+      provider: modelPresets.providerForModel(store, current.agentModel),
+    });
+  });
 
   // Profils de modèles : eco, max, test et chaîne de repli.
   registerChannel('model-profiles:list', () => modelProfiles.list(settings()));

@@ -60,6 +60,7 @@ async function generate(dataDir, requests, settings = {}, input = {}) {
         { role: 'user', content: `Demande : ${prompt}\nRéponse : ${reply}` },
       ],
       model: String(input.model || settings.agentModel || '').slice(0, 120),
+      ...(input.provider ? { provider: String(input.provider).slice(0, 60) } : {}),
       temperature: 0.3,
       maxTokens: 160,
       timeoutMs: Math.min(10000, Math.max(2000, Number(settings.timeoutMs) || 8000)),

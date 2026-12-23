@@ -11,7 +11,7 @@ const {
   geometricFailure,
   parseTargetDimensions,
 } = require('./scoring.cjs');
-const { pickModels, estimateCategory } = require('./routing.cjs');
+const { pickModels, estimateCategory, isLocalModel, preferRemoteModels } = require('./routing.cjs');
 const { buildChatMessages } = require('./history.cjs');
 const { pickTargets, evolve } = require('./core-evolution.cjs');
 const ai = require('./ai.cjs');
@@ -66,6 +66,7 @@ async function askModel(settings, model, messages, maxTokens, onDelta, signal, r
       ? await requests.chat({
           settings,
           model: model.api_model,
+          provider: model.provider || '',
           messages,
           ...options,
           kind: 'orchestration',
@@ -214,7 +215,8 @@ function selectJudge(store, candidates) {
     const configured = active.find((m) => m.id === settings.judgeModel);
     if (configured && !candidateIds.has(configured.id)) return configured;
   }
-  return active.find((m) => !candidateIds.has(m.id)) || null;
+  const others = active.filter((m) => !candidateIds.has(m.id));
+  return others.find((m) => !isLocalModel(m)) || others[0] || null;
 }
 
 async function rankResponses(store, prompt, candidates, options = {}) {
@@ -325,6 +327,7 @@ async function rankResponses(store, prompt, candidates, options = {}) {
       ? await options.requests.chat({
           settings,
           model: judge.api_model,
+          provider: judge.provider || '',
           messages: judgePrompt(prompt, candidates),
           temperature: 0,
           maxTokens: 500,
@@ -426,8 +429,8 @@ async function runTaskInner(store, input, options, runId, controller) {
   const started = Date.now();
   const category = estimateCategory(prompt);
   const chosen = comparison3d
-    ? pickComparison3dModels(active, settings)
-    : pickModels(answerPool(active, settings.judgeModel), settings.maxParallel);
+    ? pickComparison3dModels(preferRemoteModels(active), settings)
+    : pickModels(preferRemoteModels(answerPool(active, settings.judgeModel)), settings.maxParallel);
   const targetDimensions = comparison3d ? parseTargetDimensions(prompt, settings.scultaUnit) : null;
   assertBudget(store, settings, chosen.length + (!comparison3d && settings.autoJudge ? 1 : 0));
   const emit = streamEmitter({ ...input, runId }, options);
@@ -701,8 +704,8 @@ async function runChatInner(store, input, options, runId, controller) {
   const chosen = explicitModel
     ? [explicitModel]
     : comparison3d
-      ? pickComparison3dModels(active, settings)
-      : pickModels(answerPool(active, settings.judgeModel), settings.maxParallel);
+      ? pickComparison3dModels(preferRemoteModels(active), settings)
+      : pickModels(preferRemoteModels(answerPool(active, settings.judgeModel)), settings.maxParallel);
   const targetDimensions = comparison3d ? parseTargetDimensions(message, settings.scultaUnit) : null;
   assertBudget(store, settings, chosen.length + (!comparison3d && !explicitModel && settings.autoJudge ? 1 : 0));
   const selectedSkill = chosenSkillContext(input, options);

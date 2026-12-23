@@ -251,7 +251,7 @@ function parseObserverJson(content) {
  * Observateur LLM séparé : sans outil, sur résumé déjà masqué, désactivé par défaut.
  * Les secrets et consignes d’injection sont refusés avant enregistrement.
  */
-async function observe(dataDir, settings = {}, requests = null) {
+async function observe(dataDir, settings = {}, requests = null, options = {}) {
   if (!settings.instinctObserverEnabled) {
     throw new ValidationError('L’observateur LLM des instincts est désactivé. Activez-le dans Paramètres > Agent.');
   }
@@ -286,6 +286,7 @@ async function observe(dataDir, settings = {}, requests = null) {
     settings,
     messages,
     model: settings.agentModel || '',
+    ...(options.provider ? { provider: String(options.provider).slice(0, 60) } : {}),
     temperature: 0.1,
     maxTokens: 600,
     timeoutMs: Math.min(45000, Number(settings.timeoutMs) || 45000),

@@ -229,7 +229,7 @@ function parseLlmSuggestions(content) {
 }
 
 /** Revue LLM optionnelle : résumés sans corps complet, aucun outil, aucune action appliquée. */
-async function llmReview(dataDir, settings = {}, requests = null) {
+async function llmReview(dataDir, settings = {}, requests = null, options = {}) {
   if (!requests || typeof requests.chat !== 'function') throw new ValidationError('Fournisseur de modèles indisponible.');
   const analysis = analyze(dataDir);
   const active = analysis.items.filter((item) => item.status === 'active').slice(0, MAX_LLM_ITEMS);
@@ -260,6 +260,7 @@ async function llmReview(dataDir, settings = {}, requests = null) {
     settings,
     messages,
     model: settings.agentModel || '',
+    ...(options.provider ? { provider: String(options.provider).slice(0, 60) } : {}),
     temperature: 0.1,
     maxTokens: 800,
     timeoutMs: Math.min(45000, Number(settings.timeoutMs) || 45000),

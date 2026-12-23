@@ -398,10 +398,30 @@ async function addFree(store, settings = {}, options = {}) {
   };
 }
 
+/** Retrouve le fournisseur d’un modèle stocké, par identifiant ou par modèle API. */
+function providerForModel(storeOrModels, modelRef) {
+  const wanted = String(modelRef || '').trim().toLowerCase();
+  if (!wanted) return '';
+  let rows = [];
+  try {
+    if (typeof storeOrModels?.listModels === 'function') rows = storeOrModels.listModels();
+    else if (Array.isArray(storeOrModels)) rows = storeOrModels;
+  } catch {
+    rows = [];
+  }
+  const row = (Array.isArray(rows) ? rows : []).find((item) => (
+    item
+    && (String(item.id || '').trim().toLowerCase() === wanted
+      || String(item.api_model || '').trim().toLowerCase() === wanted)
+  ));
+  return row ? String(row.provider || '').trim().slice(0, 60) : '';
+}
+
 module.exports = {
   MAX_TRIO,
   MAX_SYNC,
   providerFor,
+  providerForModel,
   trioFor,
   providerModelIds,
   providerListing,

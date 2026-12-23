@@ -64,15 +64,15 @@ function createAgent(options = {}) {
     if (input.modelId && store) {
       const model = store.listModels().find((row) => row.id === input.modelId && row.status === 'active');
       if (!model) throw new ValidationError('Modèle actif introuvable.');
-      return { apiModel: model.api_model, label: model.name };
+      return { apiModel: model.api_model, label: model.name, provider: model.provider || '' };
     }
-    if (input.model) return { apiModel: String(input.model).slice(0, 120), label: String(input.model).slice(0, 120) };
+    if (input.model) return { apiModel: String(input.model).slice(0, 120), label: String(input.model).slice(0, 120), provider: String(input.provider || '').slice(0, 60) };
     if (store) {
       const active = store.listModels().filter((model) => model.status === 'active');
-      if (active.length > 0) return { apiModel: active[0].api_model, label: active[0].name };
+      if (active.length > 0) return { apiModel: active[0].api_model, label: active[0].name, provider: active[0].provider || '' };
     }
-    if (settings.agentModel) return { apiModel: settings.agentModel, label: settings.agentModel };
-    return { apiModel: '', label: '' };
+    if (settings.agentModel) return { apiModel: settings.agentModel, label: settings.agentModel, provider: '' };
+    return { apiModel: '', label: '', provider: '' };
   }
   function makeController(runId) {
     const abort = new AbortController();
@@ -127,6 +127,7 @@ function createAgent(options = {}) {
           reply: state.reply,
           runId: state.runId,
           model: state.model,
+          provider: state.modelProvider || '',
         });
         state.suggestions = result.items || [];
         state.suggestionCostUsd = Number(result.costUsd) || 0;
@@ -464,7 +465,7 @@ function createAgent(options = {}) {
           answer = await requests.chat({
             settings,
             messages: trimmed,
-            model: state.model,
+            model: state.model, provider: state.modelProvider || '',
             temperature: Number.isFinite(Number(state.temperatureOverride)) ? Number(state.temperatureOverride) : 0.2,
             maxTokens: 1200,
             timeoutMs: Number(settings.timeoutMs) || 45000,
@@ -785,7 +786,7 @@ function createAgent(options = {}) {
     const resolvedProfile = !profile && !input.modelId && !input.model && wantedProfile
       ? modelProfiles.resolve(settings, wantedProfile)
       : null;
-    const resolved = resolveModel(profile ? { ...input, model: profileModel || settings.agentModel || '' } : resolvedProfile ? { ...input, model: resolvedProfile.model } : input, settings);
+    const resolved = resolveModel(profile ? { ...input, model: profileModel || settings.agentModel || '', provider: provider?.name || '' } : resolvedProfile ? { ...input, model: resolvedProfile.model } : input, settings);
     if (!resolved.apiModel) throw new ValidationError('Aucun modèle actif. Ajoutez un modèle dans le Hub.');
     const runId = input.runId && /^[a-zA-Z0-9_-]{1,80}$/.test(input.runId)
       ? input.runId
@@ -821,8 +822,7 @@ function createAgent(options = {}) {
       prompt,
       messages: [{ role: 'user', content: contentParts.join('\n') }],
       steps: 0,
-      model: resolved.apiModel,
-      modelLabel: resolved.label,
+      model: resolved.apiModel, modelProvider: resolved.provider || '', modelLabel: resolved.label,
       status: 'running',
       stopReason: '',
       reply: '',

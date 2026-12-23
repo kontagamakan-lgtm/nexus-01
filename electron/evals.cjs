@@ -499,7 +499,7 @@ function parseJudgeScores(content, count) {
   return scores;
 }
 
-async function judgeScenario({ settings, requests, scenario, attempts, judgeModel, context = '' }) {
+async function judgeScenario({ settings, requests, scenario, attempts, judgeModel, judgeProvider = '', context = '' }) {
   const blocks = attempts.map((attempt, index) => `### Réponse ${index + 1}\n${String(attempt.reply || '(vide)').slice(0, 2000)}`);
   const messages = [
     {
@@ -520,6 +520,7 @@ async function judgeScenario({ settings, requests, scenario, attempts, judgeMode
     settings,
     messages,
     model: judgeModel || settings.judgeModel || settings.agentModel || '',
+    ...(judgeProvider ? { provider: String(judgeProvider).slice(0, 60) } : {}),
     temperature: 0.1,
     maxTokens: 500,
     timeoutMs: Math.min(45000, Number(settings.timeoutMs) || 45000),
@@ -588,6 +589,8 @@ async function run(dataDir, settings = {}, requests = null, input = {}) {
   let stopped = '';
   let judgeUsed = false;
   const judgeModel = String(input.judgeModel || settings.judgeModel || settings.agentModel || '').slice(0, 120);
+  const agentProvider = String(input.provider || '').slice(0, 60);
+  const judgeProvider = String(input.judgeProvider || agentProvider).slice(0, 60);
   const judgeThreshold = normalizeJudgeThreshold(settings);
 
   for (const scenario of scenarios) {
@@ -627,6 +630,7 @@ async function run(dataDir, settings = {}, requests = null, input = {}) {
             { role: 'user', content: scenario.prompt },
           ],
           model: settings.agentModel || '',
+          ...(agentProvider ? { provider: agentProvider } : {}),
           temperature: 0.1,
           maxTokens: 400,
           timeoutMs: Number(settings.timeoutMs) || 45000,
@@ -676,7 +680,7 @@ async function run(dataDir, settings = {}, requests = null, input = {}) {
           ...attempt,
           reply: fullReplies[index] || attempt.reply,
         }));
-        const judged = await judgeScenario({ dataDir, settings, requests, scenario, attempts: judgeAttempts, judgeModel, context: evalContext });
+        const judged = await judgeScenario({ dataDir, settings, requests, scenario, attempts: judgeAttempts, judgeModel, judgeProvider, context: evalContext });
         judgeUsed = true;
         totalCostUsd += judged.costUsd;
         scenarioCost += judged.costUsd;

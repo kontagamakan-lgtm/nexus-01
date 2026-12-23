@@ -5,6 +5,7 @@ const aiModule = require('./ai.cjs');
 const budget = require('./budget.cjs');
 const keyPool = require('./key-pool.cjs');
 const freeProviders = require('./free-providers.cjs');
+const modelPresets = require('./model-presets.cjs');
 const { countTokens } = require('./context.cjs');
 const {
   isMagnitudeEndpoint,
@@ -30,7 +31,107 @@ function priceField(row, key) {
   return Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
-/** Construit la liste ordonnée des routes : principal puis fournisseurs de secours. */
+function normalizeProvider(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+function labelForBaseUrl(baseUrl) {
+  try {
+    return modelPresets.providerFor({ baseUrl });
+  } catch {
+    return '';
+  }
+}
+
+function matchingProviderRow(settings, wantedProvider) {
+  const wanted = normalizeProvider(wantedProvider);
+  if (!wanted) return null;
+  const rows = Array.isArray(settings.providers) ? settings.providers : [];
+  return rows.find((row) => {
+    if (!row || row.enabled === false) return false;
+    const baseUrl = cleanBase(row.baseUrl);
+    if (!baseUrl) return false;
+    if (normalizeProvider(row.name) === wanted || normalizeProvider(row.id) === wanted) return true;
+    if (normalizeProvider(labelForBaseUrl(baseUrl)) === wanted) return true;
+    if ((wanted === 'local' || wanted === 'fournisseur local') && isLocalEndpoint(baseUrl)) return true;
+    if (wanted === 'magnitude' && isMagnitudeEndpoint(baseUrl)) return true;
+    return false;
+  }) || null;
+}
+
+function matchingCatalogProvider(wantedProvider) {
+  const wanted = normalizeProvider(wantedProvider);
+  if (!wanted) return null;
+  return freeProviders.PROVIDERS.find((provider) => (
+    normalizeProvider(provider.id) === wanted || normalizeProvider(provider.label) === wanted
+  )) || null;
+}
+
+function providerRowRoute(settings, row, model) {
+  const baseUrl = cleanBase(row.baseUrl);
+  if (!baseUrl || !model) return null;
+  const magnitude = isMagnitudeEndpoint(baseUrl);
+  const catalogFree = Boolean(freeProviders.providerForBaseUrl(baseUrl));
+  const apiKey = row.apiKey || (magnitude ? settings.magnitudeRemoteKey || (!isLoopbackUrl(baseUrl) ? '' : LOCAL_API_KEY) : '');
+  return {
+    id: String(row.id || 'provider'),
+    label: String(row.name || 'Fournisseur').slice(0, 80),
+    provider: String(row.name || 'fournisseur').slice(0, 60),
+    baseUrl,
+    apiKey,
+    model,
+    primary: true,
+    allowNoKey: !apiKey && row.allowNoKey === true,
+    local: catalogFree ? false : row.local === true || isLocalEndpoint(baseUrl),
+    magnitude,
+    priceInputPerM: catalogFree ? 0 : priceField(row, 'priceInputPerM'),
+    priceOutputPerM: catalogFree ? 0 : priceField(row, 'priceOutputPerM'),
+  };
+}
+
+function catalogProviderRoute(catalog, settings, model) {
+  const baseUrl = cleanBase(catalog.baseUrl);
+  if (!baseUrl || !model) return null;
+  return {
+    id: `catalog-${catalog.id}`,
+    label: catalog.label,
+    provider: catalog.label,
+    baseUrl,
+    apiKey: '',
+    model,
+    primary: true,
+    allowNoKey: catalog.keyless === true && settings.allowNoKey === true,
+    local: false,
+    magnitude: false,
+    priceInputPerM: 0,
+    priceOutputPerM: 0,
+  };
+}
+
+function localProviderRoute(settings, model) {
+  const baseUrl = cleanBase(settings.magnitudeBaseUrl);
+  if (!baseUrl || !model) return null;
+  const magnitude = isMagnitudeEndpoint(baseUrl);
+  const apiKey = magnitude
+    ? settings.magnitudeRemoteKey || (isLocalEndpoint(baseUrl) ? LOCAL_API_KEY : settings.apiKey || LOCAL_API_KEY)
+    : settings.apiKey || '';
+  return {
+    id: 'local-magnitude',
+    label: 'Magnitude (local)',
+    provider: 'Fournisseur local',
+    baseUrl,
+    apiKey,
+    model,
+    primary: true,
+    allowNoKey: !apiKey && settings.allowNoKey === true,
+    local: isLocalEndpoint(baseUrl),
+    magnitude,
+    priceInputPerM: 0,
+    priceOutputPerM: 0,
+  };
+}
+
+/** Construit la liste ordonnée des routes : fournisseur du modèle puis secours. */
 function routesFor(settings = {}, wantedModel = '', options = {}) {
   const routes = [];
   const seen = new Set();
@@ -53,13 +154,43 @@ function routesFor(settings = {}, wantedModel = '', options = {}) {
   const primaryBase = cleanBase(settings.baseUrl);
   const primaryMagnitude = isMagnitudeEndpoint(primaryBase);
   const primaryFree = Boolean(freeProviders.providerForBaseUrl(primaryBase));
+  const wantedProvider = String(options.provider || '').trim();
+  const wantedKey = normalizeProvider(wantedProvider);
+  const primaryLabel = normalizeProvider(labelForBaseUrl(primaryBase));
+  const primaryIsLocal = isLocalEndpoint(primaryBase);
+  const wantedIsLocal = wantedKey === 'local' || wantedKey === 'fournisseur local';
+  const primaryMatches = !wantedKey
+    || primaryLabel === wantedKey
+    || (primaryMagnitude && wantedKey === 'magnitude')
+    || (wantedIsLocal && primaryIsLocal);
+  let selectedRoute = null;
+  let selectedPrimary = primaryMatches;
+  let matchedProviderId = '';
+  if (!primaryMatches) {
+    selectedPrimary = false;
+    const configured = matchingProviderRow(settings, wantedProvider);
+    const catalog = configured ? null : matchingCatalogProvider(wantedProvider);
+    if (configured) {
+      selectedRoute = providerRowRoute(settings, configured, primaryModel);
+      matchedProviderId = String(configured.id || '');
+    } else if (catalog && cleanBase(catalog.baseUrl) !== primaryBase) {
+      selectedRoute = catalogProviderRoute(catalog, settings, primaryModel);
+    } else if (catalog) {
+      selectedPrimary = true;
+    } else if (wantedIsLocal) {
+      selectedRoute = localProviderRoute(settings, primaryModel);
+      if (!selectedRoute) selectedPrimary = true;
+    } else {
+      selectedPrimary = true;
+    }
+  }
   // Route Magnitude : clé réseau dédiée, clé locale factice en loopback, ou clé explicite du fournisseur distant.
   const primaryKey = primaryMagnitude
     ? settings.magnitudeRemoteKey
       || (isLocalEndpoint(primaryBase) ? LOCAL_API_KEY : settings.apiKey || LOCAL_API_KEY)
     : settings.apiKey || '';
   const primaryAllowNoKey = !primaryKey && settings.allowNoKey === true;
-  if (primaryBase && (primaryKey || primaryAllowNoKey || poolExists(primaryModel)) && primaryModel) {
+  if (selectedPrimary && primaryBase && (primaryKey || primaryAllowNoKey || poolExists(primaryModel)) && primaryModel) {
     add({
       id: 'primary',
       label: primaryMagnitude ? 'Magnitude (principal)' : 'Principal',
@@ -74,10 +205,13 @@ function routesFor(settings = {}, wantedModel = '', options = {}) {
       priceInputPerM: primaryFree ? 0 : priceField(settings, 'priceInputPerM'),
       priceOutputPerM: primaryFree ? 0 : priceField(settings, 'priceOutputPerM'),
     });
+  } else if (!selectedPrimary && selectedRoute && (selectedRoute.apiKey || selectedRoute.allowNoKey || poolExists(selectedRoute.model))) {
+    add(selectedRoute);
   }
   const providers = Array.isArray(settings.providers) ? settings.providers : [];
   for (const row of providers) {
     if (!row || row.enabled === false) continue;
+    if (matchedProviderId && String(row.id || '') === matchedProviderId) continue;
     const baseUrl = cleanBase(row.baseUrl);
     if (!baseUrl) continue;
     const magnitude = isMagnitudeEndpoint(baseUrl);
@@ -87,7 +221,7 @@ function routesFor(settings = {}, wantedModel = '', options = {}) {
     const fallbackModel = String(row.model || primaryModel || '').trim();
     // Si Magnitude est le fournisseur principal, chaque modèle NEXUS-01 garde son ID exact
     // (Alpha, Beta, Juge). En secours depuis le cloud, le modèle configuré sur la ligne prime.
-    const model = magnitude && primaryMagnitude && wantedModel ? String(wantedModel).trim() : fallbackModel;
+    const model = magnitude && primaryMagnitude && selectedPrimary && wantedModel ? String(wantedModel).trim() : fallbackModel;
     const allowNoKey = !apiKey && row.allowNoKey === true;
     if ((!apiKey && !allowNoKey && !poolExists(model)) || !model) continue;
     add({
@@ -159,7 +293,10 @@ function createRequests(options = {}) {
     const messages = Array.isArray(request.messages) ? request.messages : [];
     const maxTokens = Math.max(64, Math.min(8192, Number(request.maxTokens) || 1400));
     const promptTokensEstimate = messages.reduce((sum, message) => sum + countTokens(message?.content || '') + 6, 0);
-    let routes = routesFor(settings, request.model || '', hasPool ? { hasPool } : undefined);
+    let routes = routesFor(settings, request.model || '', {
+      ...(hasPool ? { hasPool } : {}),
+      provider: request.provider || '',
+    });
     if (routes.length === 0) {
       throw new AppError('NOT_CONFIGURED', 'Aucun fournisseur configuré. Ajoutez une clé API dans Paramètres.');
     }
@@ -364,7 +501,14 @@ function createRequests(options = {}) {
     throw error;
   }
 
-  return { chat, routesFor: (settings, model) => routesFor(settings, model, hasPool ? { hasPool } : undefined), routeStatus };
+  return {
+    chat,
+    routesFor: (settings, model, routeOptions = {}) => routesFor(settings, model, {
+      ...routeOptions,
+      ...(hasPool ? { hasPool } : {}),
+    }),
+    routeStatus,
+  };
 }
 
 module.exports = { createRequests, routesFor, routeStatus, maskKey };
