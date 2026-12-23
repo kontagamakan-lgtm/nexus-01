@@ -304,6 +304,12 @@ contacter le mainteneur du dépôt en privé.
   masqués par `redactText` avant stockage, bornés (nom 120 caractères, 8 éléments de liste,
   240 caractères par élément, modèle 2500 caractères, 100 passeports) et aucune donnée n’est
   envoyée à un fournisseur. Aucun nouvel outil agent ni stockage séparé.
+- Objectifs et rôles : stockage dans l’artefact chiffré existant `goals-roles.json`, textes
+  masqués par `redactText` avant stockage et bornés (100 objectifs, 100 rôles, champs
+  limités). Le rôle lié à un objectif ne peut pas être supprimé sans réaffectation.
+  Source `goals-roles` distincte de l’auto-évolution, aucun accès à `evolution.json`,
+  aucun outil agent, onglet, scénario ou script ajouté. Audit `goal_created`,
+  `goal_updated`, `goal_deleted`, `role_created`, `role_updated`, `role_deleted`.
 - Adaptateur externe `tools/design-dna-engine/` : Python, hors Electron, hors noyau, opt-in.
   NEXUS-01 ne l’installe pas, ne l’importe pas et aucun canal Electron ne le lance. Pour le
   rendu Chromium/Playwright : JavaScript désactivé, requêtes HTTP(S) bloquées, assets locaux
@@ -376,6 +382,13 @@ contacter le mainteneur du dépôt en privé.
   Aucun outil agent, onglet, scénario, hook ou MCP ajouté. Toujours 62 outils agent,
   12 onglets et 21 scénarios par défaut.
 - Vérifications Paperclip : `npx vitest run test/paperclip-pack.test.ts`.
+- OpenSEO (pack Markdown seul, sans script) : import manuel via `openseo:list` et
+  `openseo:import`, manifeste SHA-256 vérifié et épingles `pack: open-seo`, aucune
+  entrée existante écrasée, source `open-seo` distincte de l’auto-évolution, audit
+  `openseo_import` et `openseo_import_blocked`. Aucun serveur MCP, accès DataForSEO,
+  compte, base de données, crawler ou script ajouté. Toujours 62 outils agent, 12 onglets
+  et 21 scénarios par défaut.
+- Vérifications OpenSEO : `npx vitest run test/open-seo-pack.test.ts`.
 - Unslop Anything (pack Markdown seul, sans script) : import manuel via `unslop:list` et
   `unslop:import`, manifeste SHA-256 vérifié et épingles `pack: unslop-anything`, aucune
   entrée existante écrasée, source `unslop-anything` distincte de l’auto-évolution, audit

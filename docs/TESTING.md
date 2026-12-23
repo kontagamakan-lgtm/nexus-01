@@ -597,6 +597,25 @@ Les scripts de vérification coupent WebGL par défaut (`disable-gpu`, `disable-
   12 onglets et 21 scénarios.
 - Aucun script, aucun appel réseau et aucun modèle réel ne sont nécessaires.
 
+## OpenSEO
+
+- `npx vitest run test/open-seo-pack.test.ts` : catalogue de 15 éléments (10 compétences
+  et 5 commandes), manifeste SHA-256, licence MIT 2026 Ben Senescu, provenance, absence
+  de script, d’URL ou d’asset, refus d’un manifeste altéré avec audit
+  `openseo_import_blocked`, import avec audit `openseo_import`, épingles `pack: open-seo`,
+  source distincte de `evolution`, non-écrasement, refus d’une épingle modifiée sans
+  `allowRepin`, expansion des commandes `/openseo-*`, canaux IPC, carte Revue et
+  invariants 62 outils, 12 onglets et 21 scénarios.
+- Aucun script, aucun appel réseau et aucun modèle réel ne sont nécessaires.
+
+## Objectifs et rôles
+
+- `npx vitest run test/goals-roles.test.ts` : stockage chiffré `goals-roles.json`, masquage
+  des secrets, création et mise à jour des objectifs et rôles, source `goals-roles`,
+  refus d’un rôle lié, validation des dates et statuts, canaux IPC, panneau dans Revue,
+  invariants 62 outils, 12 onglets et 21 scénarios, séparation de l’auto-évolution.
+- Aucun script, aucun appel réseau et aucun modèle réel ne sont nécessaires.
+
 ## Humanizer
 
 - `npx vitest run test/humanizer-pack.test.ts` : catalogue de 2 éléments (compétence

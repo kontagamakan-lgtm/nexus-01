@@ -16,10 +16,12 @@ const ytdlpPack = require('./ytdlp-pack.cjs');
 const humanizerPack = require('./humanizer-pack.cjs');
 const superpowersPack = require('./superpowers-pack.cjs');
 const paperclipPack = require('./paperclip-pack.cjs');
+const openseoPack = require('./openseo-pack.cjs');
 const unslopPack = require('./unslop-anything-pack.cjs');
 const stickmanPack = require('./stickman-pack.cjs');
 const stickmanScenario = require('./stickman-scenario.cjs');
 const designPassports = require('./design-passports.cjs');
+const goalsRoles = require('./goals-roles.cjs');
 const hitlPolicy = require('./hitl-policy.cjs');
 const scopeGuard = require('./scope-guard.cjs');
 const audit = require('./audit.cjs');
@@ -67,11 +69,18 @@ function registerDecepticon({ handle, dataDir, store, requests }) {
   registerChannel('superpowers:import', (payload) => superpowersPack.importItems(dataDir, payload || {}));
   registerChannel('paperclip:list', () => paperclipPack.list());
   registerChannel('paperclip:import', (payload) => paperclipPack.importItems(dataDir, payload || {}));
+  registerChannel('openseo:list', () => openseoPack.list());
+  registerChannel('openseo:import', (payload) => openseoPack.importItems(dataDir, payload || {}));
   registerChannel('unslop:list', () => unslopPack.list());
   registerChannel('unslop:import', (payload) => unslopPack.importItems(dataDir, payload || {}));
   registerChannel('stickman:eval-scenario', () => stickmanScenario.addStickmanScenario(dataDir));
   registerChannel('design:passports-list', (payload) => designPassports.list(dataDir, settings(), payload || {}));
   registerChannel('design:passports-save', (payload) => designPassports.save(dataDir, settings(), payload || {}));
+  registerChannel('goals-roles:list', () => goalsRoles.list(dataDir));
+  registerChannel('goals-roles:save-goal', (payload) => goalsRoles.saveGoal(dataDir, payload || {}));
+  registerChannel('goals-roles:delete-goal', (payload) => goalsRoles.deleteGoal(dataDir, payload?.id));
+  registerChannel('goals-roles:save-role', (payload) => goalsRoles.saveRole(dataDir, payload || {}));
+  registerChannel('goals-roles:delete-role', (payload) => goalsRoles.deleteRole(dataDir, payload?.id));
   registerChannel('packs:pins', () => packManifest.listPins(dataDir));
 
   // Politique HITL déclarative, gérée par l’utilisateur uniquement.

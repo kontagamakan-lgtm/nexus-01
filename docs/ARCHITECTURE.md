@@ -248,6 +248,14 @@ artefacts sont chiffrés (DPAPI / AES-256-GCM) ; sans chiffrement Windows dispon
   intégré à `ReviewPanel.tsx` (toujours 12 onglets). Adaptateur externe optionnel
   `tools/design-dna-engine/` (Python/Pillow/numpy/Playwright, hors Electron, non importé
   par le noyau) : mesure, comparaison de pixels, SVG, rendu PNG Chromium et bundles `.dnab`.
+- Objectifs et rôles : module `goals-roles.cjs`, stockage local dans l’artefact chiffré
+  existant `goals-roles.json` (ajouté aux sauvegardes et à la migration), textes masqués
+  par `redactText`, bornes 100 objectifs et 100 rôles. Source `goals-roles` distincte de
+  l’auto-évolution : ce module ne lit ni ne modifie `evolution.json`, les compétences ou
+  les commandes. Canaux IPC `goals-roles:list`, `goals-roles:save-goal`,
+  `goals-roles:delete-goal`, `goals-roles:save-role`, `goals-roles:delete-role`. Panneau
+  `GoalsRolesPanel.tsx` intégré à `ReviewPanel.tsx` (toujours 12 onglets). Aucun nouvel
+  outil agent, aucun scénario et aucune action automatique.
 - Pack Markdown `packs/stickman-video/` (4 compétences françaises et 3 commandes
   `/video-stickman`, `/verifier-video-stickman`, `/kit-video-stickman`, adapté de
   Stickman Video Director, Copyright (c) 2026 Stickman Video Director contributors,
@@ -334,6 +342,21 @@ artefacts sont chiffrés (DPAPI / AES-256-GCM) ; sans chiffrement Windows dispon
   Better Auth, le SSO/RBAC, le cloud, le multi-organisation, le mobile, la facturation,
   les adaptateurs externes, les heartbeats comme démon, les plugins/hooks et les scripts
   sont écartés. Toujours 62 outils agent, 12 onglets et 21 scénarios par défaut.
+- OpenSEO (pack Markdown statique, aucun outil agent, aucun onglet, aucun scénario) :
+  `packs/open-seo/` adapte en français les méthodes SEO d’`every-app/open-seo` (MIT
+  © 2026 Ben Senescu, commit `0c8af8d291f42416aa86535eaf107b08538eaae0`) avec 10
+  compétences (méthode, projet, mots-clés, intentions et pages, audit de page, audit
+  technique, contenu, visibilité IA, concurrents, liens) et 5 commandes
+  `/openseo-projet`, `/openseo-mots-cles`, `/openseo-audit`, `/openseo-visibilite` et
+  `/openseo-rapport`. `electron/openseo-pack.cjs` gère liste, import manuel, manifeste
+  et épingles SHA-256, audit `openseo_import` / `openseo_import_blocked`, refus
+  d’écraser une entrée existante et source `open-seo` distincte de l’auto-évolution ;
+  canaux `openseo:list` et `openseo:import`, pont `src/lib/types-openseo.ts` +
+  `src/lib/ipc-openseo.ts`, carte dans la Revue. Le serveur et l’hébergement
+  Cloudflare/EveryApp, les comptes, la base de données, les paiements, le MCP OpenSEO,
+  l’API DataForSEO, les données payantes, le crawler automatique, les files de travaux,
+  les notifications, les exports serveur et les scripts sont écartés. Toujours 62
+  outils agent, 12 onglets et 21 scénarios par défaut.
 - Unslop Anything (pack Markdown statique, aucun outil agent, aucun onglet, aucun
   scénario) : `packs/unslop-anything/` adapte en français la méthode
   `erkamyaman/unslop-anything` 4.0.0 (MIT, © 2026 Erkam Yaman, commit `d1f2597`), avec

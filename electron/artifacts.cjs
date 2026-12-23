@@ -31,6 +31,7 @@ const JSON_FILES = [
   'routines.json',
   'skill-review.json',
   'design-passports.json',
+  'goals-roles.json',
   'model-key-pools.json',
   'infisical.json',
   'affine-docs.json',

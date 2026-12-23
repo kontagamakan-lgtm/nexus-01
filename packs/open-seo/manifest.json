@@ -1,0 +1,146 @@
+{
+  "manifestVersion": 1,
+  "packVersion": "1.0.0",
+  "id": "open-seo",
+  "title": "Pack OpenSEO",
+  "license": "MIT",
+  "attribution": "Adaptation française des méthodes SEO d’OpenSEO (github.com/every-app/open-seo), commit 0c8af8d291f42416aa86535eaf107b08538eaae0, Copyright (c) 2026 Ben Senescu, licence MIT. Markdown seul, source distincte de l’auto-évolution, aucun outil ni droit nouveau.",
+  "items": [
+    {
+      "kind": "skill",
+      "file": "skills/audit-seo-page.md",
+      "name": "audit-seo-page",
+      "title": "Audit SEO d’une page : constats observés et priorités",
+      "description": "À utiliser pour auditer une page précise. Vérifie titre, meta description, H1, contenu, liens, canonical, indexabilité et signaux de confiance avec des preuves lisibles.",
+      "chars": 1744,
+      "sha256": "816efd321f6faee6dd46f8e1d316e2dea2d6c1903916e77b2235facadca80e88"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/audit-technique.md",
+      "name": "audit-technique",
+      "title": "Audit technique SEO : indexation, vitesse et parcours",
+      "description": "À utiliser pour vérifier les bases techniques observables d’un site. Contrôle robots, sitemap, redirections, canonical, erreurs, mobile et vitesse avec une lecture manuelle bornée.",
+      "chars": 1884,
+      "sha256": "5e4bde51b543877de953e7e2606f6c6b5d2662ede8b09bcded45567b3e86223f"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/concurrents-et-lacunes.md",
+      "name": "concurrents-et-lacunes",
+      "title": "Concurrents et lacunes : comparer seulement ce qui est visible",
+      "description": "À utiliser pour analyser un ou plusieurs concurrents SEO. Compare les pages et thèmes publiquement observables, sans inventer de trafic, de backlinks ni de volumes de recherche.",
+      "chars": 1671,
+      "sha256": "8f56c7033a028732a5ff8eab000c915ef48802ec8ed69c7ec41ccbb4cd449714"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/contenu-et-eeat.md",
+      "name": "contenu-et-eeat",
+      "title": "Contenu et confiance : utile, précis et vérifiable",
+      "description": "À utiliser pour rédiger ou améliorer un contenu SEO. Priorise l’utilité réelle, l’expérience, les sources et la clarté, sans inventer d’auteur, de preuve ni de citation.",
+      "chars": 1635,
+      "sha256": "1834deffe07740cbb03e81e29a0b074a5d4a44030f87293ac03e688a192e874b"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/intentions-et-pages.md",
+      "name": "intentions-et-pages",
+      "title": "Intentions et pages : une requête claire par URL",
+      "description": "À utiliser pour regrouper des mots-clés et les relier à des pages existantes ou à créer. Évite la cannibalisation, le bourrage et les pages sans intention distincte.",
+      "chars": 1852,
+      "sha256": "5e50710406e081cf894370d6f1dc1deacaa04090123c1834aebd0f194b4c752c"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/liens-et-autorite.md",
+      "name": "liens-et-autorite",
+      "title": "Liens et autorité : prospection propre et sans spam",
+      "description": "À utiliser pour chercher des liens utiles et des pages ressources. Propose une prospection manuelle pertinente, sans achat de liens, sans envoi massif et sans suivi caché.",
+      "chars": 1634,
+      "sha256": "3ee918e99119ec11d765c3989db02baf0516ecf2c218564651b6e8e4ee51e836"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/methode-openseo.md",
+      "name": "methode-openseo",
+      "title": "Méthode OpenSEO : auditer et améliorer un site localement",
+      "description": "Point d’entrée du pack OpenSEO adapté à NEXUS-01. Guide les audits SEO, mots-clés, contenus et visibilité IA avec les outils locaux existants, sans API payante ni serveur MCP.",
+      "chars": 2611,
+      "sha256": "a0c6bc72717692968ca73c891dae57e6dc9649010cde658f9308e67c7b6cbd7c"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/projet-seo.md",
+      "name": "projet-seo",
+      "title": "Projet SEO : cadrer le site, le marché et les objectifs",
+      "description": "À utiliser au début d’un travail SEO ou quand le contexte manque. Définit site, marché, audience, objectifs, concurrents, pages clés et préférences, puis le range dans la mémoire projet locale.",
+      "chars": 2041,
+      "sha256": "45967f751c7588ffbda04a204b8addb61ea9471d177526f698642ad0063d941a"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/recherche-mots-cles.md",
+      "name": "recherche-mots-cles",
+      "title": "Recherche de mots-clés : demandes réelles et priorités honnêtes",
+      "description": "À utiliser pour transformer un sujet en liste de requêtes utiles. Classe par intention et difficulté observable sans inventer de volume de recherche ni de score de difficulté.",
+      "chars": 2077,
+      "sha256": "6777884fd1419977288d7dabdbfb8fde746004c0ea7f319e289172ee4f32b4d7"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/visibilite-ia.md",
+      "name": "visibilite-ia",
+      "title": "Visibilité IA : réponses citées et preuves observables",
+      "description": "À utiliser pour réfléchir à la présence d’une marque dans les réponses IA. Propose des questions réalistes, observe les citations fournies ou accessibles et recommande des pages utiles sans faux suivi.",
+      "chars": 1850,
+      "sha256": "c416ec6e55a365aa4dd3f737035d448acbee02b7cc29037a53f92afae4c979c0"
+    },
+    {
+      "kind": "command",
+      "file": "commands/openseo-audit.md",
+      "name": "openseo-audit",
+      "title": "/openseo-audit",
+      "description": "Audit SEO OpenSEO : vérifier une page et les bases techniques avec des preuves observées et des priorités claires.",
+      "chars": 531,
+      "sha256": "f9d09806b1e232a7babaf63fbc2bb541c12130e32d586c1979e03bee4d510eba"
+    },
+    {
+      "kind": "command",
+      "file": "commands/openseo-mots-cles.md",
+      "name": "openseo-mots-cles",
+      "title": "/openseo-mots-cles",
+      "description": "Mots-clés SEO : proposer des requêtes classées par intention et page cible, sans volume inventé.",
+      "chars": 484,
+      "sha256": "2400047a21571a7d3e700898adecfd25b5beb131039f2e7ceeb2b12125863375"
+    },
+    {
+      "kind": "command",
+      "file": "commands/openseo-projet.md",
+      "name": "openseo-projet",
+      "title": "/openseo-projet",
+      "description": "Projet SEO : cadrer le site, le marché, les objectifs, les concurrents et les pages clés dans la mémoire locale.",
+      "chars": 493,
+      "sha256": "edaafa7b176c15a5c13f33469d4e83e6800e4f87ad8a739abdb3509c5c246d24"
+    },
+    {
+      "kind": "command",
+      "file": "commands/openseo-rapport.md",
+      "name": "openseo-rapport",
+      "title": "/openseo-rapport",
+      "description": "Rapport SEO OpenSEO : transformer les constats en synthèse claire avec priorités, preuves et limites.",
+      "chars": 548,
+      "sha256": "0aec31b647211f5e7df8fac995a439e5ec9c9afa0c707dc8b148ea8b4f635a15"
+    },
+    {
+      "kind": "command",
+      "file": "commands/openseo-visibilite.md",
+      "name": "openseo-visibilite",
+      "title": "/openseo-visibilite",
+      "description": "Visibilité IA OpenSEO : préparer des questions réalistes et analyser les citations observées sans faux suivi automatique.",
+      "chars": 544,
+      "sha256": "7718c1fd12ad8f7f5109393d9a6e469a856d795c062fccf96b9cf0ffbf7f0b63"
+    }
+  ],
+  "count": 15
+}

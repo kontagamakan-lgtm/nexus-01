@@ -190,6 +190,19 @@ export function samplePaperclipPack(patch: Record<string, any> = {}): any {
   };
 }
 
+export function sampleOpenSeoPack(patch: Record<string, any> = {}): any {
+  return {
+    id: 'open-seo', title: 'Pack OpenSEO', version: '1.0.0', license: 'MIT',
+    attribution: 'Adaptation française des méthodes SEO d’OpenSEO (github.com/every-app/open-seo), commit 0c8af8d291f42416aa86535eaf107b08538eaae0, Copyright (c) 2026 Ben Senescu, licence MIT. Markdown seul, source distincte de l’auto-évolution, aucun outil ni droit nouveau.',
+    manifestStatus: { ok: true, problems: [], checked: 0, total: 0 },
+    items: [
+      { id: 'skill:methode-openseo', kind: 'skill', name: 'methode-openseo', title: 'Méthode OpenSEO : auditer et améliorer un site localement', description: 'Point d’entrée du pack OpenSEO adapté à NEXUS-01.', chars: 1500, maxChars: 200000, valid: true, error: '', findings: [] },
+      { id: 'command:openseo-audit', kind: 'command', name: 'openseo-audit', title: '/openseo-audit', description: 'Audit SEO OpenSEO : vérifier une page et les bases techniques.', chars: 450, maxChars: 100000, valid: true, error: '', findings: [] },
+    ],
+    limits: { maxSkills: 80, maxCommands: 80, maxSkillChars: 200000, maxCommandChars: 100000, maxImportItems: 24 }, ...patch,
+  };
+}
+
 export function sampleUnslopPack(patch: Record<string, any> = {}): any {
   return {
     id: 'unslop-anything', title: 'Pack Unslop Anything', version: '1.0.0', license: 'MIT',
@@ -389,6 +402,8 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'superpowersPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Superpowers', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'paperclipPack.list': return samplePaperclipPack();
     case 'paperclipPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Paperclip', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
+    case 'openseoPack.list': return sampleOpenSeoPack();
+    case 'openseoPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack OpenSEO', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'unslopPack.list': return sampleUnslopPack();
     case 'unslopPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Unslop Anything', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'freefall.list': return sampleFreefallPack();
@@ -607,6 +622,16 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'design.visualScenario': return { created: false, scenario: { id: 'eval-sc-design', name: 'Design DNA - Fidélité visuelle', prompt: '', mustContain: '', mustNotContain: '', minChars: 160, createdAt: '' } };
     case 'design.passportsList': return { items: [], total: 0, matched: 0, obsidianEnabled: false, limits: { maxPassports: 100 } };
     case 'design.passportsSave': return { id: 'psp-1', ...(args[0] || {}), createdAt: '' };
+    case 'goalsRoles.list': return {
+      source: 'goals-roles', storage: 'artifact',
+      goals: [{ id: 'obj-1', title: 'Augmenter les visites utiles', description: '', ownerRoleId: 'rol-1', metric: 'Visites utiles par mois', target: '1000', current: '250', status: 'en_cours', dueDate: '2027-01-31', source: 'goals-roles', createdAt: '2026-12-23T10:00:00.000Z', updatedAt: '2026-12-23T10:00:00.000Z' }],
+      roles: [{ id: 'rol-1', name: 'Responsable SEO', mission: 'Faire connaître le site', responsibilities: 'Audits et contenus', status: 'actif', source: 'goals-roles', createdAt: '2026-12-23T10:00:00.000Z', updatedAt: '2026-12-23T10:00:00.000Z' }],
+      total: { goals: 1, roles: 1 }, counts: { goals: { en_cours: 1, atteint: 0, en_retard: 0, abandonne: 0 }, roles: { actif: 1, inactif: 0 } }, limits: { maxGoals: 100, maxRoles: 100 },
+    };
+    case 'goalsRoles.saveGoal': return { id: 'obj-new', ...(args[0] || {}), source: 'goals-roles', createdAt: '2026-12-23T10:00:00.000Z', updatedAt: '2026-12-23T10:00:00.000Z' };
+    case 'goalsRoles.deleteGoal': return { deleted: true, id: args[0] };
+    case 'goalsRoles.saveRole': return { id: 'rol-new', ...(args[0] || {}), source: 'goals-roles', createdAt: '2026-12-23T10:00:00.000Z', updatedAt: '2026-12-23T10:00:00.000Z' };
+    case 'goalsRoles.deleteRole': return { deleted: true, id: args[0] };
     case 'stickman.list': return { license: 'MIT', attribution: 'Adapté de Stickman Video Director', manifestStatus: { ok: true, problems: [], checked: 0, total: 0 }, items: [], limits: { maxSkills: 50, maxCommands: 50, maxSkillChars: 12000, maxCommandChars: 4000, maxImportItems: 20 } };
     case 'stickman.importItems': return { imported: [], skipped: [], errors: [], attribution: '' };
     case 'uiux.list': return { license: 'MIT', attribution: 'Adapté de UI UX Pro Max', manifestStatus: { ok: true, problems: [], checked: 0, total: 0 }, items: [], limits: { maxSkills: 50, maxCommands: 50, maxSkillChars: 200000, maxCommandChars: 100000, maxImportItems: 20 } };

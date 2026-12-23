@@ -381,6 +381,13 @@ contextBridge.exposeInMainWorld('nexus', {
     passportsList: (payload) => invoke('design:passports-list', payload),
     passportsSave: (payload) => invoke('design:passports-save', payload),
   },
+  goalsRoles: {
+    list: () => invoke('goals-roles:list'),
+    saveGoal: (payload) => invoke('goals-roles:save-goal', payload),
+    deleteGoal: (id) => invoke('goals-roles:delete-goal', { id }),
+    saveRole: (payload) => invoke('goals-roles:save-role', payload),
+    deleteRole: (id) => invoke('goals-roles:delete-role', { id }),
+  },
   stickman: {
     list: () => invoke('stickman:list'),
     importItems: (items, allowRepin) => invoke('stickman:import', { items, allowRepin: allowRepin === true }),
@@ -421,6 +428,10 @@ contextBridge.exposeInMainWorld('nexus', {
   paperclipPack: {
     list: () => invoke('paperclip:list'),
     importItems: (items, allowRepin) => invoke('paperclip:import', { items, allowRepin: allowRepin === true }),
+  },
+  openseoPack: {
+    list: () => invoke('openseo:list'),
+    importItems: (items, allowRepin) => invoke('openseo:import', { items, allowRepin: allowRepin === true }),
   },
   unslopPack: {
     list: () => invoke('unslop:list'),
