@@ -608,6 +608,25 @@ describe('routage par fournisseur de chaque modèle', () => {
     });
   });
 
+  it('garde le fournisseur principal local sur un port personnalisé', () => {
+    const settings = {
+      baseUrl: 'http://127.0.0.1:54321/v1',
+      apiKey: 'cle-locale',
+      magnitudeBaseUrl: 'http://127.0.0.1:10100/inference/v1',
+      providers: [],
+    };
+    const routes = requestsModule.routesFor(settings, 'alpha', { provider: 'Local' });
+    expect(routes).toHaveLength(1);
+    expect(routes[0]).toMatchObject({
+      baseUrl: settings.baseUrl,
+      apiKey: 'cle-locale',
+      model: 'alpha',
+      primary: true,
+      local: true,
+      magnitude: false,
+    });
+  });
+
   it('route un modèle local vers Magnitude local quand le principal est distant', () => {
     const settings = {
       baseUrl: 'https://api.groq.com/openai/v1',

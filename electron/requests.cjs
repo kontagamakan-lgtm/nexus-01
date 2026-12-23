@@ -53,7 +53,7 @@ function matchingProviderRow(settings, wantedProvider) {
     if (!baseUrl) return false;
     if (normalizeProvider(row.name) === wanted || normalizeProvider(row.id) === wanted) return true;
     if (normalizeProvider(labelForBaseUrl(baseUrl)) === wanted) return true;
-    if ((wanted === 'local' || wanted === 'fournisseur local') && isLocalEndpoint(baseUrl)) return true;
+    if ((wanted === 'local' || wanted === 'fournisseur local') && (isLocalEndpoint(baseUrl) || isLoopbackUrl(baseUrl))) return true;
     if (wanted === 'magnitude' && isMagnitudeEndpoint(baseUrl)) return true;
     return false;
   }) || null;
@@ -82,7 +82,7 @@ function providerRowRoute(settings, row, model) {
     model,
     primary: true,
     allowNoKey: !apiKey && row.allowNoKey === true,
-    local: catalogFree ? false : row.local === true || isLocalEndpoint(baseUrl),
+    local: catalogFree ? false : row.local === true || isLocalEndpoint(baseUrl) || isLoopbackUrl(baseUrl),
     magnitude,
     priceInputPerM: catalogFree ? 0 : priceField(row, 'priceInputPerM'),
     priceOutputPerM: catalogFree ? 0 : priceField(row, 'priceOutputPerM'),
@@ -124,7 +124,7 @@ function localProviderRoute(settings, model) {
     model,
     primary: true,
     allowNoKey: !apiKey && settings.allowNoKey === true,
-    local: isLocalEndpoint(baseUrl),
+    local: isLocalEndpoint(baseUrl) || isLoopbackUrl(baseUrl),
     magnitude,
     priceInputPerM: 0,
     priceOutputPerM: 0,
@@ -157,7 +157,7 @@ function routesFor(settings = {}, wantedModel = '', options = {}) {
   const wantedProvider = String(options.provider || '').trim();
   const wantedKey = normalizeProvider(wantedProvider);
   const primaryLabel = normalizeProvider(labelForBaseUrl(primaryBase));
-  const primaryIsLocal = isLocalEndpoint(primaryBase);
+  const primaryIsLocal = isLocalEndpoint(primaryBase) || isLoopbackUrl(primaryBase);
   const wantedIsLocal = wantedKey === 'local' || wantedKey === 'fournisseur local';
   const primaryMatches = !wantedKey
     || primaryLabel === wantedKey
@@ -200,7 +200,7 @@ function routesFor(settings = {}, wantedModel = '', options = {}) {
       model: primaryModel,
       primary: true,
       allowNoKey: primaryAllowNoKey,
-      local: primaryFree ? false : isLocalEndpoint(primaryBase),
+      local: primaryFree ? false : isLocalEndpoint(primaryBase) || isLoopbackUrl(primaryBase),
       magnitude: primaryMagnitude,
       priceInputPerM: primaryFree ? 0 : priceField(settings, 'priceInputPerM'),
       priceOutputPerM: primaryFree ? 0 : priceField(settings, 'priceOutputPerM'),
@@ -233,7 +233,7 @@ function routesFor(settings = {}, wantedModel = '', options = {}) {
       model,
       primary: false,
       allowNoKey,
-      local: catalogFree ? false : row.local === true || isLocalEndpoint(baseUrl),
+      local: catalogFree ? false : row.local === true || isLocalEndpoint(baseUrl) || isLoopbackUrl(baseUrl),
       magnitude,
       priceInputPerM: catalogFree ? 0 : priceField(row, 'priceInputPerM'),
       priceOutputPerM: catalogFree ? 0 : priceField(row, 'priceOutputPerM'),
