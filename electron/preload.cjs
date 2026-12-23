@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const invoke = (channel, payload) => ipcRenderer.invoke(channel, payload);
 const subscribe = (channel, callback) => {
@@ -6,6 +6,61 @@ const subscribe = (channel, callback) => {
   ipcRenderer.on(channel, listener);
   return () => ipcRenderer.removeListener(channel, listener);
 };
+const chatDropListeners = new Set();
+
+function notifyChatDrop(result) {
+  for (const callback of [...chatDropListeners]) {
+    try {
+      callback(result);
+    } catch {
+      // Un abonnement retire ne doit pas bloquer les autres.
+    }
+  }
+}
+
+function droppedPaths(dataTransfer) {
+  const paths = [];
+  const add = (file) => {
+    if (!file) return;
+    try {
+      const filePath = webUtils.getPathForFile(file);
+      if (filePath && !paths.includes(filePath)) paths.push(filePath);
+    } catch {
+      // Fichier synthétique sans chemin réel : ignoré.
+    }
+  };
+  for (const file of Array.from(dataTransfer?.files || [])) add(file);
+  if (paths.length === 0) {
+    for (const item of Array.from(dataTransfer?.items || [])) {
+      if (item.kind === 'file') add(item.getAsFile());
+    }
+  }
+  return paths;
+}
+
+function hasDroppedFiles(event) {
+  return Array.from(event.dataTransfer?.types || []).includes('Files');
+}
+
+globalThis.addEventListener('dragover', (event) => {
+  if (hasDroppedFiles(event)) event.preventDefault();
+}, true);
+globalThis.addEventListener('drop', (event) => {
+  if (!hasDroppedFiles(event)) return;
+  event.preventDefault();
+  if (!globalThis.location.hash.startsWith('#/chat')) return;
+  const paths = droppedPaths(event.dataTransfer);
+  if (paths.length === 0) {
+    notifyChatDrop({ canceled: false, attachments: [], error: 'Aucun fichier ou dossier détecté dans le dépôt.' });
+    return;
+  }
+  invoke('chat:drop-attachments', { paths })
+    .then((result) => {
+      if (result?.ok) notifyChatDrop(result.data || { canceled: true, attachments: [] });
+      else notifyChatDrop({ canceled: false, attachments: [], error: result?.error?.message || 'Import du dépôt impossible.' });
+    })
+    .catch(() => notifyChatDrop({ canceled: false, attachments: [], error: 'Import du dépôt impossible.' }));
+}, true);
 
 contextBridge.exposeInMainWorld('nexus', {
   tools: {
@@ -88,6 +143,13 @@ contextBridge.exposeInMainWorld('nexus', {
       });
     },
     clear: () => invoke('chat:clear'),
+    onDropAttachments: (callback) => {
+      if (typeof callback !== 'function') return () => {};
+      chatDropListeners.add(callback);
+      return () => {
+        chatDropListeners.delete(callback);
+      };
+    },
   },
   stream: {
     onDelta: (callback) => subscribe('stream:delta', callback),

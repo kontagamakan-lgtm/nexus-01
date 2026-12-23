@@ -19,6 +19,7 @@ const SUBSCRIPTIONS: Record<string, string> = {
   'approval.onRequest': 'approval',
   'notifications.onEvent': 'notification',
   'models.onSynced': 'modelsSync',
+  'chat.onDropAttachments': 'chatDrop',
 };
 
 export function sampleSettings(patch: Record<string, any> = {}): any {

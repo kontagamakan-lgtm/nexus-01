@@ -527,6 +527,60 @@ describe('Chat : flux, arrêt, reprise, erreurs et effacement', () => {
     expect(document.body.textContent).toContain('Analyse les éléments joints.');
   });
 
+  it('accepte le glisser-déposer de fichiers et de dossiers avec la même limite', async () => {
+    bridge.handlers['chat.list'] = vi.fn(async () => ok([]));
+    bridge.handlers['stats.get'] = vi.fn(async () => ok(sampleStats({ settings: sampleSettings({ scultaEnabled: false }) })));
+    bridge.handlers['sculta.library'] = vi.fn(async () => ok([]));
+    bridge.handlers['skills.list'] = vi.fn(async () => ok([]));
+    mount(createElement(Chat));
+    await flush(25);
+    const root = document.querySelector('[aria-label="Conversation"]')?.parentElement as HTMLElement;
+    const dropEvent = (type: string) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'dataTransfer', {
+        value: { types: ['Files'], files: [], items: [], dropEffect: '' },
+      });
+      return event;
+    };
+    expect(document.querySelector('[aria-label="Zone de dépôt des pièces jointes"]')).toBeNull();
+    await act(async () => {
+      root.dispatchEvent(dropEvent('dragenter'));
+    });
+    expect(document.querySelector('[aria-label="Zone de dépôt des pièces jointes"]')).toBeTruthy();
+    expect(document.body.textContent).toContain('Déposez les fichiers ou dossiers ici');
+
+    const dropped = [
+      { id: 'drop-file', kind: 'file', name: 'note.txt', path: 'C:/essai/note.txt', size: 8, label: 'TXT · 8 o' },
+      { id: 'drop-folder', kind: 'folder', name: 'dossier', path: 'C:/essai/dossier', size: 0, label: 'Dossier · 2 élément(s)' },
+      ...Array.from({ length: 9 }, (_, index) => ({
+        id: `drop-${index}`,
+        kind: 'file',
+        name: `f${index}.txt`,
+        path: `C:/essai/f${index}.txt`,
+        size: 1,
+        label: 'TXT · 1 o',
+      })),
+    ];
+    await act(async () => {
+      bridge.emit('chatDrop', { canceled: false, attachments: dropped });
+    });
+    await flush(8);
+    expect(document.querySelectorAll('[aria-label="Pièces jointes prêtes à envoyer"] li')).toHaveLength(10);
+    expect(document.querySelector('[aria-label="Pièces jointes prêtes à envoyer"]')?.textContent).toContain('Dossier · 2 élément(s)');
+    expect(document.body.textContent).toContain('Maximum 10 pièces jointes par message.');
+
+    await act(async () => {
+      root.dispatchEvent(dropEvent('drop'));
+    });
+    expect(document.querySelector('[aria-label="Zone de dépôt des pièces jointes"]')).toBeNull();
+
+    await act(async () => {
+      bridge.emit('chatDrop', { canceled: false, attachments: [], error: 'Dépôt refusé.' });
+    });
+    await flush(6);
+    expect(document.body.textContent).toContain('Dépôt refusé.');
+  });
+
   it('affiche l’erreur de chargement du chat', async () => {
     bridge.handlers['chat.list'] = vi.fn(async () => ok([]));
     bridge.handlers['stats.get'] = vi.fn(async () => ko('Stats indisponibles'));

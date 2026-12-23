@@ -210,6 +210,7 @@ interface NexusBridge {
     pickAttachment: (kind: 'file' | 'folder') => Promise<Envelope<{ canceled?: boolean; attachments?: ChatAttachment[] }>>;
     send: (message: string, runId: string, options?: { comparison3d?: boolean; skillId?: string; modelId?: string; attachmentIds?: string[] }) => Promise<Envelope<unknown>>;
     clear: () => Promise<Envelope<{ ok: boolean }>>;
+    onDropAttachments: (callback: (result: { canceled?: boolean; attachments?: ChatAttachment[]; error?: string }) => void) => () => void;
   };
   memory: {
     status: () => Promise<Envelope<MemoryStatus>>;
@@ -638,8 +639,8 @@ export const api = {
     send: (message: string, runId: string, options?: { comparison3d?: boolean; skillId?: string; modelId?: string; attachmentIds?: string[] }) =>
       unwrap(bridge().chat.send(message, runId, options)),
     clear: () => unwrap(bridge().chat.clear()),
-  },
-  memory: {
+    onDropAttachments: (callback: (result: { canceled?: boolean; attachments?: ChatAttachment[]; error?: string }) => void) => bridge().chat.onDropAttachments(callback),
+  }, memory: {
     status: () => unwrap(bridge().memory.status()),
     install: () => unwrap(bridge().memory.install()),
     pickFolder: () => unwrap(bridge().memory.pickFolder()),

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Box,
@@ -39,6 +39,22 @@ const SUGGESTIONS = [
   'Écris une fonction qui inverse une chaîne',
 ];
 
+const MAX_CHAT_ATTACHMENTS = 10;
+
+function mergeAttachmentList(current: ChatAttachment[], incoming: ChatAttachment[]) {
+  const next = [...current];
+  let skipped = 0;
+  for (const item of incoming) {
+    if (!item?.id || next.some((row) => row.id === item.id || (item.path && row.path === item.path))) continue;
+    if (next.length >= MAX_CHAT_ATTACHMENTS) {
+      skipped += 1;
+      continue;
+    }
+    next.push(item);
+  }
+  return { attachments: next, added: next.length > current.length, skipped };
+}
+
 export default function Chat() {
   const { push } = useToast();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -59,6 +75,7 @@ export default function Chat() {
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   const [attachingKind, setAttachingKind] = useState<'file' | 'folder' | null>(null);
+  const [dragging, setDragging] = useState(false);
   const [thinking, setThinking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string[]>([]);
@@ -67,6 +84,8 @@ export default function Chat() {
   const [stopping, setStopping] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const runRef = useRef<string | null>(null);
+  const attachmentsRef = useRef<ChatAttachment[]>([]);
+  const dragDepthRef = useRef(0);
 
   useEffect(() => {
     let alive = true;
@@ -148,6 +167,42 @@ export default function Chat() {
   const activeOptions = models.filter((model) => model.status === 'active');
   const inactiveOptions = models.filter((model) => model.status === 'inactive');
 
+  useEffect(() => {
+    attachmentsRef.current = attachments;
+  }, [attachments]);
+
+  const appendAttachments = useCallback((incoming: ChatAttachment[]) => {
+    if (!Array.isArray(incoming) || incoming.length === 0) return;
+    const { attachments: next, added, skipped } = mergeAttachmentList(attachmentsRef.current, incoming);
+    if (added) {
+      attachmentsRef.current = next;
+      setAttachments(next);
+    }
+    if (skipped > 0) push('Maximum 10 pièces jointes par message.', 'info');
+  }, [push]);
+
+  const clearAttachments = useCallback(() => {
+    attachmentsRef.current = [];
+    setAttachments([]);
+  }, []);
+
+  const removeAttachment = (id: string) => {
+    const next = attachmentsRef.current.filter((item) => item.id !== id);
+    attachmentsRef.current = next;
+    setAttachments(next);
+  };
+
+  useEffect(() => {
+    return api.chat.onDropAttachments((result) => {
+      if (!result || result.canceled || thinking) return;
+      if (result.error) {
+        push(result.error, 'error');
+        return;
+      }
+      appendAttachments(Array.isArray(result.attachments) ? result.attachments : []);
+    });
+  }, [appendAttachments, push, thinking]);
+
   const attach = async (kind: 'file' | 'folder') => {
     if (thinking || attachingKind) return;
     setAttachingKind(kind);
@@ -157,20 +212,7 @@ export default function Chat() {
         attachments?: ChatAttachment[];
       };
       if (picked?.canceled) return;
-      const incoming = Array.isArray(picked?.attachments) ? picked.attachments : [];
-      if (incoming.length === 0) return;
-      const next = [...attachments];
-      let skipped = 0;
-      for (const item of incoming) {
-        if (!item?.id || next.some((row) => row.id === item.id || (item.path && row.path === item.path))) continue;
-        if (next.length >= 10) {
-          skipped += 1;
-          continue;
-        }
-        next.push(item);
-      }
-      if (next.length !== attachments.length) setAttachments(next);
-      if (skipped > 0) push('Maximum 10 pièces jointes par message.', 'info');
+      appendAttachments(Array.isArray(picked?.attachments) ? picked.attachments : []);
     } catch (err) {
       push(errorMessage(err), 'error');
     } finally {
@@ -201,7 +243,7 @@ export default function Chat() {
       void api.freefall.markTiming({ runId, ms: monotonicNow() - startedAt }).catch(() => undefined);
       if (result?.stopped) {
         setLive([]);
-        setAttachments([]);
+        clearAttachments();
         try {
           const list = await api.chat.list();
           setMessages(list);
@@ -217,7 +259,7 @@ export default function Chat() {
       const list = await api.chat.list();
       setLive([]);
       setMessages(list);
-      setAttachments([]);
+      clearAttachments();
       const last = [...list].reverse().find((message) => message.role === 'agent');
       if (last) setExpanded((current) => [...new Set([...current, last.id])]);
       window.dispatchEvent(new Event('nexus:refresh'));
@@ -250,7 +292,7 @@ export default function Chat() {
     try {
       await api.chat.clear();
       setMessages([]);
-      setAttachments([]);
+      clearAttachments();
       setExpanded([]);
       push('Conversation effacée.', 'success');
       setConfirmClear(false);
@@ -269,7 +311,45 @@ export default function Chat() {
       : Math.max(1, Math.min(activeModels, parallel));
 
   return (
-    <div className="flex h-[calc(100dvh-11rem)] min-h-[480px] flex-col overflow-hidden rounded-2xl border border-line bg-panel">
+    <div
+      className="relative flex h-[calc(100dvh-11rem)] min-h-[480px] flex-col overflow-hidden rounded-2xl border border-line bg-panel"
+      onDragEnter={(event) => {
+        if (!Array.from(event.dataTransfer?.types || []).includes('Files') || thinking || attachingKind) return;
+        event.preventDefault();
+        dragDepthRef.current += 1;
+        setDragging(true);
+      }}
+      onDragOver={(event) => {
+        if (!Array.from(event.dataTransfer?.types || []).includes('Files') || thinking || attachingKind) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+      }}
+      onDragLeave={(event) => {
+        if (!Array.from(event.dataTransfer?.types || []).includes('Files')) return;
+        dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+        if (dragDepthRef.current === 0) setDragging(false);
+      }}
+      onDrop={(event) => {
+        if (Array.from(event.dataTransfer?.types || []).includes('Files')) event.preventDefault();
+        dragDepthRef.current = 0;
+        setDragging(false);
+      }}
+    >
+      {dragging && !thinking && (
+        <div
+          role="region"
+          aria-label="Zone de dépôt des pièces jointes"
+          className="pointer-events-none absolute inset-3 z-30 flex items-center justify-center rounded-2xl border-2 border-dashed border-neon bg-void/85 p-6 text-center backdrop-blur-sm"
+        >
+          <div>
+            <Paperclip className="mx-auto mb-2 h-7 w-7 text-neon" aria-hidden="true" />
+            <p className="font-semibold">Déposez les fichiers ou dossiers ici</p>
+            <p className="mt-1 text-xs text-ink-dim">
+              Même préparation et même limite de {MAX_CHAT_ATTACHMENTS} pièces jointes.
+            </p>
+          </div>
+        </div>
+      )}
       <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
           <BrandMark className="h-9 w-9 shrink-0" />
@@ -779,12 +859,14 @@ export default function Chat() {
             )}
             Dossier
           </button>
-          <span className="text-[11px] text-ink-dim">Tous les types, sans filtre.</span>
+          <span className="text-[11px] text-ink-dim">
+            Tous les types, sans filtre. Vous pouvez aussi glisser-déposer ici.
+          </span>
         </div>
         <PendingAttachments
           items={attachments}
           disabled={thinking || Boolean(attachingKind)}
-          onRemove={(id) => setAttachments((current) => current.filter((item) => item.id !== id))}
+          onRemove={removeAttachment}
         />
         <div className="flex items-end gap-2">
           <label htmlFor="chat-input" className="sr-only">

@@ -17,6 +17,13 @@ function registerChatAttachment({ handle, dialog }) {
     }
     return { canceled: false, attachments: chatAttachments.prepareAndRegister(picked.filePaths) };
   });
+  handle('chat:drop-attachments', (payload) => {
+    const paths = Array.isArray(payload?.paths)
+      ? payload.paths.filter((item) => typeof item === 'string' && item.trim().length > 0 && item.length <= 3000)
+      : [];
+    if (paths.length === 0) return { canceled: true, attachments: [] };
+    return { canceled: false, attachments: chatAttachments.prepareAndRegister(paths) };
+  });
 }
 
 module.exports = { registerChatAttachment, chatAttachments };

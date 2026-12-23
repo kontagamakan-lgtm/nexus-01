@@ -144,6 +144,34 @@ describe('pièces jointes du chat', () => {
     expect(pickedFolder.attachments[0]).toMatchObject({ kind: 'folder', name: 'projet' });
   });
 
+  it('prépare les chemins déposés avec les mêmes limites que le dialogue', async () => {
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-chat-attachments-'));
+    const notes = path.join(dataDir, 'note.txt');
+    fs.writeFileSync(notes, 'CITRON-42');
+    const folder = path.join(dataDir, 'dossier');
+    fs.mkdirSync(path.join(folder, 'sous'), { recursive: true });
+    fs.writeFileSync(path.join(folder, 'lire.md'), 'MANGUE-77');
+    fs.writeFileSync(path.join(folder, 'sous', 'details.txt'), 'BANANE-88');
+    const handlers: Record<string, (payload: any) => unknown> = {};
+    const dialog = { showOpenDialog: vi.fn() };
+    registerChatAttachment({ handle: (channel: string, fn: (payload: any) => unknown) => { handlers[channel] = fn; }, dialog });
+    const drop = (payload: any) => Promise.resolve().then(() => handlers['chat:drop-attachments'](payload));
+
+    const dropped = await drop({ paths: [notes, folder] }) as any;
+    expect(dropped.canceled).toBe(false);
+    expect(dropped.attachments.map((row: any) => row.kind)).toEqual(['file', 'folder']);
+    expect(dropped.attachments[1].label).toContain('Dossier');
+    expect(dialog.showOpenDialog).not.toHaveBeenCalled();
+    expect(await drop({ paths: [] })).toEqual({ canceled: true, attachments: [] });
+
+    const files = Array.from({ length: 11 }, (_, index) => {
+      const file = path.join(dataDir, `depot-${index}.txt`);
+      fs.writeFileSync(file, `contenu ${index}`);
+      return file;
+    });
+    await expect(drop({ paths: files })).rejects.toThrow('Maximum 10 pièces jointes');
+  });
+
   it('refuse plus de 10 pièces jointes et les identifiants inconnus', () => {
     dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-chat-attachments-'));
     const files = Array.from({ length: 11 }, (_, index) => {
