@@ -556,6 +556,20 @@ Les scripts de vérification coupent WebGL par défaut (`disable-gpu`, `disable-
   outils externes avec 10 entrées (8 outils requis + 2 optionnels) et compteurs `x/10 prêts`.
 - Aucun test réel yt-dlp/ffmpeg/Hex n’est nécessaire : les exécuteurs et réponses sont simulés.
 
+## Unslop Anything
+
+- `npx vitest run test/unslop-anything-pack.test.ts` : catalogue de 19 éléments
+  (13 compétences et 6 commandes), manifeste SHA-256, licence MIT 2026 Erkam Yaman,
+  provenance datée et crédits amont, absence de script, d’URL ou d’asset dans les
+  fichiers importables, refus d’un manifeste altéré avec audit `unslop_import_blocked`,
+  import manuel avec 19 épingles `pack: unslop-anything` et audit `unslop_import`,
+  source distincte de `evolution`, non-écrasement d’une entrée existante, refus d’une
+  épingle modifiée sans `allowRepin`, expansion des commandes `/unslop-*`, commandes
+  étroites qui ne se déclenchent pas sur des demandes sans rapport, canaux IPC
+  `unslop:list` et `unslop:import`, carte Revue avec import par sélection, invariants
+  62 outils, 12 onglets et 21 scénarios.
+- Aucun script, aucun appel réseau et aucun modèle réel ne sont nécessaires.
+
 ## Humanizer
 
 - `npx vitest run test/humanizer-pack.test.ts` : catalogue de 2 éléments (compétence

@@ -1,0 +1,182 @@
+{
+  "manifestVersion": 1,
+  "packVersion": "1.0.0",
+  "id": "unslop-anything",
+  "title": "Pack Unslop Anything",
+  "license": "MIT",
+  "attribution": "Adaptation française de unslop-anything (github.com/erkamyaman/unslop-anything), version 4.0.0, Copyright (c) 2026 Erkam Yaman, licence MIT. Markdown seul, source distincte de l’auto-évolution, aucun outil ni droit nouveau.",
+  "items": [
+    {
+      "kind": "skill",
+      "file": "skills/unslop-android.md",
+      "name": "unslop-android",
+      "title": "Revue anti-slop sur Android",
+      "description": "Repères Android et Material 3 : barre de navigation, retour système, fenêtres bord à bord, contrôles Material, échelle typographique, rôles de couleur, mouvement et vérifications.",
+      "chars": 3418,
+      "sha256": "339720d8f704b2dd31b5cc642ac15c534f6a16e7afa87cebf3f9325b81bca212"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/unslop-anything.md",
+      "name": "unslop-anything",
+      "title": "Méthode anti-slop : diagnostiquer et traiter une interface",
+      "description": "Méthode française de revue et de traitement des interfaces qui semblent générées : commandes review, treat, style, scan, chart et follow-up, règles qui ne plient pas, sans script ni nouvel outil.",
+      "chars": 9551,
+      "sha256": "62634ce178c9f15c93a680534d7d07e0b0820709d14de556aa9d0b5c1a7b251a"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/unslop-chart.md",
+      "name": "unslop-chart",
+      "title": "Tenir la fiche de contexte d’un projet",
+      "description": "Écrire ou mettre à jour la fiche de contexte d’un projet (pile, plateformes, tâches principales, marque, exceptions acceptées, limites) avec accord humain avant toute écriture.",
+      "chars": 3943,
+      "sha256": "e568122d76495561fbb37693f19a80230debe08969e1896af56722a6ab555da0"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/unslop-ios.md",
+      "name": "unslop-ios",
+      "title": "Revue anti-slop sur iPhone et iPad",
+      "description": "Repères iOS et iPadOS : structure par onglets et pile, contrôles système, Dynamic Type, couleurs sémantiques, mouvement et retours haptiques, vérifications sur Simulateur et appareil.",
+      "chars": 3511,
+      "sha256": "6940e3109cb81361c64dcd889f29975388363b019324f64e78cd3a29c8d22104"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/unslop-performance.md",
+      "name": "unslop-performance",
+      "title": "Repérer les risques de performance sans les inventer",
+      "description": "Séparer ce que le code permet de soupçonner de ce qui est réellement mesuré : signes statiques, profilage par pile et ligne Performance toujours honnête dans le rapport.",
+      "chars": 5371,
+      "sha256": "2129395cf49afb1fa965a627bd2623652912b63890837c5f46fba64571cf53ca"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/unslop-profils.md",
+      "name": "unslop-profils",
+      "title": "Choisir le profil de revue et ce qui est vérifié",
+      "description": "Profils de revue (prototype, site en ligne, application web avec source, maquette, application native), ce qu’ils permettent de sauter, ce qui reste sous Non vérifié et répartition des étapes.",
+      "chars": 4919,
+      "sha256": "fe4f2c45e9b188977d367feb1568b9f752e23aa459d0bdfb28b4d26fd2ba46eb"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/unslop-rapport.md",
+      "name": "unslop-rapport",
+      "title": "Rédiger le rapport et noter les dimensions",
+      "description": "Format du rapport anti-slop : sévérité, signes critiques immédiats, preuves avec fichier et ligne, notation sur 24, verdict, suivi des visites et comparaison avant/après.",
+      "chars": 7536,
+      "sha256": "3b632576dde8731c01bf7ec9ebcee5224b51cded9f027675268378e2c19134c4"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/unslop-rtl.md",
+      "name": "unslop-rtl",
+      "title": "Revue des interfaces de droite à gauche",
+      "description": "Règles pour l’arabe, le persan, l’ourdou et l’hébreu : direction, côtés logiques, miroir des icônes, typographie, nombres et texte mixte, vérifications.",
+      "chars": 5518,
+      "sha256": "93920dd3601607c5e6048a4c371f4b293cc6a56ae2efed08c3fa8a909050a43f"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/unslop-stacks.md",
+      "name": "unslop-stacks",
+      "title": "Repères pour les piles multiplateformes",
+      "description": "Repères et défauts propres à React Native, Expo, Flutter, Ionic, Capacitor, Compose, SwiftUI, Angular Native et NativeScript, avec les briques natives à préférer.",
+      "chars": 4268,
+      "sha256": "0527ab4ffd9e161ef8ad6ef59635b22c199110d17ab22a277485c216da39f517"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/unslop-styles.md",
+      "name": "unslop-styles",
+      "title": "Appliquer un style prêt à l’emploi sans perdre la marque",
+      "description": "Quatre systèmes prêts à l’emploi (Material You, iOS natif, monochrome, éditorial) : cadre, marque, jetons, composants, usages, interdits, dérogations et contrôles.",
+      "chars": 13655,
+      "sha256": "103aaede044a9c2d9d959881f9db9787a74041c5adf96c6de5a06d96f00d546f"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/unslop-tells.md",
+      "name": "unslop-tells",
+      "title": "Signes d’une interface générée (tells)",
+      "description": "Catalogue français des signes à vérifier, classés comme les plaintes des utilisateurs : friction, mensonges, site web dans un téléphone, états et saisie, anciens et nouveaux défauts, textes et performances.",
+      "chars": 8130,
+      "sha256": "2f74315cb6a80743d291ba8d56bbccf9d13f4eaee26d3fb03e54db99cbcfeedd"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/unslop-traitement.md",
+      "name": "unslop-traitement",
+      "title": "Traiter une interface sans créer un autre défaut",
+      "description": "Méthode de traitement : cas lourd, léger ou sain, direction en cinq lignes, ordre des passes, échelle de correction, plancher d’accessibilité, dérogations et auto-contrôle en neuf points.",
+      "chars": 10422,
+      "sha256": "9ac077157c9c6213232fe034a5a8a69b0043d95332ef5cf6587f28e00d9070ea"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/unslop-web.md",
+      "name": "unslop-web",
+      "title": "Revue anti-slop des applications et sites web",
+      "description": "Règles propres au web : application contre site, plancher web (vrais contrôles, focus, zoom, alternatives, URL, mouvement réduit, formulaires), défauts web et composants natifs.",
+      "chars": 8991,
+      "sha256": "222084cb0403bba3f103d14edee49f4eb3256dbbaead332aca39804d66043a6f"
+    },
+    {
+      "kind": "command",
+      "file": "commands/unslop-chart.md",
+      "name": "unslop-chart",
+      "title": "/unslop-chart",
+      "description": "Écrire ou actualiser la fiche de contexte anti-slop d’un projet, avec accord avant toute écriture.",
+      "chars": 1725,
+      "sha256": "57c230b823288bdfc1a90bdcce7b2f1c5a0aeceedcf30e12593759485aff822d"
+    },
+    {
+      "kind": "command",
+      "file": "commands/unslop-followup.md",
+      "name": "unslop-followup",
+      "title": "/unslop-followup",
+      "description": "Revoir les écrans d’une visite anti-slop précédente et comparer les notes avant et après.",
+      "chars": 1727,
+      "sha256": "641283f94a00bf295c5329012b088a5a0c06fd8ca3e66ea909c9d8909abc5cad"
+    },
+    {
+      "kind": "command",
+      "file": "commands/unslop-review.md",
+      "name": "unslop-review",
+      "title": "/unslop-review",
+      "description": "Diagnostic anti-slop d’une interface, d’un écran ou d’une page web, sans modification : rapport noté sur 24 et gestes à demander d’abord.",
+      "chars": 2019,
+      "sha256": "34c0127a34299e4f6e426a893acff353a5ee324ce675b966c6f06c9d37d40316"
+    },
+    {
+      "kind": "command",
+      "file": "commands/unslop-scan.md",
+      "name": "unslop-scan",
+      "title": "/unslop-scan",
+      "description": "Passe anti-slop rapide par lecture du code, sans navigateur ni capture ni note : liste triée des défauts et limites.",
+      "chars": 1613,
+      "sha256": "5118efefdd9ec3f39d4f9df5852061a769756a3d18f8304c8e20191563fbc9d7"
+    },
+    {
+      "kind": "command",
+      "file": "commands/unslop-style.md",
+      "name": "unslop-style",
+      "title": "/unslop-style",
+      "description": "Appliquer un style anti-slop prêt à l’emploi (material-you, ios-native, monochrome ou editorial) en gardant la marque.",
+      "chars": 2152,
+      "sha256": "4762ec427d4bbdd39fa70f7ab3e30b6ce1fb11176845c2505b9bb47950b951f6"
+    },
+    {
+      "kind": "command",
+      "file": "commands/unslop-treat.md",
+      "name": "unslop-treat",
+      "title": "/unslop-treat",
+      "description": "Traiter une interface qui semble générée : diagnostic, direction validée, corrections vérifiées et comparaison avant/après.",
+      "chars": 2406,
+      "sha256": "c7e6bfaacb0cba11eed73319f0ea79b4a279f69199814d618f2193ff69e3ad28"
+    }
+  ],
+  "count": 19
+}

@@ -306,3 +306,18 @@ artefacts sont chiffrés (DPAPI / AES-256-GCM) ; sans chiffrement Windows dispon
   packs de Revue. Aucune compétence anglaise séparée, aucune commande de mode séparée,
   aucun script, asset, hook ou MCP. Toujours 62 outils agent, 12 onglets et 21 scénarios
   par défaut.
+- Unslop Anything (pack Markdown statique, aucun outil agent, aucun onglet, aucun
+  scénario) : `packs/unslop-anything/` adapte en français la méthode
+  `erkamyaman/unslop-anything` 4.0.0 (MIT, © 2026 Erkam Yaman, commit `d1f2597`), avec
+  13 compétences (méthode, signes, traitement, rapport, fiche de contexte, web, iOS,
+  Android, piles, RTL, performance, profils, styles) et 6 commandes originales
+  `/unslop-review`, `/unslop-treat`, `/unslop-style`, `/unslop-scan`, `/unslop-chart`
+  et `/unslop-followup`. `electron/unslop-anything-pack.cjs` gère liste, import manuel,
+  manifeste et épingles SHA-256, audit `unslop_import` / `unslop_import_blocked`,
+  refus d’écraser une entrée existante et source `unslop-anything` distincte de
+  l’auto-évolution ; canaux `unslop:list` et `unslop:import`, pont
+  `src/lib/types-unslop.ts` + `src/lib/ipc-unslop.ts`, prolongement de la carte packs de
+  Revue. Le détecteur Node, la sonde DOM, le hook, l’enregistreur, les installateurs
+  CLI/plugins, les workflows, la recherche, les tests et les assets sont écartés ; les
+  écritures proposées dans `.unslop-anything/` demandent l’accord de l’utilisateur.
+  Toujours 62 outils agent, 12 onglets et 21 scénarios par défaut.

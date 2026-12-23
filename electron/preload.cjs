@@ -347,6 +347,10 @@ contextBridge.exposeInMainWorld('nexus', {
     list: () => invoke('humanizer:list'),
     importItems: (items, allowRepin) => invoke('humanizer:import', { items, allowRepin: allowRepin === true }),
   },
+  unslopPack: {
+    list: () => invoke('unslop:list'),
+    importItems: (items, allowRepin) => invoke('unslop:import', { items, allowRepin: allowRepin === true }),
+  },
   freefall: {
     list: () => invoke('freefall:list'),
     importItems: (items, allowRepin) => invoke('freefall:import', { items, allowRepin: allowRepin === true }),

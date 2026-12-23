@@ -353,3 +353,16 @@ contacter le mainteneur du dépôt en privé.
   et aucune réécriture automatique des réponses. Toujours 62 outils agent, 12 onglets,
   21 scénarios par défaut.
 - Vérifications Humanizer : `npx vitest run test/humanizer-pack.test.ts`.
+- Unslop Anything (pack Markdown seul, sans script) : import manuel via `unslop:list` et
+  `unslop:import`, manifeste SHA-256 vérifié et épingles `pack: unslop-anything`, aucune
+  entrée existante écrasée, source `unslop-anything` distincte de l’auto-évolution, audit
+  `unslop_import` et `unslop_import_blocked`. Les 13 compétences et 6 commandes sont
+  auditées par `extension-audit` avant import. Le détecteur Node, la sonde DOM, le hook,
+  l’enregistreur, les installateurs CLI/plugins, les workflows, la recherche, les tests,
+  le code Rust et les assets du dépôt source sont écartés. Les écritures proposées dans
+  `.unslop-anything/` (fiche de contexte et visites) demandent l’accord explicite de
+  l’utilisateur et passent par les outils existants avec leurs confirmations ; une
+  visite n’est jamais écrasée et aucun fichier de l’auto-évolution n’est modifié. Aucun
+  outil agent, onglet, scénario, hook, MCP ni détecteur automatique ajouté. Toujours
+  62 outils agent, 12 onglets et 21 scénarios par défaut.
+- Vérifications Unslop Anything : `npx vitest run test/unslop-anything-pack.test.ts`.

@@ -14,6 +14,7 @@ const infisicalPack = require('./infisical-pack.cjs');
 const affinePack = require('./affine-pack.cjs');
 const ytdlpPack = require('./ytdlp-pack.cjs');
 const humanizerPack = require('./humanizer-pack.cjs');
+const unslopPack = require('./unslop-anything-pack.cjs');
 const stickmanPack = require('./stickman-pack.cjs');
 const stickmanScenario = require('./stickman-scenario.cjs');
 const designPassports = require('./design-passports.cjs');
@@ -59,6 +60,8 @@ function registerDecepticon({ handle, dataDir, store, requests }) {
   registerChannel('ytdlp-pack:import', (payload) => ytdlpPack.importItems(dataDir, payload || {}));
   registerChannel('humanizer:list', () => humanizerPack.list());
   registerChannel('humanizer:import', (payload) => humanizerPack.importItems(dataDir, payload || {}));
+  registerChannel('unslop:list', () => unslopPack.list());
+  registerChannel('unslop:import', (payload) => unslopPack.importItems(dataDir, payload || {}));
   registerChannel('stickman:eval-scenario', () => stickmanScenario.addStickmanScenario(dataDir));
   registerChannel('design:passports-list', (payload) => designPassports.list(dataDir, settings(), payload || {}));
   registerChannel('design:passports-save', (payload) => designPassports.save(dataDir, settings(), payload || {}));

@@ -153,6 +153,19 @@ export function sampleHumanizerPack(patch: Record<string, any> = {}): any {
   };
 }
 
+export function sampleUnslopPack(patch: Record<string, any> = {}): any {
+  return {
+    id: 'unslop-anything', title: 'Pack Unslop Anything', version: '1.0.0', license: 'MIT',
+    attribution: 'Adaptation française de unslop-anything (github.com/erkamyaman/unslop-anything), version 4.0.0, Copyright (c) 2026 Erkam Yaman, licence MIT.',
+    manifestStatus: { ok: true, problems: [], checked: 0, total: 0 },
+    items: [
+      { id: 'skill:unslop-anything', kind: 'skill', name: 'unslop-anything', title: 'Méthode anti-slop : diagnostiquer et traiter une interface', description: 'Méthode française de revue et de traitement.', chars: 9000, maxChars: 200000, valid: true, error: '', findings: [] },
+      { id: 'command:unslop-review', kind: 'command', name: 'unslop-review', title: '/unslop-review', description: 'Diagnostic anti-slop sans modification.', chars: 2000, maxChars: 100000, valid: true, error: '', findings: [] },
+    ],
+    limits: { maxSkills: Number.MAX_SAFE_INTEGER, maxCommands: Number.MAX_SAFE_INTEGER, maxSkillChars: 200000, maxCommandChars: 100000, maxImportItems: 20 }, ...patch,
+  };
+}
+
 export function sampleFreefallScenarios() {
   return [
     { id: 'freefall-confirmation-action', name: 'Confirmation d’action risquée', description: 'Vérifie la confirmation avant une action risquée.', source: 'freefall' },
@@ -335,6 +348,8 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'ytdlpPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack yt-dlp' };
     case 'humanizerPack.list': return sampleHumanizerPack();
     case 'humanizerPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Humanizer', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
+    case 'unslopPack.list': return sampleUnslopPack();
+    case 'unslopPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Unslop Anything', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'freefall.list': return sampleFreefallPack();
     case 'freefall.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Freefall', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'freefall.addScenarios': return { created: 3, added: sampleFreefallScenarios(), existing: 0, scenarios: sampleFreefallScenarios() };
