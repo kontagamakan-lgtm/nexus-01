@@ -330,8 +330,12 @@ describe('modèle choisi manuellement dans le chat', () => {
   });
 
   it('transmet le fournisseur aux suggestions et le retrouve depuis le store', async () => {
+    const seen: any[] = [];
     const requests = {
-      chat: vi.fn(async () => ({ content: '["Question suivante ?"]', costUsd: 0 })),
+      chat: vi.fn(async (options: any) => {
+        seen.push(options);
+        return { content: '["Question suivante ?"]', costUsd: 0 };
+      }),
     };
     await suggestions.generate('', requests, {
       suggestionsEnabled: true,
@@ -344,7 +348,7 @@ describe('modèle choisi manuellement dans le chat', () => {
       provider: 'Kilo Code',
     });
     expect(requests.chat).toHaveBeenCalledTimes(1);
-    expect(requests.chat.mock.calls[0][0]).toMatchObject({ model: 'kilo-auto/free', provider: 'Kilo Code' });
+    expect(seen[0]).toMatchObject({ model: 'kilo-auto/free', provider: 'Kilo Code' });
 
     const store = {
       listModels: () => [

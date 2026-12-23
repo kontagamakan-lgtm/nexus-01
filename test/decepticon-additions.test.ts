@@ -452,10 +452,16 @@ describe('vérificateur de conclusions', () => {
     const none = await verifier.verify(dataDir, settings(), null, { text: 'Une affirmation sans preuve.', evidence: [] });
     expect(none.verified).toBe(false);
     expect(audit.listEvents(dataDir, 20).some((row: any) => row.type === 'conclusion_verification')).toBe(true);
-    const requests = { chat: vi.fn(async () => ({ content: '{"verdict":"supported","issues":[],"summary":"ok"}', tokens: 5, costUsd: 0.001, route: { model: 'juge' } })) };
+    const seen: any[] = [];
+    const requests = {
+      chat: vi.fn(async (options: any) => {
+        seen.push(options);
+        return { content: '{"verdict":"supported","issues":[],"summary":"ok"}', tokens: 5, costUsd: 0.001, route: { model: 'juge' } };
+      }),
+    };
     const modeled = await verifier.verify(dataDir, settings(), requests, { text: 'Le serveur a coûté 420 euros en mars.', evidence: [{ source: 'facture', excerpt: 'Le serveur a coûté 420 euros en mars.' }], useModel: true, provider: 'Kilo Code' });
     expect(requests.chat).toHaveBeenCalledTimes(1);
-    expect(requests.chat.mock.calls[0][0].provider).toBe('Kilo Code');
+    expect(seen[0].provider).toBe('Kilo Code');
     expect(modeled.model.verdict).toBe('supported');
     expect(modeled.modelCalls).toBe(1);
   });
