@@ -9,7 +9,7 @@ permissions:
 jobs:
   analyze:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     env:
       ARTIFACT_PATH: release/win-unpacked/resources/app.asar
     steps:
@@ -55,10 +55,18 @@ jobs:
         shell: bash
         env:
           REPORT_DIR: ${{ steps.reports.outputs.directory }}
+          NODE_OPTIONS: --max-old-space-size=6144
+          REA_JAVASCRIPT_MEMBER_MUTATION_ALIAS_STATES: "2097152"
         run: |
           set +e
           target="$(cygpath -w "$(cygpath -u "${GITHUB_WORKSPACE:?}")/${ARTIFACT_PATH}")"
           rea analyze-javascript-application "${target}" --json --full-output --detail complete \
+            --max-heap-mb 2048 \
+            --max-semantic-nodes 200000 \
+            --max-semantic-nodes-per-file 50000 \
+            --max-semantic-unknowns 200000 \
+            --max-semantic-unknowns-per-file 50000 \
+            --semantic-precision '{"alias_selections":4096,"primitive_bytes":4194304}' \
             > "${REPORT_DIR}/analysis.json" 2> "${REPORT_DIR}/analysis.stderr"
           status=$?
           set -e
