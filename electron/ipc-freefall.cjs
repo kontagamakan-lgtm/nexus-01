@@ -12,6 +12,7 @@ const emergencyStop = require('./emergency-stop.cjs');
 const routines = require('./routines.cjs');
 const siteNotes = require('./site-notes.cjs');
 const voice = require('./voice.cjs');
+const chatterbox = require('./chatterbox.cjs');
 const modelCapabilities = require('./model-capabilities.cjs');
 const timing = require('./timing.cjs');
 const traces = require('./traces.cjs');
@@ -130,6 +131,54 @@ function registerFreefall(input = {}) {
       });
       throw err;
     }
+  });
+
+  // Lecture vocale locale optionnelle : pont Chatterbox sur 127.0.0.1 uniquement.
+  handle('freefall:voice-synthesize', async (payload) => {
+    const current = settings();
+    if (current.voiceTtsEnabled !== true) {
+      throw new ValidationError('La lecture vocale est désactivée. Activez-la dans Paramètres > Agent.');
+    }
+    if (current.voiceTtsEngine !== 'chatterbox') {
+      throw new ValidationError('Le moteur Chatterbox n’est pas sélectionné dans Paramètres > Agent.');
+    }
+    const url = chatterbox.normalizeTtsUrl(current.voiceChatterboxUrl || chatterbox.DEFAULT_URL);
+    try {
+      const result = await chatterbox.synthesize({
+        text: payload?.text,
+        url,
+        model: current.voiceChatterboxModel,
+        language: current.voiceChatterboxLanguage,
+        exaggeration: current.voiceChatterboxExaggeration,
+        cfgWeight: current.voiceChatterboxCfgWeight,
+        temperature: current.voiceChatterboxTemperature,
+        referencePath: current.voiceChatterboxReferencePath,
+      }, {
+        allowedRoot: current.allowedRoot || '',
+        consent: current.voiceChatterboxCloningConsent === true,
+        fetchImpl: input.fetchImpl,
+      });
+      audit.logEvent(dataDir, 'freefall_voice_synthesize', {
+        ok: true,
+        chars: String(payload?.text || '').trim().length,
+        model: result.model,
+        bytes: result.bytes,
+        local: true,
+        watermark: result.watermark,
+      });
+      return result;
+    } catch (err) {
+      audit.logEvent(dataDir, 'freefall_voice_synthesize', {
+        ok: false,
+        code: String(err?.code || 'error').slice(0, 40),
+      });
+      throw err;
+    }
+  });
+  handle('freefall:voice-chatterbox-health', async (payload) => {
+    const current = settings();
+    const url = chatterbox.normalizeTtsUrl(payload?.url || current.voiceChatterboxUrl || chatterbox.DEFAULT_URL);
+    return chatterbox.checkHealth({ url }, { fetchImpl: input.fetchImpl });
   });
 
   // Métadonnées de capacités en lecture seule (aucune sélection automatique).

@@ -7,7 +7,9 @@ import type {
   FreefallScenarioResult,
   FreefallSiteNotesList,
   FreefallSiteNoteEntry,
+  FreefallVoiceHealthResult,
   FreefallVoiceResult,
+  FreefallVoiceSynthesisResult,
 } from './types-freefall';
 
 type Envelope<T> = { ok: true; data: T } | { ok: false; error: { code: string; message: string } };
@@ -26,6 +28,8 @@ export interface FreefallBridge {
     siteNoteSave: (payload: { kind: 'domain' | 'tool'; target: string; notes: string }) => Promise<Envelope<{ entry: FreefallSiteNoteEntry; limits: FreefallSiteNotesList['limits'] }>>;
     siteNoteRemove: (payload: { kind: 'domain' | 'tool'; target: string }) => Promise<Envelope<{ ok: boolean; id: string }>>;
     voiceTranscribe: (payload: { audioBase64: string; mime?: string; language?: string }) => Promise<Envelope<FreefallVoiceResult>>;
+    voiceSynthesize: (payload: { text: string }) => Promise<Envelope<FreefallVoiceSynthesisResult>>;
+    voiceChatterboxHealth: (payload?: { url?: string }) => Promise<Envelope<FreefallVoiceHealthResult>>;
     modelCapabilities: () => Promise<Envelope<FreefallModelCapabilities>>;
     markTiming: (payload: { runId: string; ms: number }) => Promise<Envelope<{ ok: boolean; ms: number }>>;
   };
@@ -49,6 +53,8 @@ export function createFreefallApi(
       siteNoteSave: (payload: { kind: 'domain' | 'tool'; target: string; notes: string }) => unwrap(bridge().freefall.siteNoteSave(payload)),
       siteNoteRemove: (payload: { kind: 'domain' | 'tool'; target: string }) => unwrap(bridge().freefall.siteNoteRemove(payload)),
       voiceTranscribe: (payload: { audioBase64: string; mime?: string; language?: string }) => unwrap(bridge().freefall.voiceTranscribe(payload)),
+      voiceSynthesize: (payload: { text: string }) => unwrap(bridge().freefall.voiceSynthesize(payload)),
+      voiceChatterboxHealth: (payload?: { url?: string }) => unwrap(bridge().freefall.voiceChatterboxHealth(payload)),
       modelCapabilities: () => unwrap(bridge().freefall.modelCapabilities()),
       markTiming: (payload: { runId: string; ms: number }) => unwrap(bridge().freefall.markTiming(payload)),
     },

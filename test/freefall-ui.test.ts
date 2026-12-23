@@ -111,7 +111,9 @@ afterEach(() => {
   container = null;
   delete (window as any).nexus;
   delete (window as any).speechSynthesis;
+  delete (window as any).AudioContext;
   delete (globalThis as any).SpeechSynthesisUtterance;
+  delete (globalThis as any).AudioContext;
   document.body.innerHTML = '';
   bridge = null;
   vi.restoreAllMocks();
@@ -176,6 +178,66 @@ describe('lecture vocale locale', () => {
     expect(document.body.textContent).toContain('Arrêter');
     await click(buttonByText('Arrêter'));
     expect(cancel).toHaveBeenCalled();
+  });
+});
+
+describe('lecture vocale Chatterbox locale', () => {
+  it('joue le WAV local après clic « Lire » et permet l’arrêt', async () => {
+    const start = vi.fn();
+    const stop = vi.fn();
+    const close = vi.fn(async () => {});
+    class FakeSource {
+      buffer: any = null;
+      onended: (() => void) | null = null;
+      connect = vi.fn();
+      start = start;
+      stop = stop;
+    }
+    class FakeAudioContext {
+      state = 'running';
+      destination = {};
+      decodeAudioData = vi.fn(async () => ({}));
+      createBufferSource() { return new FakeSource(); }
+      close = close;
+      resume = vi.fn(async () => {});
+    }
+    (window as any).AudioContext = FakeAudioContext;
+    (globalThis as any).AudioContext = FakeAudioContext;
+    bridge!.handlers['freefall.voiceSynthesize'] = vi.fn(async () => ({
+      ok: true,
+      data: {
+        ok: true, audioBase64: 'UklGRgAAAABXQVZF', mime: 'audio/wav', bytes: 12,
+        model: 'multilingual', language: 'fr', local: true,
+        url: 'http://127.0.0.1:8180/v1/audio/speech', watermark: 'perth', device: 'cpu',
+      },
+    }));
+    bridge!.install();
+    mount(createElement(VoiceReadButton, { text: 'Réponse Chatterbox.', enabled: true, engine: 'chatterbox', fallback: false }));
+    expect(bridge!.handlers['freefall.voiceSynthesize']).not.toHaveBeenCalled();
+    await click(buttonByText('Lire'));
+    await flush(8);
+    expect(bridge!.handlers['freefall.voiceSynthesize']).toHaveBeenCalledWith({ text: 'Réponse Chatterbox.' });
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(document.body.textContent).toContain('Arrêter');
+    await click(buttonByText('Arrêter'));
+    expect(stop).toHaveBeenCalled();
+    expect(close).toHaveBeenCalled();
+  });
+
+  it('bascule sur la synthèse Windows locale si Chatterbox échoue', async () => {
+    const speech = installSpeechMock();
+    bridge!.handlers['freefall.voiceSynthesize'] = vi.fn(async () => ({
+      ok: false,
+      error: { code: 'CHATTERBOX_UNREACHABLE', message: 'Pont absent.' },
+    }));
+    bridge!.install();
+    mount(createElement(VoiceReadButton, { text: 'Repli local.', enabled: true, engine: 'chatterbox', fallback: true }));
+    await click(buttonByText('Lire'));
+    await flush(8);
+    expect(speech.speak).toHaveBeenCalledTimes(1);
+    const utterance = speech.speak.mock.calls[0]?.[0] as { text?: string };
+    expect(utterance.text).toBe('Repli local.');
+    expect(document.body.textContent).toContain('Repli sur la synthèse Windows locale');
   });
 });
 

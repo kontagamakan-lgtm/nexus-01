@@ -213,7 +213,7 @@ function settingsPatch(input = {}) {
       patch.allowedRoot = root.slice(0, 500);
     }
   }
-  for (const key of ['allowNoKey', 'webEnabled', 'browserEnabled', 'shellEnabled', 'evolutionEnabled', 'notifyDesktop', 'autonomyMode', 'autonomyAllowDangerous', 'magnitudeAutoStart', 'scultaEnabled', 'scultaPrintEnabled', 'contextControlEnabled', 'suggestionsEnabled', 'instinctObserverEnabled', 'vaccineLoopEnabled', 'auditHmacEnabled', 'conclusionVerifierEnabled', 'skillGraphEnabled', 'voiceSttEnabled', 'voiceTtsEnabled']) {
+  for (const key of ['allowNoKey', 'webEnabled', 'browserEnabled', 'shellEnabled', 'evolutionEnabled', 'notifyDesktop', 'autonomyMode', 'autonomyAllowDangerous', 'magnitudeAutoStart', 'scultaEnabled', 'scultaPrintEnabled', 'contextControlEnabled', 'suggestionsEnabled', 'instinctObserverEnabled', 'vaccineLoopEnabled', 'auditHmacEnabled', 'conclusionVerifierEnabled', 'skillGraphEnabled', 'voiceSttEnabled', 'voiceTtsEnabled', 'voiceChatterboxCloningConsent', 'voiceChatterboxAutoFallback']) {
     if (input[key] !== undefined) patch[key] = Boolean(input[key]);
   }
   if (input.scopeGuardMode !== undefined) {
@@ -228,6 +228,31 @@ function settingsPatch(input = {}) {
   }
   if (input.voiceSttUrl !== undefined) {
     patch.voiceSttUrl = require('./voice.cjs').normalizeSttUrl(input.voiceSttUrl);
+  }
+  if (input.voiceTtsEngine !== undefined) {
+    const engine = String(input.voiceTtsEngine || '').trim().toLowerCase();
+    if (!['system', 'chatterbox'].includes(engine)) {
+      throw new ValidationError('Moteur de lecture vocale invalide (system ou chatterbox).');
+    }
+    patch.voiceTtsEngine = engine;
+  }
+  if (input.voiceChatterboxUrl !== undefined) {
+    patch.voiceChatterboxUrl = require('./chatterbox.cjs').normalizeTtsUrl(input.voiceChatterboxUrl);
+  }
+  if (input.voiceChatterboxModel !== undefined) {
+    patch.voiceChatterboxModel = require('./chatterbox.cjs').normalizeModel(input.voiceChatterboxModel);
+  }
+  if (input.voiceChatterboxLanguage !== undefined) {
+    const model = input.voiceChatterboxModel !== undefined
+      ? require('./chatterbox.cjs').normalizeModel(input.voiceChatterboxModel)
+      : 'multilingual';
+    patch.voiceChatterboxLanguage = require('./chatterbox.cjs').normalizeLanguage(input.voiceChatterboxLanguage, model);
+  }
+  if (input.voiceChatterboxReferencePath !== undefined) {
+    const raw = typeof input.voiceChatterboxReferencePath === 'string' ? input.voiceChatterboxReferencePath.trim() : '';
+    if (raw.length > 600) throw new ValidationError('Référence vocale trop longue (600 caractères maximum).');
+    if (raw.includes('\0') || raw.includes('\r') || raw.includes('\n')) throw new ValidationError('Référence vocale invalide.');
+    patch.voiceChatterboxReferencePath = raw;
   }
   if (input.modelProfile !== undefined) {
     const profile = String(input.modelProfile || '').trim().toLowerCase();
@@ -309,6 +334,9 @@ function settingsPatch(input = {}) {
     monthlyBudgetUsd: [0, 100000, 0],
     priceInputPerM: [0, 1000, 0],
     priceOutputPerM: [0, 1000, 0],
+    voiceChatterboxExaggeration: [0, 1, 0.5],
+    voiceChatterboxCfgWeight: [0, 1, 0.5],
+    voiceChatterboxTemperature: [0.05, 1.5, 0.8],
   };
   for (const [key, rule] of Object.entries(numberRules)) {
     if (input[key] === undefined) continue;

@@ -24,6 +24,7 @@ const riskGate = require('../electron/risk-gate.cjs') as any;
 const actionLock = require('../electron/action-lock.cjs') as any;
 const emergencyStop = require('../electron/emergency-stop.cjs') as any;
 const voice = require('../electron/voice.cjs') as any;
+const chatterbox = require('../electron/chatterbox.cjs') as any;
 const modelCapabilities = require('../electron/model-capabilities.cjs') as any;
 const capabilities = require('../electron/capabilities.cjs') as any;
 const mcpPolicy = require('../electron/mcp-policy.cjs') as any;
@@ -58,6 +59,7 @@ afterEach(() => {
 });
 
 const AUDIO = Buffer.alloc(32, 1).toString('base64');
+const WAV = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WAVE'), Buffer.alloc(36)]).toString('base64');
 
 describe('pack Freefall et invariants', () => {
   it('fournit 3 compétences, 2 commandes, un manifeste vérifié et l’attribution MIT', () => {
@@ -613,14 +615,53 @@ describe('politique MCP Freefall', () => {
 });
 
 describe('canaux IPC Freefall', () => {
-  it('enregistre les 14 canaux et applique les garde-fous serveur', async () => {
+  it('enregistre les 16 canaux et applique les garde-fous serveur', async () => {
     const handlers = new Map<string, (payload?: any) => any>();
     const settings: any = {
       voiceSttEnabled: false,
       voiceSttUrl: 'http://127.0.0.1:8178/v1/audio/transcriptions',
+      voiceTtsEnabled: false,
+      voiceTtsEngine: 'system',
+      voiceChatterboxUrl: 'http://127.0.0.1:8180',
+      voiceChatterboxModel: 'multilingual',
+      voiceChatterboxLanguage: 'fr',
+      voiceChatterboxExaggeration: 0.5,
+      voiceChatterboxCfgWeight: 0.5,
+      voiceChatterboxTemperature: 0.8,
+      voiceChatterboxReferencePath: '',
+      voiceChatterboxCloningConsent: false,
+      allowedRoot: dataDir,
     };
     let cancelled = 0;
-    const fetchImpl = async () => ({ status: 200, ok: true, type: 'basic', text: async () => JSON.stringify({ text: 'bonjour' }) });
+    const fetchImpl = async (url: any) => {
+      const target = String(url);
+      if (target.endsWith('/health')) {
+        return {
+          status: 200, ok: true, type: 'basic',
+          text: async () => JSON.stringify({
+            ok: true, service: 'chatterbox-bridge', version: 1, engine: 'chatterbox', watermark: 'perth',
+            models: ['multilingual', 'turbo', 'nano', 'original'], languages: ['fr', 'en'],
+            installed: true, device: 'auto', referenceAllowed: false, loadedModels: [],
+          }),
+        };
+      }
+      if (target.endsWith('/v1/audio/speech')) {
+        return {
+          status: 200, ok: true, type: 'basic',
+          headers: {
+            get: (name: string) => {
+              const key = name.toLowerCase();
+              if (key === 'content-type') return 'audio/wav';
+              if (key === 'x-chatterbox-watermark') return 'perth';
+              if (key === 'x-chatterbox-device') return 'cpu';
+              return '';
+            },
+          },
+          arrayBuffer: async () => Uint8Array.from(Buffer.from(WAV, 'base64')).buffer,
+        };
+      }
+      return { status: 200, ok: true, type: 'basic', text: async () => JSON.stringify({ text: 'bonjour' }) };
+    };
     registerFreefall({
       handle: (channel: string, fn: (payload?: any) => any) => handlers.set(channel, fn),
       dataDir,
@@ -640,11 +681,12 @@ describe('canaux IPC Freefall', () => {
       'freefall:list', 'freefall:import', 'freefall:scenario', 'freefall:emergency-stop',
       'freefall:routines-list', 'freefall:routine-save', 'freefall:routine-replay', 'freefall:routine-remove',
       'freefall:site-notes-list', 'freefall:site-notes-save', 'freefall:site-notes-remove',
-      'freefall:voice-transcribe', 'freefall:model-capabilities', 'freefall:timing-mark',
+      'freefall:voice-transcribe', 'freefall:voice-synthesize', 'freefall:voice-chatterbox-health',
+      'freefall:model-capabilities', 'freefall:timing-mark',
     ]) {
       expect(handlers.has(channel)).toBe(true);
     }
-    expect(handlers.size).toBe(14);
+    expect(handlers.size).toBe(16);
     expect(handlers.get('freefall:list')?.().items).toHaveLength(5);
     const caps = handlers.get('freefall:model-capabilities')?.();
     expect(caps.readOnly).toBe(true);
@@ -654,6 +696,17 @@ describe('canaux IPC Freefall', () => {
     settings.voiceSttEnabled = true;
     const transcript = await handlers.get('freefall:voice-transcribe')?.({ audioBase64: AUDIO, mime: 'audio/webm' });
     expect(transcript).toMatchObject({ ok: true, text: 'bonjour', local: true });
+
+    await expect(handlers.get('freefall:voice-synthesize')?.({ text: 'Bonjour' })).rejects.toThrow(/désactivée/);
+    settings.voiceTtsEnabled = true;
+    await expect(handlers.get('freefall:voice-synthesize')?.({ text: 'Bonjour' })).rejects.toThrow(/sélectionné/);
+    settings.voiceTtsEngine = 'chatterbox';
+    const speech = await handlers.get('freefall:voice-synthesize')?.({ text: 'Bonjour' });
+    expect(speech).toMatchObject({ ok: true, model: 'multilingual', language: 'fr', local: true, mime: 'audio/wav', watermark: 'perth', bytes: 48 });
+    expect(speech.audioBase64).toBe(WAV);
+    const healthOut = await handlers.get('freefall:voice-chatterbox-health')?.();
+    expect(healthOut).toMatchObject({ ok: true, reachable: true, service: 'chatterbox-bridge', installed: true, watermark: 'perth' });
+    expect(healthOut.models).toEqual(['multilingual', 'turbo', 'nano', 'original']);
 
     expect(handlers.get('freefall:timing-mark')?.({ runId: '', ms: 100 })).toEqual({ ok: false, ms: 0 });
     expect(handlers.get('freefall:timing-mark')?.({ runId: 'run-1', ms: 0 })).toEqual({ ok: false, ms: 0 });
@@ -777,6 +830,74 @@ describe('intégration outils, agent et validation', () => {
     freefallAgent.noteTool(secretState, 'fs_read_text', { scope: 'files' }, true, 1, 1);
     expect(freefallAgent.noteFinish(dataDir, secretState)).toBeNull();
     expect(routines.list(dataDir).routines.some((row: any) => row.sourceRunId === 'run-agent-3')).toBe(false);
+  });
+
+  it('valide les réglages Chatterbox et refuse le cloud', () => {
+    const patch = validate.settingsPatch({
+      voiceTtsEngine: 'chatterbox',
+      voiceChatterboxUrl: 'http://127.0.0.1:8180',
+      voiceChatterboxModel: 'multilingual',
+      voiceChatterboxLanguage: 'fr',
+      voiceChatterboxExaggeration: 0.7,
+      voiceChatterboxCfgWeight: 0.3,
+      voiceChatterboxTemperature: 0.9,
+      voiceChatterboxReferencePath: 'C:/travail/voix.wav',
+      voiceChatterboxCloningConsent: true,
+      voiceChatterboxAutoFallback: false,
+    });
+    expect(patch).toMatchObject({
+      voiceTtsEngine: 'chatterbox', voiceChatterboxUrl: 'http://127.0.0.1:8180',
+      voiceChatterboxModel: 'multilingual', voiceChatterboxLanguage: 'fr',
+      voiceChatterboxExaggeration: 0.7, voiceChatterboxCfgWeight: 0.3, voiceChatterboxTemperature: 0.9,
+      voiceChatterboxReferencePath: 'C:/travail/voix.wav', voiceChatterboxCloningConsent: true,
+      voiceChatterboxAutoFallback: false,
+    });
+    expect(validate.settingsPatch({ voiceChatterboxAutoFallback: undefined })).not.toHaveProperty('voiceChatterboxAutoFallback');
+    expect(() => validate.settingsPatch({ voiceChatterboxUrl: 'https://api.openai.com/v1' })).toThrow(/127\.0\.0\.1/);
+    expect(() => validate.settingsPatch({ voiceChatterboxModel: 'turbo', voiceChatterboxLanguage: 'fr' })).toThrow(/anglais/);
+    expect(() => validate.settingsPatch({ voiceTtsEngine: 'cloud' })).toThrow(/Moteur/);
+    expect(() => validate.settingsPatch({ voiceChatterboxExaggeration: 2 })).toThrow(/entre 0 et 1/);
+  });
+
+  it('refuse redirections, WAV invalide, clonage sans consentement ou hors dossier', async () => {
+    const redirectFetch = async () => ({ status: 302, ok: false, type: 'basic' });
+    await expect(chatterbox.synthesize({ text: 'Bonjour' }, { fetchImpl: redirectFetch })).rejects.toThrow(/Redirection/);
+    const badWavFetch = async () => ({
+      status: 200, ok: true, type: 'basic',
+      headers: { get: () => 'audio/wav' },
+      arrayBuffer: async () => new Uint8Array(44).buffer,
+    });
+    await expect(chatterbox.synthesize({ text: 'Bonjour' }, { fetchImpl: badWavFetch })).rejects.toThrow(/WAV invalide/);
+    await expect(chatterbox.synthesize({ text: 'Bonjour', model: 'turbo', language: 'fr' }, { fetchImpl: badWavFetch })).rejects.toThrow(/anglais/);
+    const ref = path.join(dataDir, 'voix.wav');
+    fs.writeFileSync(ref, Buffer.alloc(64, 2));
+    await expect(chatterbox.synthesize({ text: 'Bonjour', referencePath: ref }, {
+      allowedRoot: dataDir, consent: false, fetchImpl: badWavFetch,
+    })).rejects.toThrow(/consentement/);
+    let sent: any = null;
+    const okFetch = async (_url: any, init: any) => {
+      sent = JSON.parse(String(init.body));
+      return {
+        status: 200, ok: true, type: 'basic',
+        headers: { get: (name: string) => name.toLowerCase() === 'content-type' ? 'audio/wav' : name.toLowerCase() === 'x-chatterbox-watermark' ? 'perth' : '' },
+        arrayBuffer: async () => Uint8Array.from(Buffer.from(WAV, 'base64')).buffer,
+      };
+    };
+    const out = await chatterbox.synthesize({ text: 'Bonjour', referencePath: ref }, {
+      allowedRoot: dataDir, consent: true, fetchImpl: okFetch,
+    });
+    expect(out).toMatchObject({ ok: true, watermark: 'perth', local: true, mime: 'audio/wav' });
+    expect(sent.reference_audio_path).toBe(fs.realpathSync(ref));
+    const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-voix-hors-'));
+    try {
+      const outside = path.join(outsideDir, 'voix.wav');
+      fs.writeFileSync(outside, Buffer.alloc(64, 2));
+      await expect(chatterbox.synthesize({ text: 'Bonjour', referencePath: outside }, {
+        allowedRoot: dataDir, consent: true, fetchImpl: okFetch,
+      })).rejects.toThrow(/hors du dossier autorisé/);
+    } finally {
+      fs.rmSync(outsideDir, { recursive: true, force: true });
+    }
   });
 
   it('valide les nouveaux réglages et réserve allowActions au serveur Freefall', () => {

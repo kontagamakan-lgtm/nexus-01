@@ -15,6 +15,12 @@ function judgePassThresholdOf(settings) {
   return Math.round(Math.max(0, Math.min(100, value)));
 }
 
+function clampSettingNumber(raw, min, max, fallback) {
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return fallback;
+  return Math.round(Math.min(max, Math.max(min, value)) * 10000) / 10000;
+}
+
 function redactSettings(settings, usage) {
   const key = settings.apiKey || '';
   return {
@@ -55,6 +61,24 @@ function redactSettings(settings, usage) {
     voiceSttUrl: typeof settings.voiceSttUrl === 'string' ? settings.voiceSttUrl : 'http://127.0.0.1:8178/v1/audio/transcriptions',
     voiceSttEnabled: settings.voiceSttEnabled === true,
     voiceTtsEnabled: settings.voiceTtsEnabled !== false,
+    voiceTtsEngine: ['system', 'chatterbox'].includes(settings.voiceTtsEngine) ? settings.voiceTtsEngine : 'system',
+    voiceChatterboxUrl: typeof settings.voiceChatterboxUrl === 'string' && settings.voiceChatterboxUrl.trim()
+      ? settings.voiceChatterboxUrl.trim()
+      : 'http://127.0.0.1:8180',
+    voiceChatterboxModel: ['multilingual', 'turbo', 'nano', 'original'].includes(settings.voiceChatterboxModel)
+      ? settings.voiceChatterboxModel
+      : 'multilingual',
+    voiceChatterboxLanguage: ['ar', 'zh', 'da', 'nl', 'en', 'fi', 'fr', 'de', 'el', 'he', 'hi', 'it', 'ja', 'ko', 'ms', 'no', 'pl', 'pt', 'ru', 'es', 'sw', 'sv', 'tr'].includes(settings.voiceChatterboxLanguage)
+      ? settings.voiceChatterboxLanguage
+      : 'fr',
+    voiceChatterboxExaggeration: clampSettingNumber(settings.voiceChatterboxExaggeration, 0, 1, 0.5),
+    voiceChatterboxCfgWeight: clampSettingNumber(settings.voiceChatterboxCfgWeight, 0, 1, 0.5),
+    voiceChatterboxTemperature: clampSettingNumber(settings.voiceChatterboxTemperature, 0.05, 1.5, 0.8),
+    voiceChatterboxReferencePath: typeof settings.voiceChatterboxReferencePath === 'string'
+      ? settings.voiceChatterboxReferencePath.slice(0, 600)
+      : '',
+    voiceChatterboxCloningConsent: settings.voiceChatterboxCloningConsent === true,
+    voiceChatterboxAutoFallback: settings.voiceChatterboxAutoFallback !== false,
     auditHmacEnabled: Boolean(settings.auditHmacEnabled),
     conclusionVerifierEnabled: Boolean(settings.conclusionVerifierEnabled),
     skillGraphEnabled: settings.skillGraphEnabled !== false,

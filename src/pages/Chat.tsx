@@ -66,6 +66,8 @@ export default function Chat() {
   const [scultaUnit, setScultaUnit] = useState('mm');
   const [voiceSttEnabled, setVoiceSttEnabled] = useState(false);
   const [voiceTtsEnabled, setVoiceTtsEnabled] = useState(false);
+  const [voiceTtsEngine, setVoiceTtsEngine] = useState<'system' | 'chatterbox'>('system');
+  const [voiceChatterboxAutoFallback, setVoiceChatterboxAutoFallback] = useState(true);
   const [comparison3d, setComparison3d] = useState(false);
   const [live, setLive] = useState<LiveAnswer[]>([]);
   const [cadItems, setCadItems] = useState<ScultaLibraryEntry[]>([]);
@@ -119,6 +121,8 @@ export default function Chat() {
         setScultaUnit(stats.settings.scultaUnit || 'mm');
         setVoiceSttEnabled(stats.settings.voiceSttEnabled === true);
         setVoiceTtsEnabled(stats.settings.voiceTtsEnabled === true);
+        setVoiceTtsEngine(stats.settings.voiceTtsEngine === 'chatterbox' ? 'chatterbox' : 'system');
+        setVoiceChatterboxAutoFallback(stats.settings.voiceChatterboxAutoFallback !== false);
       } catch (err) {
         if (alive) setError(errorMessage(err));
       }
@@ -454,7 +458,12 @@ export default function Chat() {
                 )}
                 {isAgent && (
                   <div className="mt-1">
-                    <VoiceReadButton text={message.content} enabled={voiceTtsEnabled} />
+                    <VoiceReadButton
+                      text={message.content}
+                      enabled={voiceTtsEnabled}
+                      engine={voiceTtsEngine}
+                      fallback={voiceChatterboxAutoFallback}
+                    />
                   </div>
                 )}
 

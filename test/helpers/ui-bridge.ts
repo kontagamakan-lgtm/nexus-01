@@ -89,6 +89,16 @@ export function sampleSettings(patch: Record<string, any> = {}): any {
     voiceSttUrl: 'http://127.0.0.1:8178/v1/audio/transcriptions',
     voiceSttEnabled: false,
     voiceTtsEnabled: true,
+    voiceTtsEngine: 'system',
+    voiceChatterboxUrl: 'http://127.0.0.1:8180',
+    voiceChatterboxModel: 'multilingual',
+    voiceChatterboxLanguage: 'fr',
+    voiceChatterboxExaggeration: 0.5,
+    voiceChatterboxCfgWeight: 0.5,
+    voiceChatterboxTemperature: 0.8,
+    voiceChatterboxReferencePath: '',
+    voiceChatterboxCloningConsent: false,
+    voiceChatterboxAutoFallback: true,
     mcpServers: '[]',
     hexGlossary: '',
     usage: { date: '2026-12-18', calls: 4, tokens: 1200 },
@@ -363,6 +373,8 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'freefall.siteNoteSave': return { entry: { id: `${(args[0] as { kind?: string })?.kind || 'domain'}:${(args[0] as { target?: string })?.target || 'exemple.fr'}`, kind: (args[0] as { kind?: string })?.kind || 'domain', target: (args[0] as { target?: string })?.target || 'exemple.fr', notes: [(args[0] as { notes?: string })?.notes?.split('\n')[0] || 'note'] }, limits: { maxEntries: 10, maxLines: 5, maxChars: 200 } };
     case 'freefall.siteNoteRemove': return { ok: true, id: `${(args[0] as { kind?: string })?.kind || 'domain'}:${(args[0] as { target?: string })?.target || ''}` };
     case 'freefall.voiceTranscribe': return { ok: true, text: 'bonjour', local: true, url: 'http://127.0.0.1:8178/v1/audio/transcriptions' };
+    case 'freefall.voiceSynthesize': return { ok: true, audioBase64: 'UklGRgAAAABXQVZF', mime: 'audio/wav', bytes: 12, model: 'multilingual', language: 'fr', local: true, url: 'http://127.0.0.1:8180/v1/audio/speech', watermark: 'perth', device: 'cpu' };
+    case 'freefall.voiceChatterboxHealth': return { ok: true, reachable: true, url: 'http://127.0.0.1:8180', service: 'chatterbox-bridge', version: 1, engine: 'chatterbox', watermark: 'perth', models: ['multilingual', 'turbo', 'nano', 'original'], languages: ['fr', 'en'], englishOnlyModels: ['turbo', 'nano', 'original'], installed: true, device: 'auto', referenceAllowed: false, loadedModels: [] };
     case 'freefall.modelCapabilities': return sampleFreefallCapabilities();
     case 'freefall.timingMark': return { ok: true, ms: (args[0] as { ms?: number })?.ms || 0 };
     case 'settings.get': return sampleSettings();

@@ -431,6 +431,8 @@ contextBridge.exposeInMainWorld('nexus', {
     siteNoteSave: (payload) => invoke('freefall:site-notes-save', payload),
     siteNoteRemove: (payload) => invoke('freefall:site-notes-remove', payload),
     voiceTranscribe: (payload) => invoke('freefall:voice-transcribe', payload),
+    voiceSynthesize: (payload) => invoke('freefall:voice-synthesize', payload),
+    voiceChatterboxHealth: (payload) => invoke('freefall:voice-chatterbox-health', payload),
     modelCapabilities: () => invoke('freefall:model-capabilities'),
     markTiming: (payload) => invoke('freefall:timing-mark', payload),
   },

@@ -28,6 +28,37 @@ function numberValue(value: string): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+function numberValueOr(value: string, fallback: number): number {
+  if (!String(value).trim()) return fallback;
+  return numberValue(value);
+}
+
+const CHATTERBOX_LANGUAGES: { code: string; label: string }[] = [
+  { code: 'fr', label: 'Français' },
+  { code: 'en', label: 'Anglais' },
+  { code: 'ar', label: 'Arabe' },
+  { code: 'zh', label: 'Chinois' },
+  { code: 'da', label: 'Danois' },
+  { code: 'nl', label: 'Néerlandais' },
+  { code: 'fi', label: 'Finnois' },
+  { code: 'de', label: 'Allemand' },
+  { code: 'el', label: 'Grec' },
+  { code: 'he', label: 'Hébreu' },
+  { code: 'hi', label: 'Hindi' },
+  { code: 'it', label: 'Italien' },
+  { code: 'ja', label: 'Japonais' },
+  { code: 'ko', label: 'Coréen' },
+  { code: 'ms', label: 'Malais' },
+  { code: 'no', label: 'Norvégien' },
+  { code: 'pl', label: 'Polonais' },
+  { code: 'pt', label: 'Portugais' },
+  { code: 'ru', label: 'Russe' },
+  { code: 'es', label: 'Espagnol' },
+  { code: 'sw', label: 'Swahili' },
+  { code: 'sv', label: 'Suédois' },
+  { code: 'tr', label: 'Turc' },
+];
+
 export default function AgentSettings() {
   const { push } = useToast();
   const [loading, setLoading] = useState(true);
@@ -61,6 +92,18 @@ export default function AgentSettings() {
   const [voiceSttUrl, setVoiceSttUrl] = useState('http://127.0.0.1:8178/v1/audio/transcriptions');
   const [voiceSttEnabled, setVoiceSttEnabled] = useState(false);
   const [voiceTtsEnabled, setVoiceTtsEnabled] = useState(true);
+  const [voiceTtsEngine, setVoiceTtsEngine] = useState<'system' | 'chatterbox'>('system');
+  const [voiceChatterboxUrl, setVoiceChatterboxUrl] = useState('http://127.0.0.1:8180');
+  const [voiceChatterboxModel, setVoiceChatterboxModel] = useState<'multilingual' | 'turbo' | 'nano' | 'original'>('multilingual');
+  const [voiceChatterboxLanguage, setVoiceChatterboxLanguage] = useState('fr');
+  const [voiceChatterboxExaggeration, setVoiceChatterboxExaggeration] = useState('0.5');
+  const [voiceChatterboxCfgWeight, setVoiceChatterboxCfgWeight] = useState('0.5');
+  const [voiceChatterboxTemperature, setVoiceChatterboxTemperature] = useState('0.8');
+  const [voiceChatterboxReferencePath, setVoiceChatterboxReferencePath] = useState('');
+  const [voiceChatterboxCloningConsent, setVoiceChatterboxCloningConsent] = useState(false);
+  const [voiceChatterboxAutoFallback, setVoiceChatterboxAutoFallback] = useState(true);
+  const [chatterboxHealth, setChatterboxHealth] = useState('');
+  const [checkingChatterbox, setCheckingChatterbox] = useState(false);
   const [providers, setProviders] = useState<ProviderRow[]>([]);
   const [catalog, setCatalog] = useState<ProviderCatalog | null>(null);
 
@@ -91,6 +134,16 @@ export default function AgentSettings() {
     setVoiceSttUrl(config.voiceSttUrl || 'http://127.0.0.1:8178/v1/audio/transcriptions');
     setVoiceSttEnabled(Boolean(config.voiceSttEnabled));
     setVoiceTtsEnabled(config.voiceTtsEnabled !== false);
+    setVoiceTtsEngine(config.voiceTtsEngine === 'chatterbox' ? 'chatterbox' : 'system');
+    setVoiceChatterboxUrl(config.voiceChatterboxUrl || 'http://127.0.0.1:8180');
+    setVoiceChatterboxModel(config.voiceChatterboxModel || 'multilingual');
+    setVoiceChatterboxLanguage(config.voiceChatterboxLanguage || 'fr');
+    setVoiceChatterboxExaggeration(String(config.voiceChatterboxExaggeration ?? 0.5));
+    setVoiceChatterboxCfgWeight(String(config.voiceChatterboxCfgWeight ?? 0.5));
+    setVoiceChatterboxTemperature(String(config.voiceChatterboxTemperature ?? 0.8));
+    setVoiceChatterboxReferencePath(config.voiceChatterboxReferencePath || '');
+    setVoiceChatterboxCloningConsent(config.voiceChatterboxCloningConsent === true);
+    setVoiceChatterboxAutoFallback(config.voiceChatterboxAutoFallback !== false);
     setProviders(
       (config.providers || []).map((row) => ({
         id: row.id,
@@ -269,6 +322,16 @@ export default function AgentSettings() {
         voiceSttUrl: voiceSttUrl.trim(),
         voiceSttEnabled,
         voiceTtsEnabled,
+        voiceTtsEngine,
+        voiceChatterboxUrl: voiceChatterboxUrl.trim(),
+        voiceChatterboxModel,
+        voiceChatterboxLanguage,
+        voiceChatterboxExaggeration: numberValueOr(voiceChatterboxExaggeration, 0.5),
+        voiceChatterboxCfgWeight: numberValueOr(voiceChatterboxCfgWeight, 0.5),
+        voiceChatterboxTemperature: numberValueOr(voiceChatterboxTemperature, 0.8),
+        voiceChatterboxReferencePath: voiceChatterboxReferencePath.trim(),
+        voiceChatterboxCloningConsent,
+        voiceChatterboxAutoFallback,
         providers: providerPayload,
       });
       applySettings(next);
@@ -279,6 +342,25 @@ export default function AgentSettings() {
       push(errorMessage(err), 'error');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const checkChatterbox = async () => {
+    setCheckingChatterbox(true);
+    setChatterboxHealth('');
+    try {
+      const health = await api.freefall.voiceChatterboxHealth({ url: voiceChatterboxUrl.trim() });
+      if (health.reachable) {
+        setChatterboxHealth(
+          `Pont joignable · ${health.service || 'chatterbox'}/v${health.version || 1} · Python ${health.installed ? 'installé' : 'non installé'} · watermark ${health.watermark || 'perth'} · modèles : ${(health.models || []).join(', ') || 'aucun'}`,
+        );
+      } else {
+        setChatterboxHealth(`Pont injoignable : ${health.error || 'erreur locale'}`);
+      }
+    } catch (err) {
+      setChatterboxHealth(`Diagnostic impossible : ${errorMessage(err)}`);
+    } finally {
+      setCheckingChatterbox(false);
     }
   };
 
@@ -387,7 +469,7 @@ export default function AgentSettings() {
             <ShieldCheck className="h-4 w-4 text-neon" aria-hidden="true" /> Freefall : risque et voix locale
           </h3>
           <p className="mb-3 text-xs text-ink-dim">
-            Détecteur local de risque avant shell, navigateur et MCP (aucun appel modèle) : mode conseil ou blocage avec confirmation supplémentaire, sans remplacer HITL. La dictée envoie l’audio uniquement vers un serveur whisper.cpp local sur 127.0.0.1 ; la lecture vocale reste locale (Windows), sur clic « Lire ».
+            Détecteur local de risque avant shell, navigateur et MCP (aucun appel modèle) : mode conseil ou blocage avec confirmation supplémentaire, sans remplacer HITL. La dictée envoie l’audio uniquement vers un serveur whisper.cpp local sur 127.0.0.1 ; la lecture vocale reste locale, sur clic « Lire » : synthèse Windows ou pont Chatterbox optionnel sur 127.0.0.1.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
@@ -406,10 +488,131 @@ export default function AgentSettings() {
             <label className="flex items-start gap-2.5 rounded-xl border border-line bg-panel-2 p-3 text-sm">
               <input type="checkbox" checked={voiceTtsEnabled} onChange={(event) => setVoiceTtsEnabled(event.target.checked)} className="mt-0.5 h-4 w-4 accent-cyan-400" />
               <span>
-                Lecture vocale (TTS Windows)
-                <span className="mt-0.5 block text-xs text-ink-dim">Bouton « Lire » explicite ; synthèse locale, aucun envoi réseau.</span>
+                Lecture vocale (sur clic « Lire »)
+                <span className="mt-0.5 block text-xs text-ink-dim">Bouton « Lire » explicite ; synthèse locale Windows ou Chatterbox, aucun envoi cloud.</span>
               </span>
             </label>
+            <div>
+              <label htmlFor="voice-tts-engine" className="mb-1.5 block text-xs font-semibold text-ink-dim">Moteur de lecture vocale</label>
+              <select
+                id="voice-tts-engine"
+                value={voiceTtsEngine}
+                onChange={(event) => setVoiceTtsEngine(event.target.value === 'chatterbox' ? 'chatterbox' : 'system')}
+                className={inputClass()}
+              >
+                <option value="system">Windows local (par défaut)</option>
+                <option value="chatterbox">Chatterbox local (127.0.0.1, optionnel)</option>
+              </select>
+            </div>
+            {voiceTtsEngine === 'chatterbox' && (
+              <div className="rounded-xl border border-line bg-panel-2 p-3 sm:col-span-2">
+                <p className="mb-3 text-xs text-ink-dim">
+                  Pont Python optionnel <span className="font-mono">tools/chatterbox-bridge.py</span> (Chatterbox MIT, installation séparée{' '}
+                  <span className="font-mono">pip install chatterbox-tts</span>). Rien n’est embarqué ni lancé automatiquement. Le watermark Perth de Chatterbox est conservé ; aucun envoi cloud, redirections refusées, texte limité à 3000 caractères.
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="voice-chatterbox-url" className="mb-1.5 block text-xs font-semibold text-ink-dim">Adresse du pont Chatterbox local (127.0.0.1 uniquement)</label>
+                    <input
+                      id="voice-chatterbox-url"
+                      value={voiceChatterboxUrl}
+                      onChange={(event) => setVoiceChatterboxUrl(event.target.value)}
+                      placeholder="http://127.0.0.1:8180"
+                      className={`${inputClass()} font-mono text-xs`}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="voice-chatterbox-model" className="mb-1.5 block text-xs font-semibold text-ink-dim">Modèle Chatterbox</label>
+                    <select
+                      id="voice-chatterbox-model"
+                      value={voiceChatterboxModel}
+                      onChange={(event) => {
+                        const raw = event.target.value;
+                        const next: 'multilingual' | 'turbo' | 'nano' | 'original' = raw === 'turbo' || raw === 'nano' || raw === 'original' ? raw : 'multilingual';
+                        setVoiceChatterboxModel(next);
+                        if (next !== 'multilingual') setVoiceChatterboxLanguage('en');
+                      }}
+                      className={inputClass()}
+                    >
+                      <option value="multilingual">Multilingual (23 langues, français)</option>
+                      <option value="turbo">Turbo (anglais, tags [laugh], [chuckle], [cough])</option>
+                      <option value="nano">Nano (anglais, CPU si disponible)</option>
+                      <option value="original">Original (anglais)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="voice-chatterbox-language" className="mb-1.5 block text-xs font-semibold text-ink-dim">Langue (Multilingual)</label>
+                    <select
+                      id="voice-chatterbox-language"
+                      value={voiceChatterboxLanguage}
+                      onChange={(event) => setVoiceChatterboxLanguage(event.target.value)}
+                      disabled={voiceChatterboxModel !== 'multilingual'}
+                      className={`${inputClass()} disabled:opacity-50`}
+                    >
+                      {CHATTERBOX_LANGUAGES.map((row) => (
+                        <option key={row.code} value={row.code}>{row.label} ({row.code})</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="voice-chatterbox-exaggeration" className="mb-1.5 block text-xs font-semibold text-ink-dim">Exagération (0 à 1)</label>
+                    <input id="voice-chatterbox-exaggeration" type="number" min={0} max={1} step={0.05} value={voiceChatterboxExaggeration} onChange={(event) => setVoiceChatterboxExaggeration(event.target.value)} className={`${inputClass()} font-mono`} />
+                  </div>
+                  <div>
+                    <label htmlFor="voice-chatterbox-cfg" className="mb-1.5 block text-xs font-semibold text-ink-dim">CFG (0 à 1)</label>
+                    <input id="voice-chatterbox-cfg" type="number" min={0} max={1} step={0.05} value={voiceChatterboxCfgWeight} onChange={(event) => setVoiceChatterboxCfgWeight(event.target.value)} className={`${inputClass()} font-mono`} />
+                  </div>
+                  <div>
+                    <label htmlFor="voice-chatterbox-temperature" className="mb-1.5 block text-xs font-semibold text-ink-dim">Température (0,05 à 1,5)</label>
+                    <input id="voice-chatterbox-temperature" type="number" min={0.05} max={1.5} step={0.05} value={voiceChatterboxTemperature} onChange={(event) => setVoiceChatterboxTemperature(event.target.value)} className={`${inputClass()} font-mono`} />
+                  </div>
+                  <p className="text-[11px] text-ink-dim sm:col-span-2">
+                    Turbo et Nano ignorent Exagération et CFG. Les tags paralinguistiques [laugh], [chuckle] et [cough] s’écrivent dans le texte lu.
+                  </p>
+                  <div className="sm:col-span-2">
+                    <label htmlFor="voice-chatterbox-reference" className="mb-1.5 block text-xs font-semibold text-ink-dim">Référence vocale optionnelle (fichier audio dans le dossier autorisé)</label>
+                    <input
+                      id="voice-chatterbox-reference"
+                      value={voiceChatterboxReferencePath}
+                      onChange={(event) => setVoiceChatterboxReferencePath(event.target.value)}
+                      placeholder="C:/travail/voix-reference.wav"
+                      className={`${inputClass()} font-mono text-xs`}
+                    />
+                  </div>
+                  <label className="flex items-start gap-2.5 rounded-xl border border-line bg-panel p-3 text-xs sm:col-span-2">
+                    <input type="checkbox" checked={voiceChatterboxCloningConsent} onChange={(event) => setVoiceChatterboxCloningConsent(event.target.checked)} className="mt-0.5 h-4 w-4 accent-cyan-400" />
+                    <span>
+                      Je confirme avoir le droit d’utiliser cette voix pour le clonage.
+                      <span className="mt-0.5 block text-[11px] text-ink-dim">Consentement obligatoire avant toute référence vocale ; le pont refuse un fichier hors du dossier autorisé (10 Mo maximum, wav, mp3, flac, ogg ou m4a). Le watermark Perth reste appliqué.</span>
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2.5 rounded-xl border border-line bg-panel p-3 text-xs sm:col-span-2">
+                    <input type="checkbox" checked={voiceChatterboxAutoFallback} onChange={(event) => setVoiceChatterboxAutoFallback(event.target.checked)} className="mt-0.5 h-4 w-4 accent-cyan-400" />
+                    <span>
+                      Repli automatique sur la synthèse Windows si Chatterbox échoue.
+                      <span className="mt-0.5 block text-[11px] text-ink-dim">Le repli reste local et n’a lieu qu’après un clic explicite « Lire ».</span>
+                    </span>
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+                    <button
+                      type="button"
+                      onClick={() => void checkChatterbox()}
+                      disabled={checkingChatterbox}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs text-ink-dim transition hover:bg-panel hover:text-ink disabled:opacity-50"
+                    >
+                      {checkingChatterbox && <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                      Tester le pont Chatterbox
+                    </button>
+                    <span className="text-[11px] text-ink-dim">
+                      Lancement local : python tools/chatterbox-bridge.py --port 8180 --allowed-root &quot;dossier autorisé&quot;
+                    </span>
+                  </div>
+                  {chatterboxHealth && (
+                    <p className="rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[11px] text-ink-dim sm:col-span-2">{chatterboxHealth}</p>
+                  )}
+                </div>
+              </div>
+            )}
             <label className="flex items-start gap-2.5 rounded-xl border border-line bg-panel-2 p-3 text-sm sm:col-span-2">
               <input type="checkbox" checked={voiceSttEnabled} onChange={(event) => setVoiceSttEnabled(event.target.checked)} className="mt-0.5 h-4 w-4 accent-cyan-400" />
               <span>

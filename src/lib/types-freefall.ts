@@ -136,3 +136,34 @@ export interface FreefallVoiceResult {
   local: boolean;
   url: string;
 }
+
+export interface FreefallVoiceSynthesisResult {
+  ok: boolean;
+  audioBase64: string;
+  mime: string;
+  bytes: number;
+  model: 'multilingual' | 'turbo' | 'nano' | 'original';
+  language: string;
+  local: boolean;
+  url: string;
+  watermark: string;
+  device: string;
+}
+
+export interface FreefallVoiceHealthResult {
+  ok: boolean;
+  reachable: boolean;
+  url: string;
+  service?: string;
+  version?: number;
+  engine?: string;
+  watermark?: string;
+  models?: string[];
+  languages?: string[];
+  englishOnlyModels?: string[];
+  installed?: boolean;
+  device?: string;
+  referenceAllowed?: boolean;
+  loadedModels?: string[];
+  error?: string;
+}

@@ -431,7 +431,12 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
             </p>
           )}
           <div className="mb-2">
-            <VoiceReadButton text={result.reply || result.error || ''} enabled={settings?.voiceTtsEnabled === true} />
+            <VoiceReadButton
+              text={result.reply || result.error || ''}
+              enabled={settings?.voiceTtsEnabled === true}
+              engine={settings?.voiceTtsEngine === 'chatterbox' ? 'chatterbox' : 'system'}
+              fallback={settings?.voiceChatterboxAutoFallback !== false}
+            />
           </div>
           <pre className="whitespace-pre-wrap break-words rounded-xl bg-panel-2 p-3 text-sm leading-relaxed text-ink">{result.reply || result.error || '(réponse vide)'}</pre>
           <p className="mt-2 font-mono text-[11px] text-ink-dim">
