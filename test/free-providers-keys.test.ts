@@ -622,7 +622,6 @@ describe('routage par fournisseur de chaque modèle', () => {
       apiKey: 'cle-locale',
       model: 'alpha',
       primary: true,
-      local: true,
       magnitude: false,
     });
   });
