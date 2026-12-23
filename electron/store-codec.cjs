@@ -1,3 +1,4 @@
+const fs = require('node:fs');
 const { randomUUID } = require('node:crypto');
 
 function dayKey() {
@@ -9,6 +10,41 @@ let tempSeq = 0;
 function nextTempFile(file) {
   tempSeq += 1;
   return `${file}.tmp-${process.pid}-${tempSeq}`;
+}
+
+const TRANSIENT_RENAME_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']);
+const RENAME_RETRY_DELAYS_MS = [15, 30, 60, 120, 200];
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function removeTemp(file) {
+  try {
+    fs.unlinkSync(file);
+  } catch {
+    /* temporaire deja supprime */
+  }
+}
+
+/** Renomme le fichier temporaire, avec de courtes reprises pour les verrous Windows transitoires. */
+async function replaceFile(tmp, target, stillCurrent) {
+  for (let attempt = 0; attempt <= RENAME_RETRY_DELAYS_MS.length; attempt += 1) {
+    if (stillCurrent && !stillCurrent()) {
+      removeTemp(tmp);
+      return false;
+    }
+    try {
+      await fs.promises.rename(tmp, target);
+      return true;
+    } catch (err) {
+      const retryable = TRANSIENT_RENAME_CODES.has(err?.code);
+      if (!retryable || attempt === RENAME_RETRY_DELAYS_MS.length) throw err;
+      await wait(RENAME_RETRY_DELAYS_MS[attempt]);
+    }
+  }
+  removeTemp(tmp);
+  return false;
 }
 
 function createStoreCodec({ getState, canEncrypt, encrypt, log, ValidationError, DB_VERSION }) {
@@ -86,4 +122,4 @@ function createStoreCodec({ getState, canEncrypt, encrypt, log, ValidationError,
   return { encodedSecret, encryptSecret, snapshotForDisk, serializeState };
 }
 
-module.exports = { createStoreCodec, dayKey, nextTempFile };
+module.exports = { createStoreCodec, dayKey, nextTempFile, replaceFile };
