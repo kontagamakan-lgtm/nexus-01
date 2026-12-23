@@ -167,7 +167,7 @@ export function sampleHumanizerPack(patch: Record<string, any> = {}): any {
 export function sampleSuperpowersPack(patch: Record<string, any> = {}): any {
   return {
     id: 'superpowers', title: 'Pack Superpowers', version: '1.0.0', license: 'MIT',
-    attribution: 'Adaptation française de Superpowers (github.com/obra/superpowers), commit 522986dabe61efd8bee711a6ffe30df679cf6195, Copyright (c) 2025 Jesse Vincent, licence MIT.',
+    attribution: 'Adaptation française de Superpowers (github.com/obra/superpowers), commit 522986dabe61efd8bee711a6ffe30df679cf6195, Copyright (c) 2025 Jesse Vincent, licence MIT. Markdown seul, source distincte de l’auto-évolution, aucun outil ni droit nouveau.',
     manifestStatus: { ok: true, problems: [], checked: 0, total: 0 },
     items: [
       { id: 'skill:tdd', kind: 'skill', name: 'tdd', title: 'Test-Driven Development : rouge, vert, refactor', description: 'Écrit d’abord un test qui échoue puis le code minimal.', chars: 4100, maxChars: 200000, valid: true, error: '', findings: [] },

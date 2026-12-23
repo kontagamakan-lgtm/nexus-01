@@ -307,6 +307,8 @@ describe('pack Superpowers', () => {
     expect(attributionLine?.textContent).toContain('aucun agent externe ni git automatique');
     expect(attributionLine?.textContent).not.toMatch(/MIT\.\s+MIT\./);
     expect((attributionLine?.textContent?.match(/\bMIT\b/g) || []).length).toBe(1);
+    expect((attributionLine?.textContent?.match(/Markdown seul, source distincte de l’auto-évolution/g) || []).length).toBe(1);
+    expect((attributionLine?.textContent?.match(/sans script ni asset/gi) || []).length).toBe(1);
     const boxes = Array.from(document.querySelectorAll('input[type="checkbox"]'));
     const skillBox = boxes.find((input) =>
       (input.getAttribute('aria-label') || '').includes('Test-Driven Development : rouge, vert, refactor'),
