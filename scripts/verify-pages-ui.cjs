@@ -1085,12 +1085,12 @@ app.whenReady().then(async () => {
           return false;
         }
         return js(`document.body.innerText.toLowerCase().includes(${JSON.stringify(brainDir2.toLowerCase())})`);
-      });
+      }, 30000);
       check(fs.existsSync(brainDir2), 'Le nouveau dossier du cerveau n’est pas créé.');
     }
     await setField('#settings-brain-size', '1024');
     await clickButton('Enregistrer la taille');
-    await waitCheck('taille du cerveau enregistrée', () => store.getSettings().brainLimitMb === 1024);
+    await waitCheck('taille du cerveau enregistrée', () => store.getSettings().brainLimitMb === 1024, 30000);
     await waitCheck('bouton désactiver disponible', () =>
       js(`Boolean([...document.querySelectorAll('button')].find((b) => b.textContent.includes('Désactiver') && !b.disabled))`),
     );
@@ -1106,7 +1106,7 @@ app.whenReady().then(async () => {
     await waitCheck('vault réactivé', async () => {
       if (store.getSettings().obsidianEnabled !== true) return false;
       return js(`Boolean([...document.querySelectorAll('button')].find((b) => b.textContent.includes('Ouvrir le dossier')))`);
-    });
+    }, 30000);
     check(store.getSettings().brainLimitMb === 1024, 'La taille du cerveau n’est pas conservée.');
     if (shellPatched) {
       await clickButton('Ouvrir le dossier');

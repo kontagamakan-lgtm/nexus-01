@@ -57,6 +57,28 @@ let scheduled = false;
 let writing = false;
 let restoring = false;
 const flushWaiters = [];
+const TRANSIENT_RENAME_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']);
+const RENAME_RETRY_DELAYS_MS = [15, 30, 60, 120, 200];
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Renomme le fichier temporaire, avec de courtes reprises pour les verrous Windows transitoires. */
+async function renameWithRetry(tmp, target, stillCurrent) {
+  for (let attempt = 0; attempt <= RENAME_RETRY_DELAYS_MS.length; attempt += 1) {
+    if (stillCurrent && !stillCurrent()) return false;
+    try {
+      await fs.promises.rename(tmp, target);
+      return true;
+    } catch (err) {
+      const retryable = TRANSIENT_RENAME_CODES.has(err?.code);
+      if (!retryable || attempt === RENAME_RETRY_DELAYS_MS.length) throw err;
+      await wait(RENAME_RETRY_DELAYS_MS[attempt]);
+    }
+  }
+  return false;
+}
 
 function settleWaiters() {
   while (flushWaiters.length > 0) {
@@ -103,7 +125,19 @@ async function writeLoop() {
           }
           continue;
         }
-        fs.renameSync(tmp, target);
+        const renamed = await renameWithRetry(
+          tmp,
+          target,
+          () => version === revision && target === filePath && !locked,
+        );
+        if (!renamed) {
+          try {
+            fs.unlinkSync(tmp);
+          } catch {
+            /* temporaire deja supprime */
+          }
+          continue;
+        }
         clearWriteError();
       } catch (err) {
         log.warn('Ecriture du fichier impossible', { message: err?.message });
@@ -162,7 +196,19 @@ async function saveNow() {
       }
       return;
     }
-    fs.renameSync(tmp, target);
+    const renamed = await renameWithRetry(
+      tmp,
+      target,
+      () => version === revision && target === filePath && !locked,
+    );
+    if (!renamed) {
+      try {
+        fs.unlinkSync(tmp);
+      } catch {
+        /* temporaire deja supprime */
+      }
+      return;
+    }
     clearWriteError();
     settleWaiters();
   } catch (err) {

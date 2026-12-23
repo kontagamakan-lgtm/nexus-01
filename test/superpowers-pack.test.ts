@@ -300,6 +300,13 @@ describe('pack Superpowers', () => {
     expect(text).toContain('Test-Driven Development : rouge, vert, refactor');
     expect(text).toContain('/superpowers-tdd');
     expect(text).toContain('aucun agent externe ni git automatique');
+    const attributionLine = Array.from(document.querySelectorAll('p')).find((node) =>
+      (node.textContent || '').startsWith('Pack Superpowers :'),
+    );
+    expect(attributionLine?.textContent).toContain('Jesse Vincent');
+    expect(attributionLine?.textContent).toContain('aucun agent externe ni git automatique');
+    expect(attributionLine?.textContent).not.toMatch(/MIT\.\s+MIT\./);
+    expect((attributionLine?.textContent?.match(/\bMIT\b/g) || []).length).toBe(1);
     const boxes = Array.from(document.querySelectorAll('input[type="checkbox"]'));
     const skillBox = boxes.find((input) =>
       (input.getAttribute('aria-label') || '').includes('Test-Driven Development : rouge, vert, refactor'),

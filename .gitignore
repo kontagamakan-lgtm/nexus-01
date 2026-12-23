@@ -3,6 +3,7 @@ dist
 dist-ssr
 release
 coverage
+tools/chatterbox-venv/
 *.local
 *.log
 npm-debug.log*

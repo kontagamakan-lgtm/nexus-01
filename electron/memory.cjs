@@ -41,6 +41,7 @@ const FOLDERS = {
 const RECALL_NOTES = 3;
 const RECALL_MAX_CHARS = 3200;
 const MEMORY_TIMEOUT_MS = 2000;
+const MEMORY_PREPARE_TIMEOUT_MS = 15000;
 const VAULT_RETRY_MS = 60000;
 const INDEX_HEADER = [
   '---',
@@ -277,7 +278,10 @@ async function prepareBrain(input, base, limitMb, options = {}) {
     );
   }
   try {
-    await ensureVault(vault, base, options);
+    await ensureVault(vault, base, {
+      ...options,
+      timeoutMs: Number(options?.timeoutMs) || MEMORY_PREPARE_TIMEOUT_MS,
+    });
     await fs.promises.access(vault, fs.constants.R_OK | fs.constants.W_OK);
   } catch (err) {
     if (err instanceof ValidationError) throw err;

@@ -502,6 +502,27 @@ npm run dev:app     # ouvre la fenêtre Electron avec le rechargement à chaud
 Au premier lancement, un assistant demande l'adresse du service, la clé, puis les modèles à
 utiliser. Les boutons « Tester » et « Ajouter » permettent de vérifier la connexion.
 
+## Lecture vocale Chatterbox
+
+Chatterbox reste optionnel et local. Python 3.11 est recommandé.
+
+```bash
+py -3.11 -m venv tools/chatterbox-venv
+tools/chatterbox-venv/Scripts/pip install chatterbox-tts
+tools/chatterbox-venv/Scripts/python tools/chatterbox-bridge.py --port 8180 --device auto
+```
+
+Le premier appel télécharge le modèle (environ 3 Go) et peut prendre plusieurs minutes.
+Le pont écoute uniquement sur `127.0.0.1`.
+
+Dans NEXUS-01, ouvrez **Paramètres → Freefall : risque et voix locale**, cochez
+« Lecture vocale (sur clic « Lire ») », choisissez « Chatterbox local (127.0.0.1, optionnel) »
+et gardez l’adresse `http://127.0.0.1:8180` avec le modèle `Multilingual` pour le français.
+Cliquez sur « Tester le pont Chatterbox », puis sur « Lire » dans un message de l’agent.
+Laissez « Repli automatique sur la synthèse Windows si Chatterbox échoue » coché pour garder
+la voix Windows en secours. Pour une voix clonée, lancez le pont avec
+`--allowed-root "dossier autorisé"` et confirmez le consentement dans les réglages.
+
 ## Fabriquer l'application Windows
 
 ```bash
