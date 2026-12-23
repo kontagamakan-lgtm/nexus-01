@@ -1,0 +1,200 @@
+{
+  "manifestVersion": 1,
+  "packVersion": "1.0.0",
+  "id": "superpowers",
+  "title": "Pack Superpowers",
+  "license": "MIT",
+  "attribution": "Adaptation française de Superpowers (github.com/obra/superpowers), commit 522986dabe61efd8bee711a6ffe30df679cf6195, Copyright (c) 2025 Jesse Vincent, licence MIT. Markdown seul, source distincte de l’auto-évolution, aucun outil ni droit nouveau.",
+  "items": [
+    {
+      "kind": "skill",
+      "file": "skills/agents-paralleles.md",
+      "name": "agents-paralleles",
+      "title": "Travaux parallèles : indépendance et intégration",
+      "description": "À utiliser pour deux tâches indépendantes ou plus. Adapté à NEXUS-01 sans outil de sous-agent : parallélise seulement les lectures ou appels sûrs, puis intègre et vérifie chaque résultat.",
+      "chars": 3570,
+      "sha256": "47db05d47ecfe233c418f88a399b30a51ea95174a91ee92155ac76330925f06f"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/brainstorming.md",
+      "name": "brainstorming",
+      "title": "Brainstorming : cadrer avant de construire",
+      "description": "À utiliser avant toute création ou modification non triviale. Comprend l’intention, lit le projet, propose des approches et obtient un accord humain avant de coder.",
+      "chars": 5252,
+      "sha256": "b481627069fc0009dc97a1bab99da7aa5b57f78dbcb8ca2e585516de45820008"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/debogage-systematique.md",
+      "name": "debogage-systematique",
+      "title": "Débogage systématique : cause racine avant correctif",
+      "description": "À utiliser devant tout bug, test rouge ou comportement inattendu avant de proposer un correctif. Reproduit, trace la cause racine, teste une hypothèse puis corrige à la source.",
+      "chars": 4548,
+      "sha256": "d52957e87f6d089b42297f0c2839f2b7aa6641298669953a17a4a44381b58e99"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/developpement-taches.md",
+      "name": "developpement-taches",
+      "title": "Développement par tâches : conformité puis qualité",
+      "description": "À utiliser pour exécuter un plan en tâches indépendantes. Traite une tâche à la fois, vérifie la conformité au plan puis la qualité du code et garde une trace des preuves.",
+      "chars": 4113,
+      "sha256": "92cc71613fc92a9c58a5f3797041ca658f4297357367916362d3cd945fd258de"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/diagnostic-methode.md",
+      "name": "diagnostic-methode",
+      "title": "Diagnostic de la méthode : comprendre ce qui a dérapé",
+      "description": "À utiliser quand une session ou une méthode Superpowers dérape. Appuie le diagnostic sur les traces, l’audit, les évaluations et le diff réel, sans télécharger ni exposer de données.",
+      "chars": 3956,
+      "sha256": "f34cec24491d83a43bb07bdd2a048ea7c340db9bf389549a16dd23cb7d7f0eb1"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/execution-plan.md",
+      "name": "execution-plan",
+      "title": "Exécution de plan : une tâche à la fois",
+      "description": "À utiliser pour exécuter un plan approuvé dans la session courante. Suit chaque étape, applique le TDD, vérifie chaque résultat et s’arrête aux portes humaines.",
+      "chars": 3874,
+      "sha256": "1cfceda12d816b3afec3022d3b02530089ff355a6894cc4fb46168c18d063eef"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/fin-branche.md",
+      "name": "fin-branche",
+      "title": "Fin de branche : livrer sans rien casser",
+      "description": "À utiliser quand les tâches sont terminées et vérifiées. Vérifie les tests, présente les options de livraison et attend le choix humain avant fusion, poussée ou nettoyage.",
+      "chars": 4134,
+      "sha256": "8e5e8384d4e86606ca66ac7f68af1b24fde03afb0c9a41bfce80d488e5f1e0b9"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/isolation-branche.md",
+      "name": "isolation-branche",
+      "title": "Isolation de branche : protéger le travail en cours",
+      "description": "À utiliser avant un travail qui doit être isolé du dossier courant. Vérifie le dépôt, propose une branche ou un worktree, demande l’accord humain et établit une base de tests propre.",
+      "chars": 3723,
+      "sha256": "13de8c797f7a6c2dcc101f88196a14acaed39ae5430010d7625898644ccdff7a"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/methode-superpowers.md",
+      "name": "methode-superpowers",
+      "title": "Méthode Superpowers : choisir la bonne procédure",
+      "description": "Point d’entrée français de la méthode Superpowers. Choisit la procédure avant d’agir, charge la compétence utile avec skill_read et rend compte avec des preuves.",
+      "chars": 3720,
+      "sha256": "c92d000915564db99ba6495c1f3c1ecd0b5c76ee5a5a063cdadc423c80328cfa"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/redaction-competences.md",
+      "name": "redaction-competences",
+      "title": "Rédaction de compétences : méthodes testées et sûres",
+      "description": "À utiliser pour créer ou modifier une compétence NEXUS-01. Écrit une méthode courte, testée par des scénarios réels, sans script, sans secret et sans déclaration d’outils exécutables.",
+      "chars": 4581,
+      "sha256": "80c66660ae06365a17f360e840d5d24ac6d5bdfa9a862a4c42dd71fbcaf21b92"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/redaction-plan.md",
+      "name": "redaction-plan",
+      "title": "Rédaction de plan : tâches courtes et vérifiables",
+      "description": "À utiliser après une conception approuvée, avant de coder. Produit un plan en tâches courtes avec fichiers exacts, tests, vérifications et critères de fin.",
+      "chars": 5154,
+      "sha256": "fd9a5fb949ac044d3fa9b132432e811cfadfdb577c2c8bbe010888652b2f1038"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/revue-code-demande.md",
+      "name": "revue-code-demande",
+      "title": "Demande de revue : vérifier avant de conclure",
+      "description": "À utiliser après une tâche, une fonctionnalité ou avant une fusion. Relit le diff contre le plan, classe les défauts par gravité et exige une preuve pour chaque point.",
+      "chars": 4368,
+      "sha256": "0361ba6ef407ae4e892fe4c57c36ce8766c470b5f5e8bf3f5de8ee4df8112ba9"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/revue-code-reception.md",
+      "name": "revue-code-reception",
+      "title": "Réception de revue : vérifier avant d’appliquer",
+      "description": "À utiliser quand tu reçois des retours de revue. Comprends chaque point, vérifie-le contre le code réel, demande une précision si besoin et corrige un point à la fois.",
+      "chars": 4023,
+      "sha256": "dbd5e1e78601018fdeefbc9581abb9d0708891efaf9b516718a16a902ed3dd36"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/tdd.md",
+      "name": "tdd",
+      "title": "Test-Driven Development : rouge, vert, refactor",
+      "description": "À utiliser avant d’écrire ou de corriger du code. Écrit d’abord un test qui échoue, vérifie l’échec, implémente le minimum, vérifie la réussite puis nettoie.",
+      "chars": 4399,
+      "sha256": "bd4debf95940938d2a8a03d67ec58f1be2833ff185b22bd883a88e4d000fdf29"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/verification-avant-fin.md",
+      "name": "verification-avant-fin",
+      "title": "Vérification avant fin : des preuves, pas des suppositions",
+      "description": "À utiliser avant de déclarer un travail terminé, corrigé ou réussi. Identifie la commande qui prouve l’affirmation, l’exécute, lit la sortie et ne conclut qu’avec la preuve réelle.",
+      "chars": 3474,
+      "sha256": "3274cb72ee80a608aa1bfc3ec124f6e8b8eea9c5eda5e5a7af0d69bc2fb1d37d"
+    },
+    {
+      "kind": "command",
+      "file": "commands/superpowers-brainstorm.md",
+      "name": "superpowers-brainstorm",
+      "title": "/superpowers-brainstorm",
+      "description": "Brainstorming : clarifier une idée ou une fonctionnalité avant de coder ; utiliser brainstorming.",
+      "chars": 472,
+      "sha256": "5b648aca25749eca8d7e0352acb607b2ba0ace8b03d0dc406f14c0f8ae46e202"
+    },
+    {
+      "kind": "command",
+      "file": "commands/superpowers-debug.md",
+      "name": "superpowers-debug",
+      "title": "/superpowers-debug",
+      "description": "Débogage : trouver la cause d’un bug ou d’un test rouge avant de corriger ; utiliser debogage-systematique.",
+      "chars": 511,
+      "sha256": "f35a31bd86ddfc93da98cbaede6544215fc055b86aaff3e0b07643aa1449e385"
+    },
+    {
+      "kind": "command",
+      "file": "commands/superpowers-plan.md",
+      "name": "superpowers-plan",
+      "title": "/superpowers-plan",
+      "description": "Plan : rédiger un plan d’implémentation vérifiable avant de coder ; utiliser redaction-plan.",
+      "chars": 452,
+      "sha256": "253191d892ab84c021faedd09d7fc762bef57add88253fbac1e96af654ebe13a"
+    },
+    {
+      "kind": "command",
+      "file": "commands/superpowers-review.md",
+      "name": "superpowers-review",
+      "title": "/superpowers-review",
+      "description": "Revue : relire un diff et demander une revue avant de terminer ; utiliser revue-code-demande.",
+      "chars": 491,
+      "sha256": "f1064e65ad491f09379e83e0ac44262c6dafb58c1ee5f42bb16a9cb69e7110ba"
+    },
+    {
+      "kind": "command",
+      "file": "commands/superpowers-tdd.md",
+      "name": "superpowers-tdd",
+      "title": "/superpowers-tdd",
+      "description": "TDD : écrire un test qui échoue, corrige le code au minimum puis vérifie ; utiliser tdd.",
+      "chars": 443,
+      "sha256": "2532e1311ff5770db3634acaf7cb7a44287964af9c0eb09c114120bfa708efa1"
+    },
+    {
+      "kind": "command",
+      "file": "commands/superpowers-verifier.md",
+      "name": "superpowers-verifier",
+      "title": "/superpowers-verifier",
+      "description": "Vérification : prouver qu’un travail est terminé avec des tests et des preuves ; utiliser verification-avant-fin.",
+      "chars": 490,
+      "sha256": "0b4ded35db21ec27c4d0dc634cb3618f7c861b0586c3d18bd0e304f429110f11"
+    }
+  ],
+  "count": 21
+}

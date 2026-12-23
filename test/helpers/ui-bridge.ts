@@ -164,6 +164,19 @@ export function sampleHumanizerPack(patch: Record<string, any> = {}): any {
   };
 }
 
+export function sampleSuperpowersPack(patch: Record<string, any> = {}): any {
+  return {
+    id: 'superpowers', title: 'Pack Superpowers', version: '1.0.0', license: 'MIT',
+    attribution: 'Adaptation française de Superpowers (github.com/obra/superpowers), commit 522986dabe61efd8bee711a6ffe30df679cf6195, Copyright (c) 2025 Jesse Vincent, licence MIT.',
+    manifestStatus: { ok: true, problems: [], checked: 0, total: 0 },
+    items: [
+      { id: 'skill:tdd', kind: 'skill', name: 'tdd', title: 'Test-Driven Development : rouge, vert, refactor', description: 'Écrit d’abord un test qui échoue puis le code minimal.', chars: 4100, maxChars: 200000, valid: true, error: '', findings: [] },
+      { id: 'command:superpowers-tdd', kind: 'command', name: 'superpowers-tdd', title: '/superpowers-tdd', description: 'TDD : écrire un test qui échoue, corrige le code au minimum puis vérifie.', chars: 300, maxChars: 100000, valid: true, error: '', findings: [] },
+    ],
+    limits: { maxSkills: 80, maxCommands: 80, maxSkillChars: 200000, maxCommandChars: 100000, maxImportItems: 24 }, ...patch,
+  };
+}
+
 export function sampleUnslopPack(patch: Record<string, any> = {}): any {
   return {
     id: 'unslop-anything', title: 'Pack Unslop Anything', version: '1.0.0', license: 'MIT',
@@ -359,6 +372,8 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'ytdlpPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack yt-dlp' };
     case 'humanizerPack.list': return sampleHumanizerPack();
     case 'humanizerPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Humanizer', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
+    case 'superpowersPack.list': return sampleSuperpowersPack();
+    case 'superpowersPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Superpowers', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'unslopPack.list': return sampleUnslopPack();
     case 'unslopPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Unslop Anything', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'freefall.list': return sampleFreefallPack();

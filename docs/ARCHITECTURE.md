@@ -306,6 +306,19 @@ artefacts sont chiffrés (DPAPI / AES-256-GCM) ; sans chiffrement Windows dispon
   packs de Revue. Aucune compétence anglaise séparée, aucune commande de mode séparée,
   aucun script, asset, hook ou MCP. Toujours 62 outils agent, 12 onglets et 21 scénarios
   par défaut.
+- Superpowers (pack Markdown statique, aucun outil agent, aucun onglet, aucun scénario) :
+  `packs/superpowers/` adapte en français la méthode `obra/superpowers` (MIT © 2025
+  Jesse Vincent, commit `522986dabe61efd8bee711a6ffe30df679cf6195`) avec 15 compétences
+  (méthode, brainstorming, plans, isolation de branche, tâches, TDD, revues, fin de
+  branche, débogage, vérification, parallélisme, rédaction de compétences, diagnostic)
+  et 6 commandes originales `/superpowers-*`. `electron/superpowers-pack.cjs` gère liste,
+  import manuel, manifeste et épingles SHA-256, audit `superpowers_import` /
+  `superpowers_import_blocked`, refus d’écraser une entrée existante et source
+  `superpowers` distincte de l’auto-évolution ; canaux `superpowers:list` et
+  `superpowers:import`, pont `src/lib/types-superpowers.ts` + `src/lib/ipc-superpowers.ts`,
+  carte dans la Revue. Greffons, hooks de session, injection automatique, télémétrie,
+  compagnon visuel, sous-agents externes, scripts et git automatique sont écartés.
+  Toujours 62 outils agent, 12 onglets et 21 scénarios par défaut.
 - Unslop Anything (pack Markdown statique, aucun outil agent, aucun onglet, aucun
   scénario) : `packs/unslop-anything/` adapte en français la méthode
   `erkamyaman/unslop-anything` 4.0.0 (MIT, © 2026 Erkam Yaman, commit `d1f2597`), avec

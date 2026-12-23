@@ -570,6 +570,19 @@ Les scripts de vérification coupent WebGL par défaut (`disable-gpu`, `disable-
   62 outils, 12 onglets et 21 scénarios.
 - Aucun script, aucun appel réseau et aucun modèle réel ne sont nécessaires.
 
+## Superpowers
+
+- `npx vitest run test/superpowers-pack.test.ts` : catalogue de 21 éléments (15 compétences
+  et 6 commandes), manifeste SHA-256, licence MIT 2025 Jesse Vincent, provenance et crédits
+  amont, absence de script, d’URL ou d’asset dans les fichiers importables, refus d’un
+  manifeste altéré avec audit `superpowers_import_blocked`, import manuel avec 21 épingles
+  `pack: superpowers` et audit `superpowers_import`, source distincte de `evolution`,
+  non-écrasement d’une entrée existante, refus d’une épingle modifiée sans `allowRepin`,
+  expansion des commandes `/superpowers-*`, commandes explicites sans déclenchement sur un
+  sujet sans rapport, canaux IPC `superpowers:list` et `superpowers:import`, carte Revue
+  avec import par sélection, invariants 62 outils, 12 onglets et 21 scénarios.
+- Aucun script, aucun appel réseau et aucun modèle réel ne sont nécessaires.
+
 ## Humanizer
 
 - `npx vitest run test/humanizer-pack.test.ts` : catalogue de 2 éléments (compétence

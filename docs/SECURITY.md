@@ -353,6 +353,18 @@ contacter le mainteneur du dépôt en privé.
   et aucune réécriture automatique des réponses. Toujours 62 outils agent, 12 onglets,
   21 scénarios par défaut.
 - Vérifications Humanizer : `npx vitest run test/humanizer-pack.test.ts`.
+- Superpowers (pack Markdown seul, sans script) : import manuel via `superpowers:list` et
+  `superpowers:import`, manifeste SHA-256 vérifié et épingles `pack: superpowers`, aucune
+  entrée existante écrasée, source `superpowers` distincte de l’auto-évolution, audit
+  `superpowers_import` et `superpowers_import_blocked`. Les 15 compétences et 6 commandes
+  sont auditées par `extension-audit` avant import. Les greffons, hooks de session,
+  injection automatique, télémétrie, logo, compagnon visuel, sous-agents externes,
+  scripts, assets et commandes git automatiques du dépôt source sont écartés. Les
+  méthodes ne donnent aucun droit nouveau : confirmations, périmètre autorisé, audit et
+  circuit de validation humaine de l’auto-évolution restent inchangés. Aucun outil agent,
+  onglet, scénario, hook, MCP ni synchronisation GitHub automatique ajouté. Toujours
+  62 outils agent, 12 onglets et 21 scénarios par défaut.
+- Vérifications Superpowers : `npx vitest run test/superpowers-pack.test.ts`.
 - Unslop Anything (pack Markdown seul, sans script) : import manuel via `unslop:list` et
   `unslop:import`, manifeste SHA-256 vérifié et épingles `pack: unslop-anything`, aucune
   entrée existante écrasée, source `unslop-anything` distincte de l’auto-évolution, audit
