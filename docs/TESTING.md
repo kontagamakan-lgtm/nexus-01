@@ -583,6 +583,20 @@ Les scripts de vérification coupent WebGL par défaut (`disable-gpu`, `disable-
   avec import par sélection, invariants 62 outils, 12 onglets et 21 scénarios.
 - Aucun script, aucun appel réseau et aucun modèle réel ne sont nécessaires.
 
+## Paperclip
+
+- `npx vitest run test/paperclip-pack.test.ts` : catalogue de 15 éléments (10 compétences
+  et 5 commandes), manifeste SHA-256, licence MIT 2025 Paperclip AI, provenance et
+  crédits amont, absence de script, d’URL ou d’asset dans les fichiers importables,
+  refus d’un manifeste altéré avec audit `paperclip_import_blocked`, import manuel avec
+  15 épingles `pack: paperclip` et audit `paperclip_import`, source distincte de
+  `evolution`, non-écrasement d’une entrée existante, refus d’une épingle modifiée sans
+  `allowRepin`, expansion des commandes `/paperclip-*`, commandes explicites sans
+  déclenchement sur un sujet sans rapport, canaux IPC `paperclip:list` et
+  `paperclip:import`, carte Revue avec import par sélection, invariants 62 outils,
+  12 onglets et 21 scénarios.
+- Aucun script, aucun appel réseau et aucun modèle réel ne sont nécessaires.
+
 ## Humanizer
 
 - `npx vitest run test/humanizer-pack.test.ts` : catalogue de 2 éléments (compétence

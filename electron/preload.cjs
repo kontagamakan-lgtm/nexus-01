@@ -418,6 +418,10 @@ contextBridge.exposeInMainWorld('nexus', {
     list: () => invoke('superpowers:list'),
     importItems: (items, allowRepin) => invoke('superpowers:import', { items, allowRepin: allowRepin === true }),
   },
+  paperclipPack: {
+    list: () => invoke('paperclip:list'),
+    importItems: (items, allowRepin) => invoke('paperclip:import', { items, allowRepin: allowRepin === true }),
+  },
   unslopPack: {
     list: () => invoke('unslop:list'),
     importItems: (items, allowRepin) => invoke('unslop:import', { items, allowRepin: allowRepin === true }),

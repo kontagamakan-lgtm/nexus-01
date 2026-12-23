@@ -1,0 +1,146 @@
+{
+  "manifestVersion": 1,
+  "packVersion": "1.0.0",
+  "id": "paperclip",
+  "title": "Pack Paperclip",
+  "license": "MIT",
+  "attribution": "Adaptation française des concepts d’organisation d’agents de Paperclip (github.com/paperclipai/paperclip), commit 82eb03f10ebeee8586d28773d235545fff9051c8, Copyright (c) 2025 Paperclip AI, licence MIT. Markdown seul, source distincte de l’auto-évolution, aucun outil ni droit nouveau.",
+  "items": [
+    {
+      "kind": "skill",
+      "file": "skills/artefacts-et-memoire.md",
+      "name": "artefacts-et-memoire",
+      "title": "Artefacts et mémoire : retrouver chaque preuve plus tard",
+      "description": "À utiliser pour ranger les livrables et les preuves d’un travail. Relie chaque artefact à sa tâche et utilise les documents, la mémoire projet, le cerveau Obsidian et les sauvegardes existants.",
+      "chars": 2143,
+      "sha256": "f578fa2995ba88a5879f519069a616cd3959442a1cae4c7f6d18962e4e7e2a49"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/budget-et-couts.md",
+      "name": "budget-et-couts",
+      "title": "Budget et coûts : travailler dans une enveloppe bornée",
+      "description": "À utiliser pour fixer une limite de dépense ou analyser le coût d’un travail. Réutilise le budget quotidien, les traces et les métriques existants sans ajouter de facturation ni de cloud.",
+      "chars": 1951,
+      "sha256": "2f80e40fd26356faa913d572008f62b9687f0ff320dc3d9f82a5ee1b8dfab2a7"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/gouvernance-et-limites.md",
+      "name": "gouvernance-et-limites",
+      "title": "Gouvernance et limites : rester local, simple et sûr",
+      "description": "À utiliser pour vérifier qu’une organisation de travail reste dans le cadre de NEXUS-01. Rappelle le propriétaire humain, le périmètre, les secrets, les sorties non fiables et les actions sensibles.",
+      "chars": 2067,
+      "sha256": "f77e6bb86b0021b4a4f624eeb3f468488feb24fc878217cfcaa688295816a41e"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/heartbeats-et-routines.md",
+      "name": "heartbeats-et-routines",
+      "title": "Heartbeats et routines : planifier sans réveil caché",
+      "description": "À utiliser pour transformer un travail récurrent en routine explicite. Réutilise la planification et les routines de NEXUS-01 avec déclencheur, budget, limites et arrêt clair.",
+      "chars": 2356,
+      "sha256": "420b7ce6fd9f1e0aec0073d3ca54bb1994657ffdc9022d424b249ff067ca7f27"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/methode-paperclip.md",
+      "name": "methode-paperclip",
+      "title": "Méthode Paperclip : organiser le travail comme une équipe",
+      "description": "Point d’entrée du pack Paperclip adapté à NEXUS-01. Transforme une intention en objectif, rôles, tâches, routines et revue en utilisant seulement les fonctions locales existantes.",
+      "chars": 3032,
+      "sha256": "5de4d2d0ff031f620af7cf5241d6a2774472825245d54d60554a1bfa646a6fc4"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/objectifs-et-alignement.md",
+      "name": "objectifs-et-alignement",
+      "title": "Objectifs et alignement : relier chaque tâche au résultat attendu",
+      "description": "À utiliser pour transformer une intention en objectif vérifiable. Définit le résultat, les indicateurs, les contraintes, la date de revue et le lien avec les tâches.",
+      "chars": 2402,
+      "sha256": "72dc7a0fc4107ad3f50ce367205b561a6cbafd87f8fbfb04cfa6fcfbf8e799a4"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/organigramme-agents.md",
+      "name": "organigramme-agents",
+      "title": "Organigramme d’agents : rôles, limites et passages de main",
+      "description": "À utiliser pour définir qui décide, qui exécute et qui vérifie. Adapte l’idée d’organigramme de Paperclip à un usage local sans comptes, sans RBAC et sans agents supplémentaires.",
+      "chars": 2509,
+      "sha256": "71478baf2f1fbd7b2eb7e3ad14aa1cbf871d7378ca6115aba300f43034e34d70"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/revue-et-approbations.md",
+      "name": "revue-et-approbations",
+      "title": "Revue et approbations : vérifier avant de clôturer",
+      "description": "À utiliser après une tâche ou avant une action sensible. Organise une revue par preuves, identifie les blocages et réserve l’approbation finale à un humain.",
+      "chars": 2037,
+      "sha256": "b35e88c17ea563fbc66da1b5fff91f92287cef3bfebd3a15599e71d32b5ee9ed"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/skills-et-evaluations.md",
+      "name": "skills-et-evaluations",
+      "title": "Compétences et évaluations : améliorer avec des preuves",
+      "description": "À utiliser pour créer, importer ou améliorer une méthode de travail. Passe par l’audit, les épingles, les évaluations locales et les propositions, sans serveur Skill Studio ni synchronisation automatique.",
+      "chars": 2116,
+      "sha256": "9a7f57020f130e317cc046bcd793d7a80a42b4bd4bcd786b6ef3ef5cb9f0a379"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/taches-et-charge.md",
+      "name": "taches-et-charge",
+      "title": "Tâches et charge : un seul responsable, une preuve par étape",
+      "description": "À utiliser pour découper un objectif en tâches suivies. Chaque tâche a un responsable unique, un statut, des dépendances, un critère de fin et une preuve vérifiable.",
+      "chars": 2372,
+      "sha256": "67c5c691a2391c4798bf1d0da5e9b0190bb737d31069065be32847fa78699a73"
+    },
+    {
+      "kind": "command",
+      "file": "commands/paperclip-heartbeat.md",
+      "name": "paperclip-heartbeat",
+      "title": "/paperclip-heartbeat",
+      "description": "Heartbeat Paperclip : préparer une routine explicite avec déclencheur, sortie, budget, arrêt et vérification.",
+      "chars": 599,
+      "sha256": "d5ab6319289d1003532c468f82d9e710448852a756bc1e4a2e9e81ae782c2a64"
+    },
+    {
+      "kind": "command",
+      "file": "commands/paperclip-objectif.md",
+      "name": "paperclip-objectif",
+      "title": "/paperclip-objectif",
+      "description": "Objectif Paperclip : transformer une intention en résultat mesurable, contraintes, première tranche et date de revue.",
+      "chars": 557,
+      "sha256": "dd1b43b6da13a77857d9bc4f1aa24a74368ce3e7dea44f52a4bcdd66851f1226"
+    },
+    {
+      "kind": "command",
+      "file": "commands/paperclip-organigramme.md",
+      "name": "paperclip-organigramme",
+      "title": "/paperclip-organigramme",
+      "description": "Organigramme Paperclip : définir des rôles locaux, leurs limites, leurs preuves et les passages de main.",
+      "chars": 542,
+      "sha256": "79be0376211ede5dc9a8fe61b67bc6958b3de4fa7d0c591acc934dd1df851bf0"
+    },
+    {
+      "kind": "command",
+      "file": "commands/paperclip-revue.md",
+      "name": "paperclip-revue",
+      "title": "/paperclip-revue",
+      "description": "Revue Paperclip : vérifier le résultat par preuves, les risques, le budget et les blocages avant clôture.",
+      "chars": 541,
+      "sha256": "b9d3ff8f1d5dad4354fafd804c0ec89f88c2ae614ca896103b6c47c9b210f328"
+    },
+    {
+      "kind": "command",
+      "file": "commands/paperclip-tache.md",
+      "name": "paperclip-tache",
+      "title": "/paperclip-tache",
+      "description": "Tâche Paperclip : découper un objectif en tâches courtes avec un responsable unique, des dépendances et une preuve attendue.",
+      "chars": 543,
+      "sha256": "fc25a0a2bfc5e3f967bf81f8e5354d3190e7b4435f4cb1612867b5266267a963"
+    }
+  ],
+  "count": 15
+}

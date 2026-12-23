@@ -15,6 +15,7 @@ const affinePack = require('./affine-pack.cjs');
 const ytdlpPack = require('./ytdlp-pack.cjs');
 const humanizerPack = require('./humanizer-pack.cjs');
 const superpowersPack = require('./superpowers-pack.cjs');
+const paperclipPack = require('./paperclip-pack.cjs');
 const unslopPack = require('./unslop-anything-pack.cjs');
 const stickmanPack = require('./stickman-pack.cjs');
 const stickmanScenario = require('./stickman-scenario.cjs');
@@ -64,6 +65,8 @@ function registerDecepticon({ handle, dataDir, store, requests }) {
   registerChannel('humanizer:import', (payload) => humanizerPack.importItems(dataDir, payload || {}));
   registerChannel('superpowers:list', () => superpowersPack.list());
   registerChannel('superpowers:import', (payload) => superpowersPack.importItems(dataDir, payload || {}));
+  registerChannel('paperclip:list', () => paperclipPack.list());
+  registerChannel('paperclip:import', (payload) => paperclipPack.importItems(dataDir, payload || {}));
   registerChannel('unslop:list', () => unslopPack.list());
   registerChannel('unslop:import', (payload) => unslopPack.importItems(dataDir, payload || {}));
   registerChannel('stickman:eval-scenario', () => stickmanScenario.addStickmanScenario(dataDir));

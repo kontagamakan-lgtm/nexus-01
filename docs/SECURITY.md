@@ -365,6 +365,17 @@ contacter le mainteneur du dépôt en privé.
   onglet, scénario, hook, MCP ni synchronisation GitHub automatique ajouté. Toujours
   62 outils agent, 12 onglets et 21 scénarios par défaut.
 - Vérifications Superpowers : `npx vitest run test/superpowers-pack.test.ts`.
+- Paperclip (pack Markdown seul, sans script) : import manuel via `paperclip:list` et
+  `paperclip:import`, manifeste SHA-256 vérifié et épingles `pack: paperclip`, aucune
+  entrée existante écrasée, source `paperclip` distincte de l’auto-évolution, audit
+  `paperclip_import` et `paperclip_import_blocked`. Les 10 compétences et 5 commandes
+  sont auditées par `extension-audit` avant import. Le serveur, PostgreSQL/PGlite,
+  Drizzle, Better Auth, le cloud, le SSO/RBAC, le multi-organisation, le mobile, la
+  facturation, les adaptateurs d’agents externes, les heartbeats comme démon, les
+  plugins/hooks, les scripts et la synchronisation GitHub automatique sont écartés.
+  Aucun outil agent, onglet, scénario, hook ou MCP ajouté. Toujours 62 outils agent,
+  12 onglets et 21 scénarios par défaut.
+- Vérifications Paperclip : `npx vitest run test/paperclip-pack.test.ts`.
 - Unslop Anything (pack Markdown seul, sans script) : import manuel via `unslop:list` et
   `unslop:import`, manifeste SHA-256 vérifié et épingles `pack: unslop-anything`, aucune
   entrée existante écrasée, source `unslop-anything` distincte de l’auto-évolution, audit

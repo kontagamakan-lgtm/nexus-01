@@ -2,7 +2,7 @@ import type { ExternalToolInstallResult, ExternalToolsStatus } from './types-too
 import type { AffineDoc, AffineDocInput, AffineDocsList } from './types-affine';
 import { createTelegramApi, type TelegramBridge } from './ipc-telegram';
 import { createYtdlpApi, type YtdlpBridge } from './ipc-ytdlp';
-import { createHumanizerApi, type HumanizerBridge } from './ipc-humanizer'; import { createFreefallApi, type FreefallBridge } from './ipc-freefall'; import { createUnslopApi, type UnslopBridge } from './ipc-unslop'; import { createSuperpowersApi, type SuperpowersBridge } from './ipc-superpowers';
+import { createHumanizerApi, type HumanizerBridge } from './ipc-humanizer'; import { createFreefallApi, type FreefallBridge } from './ipc-freefall'; import { createUnslopApi, type UnslopBridge } from './ipc-unslop'; import { createSuperpowersApi, type SuperpowersBridge } from './ipc-superpowers'; import { createPaperclipApi, type PaperclipBridge } from './ipc-paperclip';
 import type {
   AgentEvent,
   AgentRunResult,
@@ -449,7 +449,7 @@ interface NexusBridge {
     importItems: (items?: string[], allowRepin?: boolean) => Promise<Envelope<EccImportResult>>;
   };
   affinePack: { list: () => Promise<Envelope<EccCatalog>>; importItems: (items?: string[], allowRepin?: boolean) => Promise<Envelope<EccImportResult>> };
-  ytdlp: YtdlpBridge['ytdlp']; ytdlpPack: YtdlpBridge['ytdlpPack']; humanizerPack: HumanizerBridge['humanizerPack']; superpowersPack: SuperpowersBridge['superpowersPack']; unslopPack: UnslopBridge['unslopPack']; freefall: FreefallBridge['freefall'];
+  ytdlp: YtdlpBridge['ytdlp']; ytdlpPack: YtdlpBridge['ytdlpPack']; humanizerPack: HumanizerBridge['humanizerPack']; superpowersPack: SuperpowersBridge['superpowersPack']; paperclipPack: PaperclipBridge['paperclipPack']; unslopPack: UnslopBridge['unslopPack']; freefall: FreefallBridge['freefall'];
   infisical: {
     status: () => Promise<Envelope<InfisicalStatus>>;
     save: (payload: InfisicalSaveInput) => Promise<Envelope<InfisicalStatus>>;
@@ -570,7 +570,7 @@ function bridge(): NexusBridge {
   return window.nexus;
 }
 export const api = {
-  ...createYtdlpApi(bridge, unwrap), ...createHumanizerApi(bridge, unwrap), ...createSuperpowersApi(bridge, unwrap), ...createFreefallApi(bridge, unwrap), ...createUnslopApi(bridge, unwrap),
+  ...createYtdlpApi(bridge, unwrap), ...createHumanizerApi(bridge, unwrap), ...createSuperpowersApi(bridge, unwrap), ...createPaperclipApi(bridge, unwrap), ...createFreefallApi(bridge, unwrap), ...createUnslopApi(bridge, unwrap),
   tools: {
     status: () => unwrap(bridge().tools.status()),
     install: (id: string) => unwrap(bridge().tools.install(id)),

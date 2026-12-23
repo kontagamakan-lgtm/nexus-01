@@ -177,6 +177,19 @@ export function sampleSuperpowersPack(patch: Record<string, any> = {}): any {
   };
 }
 
+export function samplePaperclipPack(patch: Record<string, any> = {}): any {
+  return {
+    id: 'paperclip', title: 'Pack Paperclip', version: '1.0.0', license: 'MIT',
+    attribution: 'Adaptation française des concepts d’organisation d’agents de Paperclip (github.com/paperclipai/paperclip), commit 82eb03f10ebeee8586d28773d235545fff9051c8, Copyright (c) 2025 Paperclip AI, licence MIT. Markdown seul, source distincte de l’auto-évolution, aucun outil ni droit nouveau.',
+    manifestStatus: { ok: true, problems: [], checked: 0, total: 0 },
+    items: [
+      { id: 'skill:objectifs-et-alignement', kind: 'skill', name: 'objectifs-et-alignement', title: 'Objectifs et alignement : relier chaque tâche au résultat attendu', description: 'Définit résultat, indicateur et contraintes.', chars: 1500, maxChars: 200000, valid: true, error: '', findings: [] },
+      { id: 'command:paperclip-objectif', kind: 'command', name: 'paperclip-objectif', title: '/paperclip-objectif', description: 'Transformer une intention en objectif mesurable.', chars: 450, maxChars: 100000, valid: true, error: '', findings: [] },
+    ],
+    limits: { maxSkills: 80, maxCommands: 80, maxSkillChars: 200000, maxCommandChars: 100000, maxImportItems: 24 }, ...patch,
+  };
+}
+
 export function sampleUnslopPack(patch: Record<string, any> = {}): any {
   return {
     id: 'unslop-anything', title: 'Pack Unslop Anything', version: '1.0.0', license: 'MIT',
@@ -374,6 +387,8 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'humanizerPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Humanizer', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'superpowersPack.list': return sampleSuperpowersPack();
     case 'superpowersPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Superpowers', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
+    case 'paperclipPack.list': return samplePaperclipPack();
+    case 'paperclipPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Paperclip', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'unslopPack.list': return sampleUnslopPack();
     case 'unslopPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Unslop Anything', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'freefall.list': return sampleFreefallPack();

@@ -319,6 +319,21 @@ artefacts sont chiffrés (DPAPI / AES-256-GCM) ; sans chiffrement Windows dispon
   carte dans la Revue. Greffons, hooks de session, injection automatique, télémétrie,
   compagnon visuel, sous-agents externes, scripts et git automatique sont écartés.
   Toujours 62 outils agent, 12 onglets et 21 scénarios par défaut.
+- Paperclip (pack Markdown statique, aucun outil agent, aucun onglet, aucun scénario) :
+  `packs/paperclip/` adapte en français les concepts d’organisation d’agents de
+  `paperclipai/paperclip` (MIT © 2025 Paperclip AI, commit
+  `82eb03f10ebeee8586d28773d235545fff9051c8`) avec 10 compétences (méthode, objectifs,
+  organigramme, tâches, routines, budget, revue, artefacts, évaluations, gouvernance)
+  et 5 commandes originales `/paperclip-objectif`, `/paperclip-organigramme`,
+  `/paperclip-tache`, `/paperclip-heartbeat` et `/paperclip-revue`.
+  `electron/paperclip-pack.cjs` gère liste, import manuel, manifeste et épingles SHA-256,
+  audit `paperclip_import` / `paperclip_import_blocked`, refus d’écraser une entrée
+  existante et source `paperclip` distincte de l’auto-évolution ; canaux
+  `paperclip:list` et `paperclip:import`, pont `src/lib/types-paperclip.ts` +
+  `src/lib/ipc-paperclip.ts`, carte dans la Revue. Le serveur, PostgreSQL/PGlite,
+  Better Auth, le SSO/RBAC, le cloud, le multi-organisation, le mobile, la facturation,
+  les adaptateurs externes, les heartbeats comme démon, les plugins/hooks et les scripts
+  sont écartés. Toujours 62 outils agent, 12 onglets et 21 scénarios par défaut.
 - Unslop Anything (pack Markdown statique, aucun outil agent, aucun onglet, aucun
   scénario) : `packs/unslop-anything/` adapte en français la méthode
   `erkamyaman/unslop-anything` 4.0.0 (MIT, © 2026 Erkam Yaman, commit `d1f2597`), avec
