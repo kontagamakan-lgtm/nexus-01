@@ -28,6 +28,8 @@ const {
 const LOCAL_API_KEY = 'magnitude-local';
 const MAX_LOG_LINES = 240;
 const MAX_OUTPUT_CHARS = 200000;
+// Le premier démarrage à froid peut être long (analyse matérielle, cache froid, antivirus).
+const DEFAULT_SERVE_WAIT_MS = 90000;
 
 /** Normalise la sortie texte de `magnitude status` (cette commande n'a pas de mode JSON). */
 function parseStatusOutput(text) {
@@ -272,7 +274,7 @@ function createMagnitude(options = {}) {
   const configuredBin = options.bin || env.NEXUS_MAGNITUDE_BIN || (localBin && fs.existsSync(localBin) ? localBin : 'magnitude');
   const defaultBaseUrl = cleanBase(options.baseUrl) || LOCAL_BASE_URL;
   const defaultHealthUrl = options.healthUrl || healthUrlFor(defaultBaseUrl);
-  const waitMs = Math.max(1000, Number(options.waitMs) || 20000);
+  const waitMs = Math.max(1000, Number(options.waitMs) || DEFAULT_SERVE_WAIT_MS);
   const ring = [];
   let child = null;
   let starting = null;
@@ -471,9 +473,10 @@ function createMagnitude(options = {}) {
     };
   }
 
-  async function waitForHealth(url, limitMs) {
+  async function waitForHealth(url, limitMs, isAlive) {
     const started = Date.now();
     while (Date.now() - started < limitMs) {
+      if (typeof isAlive === 'function' && !isAlive()) return false;
       const health = await fetchHealth(url, 1500);
       if (health.ok) return true;
       await new Promise((resolve) => setTimeout(resolve, 400));
@@ -557,7 +560,7 @@ function createMagnitude(options = {}) {
         appendLog(`Moteur Magnitude arrêté (code ${code ?? '?'}${signal ? `, signal ${signal}` : ''}).`);
         if (child === proc) child = null;
       });
-      const ready = await waitForHealth(healthUrl, waitMs);
+      const ready = await waitForHealth(healthUrl, waitMs, () => !spawnError && proc.exitCode === null);
       if (!ready) {
         if (proc.exitCode === null) {
           try {
@@ -572,7 +575,9 @@ function createMagnitude(options = {}) {
           ready: false,
           owned: false,
           baseUrl,
-          error: spawnError || 'Le moteur Magnitude ne répond pas sur /health.',
+          error: spawnError || (proc.exitCode !== null
+            ? `Le moteur Magnitude s’est arrêté avant d’être prêt (code ${proc.exitCode}).`
+            : `Le moteur Magnitude ne répond pas sur /health après ${Math.round(waitMs / 1000)} s.`),
         };
       }
       log.info('Moteur Magnitude prêt.', { pid: proc.pid, baseUrl });
@@ -819,6 +824,7 @@ function createMagnitude(options = {}) {
 
 module.exports = {
   createMagnitude,
+  DEFAULT_SERVE_WAIT_MS,
   LOCAL_BASE_URL,
   LOCAL_HEALTH_URL,
   LOCAL_API_KEY,

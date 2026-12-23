@@ -120,8 +120,10 @@ if (args[0] === 'status') {
 }
 if (args[0] === 'serve') {
   if (args.length !== 1) fail("unknown option '" + (args[1] || '') + "'");
+  if (process.env.FAKE_MAG_EXIT) process.exit(Number(process.env.FAKE_MAG_EXIT));
   const port = Number(process.env.MAGNITUDE_PORT || 10100);
   const host = '127.0.0.1';
+  const delay = Number(process.env.FAKE_MAG_DELAY_MS || 0);
   const server = http.createServer((req, res) => {
     const send = (status, data) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); };
     if (req.url === '/health') return send(200, { status: 'ok', pid: process.pid });
@@ -129,7 +131,8 @@ if (args[0] === 'serve') {
     if (req.url === '/inference/v1/chat/completions') return send(200, { choices: [{ message: { role: 'assistant', content: 'local ok' } }] });
     return send(404, { error: 'inconnu' });
   });
-  server.listen(port, host, () => process.stdout.write('magnitude ready on ' + host + ':' + port + '\\n'));
+  const listen = () => server.listen(port, host, () => process.stdout.write('magnitude ready on ' + host + ':' + port + '\\n'));
+  if (delay > 0) setTimeout(listen, delay); else listen();
   process.on('SIGTERM', () => server.close(() => process.exit(0)));
   return;
 }
@@ -519,6 +522,43 @@ describe('Magnitude : CLI, cycle de vie et diagnostic', () => {
     } finally {
       await magnitude.stopOwned();
     }
+  });
+
+  it('attend un démarrage lent et abandonne vite si le processus meurt', async () => {
+    expect(magnitudeModule.DEFAULT_SERVE_WAIT_MS).toBeGreaterThanOrEqual(60000);
+    const dir = tempDir();
+    const { script } = writeFakeCli(dir);
+    const port = await freePort();
+    const baseUrl = `http://127.0.0.1:${port}/inference/v1`;
+    const settings = { baseUrl, apiKey: 'magnitude-local', magnitudeAutoStart: true };
+    const slow = magnitudeModule.createMagnitude({
+      bin: script,
+      baseUrl,
+      healthUrl: `http://127.0.0.1:${port}/health`,
+      env: { ...process.env, FAKE_MAG_DELAY_MS: '1500' },
+      waitMs: 5000,
+    });
+    try {
+      const started = await slow.ensureServe(settings);
+      expect(started).toMatchObject({ started: true, ready: true, owned: true });
+    } finally {
+      await slow.stopOwned();
+    }
+
+    const deadPort = await freePort();
+    const deadBase = `http://127.0.0.1:${deadPort}/inference/v1`;
+    const dead = magnitudeModule.createMagnitude({
+      bin: script,
+      baseUrl: deadBase,
+      healthUrl: `http://127.0.0.1:${deadPort}/health`,
+      env: { ...process.env, FAKE_MAG_EXIT: '2' },
+      waitMs: 5000,
+    });
+    const begin = Date.now();
+    const failed = await dead.ensureServe({ baseUrl: deadBase, apiKey: 'magnitude-local' });
+    expect(failed).toMatchObject({ started: true, ready: false, owned: false });
+    expect(failed.error).toContain('arrêté avant d’être prêt');
+    expect(Date.now() - begin).toBeLessThan(3000);
   });
 
   it('ne démarre et n’arrête pas un serveur Magnitude déjà externe', async () => {
