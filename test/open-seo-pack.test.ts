@@ -242,7 +242,9 @@ describe('pack OpenSEO', () => {
     const attributionLine = Array.from(document.querySelectorAll('p')).find((node) =>
       (node.textContent || '').startsWith('Pack OpenSEO :'),
     );
-    expect(attributionLine?.textContent).toContain('sans serveur MCP ni API DataForSEO');
+    expect(attributionLine?.textContent).toContain('Sans serveur MCP ni API DataForSEO');
+    expect(attributionLine?.textContent).not.toMatch(/MIT\.\s+MIT\./);
+    expect(attributionLine?.textContent?.match(/\bMIT\b/g) || []).toHaveLength(1);
     const boxes = Array.from(document.querySelectorAll('input[type="checkbox"]'));
     const skillBox = boxes.find((input) =>
       (input.getAttribute('aria-label') || '').includes('Méthode OpenSEO : auditer et améliorer un site localement'),
