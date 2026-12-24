@@ -8,8 +8,13 @@ humaines, double Échap, secrets, injections, routines plafonnées à 40 étapes
 détecteur local de risque, garde de flux SSE, chronométrage et métadonnées de
 modèles en lecture seule.
 
-- Import manuel uniquement depuis l’onglet **Revue**, catalogue **Pack
-  Freefall**.
+- Synchronisé automatiquement au démarrage de NEXUS-01 ; import manuel
+  toujours disponible depuis l’onglet **Revue**, catalogue **Pack Freefall**,
+  pour réimporter ou réparer un élément, sans jamais écraser une entrée
+  existante. En cas de doublon entre packs, le premier garde son nom et le
+  second reçoit un alias suffixé par sa source ; si le nom est déjà pris par
+  l’auto-évolution, l’entrée existante est conservée et le pack reçoit un
+  alias suffixé par sa source. Les deux versions restent lisibles.
 - Aucun script, aucun asset, aucun hook, aucun serveur MCP, aucun outil agent,
   aucun onglet et aucun scénario ajouté. NEXUS-01 garde 62 outils agent et
   12 onglets.
@@ -43,7 +48,7 @@ modèles en lecture seule.
 - `README.md`, `NOTICE.md`, `provenance.md` et `LICENSE` : provenance, limites,
   attribution et licence MIT d’origine.
 
-## Import manuel et contexte
+## Synchronisation, import manuel et contexte
 
 1. Onglet **Revue**, catalogue **Pack Freefall**.
 2. Cocher les éléments voulus, puis cliquer sur **Importer**.

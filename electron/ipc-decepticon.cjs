@@ -21,6 +21,7 @@ const artexPack = require('./artex-pack.cjs');
 const umamiPack = require('./umami-pack.cjs');
 const mailflarePack = require('./mailflare-pack.cjs');
 const autohedgePack = require('./autohedge-pack.cjs');
+const vibeTradingPack = require('./vibe-trading-pack.cjs');
 const unslopPack = require('./unslop-anything-pack.cjs');
 const stickmanPack = require('./stickman-pack.cjs');
 const stickmanScenario = require('./stickman-scenario.cjs');
@@ -83,6 +84,8 @@ function registerDecepticon({ handle, dataDir, store, requests }) {
   registerChannel('mailflare:import', (payload) => mailflarePack.importItems(dataDir, payload || {}));
   registerChannel('autohedge:list', () => autohedgePack.list());
   registerChannel('autohedge:import', (payload) => autohedgePack.importItems(dataDir, payload || {}));
+  registerChannel('vibe-trading:list', () => vibeTradingPack.list());
+  registerChannel('vibe-trading:import', (payload) => vibeTradingPack.importItems(dataDir, payload || {}));
   registerChannel('unslop:list', () => unslopPack.list());
   registerChannel('unslop:import', (payload) => unslopPack.importItems(dataDir, payload || {}));
   registerChannel('stickman:eval-scenario', () => stickmanScenario.addStickmanScenario(dataDir));

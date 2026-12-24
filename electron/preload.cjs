@@ -449,6 +449,10 @@ contextBridge.exposeInMainWorld('nexus', {
     list: () => invoke('autohedge:list'),
     importItems: (items, allowRepin) => invoke('autohedge:import', { items, allowRepin: allowRepin === true }),
   },
+  vibeTradingPack: {
+    list: () => invoke('vibe-trading:list'),
+    importItems: (items, allowRepin) => invoke('vibe-trading:import', { items, allowRepin: allowRepin === true }),
+  },
   unslopPack: {
     list: () => invoke('unslop:list'),
     importItems: (items, allowRepin) => invoke('unslop:import', { items, allowRepin: allowRepin === true }),

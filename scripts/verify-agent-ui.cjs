@@ -570,7 +570,7 @@ app.whenReady().then(async () => {
       {
         key: 'review',
         label: 'Revue',
-        markers: ['Revue des compétences et commandes', 'Catalogue ECC en import manuel'],
+        markers: ['Revue des compétences et commandes', 'Catalogue des packs (synchronisés automatiquement au démarrage ; import manuel disponible)'],
       },
       {
         key: 'traces',
@@ -1390,7 +1390,7 @@ app.whenReady().then(async () => {
     );
     const passportsBefore = designPassports.list(dataDir, store.getSettings(), {}).total;
     const catalogReady = await waitFor(
-      () => js(`document.body.innerText.includes('Catalogue ECC en import manuel (9)') && document.body.innerText.includes('Enquête et rapport (4)') && document.body.innerText.includes('Pack AAS (14)') && document.body.innerText.includes('Pack Design DNA (6)') && document.body.innerText.includes('Pack Stickman (7)') && document.body.innerText.includes('Pack UI UX Pro Max (18)') && document.body.innerText.includes('Pack API publiques (7)') && document.body.innerText.includes('planificateur') && document.body.innerText.includes('Cadrer une enquête') && document.body.innerText.includes('Évaluer un agent') && document.body.innerText.includes('Cadrer une vidéo stickman')`),
+      () => js(`document.body.innerText.includes('Catalogue des packs (synchronisés automatiquement au démarrage ; import manuel disponible) · ECC (9)') && document.body.innerText.includes('Enquête et rapport (4)') && document.body.innerText.includes('Pack AAS (14)') && document.body.innerText.includes('Pack Design DNA (6)') && document.body.innerText.includes('Pack Stickman (7)') && document.body.innerText.includes('Pack UI UX Pro Max (18)') && document.body.innerText.includes('Pack API publiques (7)') && document.body.innerText.includes('planificateur') && document.body.innerText.includes('Cadrer une enquête') && document.body.innerText.includes('Évaluer un agent') && document.body.innerText.includes('Cadrer une vidéo stickman')`),
       6000,
     );
     const designCatalogUi = await waitFor(
@@ -2556,7 +2556,7 @@ app.whenReady().then(async () => {
         intact: passportsIntact,
       },
     };
-    check(panels.review.catalogReady, 'Catalogue ECC, Enquête, Pack AAS, Design DNA, Stickman, UI UX Pro Max ou API publiques non chargé dans l’onglet Revue.');
+    check(panels.review.catalogReady, 'Catalogue des packs (synchronisés automatiquement au démarrage), Enquête, Pack AAS, Design DNA, Stickman, UI UX Pro Max ou API publiques non chargé dans l’onglet Revue.');
     check(panels.review.uiUxCatalogShown, 'Catalogue « Pack UI UX Pro Max (18) » non chargé dans l’onglet Revue.');
     check(panels.review.publicApisCatalogShown, 'Catalogue « Pack API publiques (7) » non chargé dans l’onglet Revue.');
     check(panels.review.imported, 'Import ECC au cas par cas en échec.');

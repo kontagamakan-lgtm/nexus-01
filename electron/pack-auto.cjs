@@ -35,6 +35,7 @@ const PACKS = [
   { source: 'umami', module: require('./umami-pack.cjs') },
   { source: 'mailflare', module: require('./mailflare-pack.cjs') },
   { source: 'autohedge', module: require('./autohedge-pack.cjs') },
+  { source: 'vibe-trading', module: require('./vibe-trading-pack.cjs') },
   { source: 'unslop-anything', module: require('./unslop-anything-pack.cjs') },
   { source: 'freefall', module: require('./freefall-pack.cjs') },
 ];

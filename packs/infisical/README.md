@@ -5,8 +5,15 @@ secrets à des scripts externes avec la CLI ou l’Agent, l’API v4, le contrô
 l’auto-hébergement. Il contient cinq compétences distillées en français depuis
 `Infisical/ai-skills` et deux commandes originales pour NEXUS-01.
 
-Aucun script exécutable, aucun binaire et aucun asset ne sont inclus. Aucune
-synchronisation automatique avec GitHub n’est effectuée : l’import est manuel et audité.
+Aucun script exécutable, aucun binaire et aucun asset ne sont inclus. Le pack
+local est synchronisé automatiquement au démarrage de NEXUS-01. L’import manuel
+reste disponible et audité dans l’onglet **Revue** pour réimporter ou réparer un
+élément, sans jamais écraser une entrée existante. Aucune synchronisation
+automatique avec GitHub n’est effectuée. Si deux packs ont le même nom, le
+premier garde son nom et le second reçoit un alias suffixé par sa source ; si
+le nom est déjà pris par l’auto-évolution, l’entrée existante est conservée et
+le pack reçoit un alias suffixé par sa source. Les deux versions restent
+lisibles.
 
 ## Ce que ce pack ne fait pas
 
@@ -105,7 +112,7 @@ Vérification réelle du 21 décembre 2026 avec la CLI 0.46.3 et `@infisical/mcp
 voir la section « Vérification réelle » de `provenance.md` pour les résultats et les
 limites (aucun projet Infisical réel ni identité machine disponibles dans l’environnement).
 
-## Import manuel et sécurité
+## Synchronisation, import manuel et sécurité
 
 1. Onglet **Revue**, catalogue **Pack Infisical**.
 2. Sélectionner les éléments ou tout importer. Le manifeste SHA-256 est vérifié avant

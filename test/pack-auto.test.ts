@@ -36,18 +36,20 @@ afterEach(() => {
 });
 
 describe('synchronisation automatique des packs', () => {
-  it('importe les 22 packs et les 238 éléments sans choisir manuellement', () => {
+  it('importe les 23 packs et les 269 éléments sans choisir manuellement', () => {
     const first = packAuto.syncAll(dataDir);
     expect(first.ok).toBe(true);
-    expect(first.packs).toBe(22);
+    expect(first.packs).toBe(23);
     expect(first.errors).toEqual([]);
-    expect(first.imported).toHaveLength(238);
-    expect(skills.list(dataDir)).toHaveLength(170);
-    expect(commands.list(dataDir)).toHaveLength(68);
+    expect(first.imported).toHaveLength(269);
+    expect(skills.list(dataDir)).toHaveLength(193);
+    expect(commands.list(dataDir)).toHaveLength(76);
     expect(skills.list(dataDir).some((row: any) => row.name === 'bibliotheque-ressources' && row.source === 'bibliotheque')).toBe(true);
     expect(commands.list(dataDir).some((row: any) => row.name === 'ressource' && row.source === 'bibliotheque')).toBe(true);
     expect(skills.list(dataDir).some((row: any) => row.name === 'methode-autohedge' && row.source === 'autohedge')).toBe(true);
     expect(skills.list(dataDir).some((row: any) => row.name === 'methode-mailflare' && row.source === 'mailflare')).toBe(true);
+    expect(skills.list(dataDir).some((row: any) => row.name === 'methode-vibe-trading' && row.source === 'vibe-trading')).toBe(true);
+    expect(commands.list(dataDir).some((row: any) => row.name === 'vibe-recherche' && row.source === 'vibe-trading')).toBe(true);
     expect(commands.list(dataDir).some((row: any) => row.name === 'autohedge-these' && row.source === 'autohedge')).toBe(true);
     expect(commands.list(dataDir).some((row: any) => row.name === 'mailflare-message' && row.source === 'mailflare')).toBe(true);
     expect(audit.listEvents(dataDir, 500).filter((event: any) => event.type === 'pack_auto_sync')).toHaveLength(1);
@@ -82,7 +84,7 @@ describe('synchronisation automatique des packs', () => {
     }, { source: 'evolution' });
     const first = packAuto.syncAll(dataDir);
     expect(first.ok).toBe(true);
-    expect(first.imported).toHaveLength(238);
+    expect(first.imported).toHaveLength(269);
     expect(skills.get(dataDir, userSkill.id).body).toBe('Texte conservé.');
     expect(first.aliases).toContainEqual({ pack: 'autohedge', kind: 'skill', from: 'methode-autohedge', name: 'methode-autohedge-autohedge' });
     expect(skills.read(dataDir, 'methode-autohedge-autohedge').body).toContain('Méthode AutoHedge pour NEXUS-01');
@@ -91,9 +93,9 @@ describe('synchronisation automatique des packs', () => {
     expect(second.imported).toEqual([]);
     expect(second.aliases).toEqual([]);
     expect(second.errors).toEqual([]);
-    expect(second.skipped).toHaveLength(238);
+    expect(second.skipped).toHaveLength(269);
     expect(skills.list(dataDir).filter((row: any) => row.name === 'methode-autohedge')).toHaveLength(1);
-    expect(commands.list(dataDir)).toHaveLength(68);
+    expect(commands.list(dataDir)).toHaveLength(76);
     expect(audit.listEvents(dataDir, 1000).filter((event: any) => event.type === 'pack_auto_sync')).toHaveLength(1);
   });
 
@@ -102,9 +104,11 @@ describe('synchronisation automatique des packs', () => {
     const tools = require('../electron/tools.cjs') as any;
     const toolbox = tools.createToolbox({ dataDir, settings: {} });
     const listed = await toolbox.execute('skill_list', {}, { runId: 'test', settings: {} });
-    expect(listed.skills).toHaveLength(170);
+    expect(listed.skills).toHaveLength(193);
     const read = await toolbox.execute('skill_read', { name: 'methode-autohedge' }, { runId: 'test', settings: {} });
     expect(read.body).toContain('Méthode AutoHedge pour NEXUS-01');
+    const vibe = await toolbox.execute('skill_read', { name: 'methode-vibe-trading' }, { runId: 'test', settings: {} });
+    expect(vibe.body).toContain('Méthode Vibe-Trading pour NEXUS-01');
     const quant = await toolbox.execute('skill_read', { name: 'analyse-quantitative' }, { runId: 'test', settings: {} });
     expect(quant.body).toContain('RSI');
     expect(commands.promptContextInfo(dataDir, '/autohedge-these analyser', 5000).auto.map((row: any) => row.name)).toEqual(['autohedge-these']);

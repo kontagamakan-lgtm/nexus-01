@@ -37,10 +37,16 @@ Markdown.
 
 ## Import et auto-évolution
 
-L’import est manuel dans l’onglet Revue. Chaque élément est audité avant
-import, épinglé par SHA-256 et jamais écrasé. La source `open-seo` reste
-distincte de l’auto-évolution. Aucune synchronisation GitHub automatique
-n’existe. Les fichiers protégés de l’auto-évolution ne sont pas modifiés.
+Le pack local est synchronisé automatiquement au démarrage de NEXUS-01.
+L’import manuel reste disponible dans l’onglet Revue pour réimporter ou
+réparer un élément ; chaque élément est audité avant import, épinglé par
+SHA-256 et jamais écrasé. Si deux packs ont le même nom, le premier garde son
+nom et le second reçoit un alias suffixé par sa source ; si le nom est déjà
+pris par l’auto-évolution, l’entrée existante est conservée et le pack reçoit
+un alias suffixé par sa source. Les deux versions restent lisibles. La source
+`open-seo` reste distincte de l’auto-évolution.
+Aucune synchronisation GitHub automatique n’existe. Les fichiers protégés de
+l’auto-évolution ne sont pas modifiés.
 
 Toujours 62 outils, 12 onglets et 21 scénarios par défaut. Aucun outil agent,
 aucun onglet et aucun scénario ne sont ajoutés. L’auto-évolution reste

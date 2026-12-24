@@ -38,12 +38,18 @@ retirés. Le pack est du Markdown seul.
 
 ## Import et auto-évolution
 
-L’import reste manuel dans **Agent → Revue**, audité (`umami_import` et
-`umami_import_blocked`), avec manifeste SHA-256 et épingles. La source `umami`
-est distincte de l’auto-évolution. Les compétences et commandes de
-l’auto-évolution ne sont pas modifiées. Toujours 62 outils, 12 onglets et
-21 scénarios par défaut. Aucun outil, onglet, scénario ou droit nouveau. Aucune
-synchronisation GitHub automatique n’existe.
+Le pack local est synchronisé automatiquement au démarrage de NEXUS-01.
+L’import manuel reste disponible dans **Agent → Revue** pour réimporter ou
+réparer un élément, audité (`umami_import` et `umami_import_blocked`), avec
+manifeste SHA-256 et épingles, sans jamais écraser une entrée existante. Si
+deux packs ont le même nom, le premier garde son nom et le second reçoit un
+alias suffixé par sa source ; si le nom est déjà pris par l’auto-évolution,
+l’entrée existante est conservée et le pack reçoit un alias suffixé par sa
+source. Les deux versions restent lisibles. La source `umami` est distincte de
+l’auto-évolution. Les compétences et commandes de l’auto-évolution ne sont pas
+modifiées. Toujours 62 outils, 12 onglets et 21 scénarios par défaut. Aucun
+outil, onglet, scénario ou droit nouveau.
+Aucune synchronisation GitHub automatique n’existe.
 
 ## Licence
 

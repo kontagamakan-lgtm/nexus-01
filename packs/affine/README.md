@@ -6,8 +6,14 @@ plan de tableau blanc, tables ou kanban en Markdown, modèles de documents et
 rédaction assistée avec validation humaine. Il contient cinq compétences et
 deux commandes, sans script ni asset.
 
-Aucune synchronisation automatique avec GitHub n’est effectuée : l’import est
-manuel et audité dans l’onglet **Revue**.
+Le pack local est synchronisé automatiquement au démarrage de NEXUS-01.
+L’import manuel reste disponible et audité dans l’onglet **Revue** pour
+réimporter ou réparer un élément, sans jamais écraser une entrée existante.
+Aucune synchronisation automatique avec GitHub n’est effectuée. Si deux packs
+ont le même nom, le premier garde son nom et le second reçoit un alias suffixé
+par sa source ; si le nom est déjà pris par l’auto-évolution, l’entrée
+existante est conservée et le pack reçoit un alias suffixé par sa source. Les
+deux versions restent lisibles.
 
 ## Ce que ce pack ne fait pas
 
@@ -43,7 +49,7 @@ manuel et audité dans l’onglet **Revue**.
 - `reference/mcp-externe.md` : limites de la connexion MCP à un AFFiNE
   auto-hébergé, non activée maintenant.
 
-## Import manuel et sécurité
+## Synchronisation, import manuel et sécurité
 
 1. Onglet **Revue**, catalogue **Pack AFFiNE**.
 2. Sélectionner les éléments ou tout importer. Le manifeste SHA-256 est vérifié

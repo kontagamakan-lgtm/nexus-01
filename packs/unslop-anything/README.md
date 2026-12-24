@@ -5,8 +5,13 @@ Adaptation française de la méthode `unslop-anything` 4.0.0
 repérer et corriger les interfaces qui semblent générées, sans dépendre de
 l’apparence à la mode. Il contient 13 compétences et 6 commandes Markdown.
 
-- Import manuel uniquement depuis l’onglet **Revue**, catalogue **Pack Unslop
-  Anything**.
+- Synchronisé automatiquement au démarrage de NEXUS-01 ; import manuel
+  toujours disponible depuis l’onglet **Revue**, catalogue **Pack Unslop
+  Anything**, pour réimporter ou réparer un élément, sans jamais écraser une
+  entrée existante. En cas de doublon entre packs, le premier garde son nom et
+  le second reçoit un alias suffixé par sa source ; si le nom est déjà pris par
+  l’auto-évolution, l’entrée existante est conservée et le pack reçoit un
+  alias suffixé par sa source. Les deux versions restent lisibles.
 - Markdown seul : aucun script, aucun asset, aucun hook, aucun serveur MCP,
   aucun outil agent, aucun onglet et aucun scénario ajoutés.
 - Source `unslop-anything` distincte de l’auto-évolution : aucune entrée
@@ -46,7 +51,7 @@ l’apparence à la mode. Il contient 13 compétences et 6 commandes Markdown.
 `README.md`, `NOTICE.md`, `provenance.md` et `LICENSE` : usage, provenance,
 limites, attribution et licence MIT d’origine.
 
-## Import manuel et contexte
+## Synchronisation, import manuel et contexte
 
 1. Onglet **Revue**, catalogue **Pack Unslop Anything**.
 2. Cocher les éléments voulus, puis cliquer sur **Importer** ou sur **Importer
@@ -94,9 +99,11 @@ protégés de l’auto-évolution ne sont pas modifiés.
 
 ## Mise à jour du pack
 
-La mise à jour est manuelle. Choisir une nouvelle version du dépôt source,
-relever son commit, comparer les guides amont avec les fiches françaises,
-mettre à jour les fiches relues, `manifest.json`, `provenance.md` et la version
-du pack. Archiver ou retirer l’ancienne entrée importée, puis réimporter
-explicitement avec `allowRepin: true` si l’épingle locale doit être remplacée.
-Aucune mise à jour automatique n’est effectuée.
+La mise à jour du contenu depuis le dépôt source est manuelle. Choisir une
+nouvelle version du dépôt source, relever son commit, comparer les guides amont
+avec les fiches françaises, mettre à jour les fiches relues, `manifest.json`,
+`provenance.md` et la version du pack. Archiver ou retirer l’ancienne entrée
+importée, puis réimporter explicitement avec `allowRepin: true` si l’épingle
+locale doit être remplacée. Le pack local est, lui, synchronisé automatiquement
+au démarrage de NEXUS-01 ; aucune mise à jour automatique depuis GitHub n’est
+effectuée.

@@ -244,6 +244,21 @@ export function sampleAutohedgePack(patch: Record<string, any> = {}): any {
   };
 }
 
+export function sampleVibeTradingPack(patch: Record<string, any> = {}): any {
+  return {
+    id: 'vibe-trading', title: 'Pack Vibe-Trading', version: '1.0.0', license: 'MIT',
+    attribution: 'Adaptation française des méthodes de recherche, de test et d’analyse de Vibe-Trading (github.com/HKUDS/Vibe-Trading), commit 3177e156e4914069669779e0734396a993195b30, version 0.1.21, Copyright (c) 2026 Vibe-Trading Contributors, licence MIT. Markdown seul, sans courtier ni serveur, source distincte de l’auto-évolution, aucun outil ni droit nouveau.',
+    manifestStatus: { ok: true, problems: [], checked: 2, total: 2 },
+    manifest: null,
+    limits: { maxSkills: Number.MAX_SAFE_INTEGER, maxCommands: Number.MAX_SAFE_INTEGER, maxSkillChars: 200000, maxCommandChars: 100000, maxImportItems: 32 },
+    items: [
+      { id: 'skill:methode-vibe-trading', kind: 'skill', name: 'methode-vibe-trading', title: 'Méthode Vibe-Trading : recherche testable, preuves et simulation', description: 'Point d’entrée du pack Vibe-Trading adapté à NEXUS-01.', chars: 2400, maxChars: 200000, valid: true, error: '', findings: [] },
+      { id: 'command:vibe-recherche', kind: 'command', name: 'vibe-recherche', title: '/vibe-recherche', description: 'Recherche Vibe-Trading : cadrer une question, vérifier les biais et les données.', chars: 610, maxChars: 100000, valid: true, error: '', findings: [] },
+    ],
+    ...patch,
+  };
+}
+
 export function sampleMailflarePack(patch: Record<string, any> = {}): any {
   return {
     id: 'mailflare', title: 'Pack Mailflare', version: '1.0.0', license: 'AGPL-3.0',
@@ -466,6 +481,8 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'mailflarePack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Mailflare', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'autohedgePack.list': return sampleAutohedgePack();
     case 'autohedgePack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack AutoHedge', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
+    case 'vibeTradingPack.list': return sampleVibeTradingPack();
+    case 'vibeTradingPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Vibe-Trading', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'unslopPack.list': return sampleUnslopPack();
     case 'unslopPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Unslop Anything', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'freefall.list': return sampleFreefallPack();

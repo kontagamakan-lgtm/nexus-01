@@ -5,8 +5,13 @@ Adaptation française de la méthode Humanizer 5.0.2 (`blader/humanizer`, MIT,
 réécrire ou relire un texte pour qu’il sonne comme son auteur, sans changer les
 faits, chiffres, citations ni conclusions.
 
-- Import manuel uniquement depuis l’onglet **Revue**, catalogue **Pack
-  Humanizer**.
+- Synchronisé automatiquement au démarrage de NEXUS-01 ; import manuel
+  toujours disponible depuis l’onglet **Revue**, catalogue **Pack Humanizer**,
+  pour réimporter ou réparer un élément, sans jamais écraser une entrée
+  existante. En cas de doublon entre packs, le premier garde son nom et le
+  second reçoit un alias suffixé par sa source ; si le nom est déjà pris par
+  l’auto-évolution, l’entrée existante est conservée et le pack reçoit un
+  alias suffixé par sa source. Les deux versions restent lisibles.
 - Aucun script, aucun asset, aucun hook, aucun serveur MCP, aucun outil agent,
   aucun onglet et aucun scénario ajouté.
 - Source `humanizer` distincte de l’auto-évolution : aucune entrée existante
@@ -32,7 +37,7 @@ faits, chiffres, citations ni conclusions.
 - `README.md`, `NOTICE.md`, `provenance.md` et `LICENSE` : provenance, limites,
   attribution et licence MIT d’origine.
 
-## Import manuel et contexte
+## Synchronisation, import manuel et contexte
 
 1. Onglet **Revue**, catalogue **Pack Humanizer**.
 2. Cocher la compétence, la commande ou les deux, puis cliquer sur **Importer**.
@@ -46,11 +51,13 @@ faits, chiffres, citations ni conclusions.
 
 ## Mise à jour du pack
 
-La mise à jour est manuelle, comme pour les autres packs. Elle suit une nouvelle
-version du dépôt source, recalcule les empreintes SHA-256 dans `manifest.json`,
-met à jour `provenance.md`, puis réimporte après revue. L’ancienne entrée
-importée est d’abord archivée ou retirée ; une épingle différente exige
-`allowRepin: true`. Aucune synchronisation automatique n’est effectuée.
+La mise à jour du contenu depuis le dépôt source est manuelle, comme pour les
+autres packs. Elle suit une nouvelle version du dépôt source, recalcule les
+empreintes SHA-256 dans `manifest.json`, met à jour `provenance.md`, puis
+réimporte après revue. L’ancienne entrée importée est d’abord archivée ou
+retirée ; une épingle différente exige `allowRepin: true`. Le pack local est,
+lui, synchronisé automatiquement au démarrage de NEXUS-01 ; aucune mise à jour
+automatique depuis GitHub n’est effectuée.
 
 ## Limites
 

@@ -398,7 +398,7 @@ describe('ReviewPanel', () => {
     expect(document.body.textContent).toContain('2 éléments relus.');
     expect(document.body.textContent).toContain('Doublon possible.');
     expect(document.body.textContent).toContain('Avis LLM : fusionner : Proche de Planification.');
-    expect(document.body.textContent).toContain('Catalogue ECC en import manuel (6)');
+    expect(document.body.textContent).toContain('Catalogue des packs (synchronisés automatiquement au démarrage ; import manuel disponible) · ECC (6)');
     expect(document.body.textContent).toContain('Nom invalide');
 
     await clickButton('Fusionner dans Planification');

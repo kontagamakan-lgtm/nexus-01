@@ -380,7 +380,7 @@ describe('audit d’accessibilité automatisé des écrans', () => {
     const scope = mount(createElement(ToastProvider, null, createElement(ReviewPanel)));
     await settle();
     expectAccessible(scope);
-    expect(scope.textContent).toContain('Catalogue ECC en import manuel (1)');
+    expect(scope.textContent).toContain('Catalogue des packs (synchronisés automatiquement au démarrage ; import manuel disponible) · ECC (1)');
     expect(scope.querySelector('input[aria-label="Sélectionner Planificateur"]')).toBeTruthy();
   });
 
