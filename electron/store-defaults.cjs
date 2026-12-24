@@ -30,6 +30,7 @@ function defaults() {
     modelSync: null,
     tasks: [],
     chat: [],
+    archivedChats: [],
     generations: [],
     events: [],
     settings: {

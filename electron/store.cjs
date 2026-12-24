@@ -299,6 +299,7 @@ async function loadState(raw) {
   for (const key of ['models', 'tasks', 'chat', 'generations', 'events']) {
     if (!Array.isArray(state[key])) state[key] = [];
   }
+  state.archivedChats = chatConversations.normalizeArchived(raw.archivedChats);
   state.deletedModels = normalizeDeletedModels(raw.deletedModels);
   await hydrateSettings();
 }
@@ -651,12 +652,16 @@ function listChat(limit = 200, conversationId) {
 
 function clearChat(conversationId) {
   state.chat = chatConversations.clearChat(state.chat, conversationId);
+  state.archivedChats = chatConversations.afterClear(state.archivedChats, conversationId);
   save();
 }
 
 function listChatConversations() {
-  return structuredClone(chatConversations.summarize(state.chat));
+  return structuredClone(chatConversations.summarize(state.chat, state.archivedChats));
 }
+
+function archiveChat(conversationId) { return chatConversations.setArchived(state, conversationId, true, save); }
+function unarchiveChat(conversationId) { return chatConversations.setArchived(state, conversationId, false, save); }
 
 function addEvents(events) {
   state.events.unshift(...events);
@@ -769,7 +774,7 @@ async function restore(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     throw new ValidationError('Ce fichier n’est pas une sauvegarde NEXUS-01.');
   }
-  const known = ['agent', 'models', 'tasks', 'chat', 'generations', 'events', 'settings'];
+  const known = ['agent', 'models', 'tasks', 'chat', 'archivedChats', 'generations', 'events', 'settings'];
   if (!known.some((key) => key in raw)) {
     throw new ValidationError('Ce fichier n’est pas une sauvegarde NEXUS-01.');
   }
@@ -813,6 +818,7 @@ async function restore(raw) {
     deletedModels: normalizeDeletedModels(raw.deletedModels),
     tasks: tasks.rows,
     chat: chat.rows,
+    archivedChats: chatConversations.normalizeArchived(raw.archivedChats),
     generations: generations.rows,
     events: events.rows,
     usage: { date: '', calls: 0, tokens: 0 },
@@ -961,6 +967,8 @@ module.exports = {
   listChat,
   listChatConversations,
   clearChat,
+  archiveChat,
+  unarchiveChat,
   addEvents,
   listEvents,
   addGeneration,

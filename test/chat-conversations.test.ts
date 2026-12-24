@@ -92,9 +92,14 @@ describe('conversations de chat', () => {
     expect(conversations.listChat(rows, 200, 'conv-2').map((row: any) => row.id)).toEqual(['u2', 'a2']);
     expect(conversations.listChat(rows, 1, 'conv-2').map((row: any) => row.id)).toEqual(['a2']);
     expect(conversations.summarize(rows)).toEqual([
-      expect.objectContaining({ id: 'main', title: 'Question principale', messageCount: 3 }),
-      expect.objectContaining({ id: 'conv-2', title: 'Question secondaire', messageCount: 2 }),
+      expect.objectContaining({ id: 'main', title: 'Question principale', messageCount: 3, archived: false }),
+      expect.objectContaining({ id: 'conv-2', title: 'Question secondaire', messageCount: 2, archived: false }),
     ]);
+    expect(conversations.summarize(rows, ['conv-2', 'main'])).toEqual([
+      expect.objectContaining({ id: 'main', archived: false }),
+      expect.objectContaining({ id: 'conv-2', archived: true }),
+    ]);
+    expect(conversations.normalizeArchived(['conv-2', 'main', '../invalide', 'conv-2'])).toEqual(['conv-2']);
 
     const withoutSecondary = conversations.clearChat(rows, 'conv-2');
     expect(withoutSecondary.map((row: any) => row.id)).toEqual(['u1', 'a1', 'u3']);
@@ -117,13 +122,37 @@ describe('conversations de chat', () => {
       'conv-stockage',
     ]);
     expect(store.listChatConversations()).toEqual([
-      expect.objectContaining({ id: 'conv-stockage', title: 'Sujet secondaire' }),
-      expect.objectContaining({ id: 'main', title: 'Sujet principal' }),
+      expect.objectContaining({ id: 'conv-stockage', title: 'Sujet secondaire', archived: false }),
+      expect.objectContaining({ id: 'main', title: 'Sujet principal', archived: false }),
     ]);
 
+    store.archiveChat('conv-stockage');
+    expect(store.listChatConversations()).toEqual([
+      expect.objectContaining({ id: 'conv-stockage', archived: true }),
+      expect.objectContaining({ id: 'main', archived: false }),
+    ]);
+    expect(store.listChat(200, 'conv-stockage')).toHaveLength(1);
+    expect(() => store.archiveChat('main')).toThrow('Conversation principale non archivable.');
+    expect(() => store.archiveChat('conv-inconnue')).toThrow('Conversation introuvable.');
+    await store.flush();
+
+    await store.init({ dir, encrypt: realCrypto.encrypt, decrypt: realCrypto.decrypt });
+    expect(store.listChatConversations()).toEqual([
+      expect.objectContaining({ id: 'conv-stockage', archived: true }),
+      expect.objectContaining({ id: 'main', archived: false }),
+    ]);
+
+    store.unarchiveChat('conv-stockage');
+    expect(store.listChatConversations()).toEqual([
+      expect.objectContaining({ id: 'conv-stockage', archived: false }),
+      expect.objectContaining({ id: 'main', archived: false }),
+    ]);
+
+    store.archiveChat('conv-stockage');
     store.clearChat('conv-stockage');
     expect(store.listChat(200, 'conv-stockage')).toEqual([]);
     expect(store.listChat(200, 'main')).toHaveLength(2);
+    expect(store.listChatConversations().some((row: any) => row.id === 'conv-stockage')).toBe(false);
     await store.flush();
     fs.rmSync(dir, { recursive: true, force: true });
   });

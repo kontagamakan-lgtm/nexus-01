@@ -3,6 +3,7 @@ export interface ChatConversationSummary {
   title: string;
   updatedAt: string;
   messageCount: number;
+  archived: boolean;
 }
 
 export interface ChatSendOptions {

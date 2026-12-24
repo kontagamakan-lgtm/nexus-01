@@ -128,6 +128,8 @@ contextBridge.exposeInMainWorld('nexus', {
   chat: {
     list: (options) => { const conversationId = chatConversation(options?.conversationId); return invoke('chat:list', conversationId ? { conversationId } : {}); },
     conversations: () => invoke('chat:conversations'),
+    archive: (options) => { const conversationId = chatConversation(options?.conversationId); return invoke('chat:archive', conversationId ? { conversationId } : {}); },
+    unarchive: (options) => { const conversationId = chatConversation(options?.conversationId); return invoke('chat:unarchive', conversationId ? { conversationId } : {}); },
     pickAttachment: (kind) => invoke('chat:pick-attachment', { kind: kind === 'folder' ? 'folder' : 'file' }),
     send: (message, runId, options) => {
       const skillId = typeof options?.skillId === 'string' ? options.skillId.trim().slice(0, 80) : '';

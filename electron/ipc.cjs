@@ -420,7 +420,7 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
 
   handle('chat:list', (payload) => store.listChat(200, payload?.conversationId)); handle('chat:conversations', () => store.listChatConversations());
   handleStream('chat:send', (payload, emit) => core.runChat(store, { ...(payload || {}), attachments: chatAttachments.resolve(payload?.attachmentIds) }, { onDelta: emit, requests, sculta: services.sculta || sculta, dataDir }));
-  handle('chat:clear', (payload) => { store.clearChat(payload?.conversationId); return { ok: true }; });
+  handle('chat:clear', (payload) => { store.clearChat(payload?.conversationId); return { ok: true }; }); handle('chat:archive', (payload) => store.archiveChat(payload?.conversationId)); handle('chat:unarchive', (payload) => store.unarchiveChat(payload?.conversationId));
 
   handle('evolve:run', () => core.evolve(store));
 

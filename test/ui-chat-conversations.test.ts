@@ -17,6 +17,7 @@ let root: Root | null = null;
 let container: HTMLDivElement | null = null;
 
 beforeEach(() => {
+  window.localStorage.clear();
   bridge = installUiBridge();
   bridge.install();
   Element.prototype.scrollIntoView = vi.fn();
@@ -30,6 +31,7 @@ afterEach(() => {
   root = null;
   container = null;
   document.body.innerHTML = '';
+  window.localStorage.clear();
   vi.restoreAllMocks();
 });
 
@@ -65,6 +67,16 @@ async function type(el: HTMLTextAreaElement, value: string) {
     else el.value = value;
     el.dispatchEvent(new Event('input', { bubbles: true }));
   });
+}
+
+async function choose(el: HTMLSelectElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
+  await act(async () => {
+    if (setter) setter.call(el, value);
+    else el.value = value;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await flush(15);
 }
 
 const activePanel = () => {
@@ -142,5 +154,91 @@ describe('Chat : plusieurs conversations ouvertes', () => {
     await click(closeButton!);
     expect(tabButtons()).toHaveLength(1);
     expect(activePanel().textContent).toContain('Réponse de main');
+  });
+
+  it('n’ouvre pas tous les anciens chats au démarrage et permet de rouvrir une conversation', async () => {
+    const histories: Record<string, any[]> = {
+      main: [{ id: 'u-main', role: 'user', content: 'Message principal', created_at: '2026-12-24T10:00:00.000Z' }],
+      'conv-ancienne': [{ id: 'u-ancienne', role: 'user', content: 'Message ancien', created_at: '2026-12-23T10:00:00.000Z' }],
+      'conv-autre': [{ id: 'u-autre', role: 'user', content: 'Message autre', created_at: '2026-12-22T10:00:00.000Z' }],
+    };
+    bridge.handlers['chat.conversations'] = vi.fn(async () =>
+      ok([
+        { id: 'main', title: 'Conversation principale', updatedAt: '2026-12-24T10:00:00.000Z', messageCount: 2 },
+        { id: 'conv-ancienne', title: 'Ancienne conversation', updatedAt: '2026-12-23T10:00:00.000Z', messageCount: 4 },
+        { id: 'conv-autre', title: 'Autre ancienne', updatedAt: '2026-12-22T10:00:00.000Z', messageCount: 2 },
+      ]),
+    );
+    bridge.handlers['chat.list'] = vi.fn(async (options: any) =>
+      ok([...(histories[options?.conversationId || 'main'] || [])]),
+    );
+
+    const scope = mount();
+    await flush(25);
+
+    expect(tabButtons()).toHaveLength(1);
+    expect(tabButtons()[0].getAttribute('aria-selected')).toBe('true');
+    expect(bridge.calls.some((call) => call.method === 'list' && call.args[0]?.conversationId === 'conv-ancienne')).toBe(false);
+    expect(scope.querySelector('#chat-panel-conv-ancienne')).toBeNull();
+
+    const select = scope.querySelector<HTMLSelectElement>('#chat-open-conversation');
+    expect(select).toBeTruthy();
+    expect(select?.disabled).toBe(false);
+    expect(Array.from(select?.options || []).map((option) => option.textContent).join(' | ')).toContain('Ancienne conversation');
+
+    await choose(select!, 'conv-ancienne');
+    expect(tabButtons()).toHaveLength(2);
+    expect(tabButtons()[1].getAttribute('aria-selected')).toBe('true');
+    expect(activePanel().textContent).toContain('Message ancien');
+    expect(document.getElementById('chat-panel-conv-autre')).toBeNull();
+    expect(JSON.parse(window.localStorage.getItem('nexus:chat-open-tabs') || '[]').map((row: any) => row.id)).toEqual([
+      'conv-ancienne',
+    ]);
+  });
+
+  it('archive une conversation puis la désarchive depuis le sélecteur', async () => {
+    const histories: Record<string, any[]> = {
+      main: [{ id: 'u-main', role: 'user', content: 'Message principal', created_at: '2026-12-24T10:00:00.000Z' }],
+      'conv-a': [{ id: 'u-a', role: 'user', content: 'Message archivé', created_at: '2026-12-23T10:00:00.000Z' }],
+    };
+    bridge.handlers['chat.conversations'] = vi.fn(async () =>
+      ok([
+        { id: 'main', title: 'Conversation principale', updatedAt: '2026-12-24T10:00:00.000Z', messageCount: 1, archived: false },
+        { id: 'conv-a', title: 'À archiver', updatedAt: '2026-12-23T10:00:00.000Z', messageCount: 1, archived: false },
+      ]),
+    );
+    bridge.handlers['chat.list'] = vi.fn(async (options: any) =>
+      ok([...(histories[options?.conversationId || 'main'] || [])]),
+    );
+    bridge.handlers['chat.archive'] = vi.fn(async () => ok({ ok: true, archived: true }));
+    bridge.handlers['chat.unarchive'] = vi.fn(async () => ok({ ok: true, archived: false }));
+
+    const scope = mount();
+    await flush(25);
+
+    const openSelect = scope.querySelector<HTMLSelectElement>('#chat-open-conversation');
+    await choose(openSelect!, 'conv-a');
+    expect(tabButtons()).toHaveLength(2);
+    const archiveButton = tabButtons()[1].parentElement?.querySelector<HTMLButtonElement>(
+      '[aria-label^="Archiver la conversation"]',
+    );
+    expect(archiveButton).toBeTruthy();
+    await click(archiveButton!);
+    await flush(15);
+
+    expect(bridge.handlers['chat.archive']).toHaveBeenCalledWith({ conversationId: 'conv-a' });
+    expect(tabButtons()).toHaveLength(1);
+    expect(scope.querySelector('#chat-panel-conv-a')).toBeNull();
+    const archivedSelect = scope.querySelector<HTMLSelectElement>('#chat-restore-conversation');
+    expect(archivedSelect).toBeTruthy();
+    expect(Array.from(archivedSelect?.options || []).map((option) => option.textContent).join(' | ')).toContain('À archiver');
+
+    await choose(archivedSelect!, 'conv-a');
+    await flush(15);
+    expect(bridge.handlers['chat.unarchive']).toHaveBeenCalledWith({ conversationId: 'conv-a' });
+    expect(tabButtons()).toHaveLength(2);
+    expect(tabButtons()[1].getAttribute('aria-selected')).toBe('true');
+    expect(activePanel().textContent).toContain('Message archivé');
+    expect(scope.querySelector('#chat-restore-conversation')).toBeNull();
   });
 });
