@@ -361,7 +361,7 @@ export default function ReviewPanel() {
         {paperclipCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack Paperclip : {paperclipCatalog.attribution} Sans serveur, démon ni agent externe.</p>}
         {openseoCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack OpenSEO : {openseoCatalog.attribution} Sans serveur MCP ni API DataForSEO.</p>}
         {artexCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack ARTEX : {artexCatalog.attribution} Sans scanner ni serveur.</p>}
-        {umamiCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack Umami : {umamiCatalog.attribution} Sans tracker ni serveur.</p>}
+        {umamiCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack Umami : {umamiCatalog.attribution}</p>}
         {unslopCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack Unslop Anything : {unslopCatalog.attribution} {unslopCatalog.license}. Markdown seul, sans script ni asset, source distincte de l’auto-évolution ; méthodes, style et rapport sans droit supplémentaire.</p>}
         {freefallCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack Freefall : {freefallCatalog.attribution} {freefallCatalog.license}. Markdown seul, sans script ni asset, source `freefall` distincte de l’auto-évolution ; aucun outil ni droit nouveau, aucun 63e outil.</p>}
         {imported && <p role="status" className="mt-2 text-xs text-neon">{imported}</p>}

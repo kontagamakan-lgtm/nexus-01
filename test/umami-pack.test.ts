@@ -249,7 +249,8 @@ describe('pack Umami', () => {
       (node.textContent || '').startsWith('Pack Umami :'),
     );
     expect(attributionLine?.textContent).toContain('Copyright (c) 2022 Umami Software, Inc.');
-    expect(attributionLine?.textContent).toContain('Sans tracker ni serveur.');
+    expect(attributionLine?.textContent).toContain('Markdown seul, sans tracker ni serveur');
+    expect(attributionLine?.textContent?.match(/sans tracker ni serveur/gi) || []).toHaveLength(1);
     expect(attributionLine?.textContent).not.toMatch(/MIT\.\s+MIT\./);
     expect(attributionLine?.textContent?.match(/\bMIT\b/g) || []).toHaveLength(1);
     const boxes = Array.from(document.querySelectorAll('input[type="checkbox"]'));
