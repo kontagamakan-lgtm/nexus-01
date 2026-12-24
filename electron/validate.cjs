@@ -319,7 +319,7 @@ function settingsPatch(input = {}) {
     agentMaxSteps: [2, 20, 8],
     contextBudgetTokens: [1500, 32000, 6000],
     evolutionMaxCyclesPerDay: [1, 1000, 1000],
-    autonomyMaxCyclesPerDay: [1, 20, 5],
+    autonomyMaxCyclesPerDay: [1, 1000, 5],
   };
   for (const [key, rule] of Object.entries(integerRules)) {
     if (input[key] === undefined) continue;

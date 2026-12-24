@@ -68,9 +68,13 @@ describe('Autonomie : reprise, limites, annulation et erreurs', () => {
       history: [{ id: 1 }, { id: 2 }],
     }));
     expect(autonomyModule.status(dir, { autonomyMaxCyclesPerDay: 99 })).toMatchObject({
-      maxPerDay: 20,
+      maxPerDay: 99,
       cyclesToday: 2,
       history: [{ id: 2 }, { id: 1 }],
+    });
+    expect(autonomyModule.status(dir, { autonomyMaxCyclesPerDay: 5000 })).toMatchObject({
+      maxPerDay: 1000,
+      cyclesToday: 2,
     });
     fs.writeFileSync(autonomyModule.fileOf(dir), '{cassé');
     expect(autonomyModule.load(dir).cyclesUsed).toBe(0);

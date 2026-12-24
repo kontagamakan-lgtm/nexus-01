@@ -87,7 +87,7 @@ function redactSettings(settings, usage) {
     notifyDesktop: settings.notifyDesktop !== false,
     autonomyMode: Boolean(settings.autonomyMode),
     autonomyAllowDangerous: Boolean(settings.autonomyAllowDangerous),
-    autonomyMaxCyclesPerDay: Math.max(1, Math.min(20, Number(settings.autonomyMaxCyclesPerDay) || 5)),
+    autonomyMaxCyclesPerDay: Math.max(1, Math.min(1000, Number(settings.autonomyMaxCyclesPerDay) || 5)),
     providers: (Array.isArray(settings.providers) ? settings.providers : []).map((provider) => {
       const providerKey = provider.apiKey || '';
       return {

@@ -666,7 +666,7 @@ export default function AgentSettings() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label htmlFor="auto-day" className="mb-1.5 block text-xs font-semibold text-ink-dim">Cycles autonomes / jour</label>
-                <input id="auto-day" type="number" min={1} max={20} value={autonomyMaxCyclesPerDay} onChange={(event) => setAutonomyMaxCyclesPerDay(event.target.value)} className={`${inputClass()} font-mono`} />
+                <input id="auto-day" type="number" min={1} max={1000} value={autonomyMaxCyclesPerDay} onChange={(event) => setAutonomyMaxCyclesPerDay(event.target.value)} className={`${inputClass()} font-mono`} />
               </div>
               <div>
                 <label htmlFor="evo-day" className="mb-1.5 block text-xs font-semibold text-ink-dim">Cycles évolution / jour</label>

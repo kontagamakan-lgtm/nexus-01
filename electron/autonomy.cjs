@@ -43,7 +43,7 @@ function status(dataDir, settings = {}) {
   return {
     enabled: Boolean(settings.autonomyMode),
     allowDangerous: Boolean(settings.autonomyAllowDangerous),
-    maxPerDay: Math.max(1, Math.min(20, Number(settings.autonomyMaxCyclesPerDay) || 5)),
+    maxPerDay: Math.max(1, Math.min(1000, Number(settings.autonomyMaxCyclesPerDay) || 5)),
     cyclesToday: store.cyclesUsed,
     current: store.current,
     history: store.history.slice().reverse(),
@@ -71,7 +71,7 @@ function createAutonomy(options = {}) {
 
   function consumeCycle(settings) {
     const store = load(dataDir);
-    const max = Math.max(1, Math.min(20, Number(settings.autonomyMaxCyclesPerDay) || 5));
+    const max = Math.max(1, Math.min(1000, Number(settings.autonomyMaxCyclesPerDay) || 5));
     if (store.cyclesUsed >= max) throw new ValidationError(`Limite de cycles autonomes atteinte aujourd’hui (${max}).`);
     store.cyclesUsed += 1;
     return store;
@@ -282,7 +282,7 @@ function createAutonomy(options = {}) {
           break;
         }
         // Préparer le cycle suivant.
-        if (getSettings().autonomyMaxCyclesPerDay && load(dataDir).cyclesUsed >= Math.max(1, Math.min(20, Number(getSettings().autonomyMaxCyclesPerDay) || 5))) {
+        if (getSettings().autonomyMaxCyclesPerDay && load(dataDir).cyclesUsed >= Math.max(1, Math.min(1000, Number(getSettings().autonomyMaxCyclesPerDay) || 5))) {
           state.status = 'stopped';
           state.stopReason = 'daily_limit';
           break;
@@ -322,7 +322,7 @@ function createAutonomy(options = {}) {
     const goal = String(input.goal || input.prompt || '').trim();
     if (!goal) throw new ValidationError('L’objectif autonome est obligatoire.');
     if (goal.length > 4000) throw new ValidationError('L’objectif dépasse 4000 caractères.');
-    const maxPerDay = Math.max(1, Math.min(20, Number(settings.autonomyMaxCyclesPerDay) || 5));
+    const maxPerDay = Math.max(1, Math.min(1000, Number(settings.autonomyMaxCyclesPerDay) || 5));
     const store = load(dataDir);
     if (store.cyclesUsed >= maxPerDay) {
       throw new ValidationError(`Limite de cycles autonomes atteinte aujourd’hui (${maxPerDay}).`);

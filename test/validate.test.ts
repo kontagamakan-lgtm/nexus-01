@@ -261,6 +261,10 @@ describe('settingsPatch', () => {
     expect(() => validate.settingsPatch({ agentMaxSteps: 2.5 })).toThrow(/entier/);
     expect(() => validate.settingsPatch({ agentMaxSteps: 'abc' })).toThrow(/entier/);
     expect(() => validate.settingsPatch({ contextBudgetTokens: 999999 })).toThrow(/entier/);
+    expect(validate.settingsPatch({ autonomyMaxCyclesPerDay: 1000 }).autonomyMaxCyclesPerDay).toBe(1000);
+    expect(validate.settingsPatch({ evolutionMaxCyclesPerDay: 1000 }).evolutionMaxCyclesPerDay).toBe(1000);
+    expect(() => validate.settingsPatch({ autonomyMaxCyclesPerDay: 1001 })).toThrow(/entier/);
+    expect(() => validate.settingsPatch({ evolutionMaxCyclesPerDay: 1001 })).toThrow(/entier/);
     expect(() => validate.settingsPatch({ weeklyBudgetUsd: -1 })).toThrow(/nombre/);
     expect(() => validate.settingsPatch({ priceOutputPerM: 'abc' })).toThrow(/nombre/);
   });
