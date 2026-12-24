@@ -49,8 +49,9 @@ changements risqués.
 - Une mise à jour se teste avant la production et se documente. Les
   sauvegardes et migrations suivent leur propre procédure.
 - Dans NEXUS-01, aucune application, aucun rôle, aucun plugin et aucun outil
-  ne sont ajoutés. L’auto-évolution reste séparée : le pack est une source
-  Markdown distincte, importée manuellement, sans écrasement.
+  ne sont ajoutés. L’auto-évolution reste séparée : le pack est une source Markdown distincte,
+  synchronisée automatiquement au démarrage de NEXUS-01, importable
+  manuellement, sans écrasement.
 
 ## Livrable
 

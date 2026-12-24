@@ -17,7 +17,8 @@ fichiers anglais.
 Le pack contient seulement trois compétences et deux commandes Markdown. Il
 n’embarque aucun script, aucun asset, aucun hook, aucun serveur MCP, aucun
 runtime Python, Swift ou Rust, aucun modèle et aucun outil agent. Il ne modifie
-pas l’auto-évolution. L’import est manuel, sans synchronisation GitHub
+pas l’auto-évolution. Le pack local est synchronisé automatiquement au
+démarrage de NEXUS-01 et l’import manuel reste disponible, sans synchronisation GitHub
 automatique, avec manifeste SHA-256, épingles locales et source `freefall`
 distincte de l’auto-évolution.
 

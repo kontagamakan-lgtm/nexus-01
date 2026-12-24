@@ -68,7 +68,7 @@ function registerAdvanced({ handle, dataDir, store, requests, register }) {
     });
   });
 
-  // Catalogue ECC en import manuel.
+  // Catalogue ECC synchronisé automatiquement au démarrage ; import manuel disponible.
   registerChannel('ecc:list', () => eccPack.list());
   registerChannel('ecc:import', (payload) => eccPack.importItems(dataDir, payload || {}));
 }

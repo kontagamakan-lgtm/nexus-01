@@ -1,9 +1,9 @@
 /**
  * Pack Markdown statique « autohedge » : adaptation française des méthodes
  * d’analyse de marché, de risque et de simulation d’AutoHedge (MIT, © 2023
- * Eternal Reclaimer), 14 compétences et 6 commandes. Import manuel uniquement,
- * sans trading, sans réseau ni asset, aucune entrée écrasée, source distincte
- * de l’auto-évolution.
+ * Eternal Reclaimer), 14 compétences et 6 commandes. Synchronisé automatiquement au
+ * démarrage, import manuel disponible, sans trading, sans réseau ni asset, aucune
+ * entrée écrasée, source distincte de l’auto-évolution.
  */
 'use strict';
 

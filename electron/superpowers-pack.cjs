@@ -1,8 +1,8 @@
 /**
  * Pack Markdown statique « superpowers » : adaptation française de la méthode
  * Superpowers (MIT, © 2025 Jesse Vincent), avec 15 compétences et 6 commandes.
- * Import manuel uniquement, sans script ni asset, aucune entrée écrasée,
- * source distincte de l’auto-évolution.
+ * Synchronisé automatiquement au démarrage, import manuel disponible, sans script ni asset,
+ * aucune entrée écrasée, source distincte de l’auto-évolution.
  */
 'use strict';
 

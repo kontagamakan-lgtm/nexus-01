@@ -1,7 +1,8 @@
 /**
  * Pack Markdown AAS adapté : 14 méthodes françaises, sans script ni hook.
  * Sources et licences détaillées dans packs/aas/NOTICE.md.
- * Import manuel uniquement, après audit. N’écrase jamais une entrée existante.
+ * Synchronisé automatiquement au démarrage, import manuel disponible, après audit.
+ * N’écrase jamais une entrée existante.
  * Les empreintes sont vérifiées avec le manifeste du pack et épinglées après import.
  */
 const fs = require('node:fs');

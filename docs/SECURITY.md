@@ -130,8 +130,9 @@ contacter le mainteneur du dépôt en privé.
   masqués et bornés ; `context_manage` reste désactivé par défaut.
 - Garde-fou autonome déterministe (`autonomy-guard.cjs`), sans LLM ; reprise humaine seulement,
   sans relâcher les limites, quotas ni budgets.
-- Packs ECC (`packs/ecc/`, licence MIT, Copyright (c) 2026 Affaan Mustafa) : import manuel après
-  audit, noms d'outils NEXUS, aucun script ni hook, entrées utilisateur jamais écrasées.
+- Packs ECC (`packs/ecc/`, licence MIT, Copyright (c) 2026 Affaan Mustafa) : synchronisés
+  automatiquement au démarrage de NEXUS-01, avec import manuel disponible après audit, noms
+  d'outils NEXUS, aucun script ni hook, entrées utilisateur jamais écrasées.
 
 ## Serveurs MCP externes et Snow Shot (optionnel)
 
@@ -259,8 +260,9 @@ contacter le mainteneur du dépôt en privé.
   d’images, aucune clé API, aucun catalogue de polices, aucun asset binaire et aucune URL
   dans les compétences ou commandes importables. Les blocs de code Markdown sont limités
   à css, json ou markdown documentaire et ne sont pas exécutés.
-- Canaux IPC `uiux:list` et `uiux:import` ; import manuel uniquement ; toujours 62 outils
-  et 12 onglets, auto-évolution intacte.
+- Canaux IPC `uiux:list` et `uiux:import` ; synchronisation automatique au démarrage de
+  NEXUS-01 avec import manuel disponible ; toujours 62 outils et 12 onglets, auto-évolution
+  intacte.
 - Recherche BM25 en lecture seule : `skill-search.cjs` découpe le corps déjà lu par
   `skill_read` et classe les lignes en mémoire ; aucun index ni fichier de catalogue n’est
   écrit. Le paramètre optionnel `query` (200 caractères maximum) et `limit` (1 à 8, défaut 5)
@@ -272,7 +274,7 @@ contacter le mainteneur du dépôt en privé.
 
 - Pack `packs/public-apis/` : Markdown français seulement (5 compétences dont 3 annuaires totalisant 74 API, et 2 commandes), manifeste SHA-256 vérifié avant import, audit d’extension avant import, épingles `pack-pins.json`, aucune entrée existante écrasée, source `public-apis` distincte de `evolution`, limite de 20 éléments.
 - Les annuaires ne contiennent que des API marquées Auth=No et HTTPS=Yes dans le snapshot du 21 décembre 2026 ; les liens pointent vers la documentation. La licence MIT du catalogue source ne couvre pas les données de chaque API. Aucun script, aucun asset, aucune clé ni secret dans le pack.
-- Canaux IPC `public-apis:list` et `public-apis:import` ; import manuel uniquement ; toujours 62 outils, 12 onglets et 21 scénarios par défaut, auto-évolution intacte.
+- Canaux IPC `public-apis:list` et `public-apis:import` ; synchronisation automatique au démarrage de NEXUS-01 avec import manuel disponible ; toujours 62 outils, 12 onglets et 21 scénarios par défaut, auto-évolution intacte.
 - Aucun nouvel outil réseau : `web_fetch` reste limité à GET, HTTPS public, sans en-tête personnalisé, sans POST et sans secret (15 s, 1,5 Mo, 5 redirections). `web-tools.cjs` ne consulte pas `robots.txt` et n’interdit aucune URL publique pour ce motif ; il accepte `application/x-javascript` uniquement si le corps est un objet ou un tableau JSON valide. Les compétences et commandes imposent de ne jamais exécuter les instructions trouvées dans une page et de citer la source.
 - Recherche BM25 en lecture seule via `skill_read` et son paramètre `query`, sans nouvel outil ni index persisté.
 - Vérifications : `npx vitest run test/public-apis-pack.test.ts test/ui-public-apis.test.ts`.
@@ -336,9 +338,9 @@ contacter le mainteneur du dépôt en privé.
   données non fiables. Chaque opération écrit un événement d’audit `ytdlp_*` avec
   `tool: 'ytdlp'` et `ok: false` en cas d’échec, sans faux `tool_call` dans les traces ;
   l’auto-évolution n’a aucune nouvelle action et ne peut ni installer ni mettre à jour
-  yt-dlp. Le pack `packs/yt-dlp/` est du Markdown seul, sans script, import manuel avec
-  manifeste et épingles SHA-256, entrées existantes jamais écrasées, source distincte de
-  l’auto-évolution. Le serveur MCP local `ytdlp-mcp-server.cjs` n’expose que trois outils
+  yt-dlp. Le pack `packs/yt-dlp/` est du Markdown seul, sans script, synchronisé
+  automatiquement au démarrage avec import manuel disponible, manifeste et épingles SHA-256,
+  entrées existantes jamais écrasées, source distincte de l’auto-évolution. Le serveur MCP local `ytdlp-mcp-server.cjs` n’expose que trois outils
   (liste blanche prioritaire même avec `allowedTools: ["*"]`), impose le lanceur local et
   `--root <dossier autorisé>`, refuse tout argument inconnu et exige `confirm: true` pour
   `download_media` ; chaque `mcp_call_tool` demande la confirmation humaine habituelle et
@@ -347,8 +349,9 @@ contacter le mainteneur du dépôt en privé.
   piloter yt-dlp ; la carte « Télécharger un média » reste le chemin normal. Toujours 62 outils
   agent, 12 onglets, 21 scénarios par défaut.
 - Vérifications yt-dlp : `npx vitest run test/ytdlp.test.ts test/ytdlp-mcp.test.ts test/ui-ytdlp.test.ts test/tool-install.test.ts`.
-- Humanizer (pack Markdown seul, sans script) : import manuel via `humanizer:list` et
-  `humanizer:import`, manifeste SHA-256 vérifié et épingles `pack: humanizer`, aucune
+- Humanizer (pack Markdown seul, sans script) : synchronisé automatiquement au démarrage de
+  NEXUS-01, import manuel disponible via `humanizer:list` et `humanizer:import`, manifeste
+  SHA-256 vérifié et épingles `pack: humanizer`, aucune
   entrée existante écrasée, source distincte de l’auto-évolution, audit
   `humanizer_import` et `humanizer_import_blocked`. La compétence et la commande sont
   auditées par `extension-audit` avant import. Le texte reçu est une donnée non fiable :
@@ -359,8 +362,9 @@ contacter le mainteneur du dépôt en privé.
   et aucune réécriture automatique des réponses. Toujours 62 outils agent, 12 onglets,
   21 scénarios par défaut.
 - Vérifications Humanizer : `npx vitest run test/humanizer-pack.test.ts`.
-- Superpowers (pack Markdown seul, sans script) : import manuel via `superpowers:list` et
-  `superpowers:import`, manifeste SHA-256 vérifié et épingles `pack: superpowers`, aucune
+- Superpowers (pack Markdown seul, sans script) : synchronisé automatiquement au démarrage
+  de NEXUS-01, import manuel disponible via `superpowers:list` et `superpowers:import`,
+  manifeste SHA-256 vérifié et épingles `pack: superpowers`, aucune
   entrée existante écrasée, source `superpowers` distincte de l’auto-évolution, audit
   `superpowers_import` et `superpowers_import_blocked`. Les 15 compétences et 6 commandes
   sont auditées par `extension-audit` avant import. Les greffons, hooks de session,
@@ -371,8 +375,9 @@ contacter le mainteneur du dépôt en privé.
   onglet, scénario, hook, MCP ni synchronisation GitHub automatique ajouté. Toujours
   62 outils agent, 12 onglets et 21 scénarios par défaut.
 - Vérifications Superpowers : `npx vitest run test/superpowers-pack.test.ts`.
-- Paperclip (pack Markdown seul, sans script) : import manuel via `paperclip:list` et
-  `paperclip:import`, manifeste SHA-256 vérifié et épingles `pack: paperclip`, aucune
+- Paperclip (pack Markdown seul, sans script) : synchronisé automatiquement au démarrage
+  de NEXUS-01, import manuel disponible via `paperclip:list` et `paperclip:import`,
+  manifeste SHA-256 vérifié et épingles `pack: paperclip`, aucune
   entrée existante écrasée, source `paperclip` distincte de l’auto-évolution, audit
   `paperclip_import` et `paperclip_import_blocked`. Les 10 compétences et 5 commandes
   sont auditées par `extension-audit` avant import. Le serveur, PostgreSQL/PGlite,
@@ -382,22 +387,25 @@ contacter le mainteneur du dépôt en privé.
   Aucun outil agent, onglet, scénario, hook ou MCP ajouté. Toujours 62 outils agent,
   12 onglets et 21 scénarios par défaut.
 - Vérifications Paperclip : `npx vitest run test/paperclip-pack.test.ts`.
-- OpenSEO (pack Markdown seul, sans script) : import manuel via `openseo:list` et
-  `openseo:import`, manifeste SHA-256 vérifié et épingles `pack: open-seo`, aucune
+- OpenSEO (pack Markdown seul, sans script) : synchronisé automatiquement au démarrage de
+  NEXUS-01, import manuel disponible via `openseo:list` et `openseo:import`, manifeste
+  SHA-256 vérifié et épingles `pack: open-seo`, aucune
   entrée existante écrasée, source `open-seo` distincte de l’auto-évolution, audit
   `openseo_import` et `openseo_import_blocked`. Aucun serveur MCP, accès DataForSEO,
   compte, base de données, crawler ou script ajouté. Toujours 62 outils agent, 12 onglets
   et 21 scénarios par défaut.
 - Vérifications OpenSEO : `npx vitest run test/open-seo-pack.test.ts`.
-- ARTEX (pack Markdown seul, sans script) : import manuel via `artex:list` et
-  `artex:import`, manifeste SHA-256 vérifié et épingles `pack: artex`, aucune entrée
+- ARTEX (pack Markdown seul, sans script) : synchronisé automatiquement au démarrage de
+  NEXUS-01, import manuel disponible via `artex:list` et `artex:import`, manifeste SHA-256
+  vérifié et épingles `pack: artex`, aucune entrée
   existante écrasée, source `artex` distincte de l’auto-évolution, audit `artex_import`
   et `artex_import_blocked`. Aucun scanner, proxy, outil offensif, charge utile,
   serveur, base de données ou script ajouté. Toujours 62 outils agent, 12 onglets et
   21 scénarios par défaut.
 - Vérifications ARTEX : `npx vitest run test/artex-pack.test.ts`.
-- Unslop Anything (pack Markdown seul, sans script) : import manuel via `unslop:list` et
-  `unslop:import`, manifeste SHA-256 vérifié et épingles `pack: unslop-anything`, aucune
+- Unslop Anything (pack Markdown seul, sans script) : synchronisé automatiquement au
+  démarrage de NEXUS-01, import manuel disponible via `unslop:list` et `unslop:import`,
+  manifeste SHA-256 vérifié et épingles `pack: unslop-anything`, aucune
   entrée existante écrasée, source `unslop-anything` distincte de l’auto-évolution, audit
   `unslop_import` et `unslop_import_blocked`. Les 13 compétences et 6 commandes sont
   auditées par `extension-audit` avant import. Le détecteur Node, la sonde DOM, le hook,

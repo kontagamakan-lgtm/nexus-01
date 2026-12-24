@@ -38,6 +38,7 @@ Le détecteur automatique n’est pas embarqué : l’audit est une lecture
 assistée, pas une preuve automatique. Le pack ne mesure pas la performance, ne
 lance aucun navigateur, aucun émulateur et aucun script, et ne contourne pas
 les confirmations de NEXUS-01. Aucun outil agent, aucun onglet et aucun
-scénario ne sont ajoutés. L’import reste manuel, sans synchronisation GitHub,
+scénario ne sont ajoutés. Le pack local est synchronisé automatiquement au
+démarrage de NEXUS-01 et l’import manuel reste disponible, sans synchronisation GitHub,
 avec manifeste SHA-256, épingles locales et source `unslop-anything` distincte
 de l’auto-évolution. Le pack ne modifie aucun fichier de l’auto-évolution.

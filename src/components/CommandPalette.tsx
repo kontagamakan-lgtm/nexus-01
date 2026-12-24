@@ -36,7 +36,7 @@ const SETTINGS_SECTIONS: StaticRoute[] = [
   { title: 'Stockage et sauvegardes', to: '/parametres', subtitle: 'Réglages · stockage local, export et restauration' },
   { title: 'Compétences et options', to: '/agent?tab=capabilities', subtitle: 'Agent · compétences, commandes, MCP et outils' },
   { title: 'Documents et OCR', to: '/agent?tab=docs', subtitle: 'Agent · index documentaire, éditeur de blocs et OCR' },
-  { title: 'Revue des compétences', to: '/agent?tab=review', subtitle: 'Agent · import manuel des packs et revue' },
+  { title: 'Revue des compétences', to: '/agent?tab=review', subtitle: 'Agent · packs synchronisés et revue' },
 ];
 
 function normalize(value: string): string {

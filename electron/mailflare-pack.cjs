@@ -1,9 +1,9 @@
 /**
  * Pack Markdown statique « mailflare » : adaptation française des méthodes
  * d’organisation et de communication de Mailflare (AGPL-3.0, projet Mailflare
- * de Cowork.inc), 14 compétences et 6 commandes. Import manuel uniquement,
- * sans serveur, sans envoi réel ni réseau, aucune entrée écrasée, source
- * distincte de l’auto-évolution.
+ * de Cowork.inc), 14 compétences et 6 commandes. Synchronisé automatiquement au
+ * démarrage, import manuel disponible, sans serveur, sans envoi réel ni réseau, aucune
+ * entrée écrasée, source distincte de l’auto-évolution.
  */
 'use strict';
 

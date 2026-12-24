@@ -65,8 +65,9 @@ une commande pour que la méthode s’applique.
 
 ## Pas de hook caché
 
-NEXUS-01 n’injecte pas cette méthode par un script de démarrage. Elle reste
-une compétence importée manuellement, lisible et traçable. Tu ne dois pas
+NEXUS-01 n’injecte pas cette méthode dans le prompt par un script caché. Elle
+reste une compétence synchronisée automatiquement au démarrage, lisible et
+traçable, chargée à la demande. Tu ne dois pas
 créer de fichier caché, de script ou de hook pour forcer son chargement.
 
 ## Si la compétence ne répond pas au besoin

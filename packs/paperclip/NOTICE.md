@@ -32,6 +32,6 @@ périmètre autorisé et le chiffrement local restent inchangés.
 
 ## Audit
 
-L’import manuel écrit `paperclip_import`. Un manifeste invalide ou une
+La synchronisation automatique au démarrage et l’import manuel écrivent `paperclip_import`. Un manifeste invalide ou une
 empreinte altérée écrit `paperclip_import_blocked` et refuse l’import, sauf
 réimport explicite avec `allowRepin`. Voir `provenance.md`.

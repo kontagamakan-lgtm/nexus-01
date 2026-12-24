@@ -38,6 +38,6 @@ et n’activent aucun suivi.
 
 ## Audit
 
-L’import manuel écrit `umami_import`. Un manifeste invalide ou une empreinte
+La synchronisation automatique au démarrage et l’import manuel écrivent `umami_import`. Un manifeste invalide ou une empreinte
 altérée écrit `umami_import_blocked` et refuse l’import, sauf réimport
 explicite avec `allowRepin`. Voir `provenance.md`.

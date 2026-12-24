@@ -34,7 +34,9 @@ Le vocabulaire reste celui de NEXUS-01 et ne crée aucun droit nouveau.
 ## Règles conservées
 
 Le pack reste du Markdown statique. Il ne contient aucun script, aucun hook,
-aucune balise active et aucun accès réseau. L’import est manuel, audité,
-épinglé par SHA-256 et n’écrase jamais une entrée existante. La source
+aucune balise active et aucun accès réseau. Le pack local est synchronisé
+automatiquement au démarrage de NEXUS-01 et l’import manuel reste disponible ;
+chaque import est audité, épinglé par SHA-256 et n’écrase jamais une entrée
+existante. La source
 `superpowers` est distincte de l’auto-évolution. Le pack n’ajoute aucun outil
 agent, aucun onglet et aucun scénario par défaut.

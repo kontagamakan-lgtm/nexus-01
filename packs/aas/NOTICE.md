@@ -45,7 +45,7 @@ Adaptations apportées pour NEXUS-01 :
 | `contrats-reprise` | `resumable-implementation-contracts` | ShianMike (`source: self` AAS) | CC BY 4.0 (contenu original AAS) | Références git et CLI retirées ; adaptation aux checkpoints et à la mémoire projet NEXUS. |
 
 Le pack ne contient que du Markdown. Aucun script, hook, binaire ou outil agent supplémentaire.
-L’import reste manuel, après audit, avec manifeste et épingles SHA-256 dans `pack-pins.json`.
+Le pack local est synchronisé automatiquement au démarrage de NEXUS-01 et l’import manuel reste disponible, après audit, avec manifeste et épingles SHA-256 dans `pack-pins.json`.
 
 Licences présentes dans ce dossier : `LICENSE` (CC BY 4.0), `LICENSE-APACHE-2.0`, `LICENSE-MIT`.
 La fiche `relais-contexte` (source `recallmax`) reste signalée comme licence non établie.

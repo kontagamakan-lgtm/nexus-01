@@ -33,8 +33,9 @@ aucune probabilité ne doit être présenté comme une garantie.
    demander de clé privée, de phrase de récupération, de mot de passe ou de
    jeton d’échange.
 6. **Auto-évolution préservée** : aucune règle, boucle, mémoire ou
-   compétence existante n’est modifiée. La source `autohedge` est distincte
-   et l’import reste manuel.
+   compétence existante n’est modifiée. La source `autohedge` est distincte ; le pack
+   local est synchronisé automatiquement au démarrage de NEXUS-01 et l’import
+   manuel reste disponible.
 
 ## Outils existants à utiliser
 

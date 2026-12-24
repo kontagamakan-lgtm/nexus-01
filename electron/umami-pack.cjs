@@ -1,9 +1,9 @@
 /**
  * Pack Markdown statique « umami » : adaptation française des méthodes
  * d’analyse d’audience d’Umami (MIT, © 2022 Umami Software, Inc.),
- * 10 compétences et 5 commandes. Import manuel uniquement, sans tracker,
- * sans serveur ni asset, aucune entrée écrasée, source distincte de
- * l’auto-évolution.
+ * 10 compétences et 5 commandes. Synchronisé automatiquement au démarrage, import
+ * manuel disponible, sans tracker, sans serveur ni asset, aucune entrée écrasée,
+ * source distincte de l’auto-évolution.
  */
 'use strict';
 

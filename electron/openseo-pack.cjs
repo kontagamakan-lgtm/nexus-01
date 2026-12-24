@@ -1,8 +1,8 @@
 /**
  * Pack Markdown statique « open-seo » : adaptation française des méthodes SEO
  * d’OpenSEO (MIT, © 2026 Ben Senescu), avec 10 compétences et 5 commandes.
- * Import manuel uniquement, sans script ni asset, aucune entrée écrasée,
- * source distincte de l’auto-évolution.
+ * Synchronisé automatiquement au démarrage, import manuel disponible, sans script ni asset,
+ * aucune entrée écrasée, source distincte de l’auto-évolution.
  */
 'use strict';
 

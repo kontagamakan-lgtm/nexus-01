@@ -26,7 +26,8 @@ l’utilisateur fournit.
 5. **Données locales** : lire seulement les documents autorisés ou fournis.
    Ne pas appeler de service de messagerie, DNS, calendrier ou stockage.
 6. **Auto-évolution préservée** : aucune entrée, règle ou boucle existante
-   n’est modifiée. Source `mailflare` distincte, import manuel uniquement.
+   n’est modifiée. Source `mailflare` distincte ; le pack local est synchronisé
+   automatiquement au démarrage de NEXUS-01 et l’import manuel reste disponible.
 
 ## Outils existants à utiliser
 

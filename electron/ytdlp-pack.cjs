@@ -1,8 +1,9 @@
 /**
  * Pack Markdown statique « yt-dlp » : compétences et commandes originales
  * pour préparer une demande, vérifier les droits, choisir une qualité fixe
- * et contrôler les fichiers. Import manuel uniquement, sans script ni asset,
- * aucune entrée écrasée, source distincte de l’auto-évolution.
+ * et contrôler les fichiers. Synchronisé automatiquement au démarrage, import manuel
+ * disponible, sans script ni asset, aucune entrée écrasée, source distincte de
+ * l’auto-évolution.
  */
 'use strict';
 

@@ -84,8 +84,8 @@
       "name": "methode-superpowers",
       "title": "Méthode Superpowers : choisir la bonne procédure",
       "description": "Point d’entrée français de la méthode Superpowers. Choisit la procédure avant d’agir, charge la compétence utile avec skill_read et rend compte avec des preuves.",
-      "chars": 3720,
-      "sha256": "c92d000915564db99ba6495c1f3c1ecd0b5c76ee5a5a063cdadc423c80328cfa"
+      "chars": 3770,
+      "sha256": "0ced36b6f8f82aa2458a6e8aa6f578249a819e0a377d04b4ce8fdee1a0cb8fad"
     },
     {
       "kind": "skill",

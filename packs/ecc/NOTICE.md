@@ -13,7 +13,8 @@ réécrites pour les limites de NEXUS-01 :
   `web_fetch`, `skill_list`, `skill_read`, `shell_run`, MCP) ;
 - commandes shell toujours confirmées par l’utilisateur ;
 - aucune autorité sur la sécurité ; secrets jamais affichés ;
-- import manuel uniquement, après audit, dans la limite de 50 compétences,
+- synchronisé automatiquement au démarrage de NEXUS-01, avec import manuel
+  disponible, après audit, dans la limite de 50 compétences,
   12 000 caractères par compétence et 4 000 caractères par commande ;
 - les compétences et commandes restent des textes de méthode : aucun droit
   supplémentaire n’est accordé.

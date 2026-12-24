@@ -32,6 +32,6 @@ compétences adoptées. Une leçon reste candidate jusqu’à validation humaine
 
 ## Audit
 
-L’import manuel écrit `artex_import`. Un manifeste invalide ou une empreinte
+La synchronisation automatique au démarrage et l’import manuel écrivent `artex_import`. Un manifeste invalide ou une empreinte
 altérée écrit `artex_import_blocked` et refuse l’import, sauf réimport explicite
 avec `allowRepin`. Voir `provenance.md`.

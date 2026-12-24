@@ -1,8 +1,8 @@
 /**
  * Pack Markdown statique « humanizer » : adaptation française de la méthode
  * Humanizer (MIT, © 2025 Siqi Chen), avec une compétence et une commande.
- * Import manuel uniquement, sans script ni asset, aucune entrée écrasée,
- * source distincte de l’auto-évolution.
+ * Synchronisé automatiquement au démarrage, import manuel disponible, sans script ni asset,
+ * aucune entrée écrasée, source distincte de l’auto-évolution.
  */
 'use strict';
 

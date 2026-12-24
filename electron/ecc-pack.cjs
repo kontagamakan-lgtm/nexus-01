@@ -1,5 +1,6 @@
 /**
- * Catalogue ECC en import manuel : packs Markdown adaptés, sans script ni hook.
+ * Catalogue ECC synchronisé automatiquement au démarrage, import manuel disponible :
+ * packs Markdown adaptés, sans script ni hook.
  * ECC est sous licence MIT : voir packs/ecc/LICENSE et packs/ecc/NOTICE.md.
  * Audit avant import. Sans plafond de nombre, 200 000 caractères par compétence,
  * 100 000 caractères par commande. N’écrase jamais une entrée utilisateur.

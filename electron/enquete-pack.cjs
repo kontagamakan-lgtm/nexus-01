@@ -1,6 +1,7 @@
 /**
  * Pack Markdown « Enquête et rapport », adapté des concepts de Decepticon (Apache-2.0).
- * Import manuel uniquement, sans script ni hook. Audit avant import, aucune entrée écrasée.
+ * Synchronisé automatiquement au démarrage, import manuel disponible, sans script ni hook.
+ * Audit avant import, aucune entrée écrasée.
  * Les empreintes sont vérifiées avec le manifeste du pack et épinglées après import.
  */
 const fs = require('node:fs');

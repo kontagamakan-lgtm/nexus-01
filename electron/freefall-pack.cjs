@@ -1,8 +1,8 @@
 /**
  * Pack Markdown statique « freefall » : méthodes et garde-fous Freefall
  * (MIT, © 2026 Freefall contributors), avec trois compétences et deux commandes.
- * Import manuel uniquement, sans script ni asset, aucune entrée écrasée,
- * source distincte de l’auto-évolution.
+ * Synchronisé automatiquement au démarrage, import manuel disponible, sans script ni asset,
+ * aucune entrée écrasée, source distincte de l’auto-évolution.
  */
 'use strict';
 

@@ -17,7 +17,7 @@ n’est prévue.
   `/infisical-diagnostic`.
 - Documentation non importable dans `reference/` avec exemples factices, sans script
   exécutable.
-- Manifeste déterministe et épingles SHA-256 dans `pack-pins.json` après import manuel.
+- Manifeste déterministe et épingles SHA-256 dans `pack-pins.json` après synchronisation automatique au démarrage ou import manuel.
 
 ## Éléments écartés
 

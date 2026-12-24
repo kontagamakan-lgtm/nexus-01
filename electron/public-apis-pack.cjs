@@ -1,6 +1,7 @@
 /**
  * Pack Markdown statique « API publiques » adapté du catalogue public-apis (MIT).
- * Import manuel uniquement, sans script ni asset. Audit avant import, aucune entrée écrasée.
+ * Synchronisé automatiquement au démarrage, import manuel disponible, sans script ni asset.
+ * Audit avant import, aucune entrée écrasée.
  * Les empreintes sont vérifiées avec le manifeste du pack et épinglées après import.
  * Source distincte de l’auto-évolution : aucune écriture dans les fichiers d’évolution.
  */

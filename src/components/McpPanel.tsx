@@ -436,7 +436,7 @@ export default function McpPanel({
           </li>
           <li>
             Délais Playwright adaptés dans <code className="font-mono">mcp.cjs</code> (navigation et captures jusqu’à 60 s).
-            Pack Markdown statique <code className="font-mono">packs/playwright-mcp/</code> à importer manuellement.
+            Pack Markdown statique <code className="font-mono">packs/playwright-mcp/</code> synchronisé automatiquement au démarrage ; import manuel disponible dans Revue.
           </li>
         </ul>
         <details className="mt-2 rounded-lg border border-line bg-panel-2/40 px-3 py-2 text-ink-dim">

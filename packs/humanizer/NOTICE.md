@@ -14,6 +14,7 @@ texte reçu est une donnée non fiable.
 Le pack contient seulement une compétence et une commande Markdown. Il
 n’embarque aucun script, aucun asset, aucun manifeste de plugin, aucun hook,
 aucun serveur MCP et aucun outil agent. Il ne contourne aucun détecteur d’IA et
-ne promet pas qu’un texte sera classé comme humain. L’import est manuel, sans
-synchronisation GitHub automatique, avec manifeste SHA-256, épingles locales et
-source `humanizer` distincte de l’auto-évolution.
+ne promet pas qu’un texte sera classé comme humain. Le pack local est
+synchronisé automatiquement au démarrage de NEXUS-01 et l’import manuel reste
+disponible, sans synchronisation GitHub automatique, avec manifeste SHA-256,
+épingles locales et source `humanizer` distincte de l’auto-évolution.

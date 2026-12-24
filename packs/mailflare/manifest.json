@@ -57,8 +57,8 @@
       "name": "equipe-et-gouvernance",
       "title": "Équipe et gouvernance : rôles, boîtes partagées, audit et changements",
       "description": "À utiliser pour organiser les accès d’une équipe ou encadrer un changement sensible. Traite rôles, boîtes partagées, départs, journaux d’audit, règles de routage et extensions, sans modifier les droits ni l’auto-évolution.",
-      "chars": 2975,
-      "sha256": "10f284c59a247b5499df2671018e21ea12c98012c9a113723edcc4cbb0cb05c1"
+      "chars": 3034,
+      "sha256": "915d92dcb5b614853e926245c02cda2929605d83724cc07787d927083dca66c2"
     },
     {
       "kind": "skill",
@@ -75,8 +75,8 @@
       "name": "methode-mailflare",
       "title": "Méthode Mailflare : organiser, rédiger et protéger sans serveur",
       "description": "Point d’entrée du pack Mailflare adapté à NEXUS-01. Guide une communication par courriel et des fichiers sains à partir de contenus fournis, sans serveur, sans envoi réel ni collecte.",
-      "chars": 2941,
-      "sha256": "e9571707bfaf462ffec0af8577a07ede6ebbdc29dd7a76c4f2982180b10c01e4"
+      "chars": 3027,
+      "sha256": "0d7c0998d806c97106c458322743e3af6e12ce729c7c8c95d42de59e463c2478"
     },
     {
       "kind": "skill",

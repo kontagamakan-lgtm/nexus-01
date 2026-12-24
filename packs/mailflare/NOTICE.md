@@ -55,6 +55,6 @@ ne partagent aucune donnée réelle.
 
 ## Audit
 
-L’import manuel écrit `mailflare_import`. Un manifeste invalide ou une
+La synchronisation automatique au démarrage et l’import manuel écrivent `mailflare_import`. Un manifeste invalide ou une
 empreinte altérée écrit `mailflare_import_blocked` et refuse l’import, sauf
 réimport explicite avec `allowRepin`. Voir `provenance.md`.

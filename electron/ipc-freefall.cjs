@@ -84,7 +84,7 @@ function registerFreefall(input = {}) {
     toolbox: services.toolbox,
   });
 
-  // Pack Markdown Freefall : import manuel, source distincte de l’auto-évolution.
+  // Pack Markdown Freefall : synchronisé automatiquement au démarrage, import manuel disponible, source distincte de l’auto-évolution.
   handle('freefall:list', () => freefallPack.list());
   handle('freefall:import', (payload) => freefallPack.importItems(dataDir, payload || {}));
   // Cas de sécurité Freefall : opt-in, ajoutés par clic hors des 21 scénarios par défaut.

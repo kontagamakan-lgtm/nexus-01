@@ -58,7 +58,8 @@ manque, dis-le et propose une vérification simple avec les outils existants.
 
 ## Auto-évolution
 
-Le pack reste une compétence importée manuellement, avec une source distincte
-de l’auto-évolution. Tu ne modifies pas les fichiers de l’auto-évolution pour
+Le pack reste une compétence synchronisée automatiquement au démarrage de
+NEXUS-01, importable manuellement, avec une source distincte de
+l’auto-évolution. Tu ne modifies pas les fichiers de l’auto-évolution pour
 forcer son chargement. Pour améliorer une méthode, utilise l’onglet Revue et
 les Évaluations, puis laisse l’humain décider.

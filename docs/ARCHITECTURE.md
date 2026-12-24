@@ -181,9 +181,9 @@ artefacts sont chiffrés (DPAPI / AES-256-GCM) ; sans chiffrement Windows dispon
 - Pack Markdown `packs/design-dna/` (5 compétences françaises et commande `/design-dna`,
   adapté de Design DNA, Copyright (c) 2026 OzyAcc, licence MIT, manifeste et épingles
   SHA-256). Module `design-dna-pack.cjs`, canaux IPC `design:list` et `design:import`,
-  section « Pack Design DNA » dans le catalogue manuel de l’onglet Revue. Import manuel
-  uniquement, source `design-dna` distincte de `evolution`, aucune entrée écrasée, limite
-  de 20 éléments. Aucun script ni hook ; aucun nouvel outil agent (toujours 62).
+  section « Pack Design DNA » dans le catalogue manuel de l’onglet Revue. Synchronisé
+  automatiquement au démarrage de NEXUS-01 avec import manuel disponible, source `design-dna`
+  distincte de `evolution`, aucune entrée écrasée, limite de 20 éléments. Aucun script ni hook ; aucun nouvel outil agent (toujours 62).
 - Pack Markdown `packs/ui-ux-pro-max/` (16 compétences françaises — 7 méthodes et 9 fiches de données distillées — et 2 commandes `/design-plan` et `/design-review`, adapté de UI UX Pro Max 2.15.0, Copyright (c) 2024 Next Level Builder, licence MIT, manifeste et épingles SHA-256). Module `ui-ux-pro-max-pack.cjs` (source `ui-ux-pro-max`, audit, limite de 20 éléments), canaux IPC `uiux:list` et `uiux:import`, section « Pack UI UX Pro Max » dans le catalogue manuel de l’onglet Revue. Synchronisé automatiquement au démarrage de NEXUS-01 avec import manuel disponible, aucune entrée écrasée. Aucun script, aucun asset lourd ni service externe ; `routage-design` reprend seulement le routage et les checklists du skill `design` source. Recherche BM25 en lecture seule dans `skill-search.cjs`, intégrée au paramètre optionnel `query` de l’outil existant `skill_read` (sans index persisté, 8 lignes maximum, extraits de 600 caractères). Aucun nouvel outil agent (toujours 62) et toujours 12 onglets.
 - Pack Markdown `packs/public-apis/` (3 annuaires totalisant 74 API sans clé et HTTPS (87 testées, 13 retirées, 19 API auparavant bloquées par `robots.txt` remises après suppression du contrôle, en plus de Common Crawl et Calendrier Tempo déjà remises, DuckDuckGo Instant Answer exploitée après autorisation du type `application/x-javascript` pour un JSON valide), 2 méthodes et 2 commandes `/api-publique` et `/verifier-api`, adapté du catalogue public-apis, Copyright (c) 2022 public-apis, licence MIT, snapshot du 21 décembre 2026, manifeste et épingles SHA-256). Module `public-apis-pack.cjs` (source `public-apis`, audit, limite de 20 éléments), canaux IPC `public-apis:list` et `public-apis:import`, section « Pack API publiques » dans le catalogue manuel de l’onglet Revue. Synchronisé automatiquement au démarrage de NEXUS-01 avec import manuel disponible, aucune synchronisation GitHub automatique, aucune entrée écrasée. Aucun script, aucun asset et aucun nouvel outil agent (toujours 62) ; `web_fetch` limité à GET, HTTPS public, sans en-tête, sans POST et sans secret, sans contrôle `robots.txt` ; il accepte `application/x-javascript` quand le corps est un objet ou un tableau JSON valide. Les annuaires s’interrogent avec `skill_read` et son paramètre `query` (BM25 existant). Toujours 12 onglets et 21 scénarios par défaut.
 - Pack Markdown `packs/infisical/` (5 compétences françaises distillées d’Infisical/ai-skills, Copyright (c) 2026 Infisical Inc., licence MIT, et 2 commandes `/infisical-plan` et `/infisical-diagnostic`, dossier `reference/` non importable, aucun script exécutable). Module `infisical-pack.cjs` (source `infisical`, audit, limite de 20 éléments, manifeste et épingles SHA-256), canaux IPC `infisical:list` et `infisical:import`, carte « Pack Infisical » dans l’onglet Revue. Masquage des jetons `st.<id>.<secret>`, en-têtes `Bearer` et variables `INFISICAL_*` dans `security.cjs` et motifs bloquants dans `extension-audit.cjs`. Synchronisation manuelle : `infisical.cjs` (artefact scellé `infisical.json`, modes CLI et API v4 Universal Auth, sélection de noms, ajout au pool de clés du modèle ciblé via `key-pool.cjs`, compteurs et indices masqués uniquement, audit sans valeur) et `ipc-infisical.cjs` enregistré dans `ipc.cjs` (`infisical:status`, `infisical:save`, `infisical:names`, `infisical:list-secrets`, `infisical:sync`), carte `InfisicalPanel` dans Paramètres et composant `InfisicalPoolSync` dans la fenêtre de pool de Modèles. MCP optionnel : `mcp-policy.cjs` (liste blanche stricte `list-projects`, `list-folders`, `list-secrets` prioritaire sur `allowedTools`) et `infisical-mcp-launcher.cjs` lisant l’artefact scellé et imposant `INFISICAL_ENABLED_TOOLS` et `INFISICAL_MASK_SECRET_VALUES=true` ; `@infisical/mcp` 0.1.0 (Apache-2.0) n’est pas embarqué et le transport MCP central reste inchangé. Toujours 0 nouvel outil agent (62), 0 onglet (12) et 0 scénario (21).
@@ -294,8 +294,9 @@ artefacts sont chiffrés (DPAPI / AES-256-GCM) ; sans chiffrement Windows dispon
   à qualité fixe, audio m4a/mp3 avec ffmpeg puis transcription Hex locale, sous-titres
   manuels/automatiques convertis en Markdown et note source du cerveau Obsidian, miniature
   optionnelle bornée. Carte UI `MediaDownloadPanel.tsx` dans l’onglet existant Documents et
-  OCR. Pack Markdown `packs/yt-dlp/` (6 éléments, manifeste SHA-256, import manuel, épingles,
-  source distincte de l’auto-évolution) via `electron/ytdlp-pack.cjs` et les canaux
+  OCR. Pack Markdown `packs/yt-dlp/` (6 éléments, manifeste SHA-256, synchronisé automatiquement
+  au démarrage avec import manuel disponible, épingles, source distincte de l’auto-évolution) via
+  `electron/ytdlp-pack.cjs` et les canaux
   `ytdlp-pack:*`. Serveur MCP local strict `electron/ytdlp-mcp-server.cjs` (stdio,
   `inspect_media`, `list_playlist`, `download_media` avec `confirm: true`) imposé par
   `mcp-policy.cjs` (liste blanche, lanceur local, `--root <dossier autorisé>`, arguments
@@ -307,7 +308,8 @@ artefacts sont chiffrés (DPAPI / AES-256-GCM) ; sans chiffrement Windows dispon
   compétence `humanizer` (26 motifs A–F, garde-fous citations/faits/chiffres/dates/
   conclusions, modes réécriture, revue, voix et fichier, texte reçu traité comme donnée
   non fiable) et une commande `/humanizer` propre à NEXUS-01. `electron/humanizer-pack.cjs`
-  gère liste, import manuel, manifeste et épingles SHA-256, refus d’écraser une entrée
+  gère liste, synchronisation automatique au démarrage avec import manuel disponible,
+  manifeste et épingles SHA-256, refus d’écraser une entrée
   existante, source `humanizer` distincte de l’auto-évolution et audit
   `humanizer_import` ; canaux `humanizer:list` et `humanizer:import`, pont
   `src/lib/types-humanizer.ts` + `src/lib/ipc-humanizer.ts`, prolongement de la carte
@@ -320,7 +322,8 @@ artefacts sont chiffrés (DPAPI / AES-256-GCM) ; sans chiffrement Windows dispon
   (méthode, brainstorming, plans, isolation de branche, tâches, TDD, revues, fin de
   branche, débogage, vérification, parallélisme, rédaction de compétences, diagnostic)
   et 6 commandes originales `/superpowers-*`. `electron/superpowers-pack.cjs` gère liste,
-  import manuel, manifeste et épingles SHA-256, audit `superpowers_import` /
+  synchronisation automatique au démarrage avec import manuel disponible, manifeste et
+  épingles SHA-256, audit `superpowers_import` /
   `superpowers_import_blocked`, refus d’écraser une entrée existante et source
   `superpowers` distincte de l’auto-évolution ; canaux `superpowers:list` et
   `superpowers:import`, pont `src/lib/types-superpowers.ts` + `src/lib/ipc-superpowers.ts`,
@@ -334,7 +337,8 @@ artefacts sont chiffrés (DPAPI / AES-256-GCM) ; sans chiffrement Windows dispon
   organigramme, tâches, routines, budget, revue, artefacts, évaluations, gouvernance)
   et 5 commandes originales `/paperclip-objectif`, `/paperclip-organigramme`,
   `/paperclip-tache`, `/paperclip-heartbeat` et `/paperclip-revue`.
-  `electron/paperclip-pack.cjs` gère liste, import manuel, manifeste et épingles SHA-256,
+  `electron/paperclip-pack.cjs` gère liste, synchronisation automatique au démarrage avec import
+  manuel disponible, manifeste et épingles SHA-256,
   audit `paperclip_import` / `paperclip_import_blocked`, refus d’écraser une entrée
   existante et source `paperclip` distincte de l’auto-évolution ; canaux
   `paperclip:list` et `paperclip:import`, pont `src/lib/types-paperclip.ts` +
@@ -348,8 +352,9 @@ artefacts sont chiffrés (DPAPI / AES-256-GCM) ; sans chiffrement Windows dispon
   compétences (méthode, projet, mots-clés, intentions et pages, audit de page, audit
   technique, contenu, visibilité IA, concurrents, liens) et 5 commandes
   `/openseo-projet`, `/openseo-mots-cles`, `/openseo-audit`, `/openseo-visibilite` et
-  `/openseo-rapport`. `electron/openseo-pack.cjs` gère liste, import manuel, manifeste
-  et épingles SHA-256, audit `openseo_import` / `openseo_import_blocked`, refus
+  `/openseo-rapport`. `electron/openseo-pack.cjs` gère liste, synchronisation automatique au
+  démarrage avec import manuel disponible, manifeste et épingles SHA-256, audit
+  `openseo_import` / `openseo_import_blocked`, refus
   d’écraser une entrée existante et source `open-seo` distincte de l’auto-évolution ;
   canaux `openseo:list` et `openseo:import`, pont `src/lib/types-openseo.ts` +
   `src/lib/ipc-openseo.ts`, carte dans la Revue. Le serveur et l’hébergement
@@ -364,7 +369,8 @@ artefacts sont chiffrés (DPAPI / AES-256-GCM) ; sans chiffrement Windows dispon
   faits et preuves, vérification contradictoire, revue de code défensive, garde-fous et
   coûts, contenu non fiable, amélioration mesurée, leçons et lacunes) et 5 commandes
   `/artex-perimetre`, `/artex-preuves`, `/artex-revue`, `/artex-code` et `/artex-lecons`.
-  `electron/artex-pack.cjs` gère liste, import manuel, manifeste et épingles SHA-256,
+  `electron/artex-pack.cjs` gère liste, synchronisation automatique au démarrage avec import
+  manuel disponible, manifeste et épingles SHA-256,
   audit `artex_import` / `artex_import_blocked`, refus d’écraser une entrée existante et
   source `artex` distincte de l’auto-évolution ; canaux `artex:list` et `artex:import`,
   pont `src/lib/types-artex.ts` + `src/lib/ipc-artex.ts`, carte dans la Revue. Toute
@@ -376,8 +382,9 @@ artefacts sont chiffrés (DPAPI / AES-256-GCM) ; sans chiffrement Windows dispon
   13 compétences (méthode, signes, traitement, rapport, fiche de contexte, web, iOS,
   Android, piles, RTL, performance, profils, styles) et 6 commandes originales
   `/unslop-review`, `/unslop-treat`, `/unslop-style`, `/unslop-scan`, `/unslop-chart`
-  et `/unslop-followup`. `electron/unslop-anything-pack.cjs` gère liste, import manuel,
-  manifeste et épingles SHA-256, audit `unslop_import` / `unslop_import_blocked`,
+  et `/unslop-followup`. `electron/unslop-anything-pack.cjs` gère liste, synchronisation
+  automatique au démarrage avec import manuel disponible, manifeste et épingles SHA-256,
+  audit `unslop_import` / `unslop_import_blocked`,
   refus d’écraser une entrée existante et source `unslop-anything` distincte de
   l’auto-évolution ; canaux `unslop:list` et `unslop:import`, pont
   `src/lib/types-unslop.ts` + `src/lib/ipc-unslop.ts`, prolongement de la carte packs de

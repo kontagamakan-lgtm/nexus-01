@@ -20,7 +20,7 @@ Snapshot du README source : 21 décembre 2026. Le README source recense 51 caté
 - Deux méthodes originales rédigées pour NEXUS-01 : `methode-api-publique` et
   `consommer-api-publique`.
 - Deux commandes originales : `/api-publique` et `/verifier-api`.
-- Manifeste déterministe et épingles SHA-256 dans `pack-pins.json` après import manuel.
+- Manifeste déterministe et épingles SHA-256 dans `pack-pins.json` après synchronisation automatique au démarrage ou import manuel.
 
 ## Éléments écartés
 

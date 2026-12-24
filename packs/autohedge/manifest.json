@@ -75,8 +75,8 @@
       "name": "methode-autohedge",
       "title": "Méthode AutoHedge : analyser un marché sans trader ni promettre un gain",
       "description": "Point d’entrée du pack AutoHedge adapté à NEXUS-01. Guide une analyse de marché, du risque et des décisions simulées à partir de données fournies, sans trading réel, sans conseil financier et sans service externe.",
-      "chars": 3743,
-      "sha256": "fe6aadc839a15a16ac3f4b06ba7921c1c51a8fe803a6184b7c418f5185cd77a9"
+      "chars": 3830,
+      "sha256": "cdbc33609265d8bd123baddb2a3dd9daf343f4aa7be3b2d456bf5a9e6edf3b98"
     },
     {
       "kind": "skill",

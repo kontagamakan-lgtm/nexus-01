@@ -1,6 +1,7 @@
 /**
  * Pack Markdown « UI UX Pro Max » adapté du dépôt nextlevelbuilder/ui-ux-pro-max-skill (MIT).
- * Import manuel uniquement, sans script ni asset. Audit avant import, aucune entrée écrasée.
+ * Synchronisé automatiquement au démarrage, import manuel disponible, sans script ni asset.
+ * Audit avant import, aucune entrée écrasée.
  * Les empreintes sont vérifiées avec le manifeste du pack et épinglées après import.
  */
 const fs = require('node:fs');

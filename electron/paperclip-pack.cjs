@@ -1,8 +1,9 @@
 /**
  * Pack Markdown statique « paperclip » : adaptation française des concepts
  * d’organisation d’agents de Paperclip (MIT, © 2025 Paperclip AI), avec
- * 10 compétences et 5 commandes. Import manuel uniquement, sans script ni
- * asset, aucune entrée écrasée, source distincte de l’auto-évolution.
+ * 10 compétences et 5 commandes. Synchronisé automatiquement au démarrage, import
+ * manuel disponible, sans script ni asset, aucune entrée écrasée, source distincte de
+ * l’auto-évolution.
  */
 'use strict';
 

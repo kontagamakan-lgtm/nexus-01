@@ -21,7 +21,7 @@ dernière release `v0.27.4`).
 
 | Ajout | Emplacement | Rôle |
 |---|---|---|
-| Pack Markdown AFFiNE | `packs/affine/`, `electron/affine-pack.cjs`, canaux `affine:list` et `affine:import`, carte **Revue** | 5 compétences et 2 commandes originales, import manuel audité, épingles SHA-256, source `affine` distincte de `evolution`. |
+| Pack Markdown AFFiNE | `packs/affine/`, `electron/affine-pack.cjs`, canaux `affine:list` et `affine:import`, carte **Revue** | 5 compétences et 2 commandes originales, synchronisation automatique au démarrage, import manuel audité, épingles SHA-256, source `affine` distincte de `evolution`. |
 | Modèles de documents | `packs/affine/skills/affine-modeles-documents.md` | Six modèles texte : journal quotidien, Cornell, one-pager, fiche de lecture, plan de projet, page wiki. |
 | Palette Ctrl+K | `src/components/CommandPalette.tsx`, `src/components/Layout.tsx` | Recherche et navigation en lecture seule dans les commandes, compétences, documents, modèles et réglages existants. Les propositions de l’auto-évolution apparaissent sans code supplémentaire. |
 | Copilote documentaire | `skills/affine-copilote-documentaire.md`, commandes `/affine-doc` et `/affine-plan` | Résumer, planifier, réécrire, traduire, carte mentale, tableau, présentation. Validation humaine avant écriture, contenu lu traité comme donnée non fiable. |

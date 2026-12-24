@@ -1,6 +1,7 @@
 /**
  * Pack Markdown « Stickman Vidéo », adapté des concepts de Stickman Video Director (MIT).
- * Import manuel uniquement, sans script ni hook. Audit avant import, aucune entrée écrasée.
+ * Synchronisé automatiquement au démarrage, import manuel disponible, sans script ni hook.
+ * Audit avant import, aucune entrée écrasée.
  * Les empreintes sont vérifiées avec le manifeste du pack et épinglées après import.
  */
 const fs = require('node:fs');

@@ -1,8 +1,8 @@
 /**
  * Pack Markdown statique « unslop-anything » : adaptation française de la
  * méthode unslop-anything (MIT, © 2026 Erkam Yaman), sans script ni asset.
- * Import manuel uniquement, aucune entrée écrasée, source distincte de
- * l’auto-évolution.
+ * Synchronisé automatiquement au démarrage, import manuel disponible, aucune entrée
+ * écrasée, source distincte de l’auto-évolution.
  */
 'use strict';
 

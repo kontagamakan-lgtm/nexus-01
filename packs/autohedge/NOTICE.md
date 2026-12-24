@@ -57,6 +57,6 @@ levier, de gap ou de liquidité insuffisante.
 
 ## Audit
 
-L’import manuel écrit `autohedge_import`. Un manifeste invalide ou une
+La synchronisation automatique au démarrage et l’import manuel écrivent `autohedge_import`. Un manifeste invalide ou une
 empreinte altérée écrit `autohedge_import_blocked` et refuse l’import, sauf
 réimport explicite avec `allowRepin`. Voir `provenance.md`.

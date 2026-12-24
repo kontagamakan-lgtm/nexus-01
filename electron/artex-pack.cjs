@@ -1,8 +1,8 @@
 /**
  * Pack Markdown statique « artex » : adaptation française de concepts de
  * sécurité d’ARTEX (AGPL-3.0, projet BaaRai), 10 compétences et 5 commandes.
- * Import manuel uniquement, sans script ni asset, aucune entrée écrasée,
- * source distincte de l’auto-évolution.
+ * Synchronisé automatiquement au démarrage, import manuel disponible, sans script ni asset,
+ * aucune entrée écrasée, source distincte de l’auto-évolution.
  */
 'use strict';
 

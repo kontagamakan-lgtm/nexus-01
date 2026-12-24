@@ -48,8 +48,8 @@
       "name": "methode-paperclip",
       "title": "Méthode Paperclip : organiser le travail comme une équipe",
       "description": "Point d’entrée du pack Paperclip adapté à NEXUS-01. Transforme une intention en objectif, rôles, tâches, routines et revue en utilisant seulement les fonctions locales existantes.",
-      "chars": 3032,
-      "sha256": "5de4d2d0ff031f620af7cf5241d6a2774472825245d54d60554a1bfa646a6fc4"
+      "chars": 3089,
+      "sha256": "2dd82b9367a17538d6ca067b633d979de57fd20021efe47dff12518e3f257947"
     },
     {
       "kind": "skill",

@@ -32,6 +32,6 @@ périmètre autorisé et le chiffrement local restent inchangés.
 
 ## Audit
 
-L’import manuel écrit `openseo_import`. Un manifeste invalide ou une empreinte
+La synchronisation automatique au démarrage et l’import manuel écrivent `openseo_import`. Un manifeste invalide ou une empreinte
 altérée écrit `openseo_import_blocked` et refuse l’import, sauf réimport
 explicite avec `allowRepin`. Voir `provenance.md`.
