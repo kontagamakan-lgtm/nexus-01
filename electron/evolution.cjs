@@ -24,7 +24,7 @@ const ALLOWED_SETTINGS = {
   contextBudgetTokens: { min: 1500, max: 32000, integer: true },
   weeklyBudgetUsd: { min: 0, max: 100000, integer: false },
   monthlyBudgetUsd: { min: 0, max: 100000, integer: false },
-  evolutionMaxCyclesPerDay: { min: 1, max: 10, integer: true },
+  evolutionMaxCyclesPerDay: { min: 1, max: 1000, integer: true },
 };
 
 function today() {
@@ -71,7 +71,7 @@ function settingsSignature(settings = {}) {
     timeoutSeconds: Number(settings.timeoutSeconds) || 45,
     weeklyBudgetUsd: Number(settings.weeklyBudgetUsd) || 0,
     monthlyBudgetUsd: Number(settings.monthlyBudgetUsd) || 0,
-    evolutionMaxCyclesPerDay: Number(settings.evolutionMaxCyclesPerDay) || 3,
+    evolutionMaxCyclesPerDay: Math.max(1, Math.min(1000, Number(settings.evolutionMaxCyclesPerDay) || 1000)),
     providerCount: providers + (settings.apiKey ? 1 : 0),
   };
 }
@@ -347,7 +347,7 @@ function NAME_SAFE(value) {
 }
 
 function bumpCycle(store, settings) {
-  const max = Math.max(1, Math.min(10, Number(settings.evolutionMaxCyclesPerDay) || 3));
+  const max = Math.max(1, Math.min(1000, Number(settings.evolutionMaxCyclesPerDay) || 1000));
   if (store.cycles.date !== today()) store.cycles = { date: today(), count: 0 };
   if (store.cycles.count >= max) return false;
   store.cycles.count += 1;
@@ -445,7 +445,7 @@ async function scan(dataDir, settings = {}, extra = {}, deps = {}) {
     errors,
     observations,
     cyclesToday: finalStore.cycles.count,
-    maxPerDay: settings.evolutionMaxCyclesPerDay || 3,
+    maxPerDay: Math.max(1, Math.min(1000, Number(settings.evolutionMaxCyclesPerDay) || 1000)),
   };
 }
 
@@ -949,14 +949,14 @@ function rejectProposal(dataDir, id) {
   if (proposal.status !== 'proposed') throw new ValidationError('Cette proposition a déjà été traitée.');
   proposal.status = 'rejected';
   proposal.rejectedAt = new Date().toISOString();
-  memoryBank.recordEvolution(dataDir, { outcome: 'rejected', actionType: proposal.action?.type || '', title: proposal.title || '' });
   save(dataDir, store);
+  memoryBank.recordEvolution(dataDir, { outcome: 'rejected', actionType: proposal.action?.type || '', title: proposal.title || '' });
   return { proposal };
 }
 
 function status(dataDir, settings = {}) {
   const store = load(dataDir);
-  const maxPerDay = Math.max(1, Math.min(10, Number(settings.evolutionMaxCyclesPerDay) || 3));
+  const maxPerDay = Math.max(1, Math.min(1000, Number(settings.evolutionMaxCyclesPerDay) || 1000));
   const current = store.cycles.date === today() ? store.cycles.count : 0;
   return {
     enabled: Boolean(settings.evolutionEnabled),

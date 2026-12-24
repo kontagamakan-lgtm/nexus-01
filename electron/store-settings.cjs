@@ -54,7 +54,7 @@ function redactSettings(settings, usage) {
     priceInputPerM: Number(settings.priceInputPerM) || 0,
     priceOutputPerM: Number(settings.priceOutputPerM) || 0,
     evolutionEnabled: Boolean(settings.evolutionEnabled),
-    evolutionMaxCyclesPerDay: Math.max(1, Math.min(10, Number(settings.evolutionMaxCyclesPerDay) || 3)),
+    evolutionMaxCyclesPerDay: Math.max(1, Math.min(1000, Number(settings.evolutionMaxCyclesPerDay) || 1000)),
     vaccineLoopEnabled: settings.vaccineLoopEnabled !== false,
     scopeGuardMode: ['off', 'observe', 'enforce'].includes(settings.scopeGuardMode) ? settings.scopeGuardMode : 'observe',
     riskGateMode: ['off', 'advise', 'block'].includes(settings.riskGateMode) ? settings.riskGateMode : 'advise',

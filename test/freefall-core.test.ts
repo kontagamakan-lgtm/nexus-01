@@ -521,6 +521,11 @@ describe('dictée locale whisper.cpp', () => {
     }, { fetchImpl });
     expect(out).toEqual({ ok: true, text: 'bonjour le monde', local: true, url: 'http://127.0.0.1:8178/inference' });
     expect(seenUrl).toBe('http://127.0.0.1:8178/inference');
+    const withCodec = await voice.transcribe({
+      audioBase64: `data:audio/webm;codecs=opus;base64,${AUDIO}`,
+      mime: 'audio/webm',
+    }, { fetchImpl });
+    expect(withCodec.text).toBe('bonjour le monde');
     expect(seenRedirect).toBe('manual');
 
     const redirect = async () => ({ status: 302, ok: false, type: 'basic', text: async () => '' });

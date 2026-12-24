@@ -735,7 +735,7 @@ describe('garde-fous responsive dans les sources', () => {
       expect(approval).toContain(token);
     }
     expect(source('src/pages/Chat.tsx')).toContain('overflow-x-auto');
-    expect(source('src/pages/Chat.tsx')).toContain('sm:max-w-[75%]');
+    expect(source('src/components/chat/ChatConversation.tsx')).toContain('sm:max-w-[75%]');
     expect(source('src/pages/Evolution.tsx')).toContain('overflow-x-auto');
     expect(source('src/pages/Settings.tsx')).toContain('break-all');
     expect(source('src/components/agent/AgentTask.tsx')).toContain('break-words');
@@ -752,7 +752,8 @@ describe('garde-fous responsive dans les sources', () => {
       ['src/components/agent/DocsPanel.tsx', ['break-words rounded-lg', 'break-words font-mono']],
       ['src/components/agent/CapabilitiesPanel.tsx', ['break-all font-mono']],
       ['src/components/agent/EvaluationsPanel.tsx', ['grid-cols-1 gap-4 lg:grid-cols-2', 'min-w-0 rounded-xl', 'min-w-0 rounded-lg', 'block break-words text-xs']],
-      ['src/pages/Chat.tsx', ['sm:hidden', 'sm:inline-flex', 'sm:max-w-[75%]', 'min-w-[13rem]', 'overflow-x-auto']],
+      ['src/components/chat/ChatConversation.tsx', ['sm:hidden', 'sm:inline-flex', 'sm:max-w-[75%]', 'min-w-[13rem]', 'overflow-x-auto']],
+      ['src/pages/Chat.tsx', ['overflow-x-auto', 'overflow-hidden']],
       ['src/pages/Settings.tsx', ['sm:flex-row', 'sm:grid-cols-2', 'break-all', 'flex-wrap']],
       ['src/pages/Setup.tsx', ['sm:flex-row', 'break-all', 'min-w-0', 'overflow-y-auto']],
       ['src/components/AgentSettings.tsx', ['sm:flex-row', 'sm:grid-cols-2', 'min-w-0', 'flex-wrap']],

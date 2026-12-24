@@ -17,7 +17,7 @@ const storeWipe = require('./store-wipe.cjs');
 const storeBackup = require('./store-backup.cjs');
 const storeExport = require('./store-export.cjs');
 const { redactSettings } = require('./store-settings.cjs');
-const { createStoreCodec, dayKey, nextTempFile, replaceFile } = require('./store-codec.cjs');
+const { createStoreCodec, dayKey, nextTempFile, replaceFile } = require('./store-codec.cjs'); const chatConversations = require('./chat-conversations.cjs');
 
 let filePath = null;
 let encrypt = null;
@@ -645,13 +645,17 @@ function addChat(messages) {
   save();
 }
 
-function listChat(limit = 200) {
-  return structuredClone(state.chat.slice(-limit));
+function listChat(limit = 200, conversationId) {
+  return structuredClone(chatConversations.listChat(state.chat, limit, conversationId));
 }
 
-function clearChat() {
-  state.chat = [];
+function clearChat(conversationId) {
+  state.chat = chatConversations.clearChat(state.chat, conversationId);
   save();
+}
+
+function listChatConversations() {
+  return structuredClone(chatConversations.summarize(state.chat));
 }
 
 function addEvents(events) {
@@ -955,6 +959,7 @@ module.exports = {
   listTasks,
   addChat,
   listChat,
+  listChatConversations,
   clearChat,
   addEvents,
   listEvents,

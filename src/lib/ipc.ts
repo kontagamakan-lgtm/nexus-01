@@ -1,8 +1,8 @@
 import type { ExternalToolInstallResult, ExternalToolsStatus } from './types-tools';
 import type { AffineDoc, AffineDocInput, AffineDocsList } from './types-affine';
-import { createTelegramApi, type TelegramBridge } from './ipc-telegram'; import { createMemoryBankApi, type MemoryBankBridge } from './ipc-memory-bank';
+import { createTelegramApi, type TelegramBridge } from './ipc-telegram'; import { createChatApi, type ChatBridge } from './ipc-chat';
 import { createYtdlpApi, type YtdlpBridge } from './ipc-ytdlp';
-import { createHumanizerApi, type HumanizerBridge } from './ipc-humanizer'; import { createFreefallApi, type FreefallBridge } from './ipc-freefall'; import { createUnslopApi, type UnslopBridge } from './ipc-unslop'; import { createSuperpowersApi, type SuperpowersBridge } from './ipc-superpowers'; import { createPaperclipApi, type PaperclipBridge } from './ipc-paperclip'; import { createOpenseoApi, type OpenseoBridge } from './ipc-openseo'; import { createGoalsRolesApi, type GoalsRolesBridge } from './ipc-goals-roles'; import { createArtexApi, type ArtexBridge } from './ipc-artex'; import { createUmamiApi, type UmamiBridge } from './ipc-umami'; import { createMailflareApi, type MailflareBridge } from './ipc-mailflare'; import { createAutohedgeApi, type AutohedgeBridge } from './ipc-autohedge'; import { createVibeTradingApi, type VibeTradingBridge } from './ipc-vibe-trading'; import { createOpenLlmVtuberApi, type OpenLlmVtuberBridge } from './ipc-open-llm-vtuber';
+import { createHumanizerApi, type HumanizerBridge } from './ipc-humanizer'; import { createFreefallApi, type FreefallBridge } from './ipc-freefall'; import { createUnslopApi, type UnslopBridge } from './ipc-unslop'; import { createSuperpowersApi, type SuperpowersBridge } from './ipc-superpowers'; import { createPaperclipApi, type PaperclipBridge } from './ipc-paperclip'; import { createOpenseoApi, type OpenseoBridge } from './ipc-openseo'; import { createGoalsRolesApi, type GoalsRolesBridge } from './ipc-goals-roles'; import { createArtexApi, type ArtexBridge } from './ipc-artex'; import { createUmamiApi, type UmamiBridge } from './ipc-umami'; import { createMailflareApi, type MailflareBridge } from './ipc-mailflare'; import { createAutohedgeApi, type AutohedgeBridge } from './ipc-autohedge'; import { createVibeTradingApi, type VibeTradingBridge } from './ipc-vibe-trading'; import { createOpenLlmVtuberApi, type OpenLlmVtuberBridge } from './ipc-open-llm-vtuber'; import { createMemoryBankApi, type MemoryBankBridge } from './ipc-memory-bank';
 import type {
   AgentEvent,
   AgentRunResult,
@@ -13,8 +13,6 @@ import type {
   AutonomyStatus,
   BackupFile,
   BudgetSummary,
-  ChatAttachment,
-  ChatMessage,
   CommandDetail,
   CommandSummary,
   CheckpointEntry,
@@ -205,13 +203,7 @@ interface NexusBridge {
     run: (prompt: string, runId: string, options?: { comparison3d?: boolean }) => Promise<Envelope<RunResult>>;
   };
   run: { cancel: (runId: string) => Promise<Envelope<{ ok: boolean }>> };
-  chat: {
-    list: () => Promise<Envelope<ChatMessage[]>>;
-    pickAttachment: (kind: 'file' | 'folder') => Promise<Envelope<{ canceled?: boolean; attachments?: ChatAttachment[] }>>;
-    send: (message: string, runId: string, options?: { comparison3d?: boolean; skillId?: string; modelId?: string; attachmentIds?: string[] }) => Promise<Envelope<unknown>>;
-    clear: () => Promise<Envelope<{ ok: boolean }>>;
-    onDropAttachments: (callback: (result: { canceled?: boolean; attachments?: ChatAttachment[]; error?: string }) => void) => () => void;
-  };
+  chat: ChatBridge;
   memory: {
     status: () => Promise<Envelope<MemoryStatus>>;
     install: () => Promise<Envelope<{ ok: boolean; installed: boolean; error?: string }>>;
@@ -633,14 +625,7 @@ export const api = {
   run: {
     cancel: (runId: string) => unwrap(bridge().run.cancel(runId)),
   },
-  chat: {
-    list: () => unwrap(bridge().chat.list()),
-    pickAttachment: (kind: 'file' | 'folder') => unwrap(bridge().chat.pickAttachment(kind)),
-    send: (message: string, runId: string, options?: { comparison3d?: boolean; skillId?: string; modelId?: string; attachmentIds?: string[] }) =>
-      unwrap(bridge().chat.send(message, runId, options)),
-    clear: () => unwrap(bridge().chat.clear()),
-    onDropAttachments: (callback: (result: { canceled?: boolean; attachments?: ChatAttachment[]; error?: string }) => void) => bridge().chat.onDropAttachments(callback),
-  }, memory: {
+  chat: createChatApi(bridge, unwrap), memory: {
     status: () => unwrap(bridge().memory.status()),
     install: () => unwrap(bridge().memory.install()),
     pickFolder: () => unwrap(bridge().memory.pickFolder()),

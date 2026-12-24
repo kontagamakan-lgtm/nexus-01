@@ -318,7 +318,7 @@ function settingsPatch(input = {}) {
   const integerRules = {
     agentMaxSteps: [2, 20, 8],
     contextBudgetTokens: [1500, 32000, 6000],
-    evolutionMaxCyclesPerDay: [1, 10, 3],
+    evolutionMaxCyclesPerDay: [1, 1000, 1000],
     autonomyMaxCyclesPerDay: [1, 20, 5],
   };
   for (const [key, rule] of Object.entries(integerRules)) {

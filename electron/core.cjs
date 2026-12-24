@@ -487,7 +487,7 @@ async function runTaskInner(store, input, options, runId, controller) {
         });
       });
       void memory.queueTask(store.getSettings(), stoppedTask);
-      memoryBank.recordTask(options?.dataDir, stoppedTask);
+    memoryBank.recordTask(options?.dataDir, stoppedTask);
       return {
         task: stoppedTask,
         results,
@@ -690,6 +690,11 @@ async function runChatInner(store, input, options, runId, controller) {
     'Le message',
   );
   const publicAttachments = chatAttachments.map((item) => item.publicRow);
+  const conversationRef = typeof input.conversationId === 'string' ? input.conversationId.trim() : '';
+  if (conversationRef && !/^[a-zA-Z0-9_-]{1,64}$/.test(conversationRef)) {
+    throw new ValidationError('Identifiant de conversation invalide.');
+  }
+  const conversationId = conversationRef || 'main';
   const modelRef = typeof input.modelId === 'string' ? input.modelId.trim().slice(0, 80) : '';
   const { settings, active } = ensureReady(store, { allowNoActive: Boolean(modelRef) });
   const explicitModel = modelRef
@@ -721,7 +726,7 @@ async function runChatInner(store, input, options, runId, controller) {
   const attachmentContext = attachmentSystemContext(chatAttachments);
   // Memoire bornee : les derniers messages gardent le fil de la conversation.
   const messages = buildChatMessages(
-    store.listChat(80),
+    store.listChat(80, conversationId),
     message,
     [systemPromptFor(settings), scultaHint, memoryContext, bankContext, selectedSkill?.prompt, attachmentContext]
       .filter(Boolean)
@@ -768,7 +773,7 @@ async function runChatInner(store, input, options, runId, controller) {
     const now = new Date().toISOString();
     const userMsg = {
       id: randomUUID(),
-      conversation_id: 'main',
+      conversation_id: conversationId,
       role: 'user',
       author: 'Vous',
       content: message,
@@ -783,7 +788,7 @@ async function runChatInner(store, input, options, runId, controller) {
     };
     const agentMsg = {
       id: randomUUID(),
-      conversation_id: 'main',
+      conversation_id: conversationId,
       role: 'agent',
       author: 'NEXUS-01',
       content: stoppedBest.output,
@@ -821,7 +826,7 @@ async function runChatInner(store, input, options, runId, controller) {
 
   const userMsg = {
     id: randomUUID(),
-    conversation_id: 'main',
+    conversation_id: conversationId,
     role: 'user',
     author: 'Vous',
     content: message,
@@ -836,7 +841,7 @@ async function runChatInner(store, input, options, runId, controller) {
   };
   const agentMsg = {
     id: randomUUID(),
-    conversation_id: 'main',
+    conversation_id: conversationId,
     role: 'agent',
     author: 'NEXUS-01',
     content: best.output,

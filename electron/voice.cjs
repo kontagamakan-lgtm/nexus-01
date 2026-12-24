@@ -79,7 +79,11 @@ function normalizeMime(raw) {
 function decodeAudio(input) {
   const raw = typeof input === 'string' ? input : '';
   if (!raw.trim()) throw new ValidationError('Audio manquant.');
-  const cleaned = raw.replace(/^data:[^;]+;base64,/, '').replace(/\s+/g, '');
+  const cleaned = raw
+    .replace(/^data:[^,]*,/, '')
+    .replace(/\s+/g, '')
+    .replace(/-/g, '+')
+    .replace(/_/g, '/');
   if (!cleaned || !/^[A-Za-z0-9+/]*={0,2}$/.test(cleaned) || cleaned.length % 4 === 1) {
     throw new ValidationError('Audio base64 invalide.');
   }

@@ -80,7 +80,7 @@ export default function AgentSettings() {
   const [priceInputPerM, setPriceInputPerM] = useState('0');
   const [priceOutputPerM, setPriceOutputPerM] = useState('0');
   const [evolutionEnabled, setEvolutionEnabled] = useState(false);
-  const [evolutionMaxCyclesPerDay, setEvolutionMaxCyclesPerDay] = useState('3');
+  const [evolutionMaxCyclesPerDay, setEvolutionMaxCyclesPerDay] = useState('1000');
   const [notifyDesktop, setNotifyDesktop] = useState(true);
   const [autonomyMode, setAutonomyMode] = useState(false);
   const [autonomyAllowDangerous, setAutonomyAllowDangerous] = useState(false);
@@ -670,7 +670,7 @@ export default function AgentSettings() {
               </div>
               <div>
                 <label htmlFor="evo-day" className="mb-1.5 block text-xs font-semibold text-ink-dim">Cycles évolution / jour</label>
-                <input id="evo-day" type="number" min={1} max={10} value={evolutionMaxCyclesPerDay} onChange={(event) => setEvolutionMaxCyclesPerDay(event.target.value)} className={`${inputClass()} font-mono`} />
+                <input id="evo-day" type="number" min={1} max={1000} value={evolutionMaxCyclesPerDay} onChange={(event) => setEvolutionMaxCyclesPerDay(event.target.value)} className={`${inputClass()} font-mono`} />
               </div>
             </div>
           </div>

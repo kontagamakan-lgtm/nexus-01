@@ -94,7 +94,8 @@ export default function VoiceInputButton({ onText, disabled = false, enabled = f
         reader.onerror = () => reject(new Error('Lecture audio impossible.'));
         reader.readAsDataURL(blob);
       });
-      const base64 = dataUrl.replace(/^data:[^;]+;base64,/, '');
+      const comma = dataUrl.indexOf(',');
+      const base64 = (comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl).replace(/\s+/g, '');
       const out = await api.freefall.voiceTranscribe({ audioBase64: base64, mime });
       if (out.text) onText(out.text);
       push('Dictée transcrite localement (whisper.cpp, 127.0.0.1).', 'success');

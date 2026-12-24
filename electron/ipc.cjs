@@ -418,12 +418,9 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   handle('tasks:list', () => store.listTasks(20));
   handleStream('tasks:run', (payload, emit) => core.runTask(store, payload, { onDelta: emit, requests, sculta: services.sculta || sculta, dataDir }));
 
-  handle('chat:list', () => store.listChat(200));
+  handle('chat:list', (payload) => store.listChat(200, payload?.conversationId)); handle('chat:conversations', () => store.listChatConversations());
   handleStream('chat:send', (payload, emit) => core.runChat(store, { ...(payload || {}), attachments: chatAttachments.resolve(payload?.attachmentIds) }, { onDelta: emit, requests, sculta: services.sculta || sculta, dataDir }));
-  handle('chat:clear', () => {
-    store.clearChat();
-    return { ok: true };
-  });
+  handle('chat:clear', (payload) => { store.clearChat(payload?.conversationId); return { ok: true }; });
 
   handle('evolve:run', () => core.evolve(store));
 

@@ -601,7 +601,7 @@ describe('evolution application, retrait et statut', () => {
     const st = evolution.status(dataDir, settings);
     expect(st.enabled).toBe(true);
     expect(st.cyclesToday).toBe(0);
-    expect(st.maxPerDay).toBe(10);
+    expect(st.maxPerDay).toBe(99);
     expect(st.proposals[0].id).toBe('p1');
     expect(st.stats).toBeTruthy();
     const off = evolution.status(dataDir, baseSettings({ evolutionEnabled: false }));

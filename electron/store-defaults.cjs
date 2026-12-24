@@ -65,7 +65,7 @@ function defaults() {
       priceInputPerM: 0,
       priceOutputPerM: 0,
       evolutionEnabled: true,
-      evolutionMaxCyclesPerDay: 3,
+      evolutionMaxCyclesPerDay: 1000,
       vaccineLoopEnabled: true,
       scopeGuardMode: 'observe',
       riskGateMode: 'advise',

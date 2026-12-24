@@ -6,3 +6,4 @@ export * from './types-telegram';
 export * from './types-memory-bank';
 export * from './types-ytdlp';
 export * from './types-freefall';
+export * from './types-chat';

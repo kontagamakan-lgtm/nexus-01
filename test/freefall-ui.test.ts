@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ToastProvider from '../src/components/Toast';
 import EmergencyStop from '../src/components/EmergencyStop';
 import VoiceReadButton from '../src/components/VoiceReadButton';
+import VoiceInputButton from '../src/components/VoiceInputButton';
 import ModelCapabilities from '../src/components/ModelCapabilities';
 import McpPanel from '../src/components/McpPanel';
 import ReviewPanel from '../src/components/agent/ReviewPanel';
@@ -158,6 +159,79 @@ describe('arrêt d’urgence Freefall', () => {
     });
     await flush(6);
     expect(stop.mock.calls.some((call) => call[0] === 'double-escape')).toBe(true);
+  });
+});
+
+describe('dictée locale : envoi audio', () => {
+  it('retire l’en-tête data URL même quand le type audio contient un codec', async () => {
+    const originalReader = globalThis.FileReader;
+    const originalRecorder = (globalThis as any).MediaRecorder;
+    const originalDevices = navigator.mediaDevices;
+    const base64 = 'JVBERi0xLjQKJcOkw7zDtsOfCg==';
+    class FakeRecorder {
+      state = 'inactive';
+      mimeType = 'audio/webm;codecs=opus';
+      ondataavailable: ((event: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      start() {
+        this.state = 'recording';
+        this.ondataavailable?.({
+          data: new Blob([new Uint8Array(24)], { type: 'audio/webm;codecs=opus' }),
+        });
+      }
+      stop() {
+        this.state = 'inactive';
+        this.onstop?.();
+      }
+    }
+    class FakeReader {
+      result = '';
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      readAsDataURL(blob: Blob) {
+        this.result = `data:${blob.type};base64,${base64}`;
+        Promise.resolve().then(() => this.onload?.());
+      }
+    }
+    try {
+      (globalThis as any).MediaRecorder = FakeRecorder;
+      (globalThis as any).FileReader = FakeReader;
+      Object.defineProperty(navigator, 'mediaDevices', {
+        value: {
+          getUserMedia: vi.fn(async () => ({ getTracks: () => [{ stop: vi.fn() }] })),
+        },
+        configurable: true,
+      });
+      window.localStorage.setItem('nexus.voiceConsent', '1');
+      const transcribe = vi.fn(async () => ({
+        ok: true,
+        data: {
+          ok: true,
+          text: 'bonjour test',
+          local: true,
+          url: 'http://127.0.0.1:8178/v1/audio/transcriptions',
+        },
+      }));
+      bridge!.handlers['freefall.voiceTranscribe'] = transcribe;
+      bridge!.install();
+      const onText = vi.fn();
+      mount(createElement(VoiceInputButton, { onText, enabled: true }));
+      await click(document.querySelector('button[aria-label="Dicter une demande (micro local)"]'));
+      await click(document.querySelector('button[aria-label="Arrêter la dictée"]'));
+      await flush(10);
+      expect(transcribe).toHaveBeenCalledWith({ audioBase64: base64, mime: 'audio/webm' });
+      expect(onText).toHaveBeenCalledWith('bonjour test');
+    } finally {
+      if (originalRecorder === undefined) delete (globalThis as any).MediaRecorder;
+      else (globalThis as any).MediaRecorder = originalRecorder;
+      (globalThis as any).FileReader = originalReader;
+      Object.defineProperty(navigator, 'mediaDevices', {
+        value: originalDevices,
+        configurable: true,
+      });
+      window.localStorage.removeItem('nexus.voiceConsent');
+    }
   });
 });
 

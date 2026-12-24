@@ -7,6 +7,7 @@ const subscribe = (channel, callback) => {
   return () => ipcRenderer.removeListener(channel, listener);
 };
 const chatDropListeners = new Set();
+const chatConversation = (value) => (typeof value === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(value.trim()) ? value.trim() : '');
 
 function notifyChatDrop(result) {
   for (const callback of [...chatDropListeners]) {
@@ -125,11 +126,13 @@ contextBridge.exposeInMainWorld('nexus', {
     cancel: (runId) => invoke('run:cancel', { runId }),
   },
   chat: {
-    list: () => invoke('chat:list'),
+    list: (options) => { const conversationId = chatConversation(options?.conversationId); return invoke('chat:list', conversationId ? { conversationId } : {}); },
+    conversations: () => invoke('chat:conversations'),
     pickAttachment: (kind) => invoke('chat:pick-attachment', { kind: kind === 'folder' ? 'folder' : 'file' }),
     send: (message, runId, options) => {
       const skillId = typeof options?.skillId === 'string' ? options.skillId.trim().slice(0, 80) : '';
       const modelId = typeof options?.modelId === 'string' ? options.modelId.trim().slice(0, 80) : '';
+      const conversationId = chatConversation(options?.conversationId);
       const attachmentIds = Array.isArray(options?.attachmentIds)
         ? options.attachmentIds.filter((id) => typeof id === 'string' && id).slice(0, 10)
         : [];
@@ -139,10 +142,11 @@ contextBridge.exposeInMainWorld('nexus', {
         comparison3d: options?.comparison3d === true && !modelId,
         ...(skillId ? { skillId } : {}),
         ...(modelId ? { modelId } : {}),
+        ...(conversationId ? { conversationId } : {}),
         ...(attachmentIds.length ? { attachmentIds } : {}),
       });
     },
-    clear: () => invoke('chat:clear'),
+    clear: (options) => { const conversationId = chatConversation(options?.conversationId); return invoke('chat:clear', conversationId ? { conversationId } : {}); },
     onDropAttachments: (callback) => {
       if (typeof callback !== 'function') return () => {};
       chatDropListeners.add(callback);

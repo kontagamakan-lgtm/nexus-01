@@ -622,6 +622,7 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'tasks.run': return { task: {}, results: [], category: 'general', ranking_note: '' };
     case 'run.cancel': return { ok: true };
     case 'chat.list': return [];
+    case 'chat.conversations': return [];
     case 'chat.pickAttachment': return { canceled: true, attachments: [] };
     case 'chat.send': return { ok: true };
     case 'chat.clear': return { ok: true };
