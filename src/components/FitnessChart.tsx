@@ -3,8 +3,9 @@ import type { GenerationRow } from '../lib/types';
 export default function FitnessChart({ data }: { data: GenerationRow[] }) {
   if (data.length < 2) {
     return (
-      <div className="flex h-48 items-center justify-center px-6 text-center text-sm text-ink-dim">
-        Lancez au moins deux cycles pour tracer la courbe de fitness.
+      <div className="flex h-48 items-center justify-center px-6 text-center text-sm leading-relaxed text-ink-dim">
+        Il faut au moins deux cycles pour dessiner la courbe. Lancez un cycle de plus : chaque point
+        montrera la note (fitness) obtenue.
       </div>
     );
   }

@@ -48,7 +48,7 @@ const TITLES: Record<string, { title: string; sub: string }> = {
   },
   '/evolution': {
     title: "Optimisation des paramètres",
-    sub: 'Le génome ajuste les poids et les températures selon les scores',
+    sub: 'La note (fitness) et les petits changements (mutations) qui améliorent les modèles',
   },
   '/journal': {
     title: 'Journal de bord',

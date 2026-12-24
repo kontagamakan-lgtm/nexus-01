@@ -73,14 +73,13 @@ export default function EvolutionMap3D({
         </span>
       </div>
       <p className="text-xs leading-relaxed text-ink-dim">
-        Générations, fitness, mutations et modèles en relief, lus depuis api.stats.get(). Aucun
-        calcul, aucune mutation et aucune proposition ne sont modifiés. Le graphique SVG et le JSON
-        du génome restent affichés dans la page.
+        Une vue en relief des notes et des changements, cycle après cycle. Lecture seule : NEXUS ne
+        modifie rien ici. Le graphique SVG et le JSON du génome restent affichés dans la page.
       </p>
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink-dim" aria-label="Légende de la carte 3D">
-        <li><span className="mr-1 inline-block h-2 w-2 rounded-full bg-cyan-400" aria-hidden="true" />Ligne cyan : fitness par génération</li>
-        <li><span className="mr-1 inline-block h-2 w-2 rounded-full bg-amber-400" aria-hidden="true" />Colonnes ambre : mutations</li>
-        <li><span className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />Barres colorées : modèles et score moyen</li>
+        <li><span className="mr-1 inline-block h-2 w-2 rounded-full bg-cyan-400" aria-hidden="true" />Ligne cyan : la note (fitness) de chaque génération</li>
+        <li><span className="mr-1 inline-block h-2 w-2 rounded-full bg-amber-400" aria-hidden="true" />Colonnes ambre : le nombre de changements (mutations)</li>
+        <li><span className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />Barres colorées : les modèles et leur score moyen</li>
       </ul>
 
       {effectiveStatus === 'fallback' && (
@@ -92,7 +91,8 @@ export default function EvolutionMap3D({
 
       {effectiveStatus === 'idle' && (
         <p className="mt-3 rounded-xl border border-dashed border-line bg-void/50 px-4 py-6 text-center text-xs text-ink-dim">
-          Lancez au moins un cycle pour afficher la carte 3D de l’évolution.
+          Lancez au moins un cycle pour afficher la carte 3D. Chaque cycle ajoute un point et une
+          colonne.
         </p>
       )}
 
@@ -120,8 +120,8 @@ export default function EvolutionMap3D({
 
       {effectiveStatus === 'ready' && (
         <p className="mt-2 text-[11px] text-ink-dim" role="status">
-          {data.generations.length} génération(s) · {totalMutations} mutation(s) · {data.models.length} modèle(s)
-          {last ? ` · dernière fitness ${last.fitness.toFixed(1)} % (${last.label})` : ''}. Lecture seule.
+          {data.generations.length} génération(s) (cycle(s)) · {totalMutations} changement(s) · {data.models.length} modèle(s)
+          {last ? ` · dernière note (fitness) ${last.fitness.toFixed(1)} % (${last.label})` : ''}. Lecture seule.
         </p>
       )}
     </section>
