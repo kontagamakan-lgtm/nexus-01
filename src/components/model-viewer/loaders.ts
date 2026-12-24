@@ -1,15 +1,5 @@
 import * as THREE from 'three';
 import type { AnimationClip, Object3D, WebGLRenderer } from 'three';
-import type { WebGPURenderer } from 'three/webgpu';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
-import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
-import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
-import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
-import { ThreeMFLoader } from 'three/examples/jsm/loaders/3MFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { getDracoAssets } from './decoder-draco';
-import { getKtx2Assets } from './decoder-ktx2';
 import {
   dataUrlToArrayBuffer,
   inspectGlb,
@@ -20,7 +10,7 @@ import {
   type ViewerSourceInput,
 } from '../../lib/model-viewer';
 
-export type RendererLike = WebGLRenderer | WebGPURenderer;
+export type RendererLike = WebGLRenderer;
 
 export interface LoadedModel {
   root: Object3D;
@@ -114,8 +104,14 @@ interface Ktx2Statics {
   BasisFormat: unknown;
 }
 
-async function createLocalDracoLoader(manager: THREE.LoadingManager): Promise<{ loader: DRACOLoader; dispose: () => void }> {
-  const assets = getDracoAssets();
+async function createLocalDracoLoader(
+  manager: THREE.LoadingManager,
+): Promise<{ loader: import('three/examples/jsm/loaders/DRACOLoader.js').DRACOLoader; dispose: () => void }> {
+  const [{ DRACOLoader }, assetsModule] = await Promise.all([
+    import('three/examples/jsm/loaders/DRACOLoader.js'),
+    import('./decoder-draco'),
+  ]);
+  const assets = assetsModule.getDracoAssets();
   const loader = new DRACOLoader(manager);
   loader.setDecoderPath('local://draco/');
   loader.setWorkerLimit(2);
@@ -130,8 +126,12 @@ async function createLocalDracoLoader(manager: THREE.LoadingManager): Promise<{ 
 async function createLocalKtx2Loader(
   manager: THREE.LoadingManager,
   renderer: RendererLike,
-): Promise<{ loader: KTX2Loader; dispose: () => void }> {
-  const assets = getKtx2Assets();
+): Promise<{ loader: import('three/examples/jsm/loaders/KTX2Loader.js').KTX2Loader; dispose: () => void }> {
+  const [{ KTX2Loader }, assetsModule] = await Promise.all([
+    import('three/examples/jsm/loaders/KTX2Loader.js'),
+    import('./decoder-ktx2'),
+  ]);
+  const assets = assetsModule.getKtx2Assets();
   const loader = new KTX2Loader(manager);
   loader.setWorkerLimit(2);
   loader.detectSupport(renderer);
@@ -193,6 +193,7 @@ async function loadGlb(source: ViewerSourceInput, renderer: RendererLike, manage
     warnings.push(`Textures GLB ignorées (${prepared.skippedTextures}) : géométrie et couleurs seules.`);
   }
   try {
+    const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
     const loader = new GLTFLoader(manager);
     // TextureLoader HTMLImageElement : les textures data: passent par img-src 'self' data:,
     // sans requête fetch ni URL blob: d’image.
@@ -214,6 +215,7 @@ async function loadGlb(source: ViewerSourceInput, renderer: RendererLike, manage
       warnings.push('Décodeur KTX2 Basis local utilisé.');
     }
     if (extensions.has('EXT_meshopt_compression')) {
+      const { MeshoptDecoder } = await import('three/examples/jsm/libs/meshopt_decoder.module.js');
       const ready = (MeshoptDecoder as unknown as { ready?: Promise<unknown> }).ready;
       if (ready) await ready;
       loader.setMeshoptDecoder(MeshoptDecoder);
@@ -239,6 +241,7 @@ async function loadGlb(source: ViewerSourceInput, renderer: RendererLike, manage
 async function loadStl(source: ViewerSourceInput, manager: THREE.LoadingManager): Promise<LoadedModel> {
   const buffer = sourceBuffer(source);
   try {
+    const { STLLoader } = await import('three/examples/jsm/loaders/STLLoader.js');
     const geometry = new STLLoader(manager).parse(buffer);
     if (!geometry.attributes.position || geometry.attributes.position.count === 0) {
       throw new Error('Le fichier STL ne contient aucun maillage affichable.');
@@ -261,6 +264,7 @@ async function loadObj(source: ViewerSourceInput, manager: THREE.LoadingManager)
   const buffer = sourceBuffer(source);
   try {
     const text = new TextDecoder('utf-8').decode(new Uint8Array(buffer));
+    const { OBJLoader } = await import('three/examples/jsm/loaders/OBJLoader.js');
     const root = new OBJLoader(manager).parse(text);
     if (!hasRenderableMesh(root)) throw new Error('Le fichier OBJ ne contient aucun maillage affichable.');
     applyNeutralMaterial(root, makeNeutralMaterial());
@@ -279,6 +283,7 @@ async function loadObj(source: ViewerSourceInput, manager: THREE.LoadingManager)
 async function loadThreeMf(source: ViewerSourceInput, manager: THREE.LoadingManager): Promise<LoadedModel> {
   const buffer = sourceBuffer(source);
   try {
+    const { ThreeMFLoader } = await import('three/examples/jsm/loaders/3MFLoader.js');
     const root = new ThreeMFLoader(manager).parse(buffer);
     if (!hasRenderableMesh(root)) throw new Error('Le fichier 3MF ne contient aucun maillage affichable.');
     return {

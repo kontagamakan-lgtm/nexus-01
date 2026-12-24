@@ -12,11 +12,9 @@ import {
 import type {
   ClipAxis,
   ViewerController,
-  ViewerEngineChoice,
   ViewerState,
   ViewerView,
 } from './types';
-import { createViewerController } from './engine';
 
 const VIEW_BUTTONS: { view: ViewerView; label: string }[] = [
   { view: 'front', label: 'Face' },
@@ -40,9 +38,7 @@ const selectClass =
 function initialViewerState(parts: ViewerState['parts'], format: ViewerState['format']): ViewerState {
   return {
     status: 'idle',
-    engineChoice: 'webgl',
     actualEngine: '',
-    engineLabel: '',
     parts,
     selectedPart: '',
     warnings: [],
@@ -80,7 +76,6 @@ export default function ModelViewer3D({
   const [localSource, setLocalSource] = useState<ViewerSourceInput | null>(null);
   const [selectedFileName, setSelectedFileName] = useState('');
   const [fileError, setFileError] = useState<string | null>(null);
-  const [engineChoice, setEngineChoice] = useState<ViewerEngineChoice>('webgl');
   const [viewer, setViewer] = useState<ViewerState>(() =>
     initialViewerState(buildViewerParts(parts, unit), source?.format ?? null),
   );
@@ -130,12 +125,13 @@ export default function ModelViewer3D({
     }));
     const run = async () => {
       try {
-        const controller = await createViewerController({
+        const engine = await import('./engine');
+        if (cancelled) return;
+        const controller = await engine.createViewerController({
           container: host,
           source: effectiveSource,
           parts,
           unit,
-          engine: engineChoice,
           onState: (patch) => {
             if (!cancelled) setViewer((current) => ({ ...current, ...patch }));
           },
@@ -162,7 +158,7 @@ export default function ModelViewer3D({
       if (controller) controller.dispose();
       host.replaceChildren();
     };
-  }, [effectiveSource, engineChoice, parts, unit, webglAvailable]);
+  }, [effectiveSource, parts, unit, webglAvailable]);
 
   const onPickFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget;
@@ -300,20 +296,6 @@ export default function ModelViewer3D({
       ) : (
         <>
           <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-            <div>
-              <label htmlFor={`${idPrefix}-viewer-engine`} className="mb-1 block text-[11px] text-ink-dim">
-                Moteur d’aperçu (non enregistré)
-              </label>
-              <select
-                id={`${idPrefix}-viewer-engine`}
-                value={engineChoice}
-                onChange={(event) => setEngineChoice(event.target.value === 'webgpu' ? 'webgpu' : 'webgl')}
-                className={selectClass}
-              >
-                <option value="webgl">WebGLRenderer WebGL 2 (recommandé)</option>
-                <option value="webgpu">WebGPU + TSL (repli WebGL 2)</option>
-              </select>
-            </div>
             <div className="flex flex-wrap items-center gap-2">
               <label className="flex items-center gap-1.5 text-xs text-ink-dim">
                 <input
@@ -463,7 +445,7 @@ export default function ModelViewer3D({
 
           {ready && (
             <p className="text-[11px] text-ink-dim" role="status">
-              Moteur actif : {viewer.engineLabel || (engineChoice === 'webgpu' ? 'WebGPU + TSL' : 'WebGLRenderer WebGL 2')}.
+              Moteur actif : WebGLRenderer WebGL 2.
               {viewer.animationCount > 0 ? ` ${viewer.animationCount} animation(s) disponible(s).` : ' Aucune animation.'}
             </p>
           )}

@@ -28,8 +28,6 @@ vi.mock('three/examples/jsm/postprocessing/OutlinePass.js', async () => ({
 vi.mock('three/examples/jsm/postprocessing/OutputPass.js', async () => ({
   OutputPass: (await import('./helpers/three-mock')).OutputPassMock,
 }));
-vi.mock('three/webgpu', async () => (await import('./helpers/three-mock')).webgpuMock);
-vi.mock('three/tsl', async () => (await import('./helpers/three-mock')).tslMock);
 vi.mock('../src/components/model-viewer/loaders', async () => ({
   loadModelSource: (await import('./helpers/three-mock')).loadModelSourceMock,
 }));
@@ -54,11 +52,6 @@ const defaultParts = {
   top: { watertight: false, non_manifold_edges: 2 },
 };
 
-async function flush() {
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  for (let i = 0; i < 8; i += 1) await Promise.resolve();
-}
-
 function runFrame() {
   const callback = rafQueue.pop();
   rafQueue = [];
@@ -71,7 +64,6 @@ async function createController(overrides: Record<string, any> = {}) {
     source: { name: 'piece.glb', format: 'glb', buffer: new ArrayBuffer(1) },
     parts: defaultParts,
     unit: 'mm',
-    engine: 'webgl',
     onState: (patch) => states.push(patch),
     ...overrides,
   });
@@ -122,7 +114,7 @@ describe('moteur du visualiseur 3D local', () => {
     const controller = await createController();
     const ready = states.at(-1);
     expect(ready.status).toBe('ready');
-    expect(ready.engineLabel).toBe('WebGLRenderer WebGL 2');
+    expect(ready.actualEngine).toBe('webgl');
     expect(ready.animationCount).toBe(1);
     expect(ready.warnings).toContain('Avertissement de test.');
     expect(threeState.composers).toHaveLength(1);
@@ -233,46 +225,6 @@ describe('moteur du visualiseur 3D local', () => {
     controller.setClipping(true, 'x', 0);
     controller.setAnimationPlaying(true);
     controller.dispose();
-  });
-
-  it('gère WebGPU + TSL, les halos, le repli WebGL et les erreurs de halo', async () => {
-    const loaded = makeViewerSource();
-    threeState.source = loaded;
-    const controller = await createController({ engine: 'webgpu' });
-    const ready = states.at(-1);
-    expect(ready.actualEngine).toBe('webgpu');
-    expect(ready.engineLabel).toBe('WebGPU + TSL');
-    expect(ready.animationCount).toBe(0);
-    controller.setAnimationPlaying(true);
-    expect(states.at(-1).animationPlaying).toBe(false);
-    controller.selectPart('base');
-    await flush();
-    expect(loaded.base.children.some((child: any) => child.userData.nexusHalo === true)).toBe(true);
-    runFrame();
-    expect(threeState.webgpuRenderers[0].rendered).toBeGreaterThan(0);
-    controller.resetView();
-    threeState.haloError = true;
-    controller.selectPart('base');
-    await flush();
-    controller.dispose();
-
-    resetThreeState();
-    threeState.gpuBackend = 'webgl';
-    threeState.source = makeViewerSource();
-    const fallback = await createController({ engine: 'webgpu' });
-    expect(states.at(-1).actualEngine).toBe('webgl');
-    expect(states.at(-1).engineLabel).toBe('WebGPU + TSL (repli WebGL 2)');
-    expect(states.at(-1).warnings).toContain('WebGPU indisponible : repli sur le moteur WebGL 2 de three.js.');
-    fallback.dispose();
-
-    resetThreeState();
-    threeState.webgpuInitError = true;
-    threeState.source = makeViewerSource();
-    const catchFallback = await createController({ engine: 'webgpu' });
-    expect(states.at(-1).actualEngine).toBe('webgl');
-    expect(states.at(-1).warnings).toContain('WebGPU indisponible : repli sur WebGLRenderer WebGL 2.');
-    expect(container.querySelectorAll('canvas')).toHaveLength(1);
-    catchFallback.dispose();
   });
 
   it('découvre les pièces sans mesures et tolère PMREM et contour indisponibles', async () => {

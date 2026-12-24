@@ -1,16 +1,13 @@
 import type { ModelFormat, ViewerPartDisplay, ViewerSourceInput } from '../../lib/model-viewer';
 
-export type ViewerEngineChoice = 'webgl' | 'webgpu';
-export type ViewerActualEngine = 'webgl' | 'webgpu' | '';
+export type ViewerActualEngine = 'webgl' | '';
 export type ViewerStatus = 'idle' | 'loading' | 'ready' | 'error' | 'fallback';
 export type ViewerView = 'front' | 'back' | 'left' | 'right' | 'top' | 'iso';
 export type ClipAxis = 'x' | 'y' | 'z';
 
 export interface ViewerState {
   status: ViewerStatus;
-  engineChoice: ViewerEngineChoice;
   actualEngine: ViewerActualEngine;
-  engineLabel: string;
   parts: ViewerPartDisplay[];
   selectedPart: string;
   warnings: string[];
@@ -41,7 +38,6 @@ export interface CreateViewerOptions {
   source: ViewerSourceInput;
   parts?: Record<string, Record<string, unknown>>;
   unit?: string;
-  engine: ViewerEngineChoice;
   onState: (patch: Partial<ViewerState>) => void;
 }
 

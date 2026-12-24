@@ -5,7 +5,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRe
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import type { OutlinePass } from 'three/examples/jsm/postprocessing/OutlinePass.js';
-import { loadModelSource, type RendererLike } from './loaders';
+import { loadModelSource } from './loaders';
 import {
   buildViewerParts,
   describePartDefect,
@@ -15,36 +15,17 @@ import {
 import type {
   ClipAxis,
   CreateViewerOptions,
-  ViewerActualEngine,
   ViewerController,
-  ViewerEngineChoice,
   ViewerPartDisplay as ViewerPartDisplayType,
   ViewerState,
   ViewerView,
 } from './types';
-
-type AnyRenderer = RendererLike;
-type RendererKind = 'webglrenderer' | 'webgpurenderer';
-
-interface RendererBundle {
-  renderer: AnyRenderer;
-  canvas: HTMLCanvasElement;
-  actual: ViewerActualEngine;
-  kind: RendererKind;
-  warnings: string[];
-}
 
 interface MaterialHighlight {
   material: THREE.Material;
   emissive?: THREE.Color;
   emissiveIntensity?: number;
   color?: THREE.Color;
-}
-
-interface GpuHalo {
-  parent: THREE.Mesh;
-  child: THREE.Mesh;
-  material: THREE.Material;
 }
 
 interface EnvTarget {
@@ -69,30 +50,10 @@ function styleCanvas(canvas: HTMLCanvasElement): void {
   canvas.setAttribute('aria-hidden', 'true');
 }
 
-function engineLabel(choice: ViewerEngineChoice, actual: ViewerActualEngine): string {
-  if (choice === 'webgpu') return actual === 'webgpu' ? 'WebGPU + TSL' : 'WebGPU + TSL (repli WebGL 2)';
-  return 'WebGLRenderer WebGL 2';
-}
-
-async function createRendererBundle(choice: ViewerEngineChoice, container: HTMLElement, warnings: string[]): Promise<RendererBundle> {
-  if (choice === 'webgpu') {
-    try {
-      const gpu = await import('three/webgpu');
-      const canvas = document.createElement('canvas');
-      styleCanvas(canvas);
-      container.appendChild(canvas);
-      const hasGpu = typeof navigator !== 'undefined' && 'gpu' in navigator;
-      const renderer = new gpu.WebGPURenderer({ canvas, antialias: true, alpha: false, forceWebGL: !hasGpu });
-      await renderer.init();
-      const backend = (renderer as unknown as { backend?: { isWebGPUBackend?: boolean } }).backend;
-      const actual: ViewerActualEngine = backend?.isWebGPUBackend === true ? 'webgpu' : 'webgl';
-      if (actual !== 'webgpu') warnings.push('WebGPU indisponible : repli sur le moteur WebGL 2 de three.js.');
-      return { renderer, canvas, actual, kind: 'webgpurenderer', warnings };
-    } catch {
-      warnings.push('WebGPU indisponible : repli sur WebGLRenderer WebGL 2.');
-      container.querySelectorAll('canvas').forEach((node) => node.remove());
-    }
-  }
+function createWebGLRenderer(container: HTMLElement): {
+  renderer: THREE.WebGLRenderer;
+  canvas: HTMLCanvasElement;
+} {
   const canvas = document.createElement('canvas');
   styleCanvas(canvas);
   container.appendChild(canvas);
@@ -103,7 +64,7 @@ async function createRendererBundle(choice: ViewerEngineChoice, container: HTMLE
       renderer.dispose();
       throw new Error('WebGL 2 est indisponible.');
     }
-    return { renderer, canvas, actual: 'webgl', kind: 'webglrenderer', warnings };
+    return { renderer, canvas };
   } catch (err) {
     canvas.remove();
     throw err instanceof Error ? err : new Error('WebGL 2 est indisponible.');
@@ -136,20 +97,19 @@ export async function createViewerController(options: CreateViewerOptions): Prom
   const reducedMotion = prefersReducedMotion();
   const warnings: string[] = [];
   let disposed = false;
-  let rendererBundle: RendererBundle;
+  let renderer: THREE.WebGLRenderer;
+  let canvas: HTMLCanvasElement;
   try {
-    rendererBundle = await createRendererBundle(options.engine, container, warnings);
+    ({ renderer, canvas } = createWebGLRenderer(container));
   } catch (err) {
     throw err instanceof Error ? err : new Error('Moteur 3D local indisponible.');
   }
-  const { renderer, canvas, actual, kind } = rendererBundle;
-  const rendererKind: RendererKind = kind;
   const pixelRatio = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 2);
   renderer.setPixelRatio(pixelRatio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.setClearColor(0x060913, 1);
-  if (rendererKind === 'webglrenderer') (renderer as THREE.WebGLRenderer).localClippingEnabled = true;
+  renderer.localClippingEnabled = true;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x060913);
@@ -178,22 +138,11 @@ export async function createViewerController(options: CreateViewerOptions): Prom
 
   let envTarget: EnvTarget | null = null;
   let envDispose = () => {};
-  async function setupEnvironment(): Promise<void> {
+  function setupEnvironment(): void {
     try {
       const room = new RoomEnvironment();
-      let target: EnvTarget;
-      let pmremDispose = () => {};
-      if (rendererKind === 'webgpurenderer') {
-        const gpu = await import('three/webgpu');
-        const pmrem = new gpu.PMREMGenerator(renderer as unknown as ConstructorParameters<typeof gpu.PMREMGenerator>[0]);
-        target = pmrem.fromScene(room, 0.04);
-        pmremDispose = () => pmrem.dispose();
-      } else {
-        const pmrem = new THREE.PMREMGenerator(renderer as THREE.WebGLRenderer);
-        const rt = pmrem.fromScene(room, 0.04);
-        target = rt;
-        pmremDispose = () => pmrem.dispose();
-      }
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const target = pmrem.fromScene(room, 0.04);
       scene.environment = target.texture;
       scene.environmentIntensity = 0.9;
       envTarget = target;
@@ -204,7 +153,7 @@ export async function createViewerController(options: CreateViewerOptions): Prom
         } catch {
           // Cible déjà libérée.
         }
-        pmremDispose();
+        pmrem.dispose();
         try {
           room.dispose();
         } catch {
@@ -215,7 +164,7 @@ export async function createViewerController(options: CreateViewerOptions): Prom
       warnings.push('Éclairage studio PMREM indisponible : éclairage direct utilisé.');
     }
   }
-  await setupEnvironment();
+  setupEnvironment();
 
   const css2d = new CSS2DRenderer();
   css2d.domElement.style.position = 'absolute';
@@ -257,8 +206,6 @@ export async function createViewerController(options: CreateViewerOptions): Prom
   let displayParts: ViewerPartDisplayType[] = scultaParts;
   let selectedName = '';
   let highlighted: MaterialHighlight[] = [];
-  let gpuHalos: GpuHalo[] = [];
-  let haloToken = 0;
   let helperHandled = false;
   let pointerDown: { x: number; y: number } | null = null;
 
@@ -371,13 +318,9 @@ export async function createViewerController(options: CreateViewerOptions): Prom
     const meshes: THREE.Mesh[] = [];
     object.traverse((child) => {
       const mesh = child as THREE.Mesh;
-      if (mesh.isMesh && !haloTokenMarked(mesh)) meshes.push(mesh);
+      if (mesh.isMesh) meshes.push(mesh);
     });
     return meshes;
-  }
-
-  function haloTokenMarked(object: THREE.Object3D): boolean {
-    return (object.userData as { nexusHalo?: boolean }).nexusHalo === true;
   }
 
   function onPointerDown(event: PointerEvent): void {
@@ -448,50 +391,6 @@ export async function createViewerController(options: CreateViewerOptions): Prom
     }
   }
 
-  function clearGpuHalos(): void {
-    haloToken += 1;
-    for (const halo of gpuHalos) {
-      try {
-        halo.parent.remove(halo.child);
-      } catch {
-        // Parent déjà retiré.
-      }
-      disposeMaterial(halo.material, new Set());
-    }
-    gpuHalos = [];
-  }
-
-  async function addGpuHalos(meshes: THREE.Mesh[]): Promise<void> {
-    const token = haloToken;
-    try {
-      const [gpu, tsl] = await Promise.all([import('three/webgpu'), import('three/tsl')]);
-      if (disposed || token !== haloToken || meshes.length === 0) return;
-      const material = new gpu.MeshBasicNodeMaterial({
-        side: THREE.BackSide,
-        transparent: true,
-        opacity: 0.85,
-        depthWrite: false,
-      });
-      material.colorNode = tsl.color('#f59e0b');
-      const safeMaterial = material as unknown as THREE.Material;
-      for (const mesh of meshes) {
-        if (token !== haloToken) break;
-        const halo = new THREE.Mesh(mesh.geometry, safeMaterial);
-        halo.name = 'nexus-halo';
-        (halo.userData as { nexusHalo?: boolean }).nexusHalo = true;
-        halo.scale.setScalar(1.018);
-        halo.renderOrder = 999;
-        halo.frustumCulled = false;
-        halo.raycast = () => {};
-        mesh.add(halo);
-        gpuHalos.push({ parent: mesh, child: halo, material: safeMaterial });
-      }
-      if (gpuHalos.length === 0) disposeMaterial(safeMaterial, new Set());
-    } catch {
-      // Surbrillance TSL indisponible : la surbrillance de matériau reste active.
-    }
-  }
-
   function updateLabelStyles(): void {
     for (const [name, element] of labelElements) {
       const active = name === selectedName;
@@ -506,14 +405,12 @@ export async function createViewerController(options: CreateViewerOptions): Prom
     const object = next ? findObjectForPart(next) : null;
     const changed = next !== selectedName;
     clearHighlight();
-    clearGpuHalos();
     if (outlinePass) outlinePass.selectedObjects = [];
     selectedName = next;
     if (object) {
       highlightObject(object);
       const meshes = collectMeshes(object);
       if (outlinePass) outlinePass.selectedObjects = meshes;
-      if (rendererKind === 'webgpurenderer') void addGpuHalos(meshes);
       if (frame) frameObject(object);
     }
     updateLabelStyles();
@@ -554,7 +451,7 @@ export async function createViewerController(options: CreateViewerOptions): Prom
     let created = 0;
     modelRoot.traverse((child) => {
       const mesh = child as THREE.Mesh;
-      if (!mesh.isMesh || !mesh.geometry || haloTokenMarked(mesh)) return;
+      if (!mesh.isMesh || !mesh.geometry) return;
       if (budget < 1 && created > 4) return;
       created += 1;
       try {
@@ -681,7 +578,6 @@ export async function createViewerController(options: CreateViewerOptions): Prom
     canvas.removeEventListener('pointerdown', onPointerDown, true);
     canvas.removeEventListener('pointerup', onPointerUp);
     clearHighlight();
-    clearGpuHalos();
     if (outlinePass) outlinePass.selectedObjects = [];
     controls.dispose();
     viewHelper.dispose();
@@ -806,34 +702,31 @@ export async function createViewerController(options: CreateViewerOptions): Prom
     modelRoot.updateMatrixWorld(true);
     addLabels(objectParts);
 
-    if (rendererKind === 'webglrenderer') {
-      try {
-        const [{ EffectComposer }, { RenderPass }, { OutlinePass }, { OutputPass }] = await Promise.all([
-          import('three/examples/jsm/postprocessing/EffectComposer.js'),
-          import('three/examples/jsm/postprocessing/RenderPass.js'),
-          import('three/examples/jsm/postprocessing/OutlinePass.js'),
-          import('three/examples/jsm/postprocessing/OutputPass.js'),
-        ]);
-        const webgl = renderer as THREE.WebGLRenderer;
-        composer = new EffectComposer(webgl);
-        composer.setPixelRatio(pixelRatio);
-        composer.addPass(new RenderPass(scene, camera));
-        outlinePass = new OutlinePass(new THREE.Vector2(width, height), scene, camera);
-        outlinePass.edgeStrength = 4;
-        outlinePass.edgeGlow = 0.25;
-        outlinePass.edgeThickness = 1.2;
-        outlinePass.pulsePeriod = 0;
-        outlinePass.visibleEdgeColor.set('#f59e0b');
-        outlinePass.hiddenEdgeColor.set('#7c2d12');
-        composer.addPass(outlinePass);
-        const outputPass = new OutputPass();
-        composer.addPass(outputPass);
-        postDispose = () => outputPass.dispose();
-      } catch {
-        warnings.push('Contour sélectionné indisponible : surbrillance de matériau utilisée.');
-        composer = null;
-        outlinePass = null;
-      }
+    try {
+      const [{ EffectComposer }, { RenderPass }, { OutlinePass }, { OutputPass }] = await Promise.all([
+        import('three/examples/jsm/postprocessing/EffectComposer.js'),
+        import('three/examples/jsm/postprocessing/RenderPass.js'),
+        import('three/examples/jsm/postprocessing/OutlinePass.js'),
+        import('three/examples/jsm/postprocessing/OutputPass.js'),
+      ]);
+      composer = new EffectComposer(renderer);
+      composer.setPixelRatio(pixelRatio);
+      composer.addPass(new RenderPass(scene, camera));
+      outlinePass = new OutlinePass(new THREE.Vector2(width, height), scene, camera);
+      outlinePass.edgeStrength = 4;
+      outlinePass.edgeGlow = 0.25;
+      outlinePass.edgeThickness = 1.2;
+      outlinePass.pulsePeriod = 0;
+      outlinePass.visibleEdgeColor.set('#f59e0b');
+      outlinePass.hiddenEdgeColor.set('#7c2d12');
+      composer.addPass(outlinePass);
+      const outputPass = new OutputPass();
+      composer.addPass(outputPass);
+      postDispose = () => outputPass.dispose();
+    } catch {
+      warnings.push('Contour sélectionné indisponible : surbrillance de matériau utilisée.');
+      composer = null;
+      outlinePass = null;
     }
 
     resize();
@@ -852,7 +745,7 @@ export async function createViewerController(options: CreateViewerOptions): Prom
       if (!reducedMotion && viewHelper.animating) viewHelper.update(delta);
       if (composer && outlinePass && outlinePass.selectedObjects.length > 0) composer.render(delta);
       else renderer.render(scene, camera);
-      viewHelper.render(renderer as unknown as THREE.WebGLRenderer);
+      viewHelper.render(renderer);
       css2d.render(scene, camera);
     };
     clock = new THREE.Clock();
@@ -860,9 +753,7 @@ export async function createViewerController(options: CreateViewerOptions): Prom
 
     emit({
       status: 'ready',
-      engineChoice: options.engine,
-      actualEngine: actual,
-      engineLabel: engineLabel(options.engine, actual),
+      actualEngine: 'webgl',
       parts: displayParts,
       selectedPart: '',
       warnings: [...warnings],
@@ -913,7 +804,6 @@ export async function createViewerController(options: CreateViewerOptions): Prom
     resetView() {
       if (disposed) return;
       clearHighlight();
-      clearGpuHalos();
       if (outlinePass) outlinePass.selectedObjects = [];
       selectedName = '';
       updateLabelStyles();

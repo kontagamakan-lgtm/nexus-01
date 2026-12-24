@@ -337,7 +337,7 @@ ni accès réseau (`connect-src 'none'`). Il lit les fichiers locaux `.glb`, `.s
 option `includeModel` pour le désactiver). Le visualiseur offre rotation et zoom avec
 OrbitControls et boutons clavier accessibles, cube d'orientation et vues orthographiques,
 sélection par clic ou par la liste des pièces, mesures déjà calculées par Sculta, arêtes,
-coupe visuelle désactivée par défaut, moteur WebGL 2 avec choix WebGPU + TSL (repli WebGL 2),
+coupe visuelle désactivée par défaut, moteur WebGL 2,
 décodeurs Draco, KTX2 et Meshopt embarqués localement, et lecture des animations GLB en pause.
 Le transcodeur KTX2 Basis est patché pour fonctionner sous la CSP stricte, sans `'unsafe-eval'`.
 Les images GLB embarquées sont converties en data URL locale, sans `blob:` d’image ni réseau.
@@ -573,7 +573,8 @@ avant `npm run dist:win`.
 | `npm run verify:chat-model-ui` | Ouvre le chat dans Electron avec deux modèles actifs et un inactif : vérifie le mode automatique (modèles actifs seuls), le choix du modèle inactif pour un message, son badge et l’absence d’activation |
 | `npm run verify:agent-ui` | Ouvre la page Agent dans Electron et vérifie les 12 onglets (dont Instincts, Évaluations et Revue), l'installation de la bibliothèque libre, les 21 scénarios d'évaluation, la synchronisation automatique et l'import manuel des packs Enquête, AAS, Design DNA (6) et Stickman (7, 4 compétences et 3 commandes, /video-stickman) avec leurs épingles SHA-256, l'import réel de `ui-ux-pro-max`, de la commande `/design-plan` et de quatre fiches de données (`donnees-styles`, `donnees-palettes`, `donnees-typographie`, `donnees-ux`) par « Importer la sélection (4) » (source, contenus, 6 épingles SHA-256, audit `uiux_import`, expansion de `/design-plan` sans modèle réel, recherche BM25 réelle via `skill_read` avec `query` : résultat attendu en tête, limite de lignes, cas sans résultat, corps intact, 62 outils, auto-évolution intacte) et le contrôle du catalogue Pack UI UX Pro Max (18, 16 compétences et 2 commandes), le catalogue Pack API publiques (7, 5 compétences et 2 commandes) avec import réel des 7 éléments (source, contenus, 7 épingles SHA-256, audit `public_apis_import`, expansion de `/api-publique` et `/verifier-api`, recherche BM25 via `skill_read` avec `query`, 62 outils, 12 onglets, 21 scénarios, auto-évolution intacte), la confirmation, les réglages, le scan et l'alerte de mesure dégradée de l'auto-évolution (second scan après 4 échecs, `role="alert"`, toast, aucun retrait automatique), le retrait manuel de toutes les évolutions et l'audit, le bouton « Ajouter « Fidélité visuelle » » (sans ajout), l'ajout manuel idempotent du scénario « Stickman - Portes d'approbation » (21 scénarios par défaut intacts) et le panneau des passeports Design DNA (sans enregistrement) |
 | `npm run verify:pages-ui` | Ouvre Setup, Console, Modèles, Paramètres, Chat, Évolution et Journal dans Electron : synchronisation complète des modèles (ajout, doublon, nettoyage), trio de modèles, panneau MCP avec insertion du modèle MarkItDown (62 outils et 12 onglets Agent inchangés), carte 3D de l'évolution (repli WebGL), sauvegardes, restauration et audit |
-| `npm run verify:sculta-ui` | Ouvre Paramètres, Agent, Chat et Journal dans Electron avec de fausses CLI Sculta et sculta-print et un faux serveur MCP : panneau, Atelier 3D, visualiseur 3D local (repli PNG/SVG, WebGL 2, WebGPU/TSL), GLB temporaire borné (valide, optionnel, invalide ou trop gros rejeté, supprimé), GLB réel Draco + KTX2 Basis et GLB animé (AnimationMixer), clic souris Raycaster et glissement OrbitControls dans le canevas, bibliothèque, impression et outils |
+| `npm run verify:sculta-ui` | Ouvre Paramètres, Agent, Chat et Journal dans Electron avec de fausses CLI Sculta et sculta-print et un faux serveur MCP : panneau, Atelier 3D, visualiseur 3D local (repli PNG/SVG, WebGL 2), GLB temporaire borné (valide, optionnel, invalide ou trop gros rejeté, supprimé), GLB réel Draco + KTX2 Basis et GLB animé (AnimationMixer), clic souris Raycaster et glissement OrbitControls dans le canevas, bibliothèque, impression et outils |
+| `npm run verify:viewer-webgl` | Ouvre le Journal dans Electron, ouvre le visualiseur 3D local, charge un petit GLB triangulaire dans un vrai contexte WebGL 2, vérifie que le canevas dessine le modèle, qu’aucune erreur console ou de page ne survient et que le fichier et la bibliothèque restent intacts |
 | `npm run verify:affine-ui` | Ouvre Revue, la palette Ctrl+K et Documents et OCR dans Electron : catalogue Pack AFFiNE (7 éléments, 5 compétences et 2 commandes), import réel de `/affine-plan` et de la compétence wiki, palette (focus, recherche « affine » groupée, navigation clavier vers Compétences et options et Documents et OCR, document indexé `rapport-lunaire.md` trouvé), éditeur de blocs local (saisie, ajout d’un bloc Encadré, enregistrement scellé, rechargement, import Markdown en 4 blocs, exports Markdown/HTML, impression PDF, suppression) |
 | `npm run test` | Tests unitaires, puis le scénario complet |
 | `npm run test:unit` | Tests unitaires seuls |
@@ -591,8 +592,10 @@ avant `npm run dist:win`.
 
 Avec `NEXUS_VERIFY_WEBGL=1`, `verify:sculta-ui` et `verify:pages-ui` activent WebGL 2 pour
 vérifier le moteur three.js réel, les interactions, le clic souris Raycaster et le glissement
-OrbitControls dans le canevas, le basculement WebGPU + TSL, la lecture d’un GLB Draco + KTX2 Basis,l’AnimationMixer d’un GLB animé et la carte 3D de l'évolution.
-Sans cette variable, les scripts coupent WebGL et vérifient le repli PNG/SVG.
+OrbitControls dans le canevas, la lecture d’un GLB Draco + KTX2 Basis,l’AnimationMixer d’un GLB animé et la carte 3D de l'évolution.
+Sans cette variable, ces scripts coupent WebGL et vérifient le repli PNG/SVG.
+`verify:viewer-webgl` ouvre le visualiseur 3D du Journal, charge un petit GLB dans WebGL 2 et
+vérifie le rendu réel sans erreur, sans variable d’environnement.
 
 GitHub Actions (`.github/workflows/ci.yml`) exécute cette suite, mesure la couverture des
 tests unitaires (`npm run test:coverage`), publie le rapport HTML en artefact
@@ -600,7 +603,7 @@ tests unitaires (`npm run test:coverage`), publie le rapport HTML en artefact
 Electron d'effacement (`npm run verify:wipe`), d'arrêt du chat (`npm run verify:chat-ui`), du
 sélecteur de modèle du chat (`npm run verify:chat-model-ui`), de la page Agent (`npm run verify:agent-ui`), des parcours des pages (`npm run verify:pages-ui`),
 du panneau Magnitude (`npm run verify:magnitude-ui`), du panneau Sculta
-(`npm run verify:sculta-ui`), des ajouts AFFiNE (`npm run verify:affine-ui`) et du POC
+(`npm run verify:sculta-ui`), du visualiseur 3D local en WebGL (`npm run verify:viewer-webgl`), des ajouts AFFiNE (`npm run verify:affine-ui`) et du POC
 BlockSuite (`npm run verify:blocksuite-poc`).
 
 Le workflow séparé `.github/workflows/rea-analysis.yml` s'exécute à la demande
@@ -878,7 +881,7 @@ Les données d’entraînement restent locales et ne quittent pas la machine san
 - Suites d'auto-évolution (6 fichiers, 24 tests) : `test/evolution-measurement.test.ts` (seuils de réussite et de coût, 4 exécutions minimum, stabilité), `test/evolution-rollback-integrity.test.ts` (retrait exact et échec sans état à moitié modifié), `test/evolution-loop-guards.test.ts` (limite quotidienne, blocage de 7 jours, aucun retrait automatique, reprise après échec partiel), `test/evolution-resilience.test.ts` (5 000 métriques et 5 000 traces, trace corrompue, magasins verrouillés puis restaurés, absence de secrets), `test/evolution-statistics.test.ts` (taux de fausses alertes, comparaison par modèle et par type de tâche, historique des mesures) et `test/ui-evolution-journey.test.ts` (parcours jsdom avec alerte `role="alert"`, toast, retrait confirmé et audit).
 - Le parcours Electron réel `npm run verify:agent-ui` couvre l'alerte de mesure dégradée : 4 métriques en échec après application, second scan, alerte `role="alert"`, toast, aucun retrait automatique, puis retrait manuel de toutes les évolutions et audit.
 - 687 tests unitaires et UI passent (75 fichiers réussis, 4 fichiers ignorés) ; 13 tests sont ignorés sans installation : 10 tests d'intégration externes sans binaire (Sculta Print, Hex, Snow Shot) et 3 tests MarkItDown réels optionnels (XLS, MSG et index documentaire).
-- Le visualiseur 3D local et la carte 3D de l'évolution sont couverts par `test/model-viewer.test.ts` (9 tests, dont la conversion des textures GLB en data URL et l'absence de couplage auto-évolution), `test/model-loaders.test.ts` (6 tests), `test/viewer-engines.test.ts` (9 tests avec un faux module three.js : cycle complet des deux moteurs, WebGL/WebGPU, sélection, coupe, arêtes, AnimationMixer, nettoyage), `test/helpers/glb.ts`, les parcours UI Chat, Journal, Atelier et Évolution, et `test/sculta-extensions.test.ts` (GLB temporaire valide, optionnel, invalide et trop gros).
+- Le visualiseur 3D local et la carte 3D de l'évolution sont couverts par `test/model-viewer.test.ts` (9 tests, dont la conversion des textures GLB en data URL et l'absence de couplage auto-évolution), `test/model-loaders.test.ts` (6 tests), `test/viewer-engines.test.ts` (8 tests avec un faux module three.js : cycle complet du moteur WebGL 2, sélection, coupe, arêtes, AnimationMixer, nettoyage), `test/helpers/glb.ts`, les parcours UI Chat, Journal, Atelier et Évolution, et `test/sculta-extensions.test.ts` (GLB temporaire valide, optionnel, invalide et trop gros).
 - Couverture mesurée sur `electron/**/*.cjs` et `src/**/*.{ts,tsx}` : lignes 88,14 %, instructions 85,48 %, fonctions 82,01 %, branches 77,00 %.
 - `electron/main.cjs` est testé avec une fausse API Electron dans `test/main-electron.test.ts` (protections de fenêtre, menus, export et erreurs).
 - Seuils minimaux appliqués par `npm run test:coverage` : lignes 83 %, instructions 81 %, fonctions 80 %, branches 75 %.

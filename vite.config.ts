@@ -147,9 +147,28 @@ function blocksuiteDevExcludePlugin(): Plugin {
   };
 }
 
+/**
+ * DRACOLoader et KTX2Loader émettent des décodeurs bruts via `new URL`.
+ * Le visualiseur remplace leur chargement par les décodeurs inline locaux :
+ * ces fichiers ne sont jamais demandés et ne doivent pas être livrés.
+ */
+function dropUnusedDecoderAssetsPlugin(): Plugin {
+  return {
+    name: 'nexus-drop-unused-decoder-assets',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      for (const fileName of Object.keys(bundle)) {
+        if (/^(draco_decoder-.*\.(js|wasm)|draco_wasm_wrapper-.*\.js|basis_transcoder-.*\.(js|wasm))$/.test(path.basename(fileName))) {
+          delete bundle[fileName];
+        }
+      }
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [blocksuiteDevExcludePlugin(), blocksuitePocPlugin(), wasmInlinePlugin(), react(), tailwindcss(), cspPlugin()],
+  plugins: [blocksuiteDevExcludePlugin(), blocksuitePocPlugin(), wasmInlinePlugin(), dropUnusedDecoderAssetsPlugin(), react(), tailwindcss(), cspPlugin()],
   server: { host: '127.0.0.1', port: 5199, strictPort: true },
   build: {
     outDir: 'dist',

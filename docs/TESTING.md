@@ -14,8 +14,8 @@
 | `npm run check` | Lint, types, architecture et tests locaux |
 
 Les tests Electron réels (`verify:chat-ui`, `verify:chat-model-ui`, `verify:agent-ui`,
-`verify:pages-ui`, `verify:magnitude-ui`, `verify:sculta-ui`, `verify:affine-ui`,
-`verify:blocksuite-poc`, etc.) sont décrits dans `README.md`.
+`verify:pages-ui`, `verify:magnitude-ui`, `verify:sculta-ui`, `verify:viewer-webgl`,
+`verify:affine-ui`, `verify:blocksuite-poc`, etc.) sont décrits dans `README.md`.
 
 ## Limite sous Windows
 
@@ -104,7 +104,7 @@ Design DNA gardent un délai de 180 s et le test Electron du navigateur autoris�
   `test/fixtures/draco-ktx2.glb` est une fixture réelle : cube compressé avec draco3d 1.5.9
   (`KHR_draco_mesh_compression`) et texture 8×8 ETC1S produite par Basis Universal 1.16.4
   (`KHR_texture_basisu`, image `image/ktx2`).
-- `test/viewer-engines.test.ts` (9 tests, jsdom) utilise `test/helpers/three-mock.ts` pour couvrir le cycle complet des deux moteurs three.js : création WebGL 2 et WebGPU + TSL, repli WebGPU, PMREM et contour indisponibles, caméra, coupe, arêtes (dont budget sur géométrie dense), sélection par clic, halos TSL, AnimationMixer, nettoyage, et carte 3D de l’évolution (données complètes, vides ou uniques, WebGL absent). Couverture obtenue : `model-viewer/engine.ts` 100 % des lignes, 100 % des fonctions, 77,27 % des branches ; `evolution-map/engine.ts` 97,25 % des lignes, 95,08 % des fonctions, 80,49 % des branches.
+- `test/viewer-engines.test.ts` (8 tests, jsdom) utilise `test/helpers/three-mock.ts` pour couvrir le cycle complet du moteur WebGL 2 : PMREM et contour indisponibles, caméra, coupe, arêtes (dont budget sur géométrie dense), sélection par clic, AnimationMixer, nettoyage, et carte 3D de l’évolution (données complètes, vides ou uniques, WebGL absent).
 - `test/ui-pages-extra.test.ts` vérifie le visualiseur 3D avec repli dans le Chat, le Journal
   et l’Atelier ; `test/sculta-extensions.test.ts` vérifie le GLB temporaire valide,
   `includeModel: false`, le GLB invalide et le GLB trop gros.
@@ -511,6 +511,12 @@ Ces parcours couvrent les nouveaux panneaux sans appel externe. Les traces, inst
 
 Vérification du 20 décembre 2026 dans Electron réel :
 
+- `npm run verify:viewer-webgl` (24 décembre 2026) : `ok: true`. Le visualiseur 3D local du
+  Journal s’ouvre, charge un GLB triangulaire local de 796 octets dans un vrai contexte WebGL 2
+  (`WebGL2RenderingContext`), puis affiche le canevas. La capture réelle du canevas contient
+  5 849 pixels clairs sur 438 326 (1,33 %), ce qui vérifie que le modèle est dessiné. Aucune
+  erreur console, aucune erreur de page et aucun arrêt du processus de rendu. Le fichier GLB et
+  la bibliothèque CAO locale restent intacts.
 - `npm run verify:sculta-ui` (sans WebGL) : `ok: true`. Le visualiseur de l’Atelier affiche le
   repli PNG/SVG avec `WebGL 2 indisponible`, le GLB temporaire est valide (`glTF` version 2,
   SHA-256, fichier supprimé), `includeModel: false` le désactive, un GLB invalide ou de 9 Mo est
@@ -520,8 +526,7 @@ Vérification du 20 décembre 2026 dans Electron réel :
   GLB, affiche un canevas, les arêtes, la coupe visuelle, les vues orthographiques, la rotation,
   le zoom et la sélection d’une pièce. Le faux GLB contient une texture PNG embarquée : elle est
   convertie en data URL locale (`Textures GLB converties en data URL locale (1).`) et chargée
-  sous `img-src 'self' data:`, sans erreur console. Le choix WebGPU + TSL se charge avec repli
-  WebGL 2 si WebGPU manque. Un clic souris réel dans le canevas (`webContents.sendInputEvent`)
+  sous `img-src 'self' data:`, sans erreur console. Un clic souris réel dans le canevas (`webContents.sendInputEvent`)
   sélectionne la pièce `atelier` par Raycaster (`aria-pressed="true"`). Un glissement souris
   réel fait tourner la caméra via OrbitControls : deux captures avant/après diffèrent et la
   sélection reste sur `atelier`.
@@ -539,9 +544,10 @@ Vérification du 20 décembre 2026 dans Electron réel :
   formats, chargeurs locaux, décodeurs embarqués, GLB temporaire borné, couleurs de l’interface
   et absence de violet.
 
-Les scripts de vérification coupent WebGL par défaut (`disable-gpu`, `disable-webgl`,
+Les autres scripts de vérification coupent WebGL par défaut (`disable-gpu`, `disable-webgl`,
 `disable-3d-apis`, `disable-software-rasterizer`) pour forcer le repli. Le mode
 `NEXUS_VERIFY_WEBGL=1` retire ces interrupteurs et contrôle le rendu réel.
+`verify:viewer-webgl` active toujours WebGL 2 et autorise le repli logiciel SwiftShader.
 
 ## yt-dlp optionnel
 

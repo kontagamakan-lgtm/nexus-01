@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CircleAlert, LoaderCircle } from 'lucide-react';
 import { supportsWebGL2 } from '../lib/model-viewer';
 import { buildEvolutionMapData } from '../lib/evolution-map';
-import { createEvolutionMap } from './evolution-map/engine';
 import type { AgentState, GenerationRow, ModelRow } from '../lib/types';
 
 type MapStatus = 'idle' | 'loading' | 'ready' | 'error' | 'fallback';
@@ -31,21 +30,20 @@ export default function EvolutionMap3D({
     if (!host) return;
     let dispose: (() => void) | null = null;
     let cancelled = false;
-    try {
-      dispose = createEvolutionMap(host, data);
-      queueMicrotask(() => {
+    const run = async () => {
+      try {
+        const engine = await import('./evolution-map/engine');
         if (cancelled) return;
+        dispose = engine.createEvolutionMap(host, data);
         setError('');
         setStatus('ready');
-      });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Carte 3D indisponible.';
-      queueMicrotask(() => {
+      } catch (err) {
         if (cancelled) return;
-        setError(message);
+        setError(err instanceof Error ? err.message : 'Carte 3D indisponible.');
         setStatus('error');
-      });
-    }
+      }
+    };
+    void run();
     return () => {
       cancelled = true;
       if (dispose) dispose();

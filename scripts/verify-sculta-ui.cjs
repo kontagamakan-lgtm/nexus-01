@@ -680,25 +680,6 @@ app.whenReady().then(async () => {
       })()`);
       checks.studioViewerWebglInteraction = Object.values(interaction).every(Boolean) && interactionOk;
       check(checks.studioViewerWebglInteraction, 'Les contrôles WebGL du visualiseur 3D n’ont pas répondu.');
-      await js(`(() => {
-        const select = document.getElementById('studio-viewer-engine');
-        if (!select) return false;
-        const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
-        setter.call(select, 'webgpu');
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-        return true;
-      })()`);
-      await waitCheck('moteur WebGPU ou repli WebGL 2', () => js(`(() => {
-        const viewer = document.querySelector('#studio-viewer');
-        const canvas = viewer?.querySelector('canvas');
-        return Boolean(viewer) && viewer.getAttribute('data-viewer-status') === 'ready'
-          && Boolean(canvas && canvas.width > 0)
-          && ['webgl', 'webgpu'].includes(viewer.getAttribute('data-viewer-engine') || '')
-          && (document.body.innerText.includes('Moteur actif : WebGPU + TSL')
-            || document.body.innerText.includes('WebGPU + TSL (repli WebGL 2)'));
-      })()`), 30000);
-      checks.studioViewerWebgpu = true;
-
       // GLB réel compressé Draco + KTX2 Basis : décodeurs WASM locaux.
       await setInput('#sculta-studio-code', 'atelier = box(12, 8, 4)\nDRACO_KTX2_GLB');
       await clickButtonWithText('Exécuter et prévisualiser');
@@ -707,7 +688,7 @@ app.whenReady().then(async () => {
         const canvas = viewer?.querySelector('canvas');
         const text = document.body.innerText;
         return Boolean(viewer) && viewer.getAttribute('data-viewer-status') === 'ready'
-          && ['webgl', 'webgpu'].includes(viewer.getAttribute('data-viewer-engine') || '')
+          && viewer.getAttribute('data-viewer-engine') === 'webgl'
           && Boolean(canvas && canvas.width > 0 && canvas.height > 0)
           && !viewer.querySelector('[data-viewer-fallback="error"]')
           && text.includes('Décodeur Draco local utilisé.')

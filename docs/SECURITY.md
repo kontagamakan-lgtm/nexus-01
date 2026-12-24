@@ -99,7 +99,7 @@ Dans `electron/main.cjs` :
     temporaire borné et la CSP.
 - `npm run verify:sculta-ui` vérifie le repli PNG/SVG sans WebGL, le GLB temporaire et les
   visualiseurs Atelier, Chat et Journal ; `NEXUS_VERIFY_WEBGL=1 npm run verify:sculta-ui` vérifie
-  WebGL 2 réel, WebGPU + TSL, les interactions, le clic souris Raycaster et le glissement
+  WebGL 2 réel, les interactions, le clic souris Raycaster et le glissement
   OrbitControls dans le canevas, un GLB Draco + KTX2 Basis, un GLB animé et l’AnimationMixer
   (mouvement en lecture, image figée en pause).
 - `npm run verify:pages-ui` vérifie le repli de la carte 3D ; `NEXUS_VERIFY_WEBGL=1 npm run

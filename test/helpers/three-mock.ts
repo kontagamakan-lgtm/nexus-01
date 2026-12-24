@@ -12,15 +12,11 @@ export const threeState: any = {
   outlinePasses: [] as any[],
   mixers: [] as any[],
   pmrem: [] as any[],
-  webgpuRenderers: [] as any[],
   rooms: [] as any[],
   resizeObservers: [] as any[],
   webglContext: { createVertexArray() {} } as any,
-  gpuBackend: 'webgpu' as 'webgpu' | 'webgl',
-  webgpuInitError: false,
   postError: false,
   envError: false,
-  haloError: false,
   viewHelperClick: false,
   rayHits: [] as any[],
 };
@@ -243,13 +239,6 @@ export class MeshStandardMaterial extends Material {
 }
 export class MeshBasicMaterial extends Material {}
 export class LineBasicMaterial extends Material {}
-export class MeshBasicNodeMaterial extends MeshBasicMaterial {
-  colorNode: any = null;
-  constructor(options: Record<string, any> = {}) {
-    if (threeState.haloError) throw new Error('Halo TSL indisponible');
-    super(options);
-  }
-}
 
 export class Mesh extends Object3D {
   isMesh = true;
@@ -505,41 +494,6 @@ export class WebGLRenderer {
   }
 }
 
-export class WebGPURenderer {
-  domElement: any;
-  backend: any;
-  rendered = 0;
-  lastScene: any = null;
-  lastCamera: any = null;
-  disposed = false;
-  localClippingEnabled = false;
-  size: any = null;
-  constructor(options: any = {}) {
-    this.domElement = options.canvas;
-    this.backend = { isWebGPUBackend: threeState.gpuBackend === 'webgpu' };
-    threeState.webgpuRenderers.push(this);
-  }
-  async init() {
-    if (threeState.webgpuInitError) throw new Error('WebGPU indisponible');
-  }
-  getContext() {
-    return threeState.webglContext;
-  }
-  setPixelRatio() {}
-  setSize(width: number, height: number) {
-    this.size = [width, height];
-  }
-  setClearColor() {}
-  render(scene: any, camera: any) {
-    this.rendered += 1;
-    this.lastScene = scene;
-    this.lastCamera = camera;
-  }
-  dispose() {
-    this.disposed = true;
-  }
-}
-
 export class OrbitControlsMock {
   target = new Vector3();
   enableDamping = true;
@@ -689,16 +643,13 @@ export function resetThreeState(): void {
   threeState.sourceError = null;
   for (const key of [
     'renderers', 'controls', 'viewHelpers', 'css2d', 'composers', 'outlinePasses',
-    'mixers', 'pmrem', 'webgpuRenderers', 'rooms', 'resizeObservers', 'rayHits',
+    'mixers', 'pmrem', 'rooms', 'resizeObservers', 'rayHits',
   ]) {
     threeState[key].length = 0;
   }
   threeState.webglContext = { createVertexArray() {} };
-  threeState.gpuBackend = 'webgpu';
-  threeState.webgpuInitError = false;
   threeState.postError = false;
   threeState.envError = false;
-  threeState.haloError = false;
   threeState.viewHelperClick = false;
 }
 
@@ -738,19 +689,6 @@ export const threeMock = {
   },
   ACESFilmicToneMapping: 4,
   LoopRepeat: 2201,
-  BackSide: 1,
-};
-
-export const webgpuMock = {
-  WebGPURenderer,
-  PMREMGenerator,
-  MeshBasicNodeMaterial,
-};
-
-export const tslMock = {
-  color(value: any) {
-    return { value };
-  },
 };
 
 export async function loadModelSourceMock() {
