@@ -119,7 +119,7 @@ function list() {
 /** Import manuel d’éléments du pack (tous si items est vide). */
 function importItems(dataDir, input = {}) {
   const catalog = list();
-  if (catalog.manifest && !catalog.manifestStatus.ok) {
+  if (!catalog.manifestStatus.ok) {
     audit.logEvent(dataDir, 'enquete_import_blocked', { problems: catalog.manifestStatus.problems.slice(0, 5) });
     throw new ValidationError(`Manifeste du pack invalide : ${catalog.manifestStatus.problems[0] || 'empreinte différente'}.`);
   }

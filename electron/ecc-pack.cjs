@@ -85,12 +85,15 @@ function list() {
     const relative = `commands/${file}`;
     items.push(describeItem('command', relative, readPackFile(relative)));
   }
-  const manifest = packManifest.readManifest(root) || packManifest.manifestFor(root, { id: 'ecc', title: 'Pack ECC adapté', version: '1.0.0', license: 'MIT', attribution: ATTRIBUTION });
+  const declared = packManifest.readManifest(root);
+  const verification = declared
+    ? packManifest.verifyManifest(root, declared)
+    : { ok: false, problems: ['Manifeste absent.'], checked: 0 };
   return {
     license: 'MIT',
     attribution: ATTRIBUTION,
-    manifest,
-    manifestStatus: packManifest.verifyManifest(root, manifest),
+    manifest: declared,
+    manifestStatus: verification,
     items,
     limits: {
       maxSkills: skills.MAX_SKILLS,
@@ -105,6 +108,10 @@ function list() {
 /** Import manuel d’éléments du pack (tous si items est vide). */
 function importItems(dataDir, input = {}) {
   const catalog = list();
+  if (!catalog.manifestStatus.ok) {
+    audit.logEvent(dataDir, 'ecc_import_blocked', { problems: catalog.manifestStatus.problems.slice(0, 5) });
+    throw new ValidationError(`Manifeste du pack invalide : ${catalog.manifestStatus.problems[0] || 'empreinte différente'}.`);
+  }
   const wanted = Array.isArray(input.items) && input.items.length > 0
     ? input.items.map((id) => String(id)).slice(0, MAX_IMPORT_ITEMS)
     : catalog.items.map((item) => item.id).slice(0, MAX_IMPORT_ITEMS);

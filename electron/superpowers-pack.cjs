@@ -124,7 +124,7 @@ function list() {
 /** Import manuel d’éléments du pack (tous si items est vide). */
 function importItems(dataDir, input = {}) {
   const catalog = list();
-  if (catalog.manifest && !catalog.manifestStatus.ok) {
+  if (!catalog.manifestStatus.ok) {
     audit.logEvent(dataDir, 'superpowers_import_blocked', {
       problems: catalog.manifestStatus.problems.slice(0, 5),
     });
