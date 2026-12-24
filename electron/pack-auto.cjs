@@ -38,6 +38,7 @@ const PACKS = [
   { source: 'vibe-trading', module: require('./vibe-trading-pack.cjs') },
   { source: 'unslop-anything', module: require('./unslop-anything-pack.cjs') },
   { source: 'freefall', module: require('./freefall-pack.cjs') },
+  { source: 'open-llm-vtuber', module: require('./open-llm-vtuber-pack.cjs') },
 ];
 
 function readPackItem(module, item) {

@@ -392,3 +392,22 @@ artefacts sont chiffrés (DPAPI / AES-256-GCM) ; sans chiffrement Windows dispon
   CLI/plugins, les workflows, la recherche, les tests et les assets sont écartés ; les
   écritures proposées dans `.unslop-anything/` demandent l’accord de l’utilisateur.
   Toujours 62 outils agent, 12 onglets et 21 scénarios par défaut.
+
+- Open-LLM-VTuber (pack Markdown statique, aucun outil agent, aucun onglet, aucun scénario) :
+  `packs/open-llm-vtuber/` adapte en français des concepts de compagnon vocal, présence,
+  perception consentie et présence proactive d’`Open-LLM-VTuber/Open-LLM-VTuber`
+  (MIT, © 2025 Yi-Ting Chiu, commit `992309c0aa19845960228f880013d4685fde93b5`,
+  version source `v1.2.1`) avec 5 compétences (méthode, compagnon vocal, présence sobre,
+  perception consentie, présence proactive) et 4 commandes `/compagnon`, `/compagnon-voix`,
+  `/compagnon-ecran` et `/compagnon-pauses`. `electron/open-llm-vtuber-pack.cjs` gère liste,
+  synchronisation automatique au démarrage avec import manuel disponible, manifeste et
+  épingles SHA-256, audit `open_llm_vtuber_import` / `open_llm_vtuber_import_blocked`,
+  refus d’écraser une entrée existante et source `open-llm-vtuber` distincte de
+  l’auto-évolution ; canaux `open-llm-vtuber:list` et `open-llm-vtuber:import`, pont
+  `src/lib/types-open-llm-vtuber.ts` + `src/lib/ipc-open-llm-vtuber.ts`, carte dans la Revue.
+  Live2D/Cubism, modèles et assets d’exemple sous licence séparée, fenêtre transparente
+  cliquable à travers, VAD/micro permanent, streaming et interruption temps réel,
+  fournisseurs cloud, serveur WebSocket/frontend web, Docker, adaptateurs HumeAI/Letta/Mem0,
+  mémoire externe automatique, personnages YAML, fonds, sons, live Bilibili, caméra
+  permanente, scripts et boucle autonome sont écartés. Toujours 62 outils agent, 12 onglets
+  et 21 scénarios par défaut.

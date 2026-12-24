@@ -259,6 +259,21 @@ export function sampleVibeTradingPack(patch: Record<string, any> = {}): any {
   };
 }
 
+export function sampleOpenLlmVtuberPack(patch: Record<string, any> = {}): any {
+  return {
+    id: 'open-llm-vtuber', title: 'Pack Open-LLM-VTuber', version: '1.0.0', license: 'MIT',
+    attribution: 'Adaptation française des concepts de compagnon vocal, présence et perception d’Open-LLM-VTuber (github.com/Open-LLM-VTuber/Open-LLM-VTuber), commit 992309c0aa19845960228f880013d4685fde93b5, version source v1.2.1, Copyright (c) 2025 Yi-Ting Chiu, licence MIT. Markdown seul, sans Live2D ni cloud, source distincte de l’auto-évolution, aucun outil ni droit nouveau.',
+    manifestStatus: { ok: true, problems: [], checked: 2, total: 2 },
+    manifest: null,
+    limits: { maxSkills: Number.MAX_SAFE_INTEGER, maxCommands: Number.MAX_SAFE_INTEGER, maxSkillChars: 200000, maxCommandChars: 100000, maxImportItems: 32 },
+    items: [
+      { id: 'skill:methode-open-llm-vtuber', kind: 'skill', name: 'methode-open-llm-vtuber', title: 'Méthode Open-LLM-VTuber : compagnon vocal local, présence et limites', description: 'Point d’entrée du pack Open-LLM-VTuber adapté à NEXUS-01.', chars: 2400, maxChars: 200000, valid: true, error: '', findings: [] },
+      { id: 'command:compagnon-voix', kind: 'command', name: 'compagnon-voix', title: '/compagnon-voix', description: 'Commande Open-LLM-VTuber : préparer un échange vocal local.', chars: 610, maxChars: 100000, valid: true, error: '', findings: [] },
+    ],
+    ...patch,
+  };
+}
+
 export function sampleMailflarePack(patch: Record<string, any> = {}): any {
   return {
     id: 'mailflare', title: 'Pack Mailflare', version: '1.0.0', license: 'AGPL-3.0',
@@ -483,6 +498,8 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'autohedgePack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack AutoHedge', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'vibeTradingPack.list': return sampleVibeTradingPack();
     case 'vibeTradingPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Vibe-Trading', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
+    case 'openLlmVtuberPack.list': return sampleOpenLlmVtuberPack();
+    case 'openLlmVtuberPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Open-LLM-VTuber', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'unslopPack.list': return sampleUnslopPack();
     case 'unslopPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Unslop Anything', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'freefall.list': return sampleFreefallPack();

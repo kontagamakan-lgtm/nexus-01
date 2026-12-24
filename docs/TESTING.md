@@ -638,3 +638,10 @@ Les scripts de vérification coupent WebGL par défaut (`disable-gpu`, `disable-
   12 onglets / 21 scénarios. Les cas de contrôle repris de `tests/edits.md` servent de
   fixtures, sans embarquement fonctionnel.
 - Aucun appel réseau, aucun script et aucun modèle réel ne sont nécessaires.
+
+- `npx vitest run test/open-llm-vtuber-pack.test.ts` : catalogue de 9 éléments (5 compétences
+  et 4 commandes), manifeste SHA-256, audit d’extension, absence de Live2D, asset ou script,
+  import avec 9 épingles `pack: open-llm-vtuber` et audit `open_llm_vtuber_import`,
+  non-écrasement et auto-évolution inchangée, canaux `open-llm-vtuber:list` et
+  `open-llm-vtuber:import`, carte Revue avec import par sélection, invariants 62 outils,
+  12 onglets et 21 scénarios.

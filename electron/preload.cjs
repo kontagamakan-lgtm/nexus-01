@@ -475,6 +475,10 @@ contextBridge.exposeInMainWorld('nexus', {
     modelCapabilities: () => invoke('freefall:model-capabilities'),
     markTiming: (payload) => invoke('freefall:timing-mark', payload),
   },
+  openLlmVtuberPack: {
+    list: () => invoke('open-llm-vtuber:list'),
+    importItems: (items, allowRepin) => invoke('open-llm-vtuber:import', { items, allowRepin: allowRepin === true }),
+  },
   ytdlp: {
     status: () => invoke('ytdlp:status'),
     inspect: (url) => invoke('ytdlp:inspect', { url }),

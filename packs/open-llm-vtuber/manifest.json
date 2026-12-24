@@ -1,0 +1,92 @@
+{
+  "manifestVersion": 1,
+  "packVersion": "1.0.0",
+  "id": "open-llm-vtuber",
+  "title": "Pack Open-LLM-VTuber",
+  "license": "MIT",
+  "attribution": "Adaptation française des concepts de compagnon vocal, présence et perception d’Open-LLM-VTuber (github.com/Open-LLM-VTuber/Open-LLM-VTuber), commit 992309c0aa19845960228f880013d4685fde93b5, version source v1.2.1, Copyright (c) 2025 Yi-Ting Chiu, licence MIT. Markdown seul, sans Live2D ni cloud, source distincte de l’auto-évolution, aucun outil ni droit nouveau.",
+  "items": [
+    {
+      "kind": "skill",
+      "file": "skills/compagnon-perception.md",
+      "name": "compagnon-perception",
+      "title": "Perception consentie : écran, image et documents locaux",
+      "description": "Observe uniquement ce que l’utilisateur joint ou capture avec les outils NEXUS existants. Aucune caméra ni capture automatique, aucun fichier brut envoyé au fournisseur.",
+      "chars": 2141,
+      "sha256": "b8009eafe8935167886228919687da51cb058931cbba3b1ec271c6373bdf6261"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/compagnon-presence.md",
+      "name": "compagnon-presence",
+      "title": "Présence du compagnon : fiche, pensées séparées et émotions sobres",
+      "description": "Construit une fiche de personnage et un format de réponse séparant texte parlé, note interne et émotion. Sans Live2D, sans manipulation ni dépendance affective.",
+      "chars": 2306,
+      "sha256": "7ff62b68aa35814a976163f9ab6b7c7d588422ea1f58669717db2d6ea9a8a535"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/compagnon-proactif.md",
+      "name": "compagnon-proactif",
+      "title": "Présence proactive : routines, notifications et silence",
+      "description": "Cadre une présence proactive avec les routines et notifications existantes de NEXUS-01. Opt-in, horaires calmes, fréquence limitée, aucune action automatique.",
+      "chars": 2284,
+      "sha256": "a268e3eac5630c1a566650276b8241495f4f40af4ee502ac51ecef992b7cb627"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/compagnon-vocal.md",
+      "name": "compagnon-vocal",
+      "title": "Compagnon vocal local : dicter, répondre, lire et interrompre",
+      "description": "utilise la dictée whisper.cpp locale et la lecture Windows ou Chatterbox locale sur clic. Aucun micro permanent, aucun flux cloud, aucune voix inventée sans consentement.",
+      "chars": 2279,
+      "sha256": "fd32309471ea7a69b2c82eafcea6934b4bd7e7de6e84a797f8daedd5bdc68ca0"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/methode-open-llm-vtuber.md",
+      "name": "methode-open-llm-vtuber",
+      "title": "Méthode Open-LLM-VTuber : compagnon vocal local, présence et limites",
+      "description": "Point d’entrée du pack Open-LLM-VTuber adapté à NEXUS-01. Relie voix locale, présence, perception consentie et routines sans Live2D, cloud ni droit nouveau.",
+      "chars": 2917,
+      "sha256": "7b185b379d86b00ca412eada18f4e0c01f4c7f2f46be98d8bd1ad3148d247d14"
+    },
+    {
+      "kind": "command",
+      "file": "commands/compagnon-ecran.md",
+      "name": "compagnon-ecran",
+      "title": "/compagnon-ecran",
+      "description": "Analyser uniquement un écran, une image ou un document joint ou capturé sur clic, avec masquage des secrets et sans caméra ni capture automatique.",
+      "chars": 1002,
+      "sha256": "5c8d8c22d2f2ed5578394bd5ab56c4f7c70312dbc09931d24b4f775111564a6e"
+    },
+    {
+      "kind": "command",
+      "file": "commands/compagnon-pauses.md",
+      "name": "compagnon-pauses",
+      "title": "/compagnon-pauses",
+      "description": "Proposer une routine ou une notification avec objectif, horaires calmes, fréquence maximale et accord explicite, sans action automatique ni démon.",
+      "chars": 1009,
+      "sha256": "9b8c393bb3d995f1f547bde4b5a4e06ff52a6ea14b47ec6c4c9d99dac0a19d22"
+    },
+    {
+      "kind": "command",
+      "file": "commands/compagnon-voix.md",
+      "name": "compagnon-voix",
+      "title": "/compagnon-voix",
+      "description": "Préparer un échange vocal local sur clic avec la dictée whisper.cpp et la lecture Windows ou Chatterbox déjà présentes, sans micro permanent ni service cloud.",
+      "chars": 1014,
+      "sha256": "af5c12964b74991d21e52e8fbebda964ef9e68deabf4263aa0c85bd269a2ca29"
+    },
+    {
+      "kind": "command",
+      "file": "commands/compagnon.md",
+      "name": "compagnon",
+      "title": "/compagnon",
+      "description": "Créer une fiche de compagnon locale avec un ton, des limites et un format de réponse séparant texte parlé, note interne et émotion, sans Live2D ni auto-évolution modifiée.",
+      "chars": 1019,
+      "sha256": "5da21c8e3eba9bd45212f32c8bc8241b96371379904c4b15f93ee5ecfe34c35a"
+    }
+  ],
+  "count": 9
+}

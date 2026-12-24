@@ -417,3 +417,10 @@ contacter le mainteneur du dépôt en privé.
   outil agent, onglet, scénario, hook, MCP ni détecteur automatique ajouté. Toujours
   62 outils agent, 12 onglets et 21 scénarios par défaut.
 - Vérifications Unslop Anything : `npx vitest run test/unslop-anything-pack.test.ts`.
+
+- Vérifications Open-LLM-VTuber : `npx vitest run test/open-llm-vtuber-pack.test.ts`.
+  Le pack Markdown `packs/open-llm-vtuber/` ne contient ni Live2D, ni asset, ni script ;
+  l’import refuse un manifeste altéré, n’écrase aucune entrée, épingle SHA-256, audite
+  `open_llm_vtuber_import` / `open_llm_vtuber_import_blocked` avec source distincte de
+  l’auto-évolution ; aucun outil, onglet, scénario, micro permanent, caméra, cloud ou
+  accès réseau ajouté. Toujours 62 outils agent, 12 onglets et 21 scénarios par défaut.

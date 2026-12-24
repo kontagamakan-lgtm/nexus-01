@@ -23,6 +23,7 @@ const mailflarePack = require('./mailflare-pack.cjs');
 const autohedgePack = require('./autohedge-pack.cjs');
 const vibeTradingPack = require('./vibe-trading-pack.cjs');
 const unslopPack = require('./unslop-anything-pack.cjs');
+const openLlmVtuberPack = require('./open-llm-vtuber-pack.cjs');
 const stickmanPack = require('./stickman-pack.cjs');
 const stickmanScenario = require('./stickman-scenario.cjs');
 const designPassports = require('./design-passports.cjs');
@@ -88,6 +89,8 @@ function registerDecepticon({ handle, dataDir, store, requests }) {
   registerChannel('vibe-trading:import', (payload) => vibeTradingPack.importItems(dataDir, payload || {}));
   registerChannel('unslop:list', () => unslopPack.list());
   registerChannel('unslop:import', (payload) => unslopPack.importItems(dataDir, payload || {}));
+  registerChannel('open-llm-vtuber:list', () => openLlmVtuberPack.list());
+  registerChannel('open-llm-vtuber:import', (payload) => openLlmVtuberPack.importItems(dataDir, payload || {}));
   registerChannel('stickman:eval-scenario', () => stickmanScenario.addStickmanScenario(dataDir));
   registerChannel('design:passports-list', (payload) => designPassports.list(dataDir, settings(), payload || {}));
   registerChannel('design:passports-save', (payload) => designPassports.save(dataDir, settings(), payload || {}));
