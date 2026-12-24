@@ -14,6 +14,7 @@ const WIPE_TARGETS = [
   'doc-index.sqlite-journal',
   'doc-index.json',
   'project-memory.json',
+  'memory-bank.json',
   'proposals.json',
   'skills.json',
   'commands.json',

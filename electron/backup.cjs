@@ -136,6 +136,7 @@ function create(dataDir, options = {}) {
     'vault.enc',
     'vault-audit.jsonl',
     'project-memory.json',
+    'memory-bank.json',
     'sculta-library.json',
     'skills.json',
     'commands.json',
@@ -379,7 +380,7 @@ async function drill(dataDir, name) {
       'skills.json', 'commands.json', 'skills-usage.json', 'commands-usage.json',
       'snapshots.json', 'trusted-projects.json', 'hooks.json', 'connections.json',
       'instincts.json', 'evals.json', 'skill-review.json', 'model-key-pools.json',
-      'infisical.json', 'affine-docs.json',
+      'infisical.json', 'affine-docs.json', 'memory-bank.json',
     ]) {
       const file = path.join(temp, name);
       if (!fs.existsSync(file)) continue;

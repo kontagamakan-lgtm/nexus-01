@@ -62,6 +62,8 @@ Pour garder des fichiers lisibles et testables, les responsabilités suivantes s
 | `electron/free-providers.cjs` | Catalogue unique des fournisseurs gratuits, filtres `/models`, avertissements et `allowNoKey` |
 | `electron/key-pool.cjs` | Pools de clés API par modèle, chiffrés, rotation sur quota ou refus |
 | `electron/memory-recall.cjs` | Lecture, classement et extraits des notes Obsidian |
+| `electron/memory-bank.cjs` | Mémoire apprenante locale inspirée de Hindsight : banques isolées, retain/recall/reflect, observations avec preuves, modèles mentaux, masquage des secrets |
+| `electron/ipc-memory-bank.cjs` | Canaux IPC `memory-bank:*` de la mémoire apprenante, sans nouvel outil agent |
 | `electron/store-settings.cjs` | Réglages masqués et bornes de taille du cerveau |
 | `electron/store-export.cjs` | Export JSON chiffré et écriture atomique |
 | `electron/sculta-utils.cjs` | Nettoyage des formats, profils d’impression et sortie JSON |
@@ -411,3 +413,5 @@ artefacts sont chiffrés (DPAPI / AES-256-GCM) ; sans chiffrement Windows dispon
   mémoire externe automatique, personnages YAML, fonds, sons, live Bilibili, caméra
   permanente, scripts et boucle autonome sont écartés. Toujours 62 outils agent, 12 onglets
   et 21 scénarios par défaut.
+
+- Hindsight (adaptation locale, sans service externe) : `electron/memory-bank.cjs` reprend les concepts de banques isolées, rétention de faits/expériences, rappel hybride (mots-clés, graphe de mots-clés, récence et fusion de rangs), observations consolidées avec preuves, modèles mentaux, réflexion locale et défense des secrets via `security.redactText`. Les notes actives de `project-memory.cjs` sont synchronisées comme faits monde ; les tâches, échanges, exécutions d’agent et décisions d’auto-évolution alimentent les expériences. Les opérations restent locales et chiffrées dans `memory-bank.json` (sauvegarde, restauration et effacement inclus), avec un budget de contexte borné. Le serveur Python/Docker/PostgreSQL, les embeddings cloud, les modèles de décision externes, les webhooks et le MCP Hindsight sont écartés : aucun réseau, aucun nouvel outil agent (toujours 62), aucun onglet (12) ni scénario (21) supplémentaire.

@@ -511,12 +511,20 @@ Ces parcours couvrent les nouveaux panneaux sans appel externe. Les traces, inst
 
 Vérification du 20 décembre 2026 dans Electron réel :
 
-- `npm run verify:viewer-webgl` (24 décembre 2026) : `ok: true`. Le visualiseur 3D local du
-  Journal s’ouvre, charge un GLB triangulaire local de 796 octets dans un vrai contexte WebGL 2
-  (`WebGL2RenderingContext`), puis affiche le canevas. La capture réelle du canevas contient
-  5 849 pixels clairs sur 438 326 (1,33 %), ce qui vérifie que le modèle est dessiné. Aucune
-  erreur console, aucune erreur de page et aucun arrêt du processus de rendu. Le fichier GLB et
-  la bibliothèque CAO locale restent intacts.
+- `npm run verify:viewer-webgl` (24 décembre 2026) : `ok: true`. Le script démarre Electron avec
+  le vrai preload et le vrai backend dans un dossier temporaire, sans appel externe ni fichier
+  utilisateur. Il crée une entrée locale « Petit triangle GLB », ouvre le Journal, clique sur
+  « Ouvrir le visualiseur 3D » et charge un petit GLB triangulaire local via le champ de fichier.
+  Il attend `data-viewer-status="ready"`, `data-viewer-engine="webgl"`, un canevas non vide,
+  `Moteur actif : WebGLRenderer WebGL 2`, le nom du fichier, l’absence de repli
+  (`data-viewer-fallback="webgl2"` ou `"error"`) et de `role="alert"`, puis vérifie un contexte
+  `WebGL2RenderingContext` réel non perdu. Après deux images dessinées, la capture réelle du
+  canevas doit contenir plus de 0,2 % de pixels clairs et plus de 0,1 % de pixels colorés. Enfin,
+  le script vérifie l’absence d’erreur console et d’erreur de page (`render-process-gone` ou
+  `did-fail-load`). Les résultats sont imprimés dans la ligne `VIEWER_WEBGL {...}` avec les
+  compteurs de pixels clairs, colorés et totaux. Dernier passage : capture 917 × 478,
+  4 956 pixels clairs sur 438 326 (1,131 %) et 4 413 pixels colorés (1,007 %), au-dessus des
+  seuils de 0,2 % et 0,1 %.
 - `npm run verify:sculta-ui` (sans WebGL) : `ok: true`. Le visualiseur de l’Atelier affiche le
   repli PNG/SVG avec `WebGL 2 indisponible`, le GLB temporaire est valide (`glTF` version 2,
   SHA-256, fichier supprimé), `includeModel: false` le désactive, un GLB invalide ou de 9 Mo est

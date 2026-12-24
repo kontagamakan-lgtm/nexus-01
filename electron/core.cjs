@@ -16,6 +16,7 @@ const { buildChatMessages } = require('./history.cjs');
 const { pickTargets, evolve } = require('./core-evolution.cjs');
 const ai = require('./ai.cjs');
 const memory = require('./memory.cjs');
+const memoryBank = require('./memory-bank.cjs');
 const skills = require('./skills.cjs');
 const {
   SYSTEM_PROMPT,
@@ -435,11 +436,12 @@ async function runTaskInner(store, input, options, runId, controller) {
   assertBudget(store, settings, chosen.length + (!comparison3d && settings.autoJudge ? 1 : 0));
   const emit = streamEmitter({ ...input, runId }, options);
   const memoryContext = await memory.recall(settings, prompt);
+  const bankContext = options?.dataDir ? memoryBank.promptContext(options.dataDir, prompt, 1200) : '';
   const scultaHint = scultaPromptHint(settings, comparison3d, targetDimensions);
   const messages = [
     {
       role: 'system',
-      content: [systemPromptFor(settings), scultaHint, memoryContext].filter(Boolean).join('\n\n'),
+      content: [systemPromptFor(settings), scultaHint, memoryContext, bankContext].filter(Boolean).join('\n\n'),
     },
     { role: 'user', content: prompt },
   ];
@@ -485,6 +487,7 @@ async function runTaskInner(store, input, options, runId, controller) {
         });
       });
       void memory.queueTask(store.getSettings(), stoppedTask);
+      memoryBank.recordTask(options?.dataDir, stoppedTask);
       return {
         task: stoppedTask,
         results,
@@ -547,6 +550,7 @@ async function runTaskInner(store, input, options, runId, controller) {
       });
     });
     void memory.queueTask(store.getSettings(), stoppedTask);
+    memoryBank.recordTask(options?.dataDir, stoppedTask);
     return {
       task: stoppedTask,
       results: stoppedResults,
@@ -600,6 +604,7 @@ async function runTaskInner(store, input, options, runId, controller) {
 
   noteParallelSuccess(answers);
   void memory.queueTask(store.getSettings(), task);
+  memoryBank.recordTask(options?.dataDir, task);
   return { task, results, category, ranking_note: comparison3d ? COMPARISON_3D_NOTE : RANKING_NOTE };
 }
 
@@ -711,13 +716,14 @@ async function runChatInner(store, input, options, runId, controller) {
   const selectedSkill = chosenSkillContext(input, options);
   const emit = streamEmitter({ ...input, runId }, options);
   const memoryContext = await memory.recall(settings, message);
+  const bankContext = options?.dataDir ? memoryBank.promptContext(options.dataDir, message, 1200) : '';
   const scultaHint = scultaPromptHint(settings, comparison3d, targetDimensions);
   const attachmentContext = attachmentSystemContext(chatAttachments);
   // Memoire bornee : les derniers messages gardent le fil de la conversation.
   const messages = buildChatMessages(
     store.listChat(80),
     message,
-    [systemPromptFor(settings), scultaHint, memoryContext, selectedSkill?.prompt, attachmentContext]
+    [systemPromptFor(settings), scultaHint, memoryContext, bankContext, selectedSkill?.prompt, attachmentContext]
       .filter(Boolean)
       .join('\n\n'),
   );
@@ -796,6 +802,7 @@ async function runChatInner(store, input, options, runId, controller) {
       });
     });
     void memory.queueChat(store.getSettings(), userMsg, agentMsg);
+    memoryBank.recordChat(options?.dataDir, userMsg, agentMsg);
     return {
       stopped: true,
       userMsg,
@@ -855,6 +862,7 @@ async function runChatInner(store, input, options, runId, controller) {
 
   noteParallelSuccess(answers);
   void memory.queueChat(store.getSettings(), userMsg, agentMsg);
+  memoryBank.recordChat(options?.dataDir, userMsg, agentMsg);
   return { userMsg, agentMsg, results, judge: judge ? judge.name : '' };
 }
 

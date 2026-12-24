@@ -50,7 +50,7 @@ const libraryPack = require('./library-pack.cjs');
 const modelPresets = require('./model-presets.cjs');
 const freeProviders = require('./free-providers.cjs');
 const keyPool = require('./key-pool.cjs');
-const { registerChatAttachment, chatAttachments } = require('./ipc-chat.cjs');
+const { registerChatAttachment, chatAttachments } = require('./ipc-chat.cjs'); const { registerMemoryBank } = require('./ipc-memory-bank.cjs');
 function register({ app, openLog, exportData, importData, services = {}, devUrl = '' }) {
   const dataDir = services.dataDir || path.dirname(store.dbFile());
   const toolbox = services.toolbox;
@@ -416,7 +416,7 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   handle('run:cancel', (payload) => core.cancelRun(payload?.runId));
 
   handle('tasks:list', () => store.listTasks(20));
-  handleStream('tasks:run', (payload, emit) => core.runTask(store, payload, { onDelta: emit, requests, sculta: services.sculta || sculta }));
+  handleStream('tasks:run', (payload, emit) => core.runTask(store, payload, { onDelta: emit, requests, sculta: services.sculta || sculta, dataDir }));
 
   handle('chat:list', () => store.listChat(200));
   handleStream('chat:send', (payload, emit) => core.runChat(store, { ...(payload || {}), attachments: chatAttachments.resolve(payload?.attachmentIds) }, { onDelta: emit, requests, sculta: services.sculta || sculta, dataDir }));
@@ -994,6 +994,6 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   registerTools({ handle, dataDir, store, requests, services });
   // Téléchargement de médias contrôlé par yt-dlp (optionnel, sans nouvel outil agent).
   registerYtdlp({ handle, dataDir, store, requests, services });
-  registerChatAttachment({ handle, dialog });
+  registerChatAttachment({ handle, dialog }); registerMemoryBank({ handle, dataDir });
 }
 module.exports = { register };

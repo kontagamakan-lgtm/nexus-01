@@ -4,7 +4,7 @@ import { act, createElement, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ToastProvider from '../src/components/Toast';
-import { installUiBridge, type UiBridge } from './helpers/ui-bridge';
+import { installUiBridge, sampleMemoryBankStatus, type UiBridge } from './helpers/ui-bridge';
 import ApprovalHost from '../src/components/ApprovalHost';
 import FullBackups from '../src/components/FullBackups';
 import LocalBackups from '../src/components/LocalBackups';
@@ -630,6 +630,55 @@ describe('MemoryPanel', () => {
     mount(createElement(MemoryPanel));
     await flush(10);
     expect(document.body.textContent).toContain('Mémoire indisponible');
+  });
+
+  it('affiche et pilote la mémoire apprenante locale', async () => {
+    bridge.handlers['projectMemory.list'] = vi.fn(async () => ({ ok: true, data: [] }));
+    bridge.handlers['memoryBank.status'] = vi.fn(async () => ({ ok: true, data: sampleMemoryBankStatus() }));
+    bridge.handlers['memoryBank.refresh'] = vi.fn(async () => ({ ok: true, data: sampleMemoryBankStatus({ memoryCount: 3 }) }));
+    bridge.handlers['memoryBank.defineModel'] = vi.fn(async (payload: any) => ({
+      ok: true,
+      data: {
+        ok: true,
+        model: { id: 'model-x', name: payload.name || 'Modèle', question: payload.question, answer: '- Preuve test', sources: 1, default: false, updatedAt: '2026-12-24T10:00:00.000Z' },
+        status: sampleMemoryBankStatus(),
+      },
+    }));
+    bridge.handlers['memoryBank.reflect'] = vi.fn(async (payload: any) => ({
+      ok: true,
+      data: {
+        bankId: 'principal', query: payload.query, answer: '## Réflexion locale\n- Observation test.',
+        confidence: 0.62, evidence: [{ memoryId: 'm1', quote: 'Tâche code réussie', at: '2026-12-24T10:00:00.000Z' }],
+        traits: { skepticism: 0.5, literalism: 0.5, empathy: 0.5 },
+      },
+    }));
+    mount(createElement(MemoryPanel));
+    await flush(15);
+    expect(document.body.textContent).toContain('Mémoire apprenante locale');
+    expect(document.body.textContent).toContain('tâches:code : 1 réussite');
+    expect(document.body.textContent).toContain('« Tâche code réussie »');
+
+    await clickButton(/Actualiser les modèles/);
+    await flush(10);
+    expect(bridge.handlers['memoryBank.refresh']).toHaveBeenCalled();
+    expect(document.body.textContent).toContain('Modèles mentaux actualisés.');
+
+    await setField(inputById('bank-model-name'), 'Préférences');
+    await setField(inputById('bank-model-question'), 'Quelles préférences ?');
+    await clickButton(/Ajouter le modèle mental/);
+    await flush(10);
+    expect(bridge.handlers['memoryBank.defineModel']).toHaveBeenCalledWith(expect.objectContaining({ name: 'Préférences', question: 'Quelles préférences ?' }));
+    expect(document.body.textContent).toContain('Modèle mental ajouté.');
+
+    await clickButton(/Réfléchir/);
+    await flush(10);
+    expect(document.body.textContent).toContain('Écrivez une question pour la réflexion locale.');
+    await setField(inputById('bank-reflect'), 'Que sais-je ?');
+    await clickButton(/Réfléchir/);
+    await flush(10);
+    expect(bridge.handlers['memoryBank.reflect']).toHaveBeenCalledWith({ query: 'Que sais-je ?' });
+    expect(document.body.textContent).toContain('Réflexion locale');
+    expect(document.body.textContent).toContain('Observation test.');
   });
 });
 

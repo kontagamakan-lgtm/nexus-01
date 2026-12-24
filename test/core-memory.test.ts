@@ -39,6 +39,29 @@ type MemoryApi = {
   flush: () => Promise<void>;
 };
 
+type ArtifactsApi = {
+  init: (options: {
+    dir: string;
+    encrypt: (value: string) => Promise<string>;
+    decrypt: (value: string) => Promise<string>;
+  }) => Promise<{ ok: boolean }>;
+  writeText: (file: string, value: string) => void;
+  writeTextAsync: (file: string, value: string) => Promise<void>;
+  reset?: () => void;
+};
+
+type MemoryBankApi = {
+  flush: () => Promise<void>;
+  status: (dataDir: string) => {
+    observations: Array<{ statement: string }>;
+    recent: Array<{ content: string }>;
+  };
+};
+
+type ProjectMemoryApi = {
+  add: (dataDir: string, input: Settings) => { id: string };
+};
+
 type ProviderRequest = {
   method: string;
   url: string;
@@ -59,6 +82,9 @@ type LocalProvider = {
 const store = require('../electron/store.cjs') as StoreApi;
 const core = require('../electron/core.cjs') as CoreApi;
 const memory = require('../electron/memory.cjs') as MemoryApi;
+const artifacts = require('../electron/artifacts.cjs') as ArtifactsApi;
+const memoryBank = require('../electron/memory-bank.cjs') as MemoryBankApi;
+const projectMemory = require('../electron/project-memory.cjs') as ProjectMemoryApi;
 
 // Marge pour une charge CPU locale ; le test vérifie aussi que la note n’est pas écrite avant flush.
 const MAX_RESPONSE_MS = 5000;
@@ -246,6 +272,151 @@ describe('écriture Obsidian non bloquante', () => {
       } finally {
         await provider.close();
       }
+    }
+  });
+
+  it(
+    'ne retarde pas la réponse quand l’écriture de la mémoire apprenante est lente',
+    { timeout: 30000 },
+    async () => {
+      const provider = await startLocalProvider();
+      const { dir } = await setup(provider.baseUrl);
+      const dataDir = path.join(dir, 'data');
+      const bridge = createRealCrypto();
+      const initialized = await artifacts.init({
+        dir: dataDir,
+        encrypt: bridge.encrypt,
+        decrypt: bridge.decrypt,
+      });
+      expect(initialized.ok).toBe(true);
+      projectMemory.add(dataDir, {
+        text: 'Règle projet pour la mémoire apprenante.',
+        scope: 'style',
+        confidence: 0.9,
+      });
+      const slowWriteMs = 1500;
+      let writes = 0;
+      const originalWrite = artifacts.writeTextAsync;
+      const slow = vi.spyOn(artifacts, 'writeTextAsync').mockImplementation(async (file, value) => {
+        if (path.basename(file) === 'memory-bank.json') {
+          writes += 1;
+          await new Promise<void>((resolve) => setTimeout(resolve, slowWriteMs));
+        }
+        await originalWrite(file, value);
+      });
+      try {
+        const taskStarted = performance.now();
+        const task = await core.runTask(
+          store,
+          { prompt: 'Test tâche avec mémoire apprenante lente', runId: 'slow-task-bank' },
+          { dataDir },
+        );
+        const taskElapsed = performance.now() - taskStarted;
+        expect(task.task.status).toBe('completed');
+        expect(writes).toBe(0);
+        expect(taskElapsed).toBeLessThan(slowWriteMs);
+        await memoryBank.flush();
+        expect(writes).toBeGreaterThan(0);
+
+        writes = 0;
+        const chatStarted = performance.now();
+        const chat = await core.runChat(
+          store,
+          { message: 'Test chat avec mémoire apprenante lente', runId: 'slow-chat-bank' },
+          { dataDir },
+        );
+        const chatElapsed = performance.now() - chatStarted;
+        expect(chat.agentMsg.content).toBe('Réponse rapide.');
+        expect(writes).toBe(0);
+        expect(chatElapsed).toBeLessThan(slowWriteMs);
+        await memoryBank.flush();
+        expect(writes).toBeGreaterThan(0);
+        const status = memoryBank.status(dataDir);
+        expect(status.observations.some((row) => row.statement.includes('Règle projet pour la mémoire apprenante'))).toBe(true);
+        expect(status.recent.some((row) => row.content.includes('Test tâche avec mémoire apprenante lente'))).toBe(true);
+        expect(status.recent.some((row) => row.content.includes('Test chat avec mémoire apprenante lente'))).toBe(true);
+      } finally {
+        slow.mockRestore();
+        await memoryBank.flush();
+        await memory.flush();
+        await store.flush();
+        artifacts.reset?.();
+        fs.rmSync(dir, { recursive: true, force: true });
+        await provider.close();
+      }
+    },
+  );
+
+  it('enchaîne deux tâches sans bloquer la seconde pendant une écriture mémoire lente', { timeout: 30000 }, async () => {
+    const provider = await startLocalProvider();
+    const { dir } = await setup(provider.baseUrl);
+    const dataDir = path.join(dir, 'data');
+    const bridge = createRealCrypto();
+    const initialized = await artifacts.init({
+      dir: dataDir,
+      encrypt: bridge.encrypt,
+      decrypt: bridge.decrypt,
+    });
+    expect(initialized.ok).toBe(true);
+    let releaseWrite!: () => void;
+    const writeGate = new Promise<void>((resolve) => {
+      releaseWrite = resolve;
+    });
+    let markStarted!: () => void;
+    const writeStarted = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    let writes = 0;
+    const originalWrite = artifacts.writeTextAsync;
+    const slow = vi.spyOn(artifacts, 'writeTextAsync').mockImplementation(async (file, value) => {
+      if (path.basename(file) === 'memory-bank.json') {
+        writes += 1;
+        if (writes === 1) {
+          markStarted();
+          await writeGate;
+        }
+      }
+      await originalWrite(file, value);
+    });
+    try {
+      const firstStarted = performance.now();
+      const first = await core.runTask(
+        store,
+        { prompt: 'Première tâche enchaînée', runId: 'chain-started' },
+        { dataDir },
+      );
+      expect(first.task.status).toBe('completed');
+      expect(performance.now() - firstStarted).toBeLessThan(2000);
+      await Promise.race([
+        writeStarted,
+        new Promise<void>((_, reject) => setTimeout(() => reject(new Error('Écriture mémoire non démarrée.')), 3000)),
+      ]);
+
+      const secondStarted = performance.now();
+      const second = await core.runTask(
+        store,
+        { prompt: 'Seconde tâche enchaînée', runId: 'chain-second' },
+        { dataDir },
+      );
+      expect(second.task.status).toBe('completed');
+      expect(performance.now() - secondStarted).toBeLessThan(1500);
+      expect(provider.requests).toHaveLength(2);
+      expect(writes).toBe(1);
+
+      releaseWrite();
+      await memoryBank.flush();
+      const status = memoryBank.status(dataDir);
+      expect(status.recent.some((row) => row.content.includes('Première tâche enchaînée'))).toBe(true);
+      expect(status.recent.some((row) => row.content.includes('Seconde tâche enchaînée'))).toBe(true);
+    } finally {
+      releaseWrite();
+      slow.mockRestore();
+      await memoryBank.flush();
+      await memory.flush();
+      await store.flush();
+      artifacts.reset?.();
+      fs.rmSync(dir, { recursive: true, force: true });
+      await provider.close();
     }
   });
 });

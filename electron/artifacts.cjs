@@ -9,6 +9,7 @@ const KEY_FILE = 'nexus-key.enc';
 
 const JSON_FILES = [
   'project-memory.json',
+  'memory-bank.json',
   'proposals.json',
   'schedules.json',
   'budget.json',
@@ -148,6 +149,26 @@ function writeRaw(file, data) {
   }
 }
 
+async function writeRawAsync(file, data) {
+  await fs.promises.mkdir(path.dirname(file), { recursive: true });
+  const tmp = nextTemp(file);
+  try {
+    await fs.promises.writeFile(tmp, data);
+    await fs.promises.rename(tmp, file);
+  } catch (err) {
+    try {
+      await fs.promises.unlink(tmp);
+    } catch {
+      /* temporaire déjà supprimé */
+    }
+    throw err;
+  }
+}
+
+async function writeTextAsync(file, value) {
+  await writeRawAsync(file, sealText(value));
+}
+
 function writeText(file, value) {
   writeRaw(file, sealText(value));
 }
@@ -158,6 +179,10 @@ function writeBuffer(file, value) {
 
 function readText(file) {
   return openText(fs.readFileSync(file, 'utf8'));
+}
+
+async function readTextAsync(file) {
+  return openText(await fs.promises.readFile(file, 'utf8'));
 }
 
 function readBuffer(file) {
@@ -653,9 +678,11 @@ module.exports = {
   isSealedText,
   isSealedBuffer,
   readText,
+  readTextAsync,
   readBuffer,
   readLines,
   writeText,
+  writeTextAsync,
   writeBuffer,
   writeLines,
   appendLine,

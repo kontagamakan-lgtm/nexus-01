@@ -1,6 +1,6 @@
 import type { ExternalToolInstallResult, ExternalToolsStatus } from './types-tools';
 import type { AffineDoc, AffineDocInput, AffineDocsList } from './types-affine';
-import { createTelegramApi, type TelegramBridge } from './ipc-telegram';
+import { createTelegramApi, type TelegramBridge } from './ipc-telegram'; import { createMemoryBankApi, type MemoryBankBridge } from './ipc-memory-bank';
 import { createYtdlpApi, type YtdlpBridge } from './ipc-ytdlp';
 import { createHumanizerApi, type HumanizerBridge } from './ipc-humanizer'; import { createFreefallApi, type FreefallBridge } from './ipc-freefall'; import { createUnslopApi, type UnslopBridge } from './ipc-unslop'; import { createSuperpowersApi, type SuperpowersBridge } from './ipc-superpowers'; import { createPaperclipApi, type PaperclipBridge } from './ipc-paperclip'; import { createOpenseoApi, type OpenseoBridge } from './ipc-openseo'; import { createGoalsRolesApi, type GoalsRolesBridge } from './ipc-goals-roles'; import { createArtexApi, type ArtexBridge } from './ipc-artex'; import { createUmamiApi, type UmamiBridge } from './ipc-umami'; import { createMailflareApi, type MailflareBridge } from './ipc-mailflare'; import { createAutohedgeApi, type AutohedgeBridge } from './ipc-autohedge'; import { createVibeTradingApi, type VibeTradingBridge } from './ipc-vibe-trading'; import { createOpenLlmVtuberApi, type OpenLlmVtuberBridge } from './ipc-open-llm-vtuber';
 import type {
@@ -223,7 +223,7 @@ interface NexusBridge {
     open: () => Promise<Envelope<{ ok: boolean; vault: string }>>;
     onWriteError: (callback: (error: MemoryWriteError) => void) => () => void;
   };
-  telegram: TelegramBridge;
+  telegram: TelegramBridge; memoryBank: MemoryBankBridge;
   stream: { onDelta: (callback: (delta: StreamDelta) => void) => () => void };
   evolve: {
     run: () => Promise<Envelope<{ generation: number; fitness: number; events: EventRow[]; genome: Record<string, unknown> }>>;
@@ -654,7 +654,7 @@ export const api = {
   stream: {
     onDelta: (callback: (delta: StreamDelta) => void) => bridge().stream.onDelta(callback),
   },
-  telegram: createTelegramApi(bridge, unwrap),
+  telegram: createTelegramApi(bridge, unwrap), memoryBank: createMemoryBankApi(bridge, unwrap),
   evolve: {
     run: () => unwrap(bridge().evolve.run()),
   },

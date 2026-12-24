@@ -5,7 +5,7 @@ const path = require('node:path');
 const { init: initLog, log } = require('./logger.cjs');
 const { AppError } = require('./errors.cjs');
 const store = require('./store.cjs');
-const memory = require('./memory.cjs');
+const memory = require('./memory.cjs'); const memoryBank = require('./memory-bank.cjs');
 const ipc = require('./ipc.cjs');
 const { createTelegramService } = require('./ipc-telegram.cjs');
 const { createTelegramAutoSync } = require('./telegram-auto.cjs');
@@ -661,6 +661,7 @@ if (!gotLock) {
       Promise.resolve(memory.flush()).catch((err) => {
         log.warn('Écriture des notes avant fermeture impossible', { message: err?.message });
       }),
+      Promise.resolve(memoryBank.flush()).catch((err) => log.warn('Mémoire apprenante non écrite avant fermeture', { message: err?.message })),
     ];
     Promise.all(pending).finally(() => app.quit());
   });

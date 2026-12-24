@@ -459,6 +459,41 @@ export function sampleMemoryStatus(patch: Record<string, any> = {}): any {
   };
 }
 
+export function sampleMemoryBankStatus(patch: Record<string, any> = {}): any {
+  return {
+    bankId: 'principal', name: 'Banque principale', context: '',
+    disposition: { skepticism: 0.5, literalism: 0.5, empathy: 0.5 },
+    banks: [{ id: 'principal', name: 'Banque principale', memories: 2, observations: 1, models: 1 }],
+    memoryCount: 2,
+    observations: [{
+      id: 'obs:experience:test', topic: 'tâches:code', topicKey: 'taches-code', kind: 'experience',
+      statement: 'tâches:code : 1 réussite(s) sur 1 expérience(s) évaluée(s).', proofCount: 1, support: 1, contradict: 0,
+      confidence: 0.62, evidence: [{ memoryId: 'm1', quote: 'Tâche code réussie', at: '2026-12-24T10:00:00.000Z', outcome: 'success' }],
+      createdAt: '2026-12-24T10:00:00.000Z', updatedAt: '2026-12-24T10:00:00.000Z',
+    }],
+    models: [{
+      id: 'project-rules', name: 'Règles du projet', question: 'Quelles règles et préférences durables guider le travail ?',
+      answer: '- Répondre en français.', sources: 1, default: true, updatedAt: '2026-12-24T10:00:00.000Z',
+    }],
+    recent: [{ id: 'm1', type: 'experience', content: 'Tâche code réussie', context: '', topic: 'tâches:code', timestamp: '2026-12-24T10:00:00.000Z', metadata: {}, redacted: false }],
+    limits: { memories: 400, observations: 120, models: 24 }, redacted: 0,
+    ...patch,
+  };
+}
+
+export function sampleMemoryBankRecall(patch: Record<string, any> = {}): any {
+  const status = sampleMemoryBankStatus();
+  return {
+    bankId: status.bankId,
+    query: patch.query || '',
+    memories: status.recent,
+    observations: status.observations,
+    models: status.models,
+    totals: { memories: status.memoryCount, observations: status.observations.length, models: status.models.length },
+    ...patch,
+  };
+}
+
 export function sampleTelegramStatus(patch: Record<string, any> = {}): any {
   return {
     configured: false, loggedIn: false, hasCredentials: false, accountName: '', channel: '',
@@ -540,6 +575,13 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'memory.setLimit': return sampleMemoryStatus({ limitMb: args[0] || 500 });
     case 'memory.disable': return sampleMemoryStatus({ enabled: false });
     case 'memory.open': return { ok: true, vault: 'C:/cerveau' };
+    case 'memoryBank.status': return sampleMemoryBankStatus(args[0]?.bankId ? { bankId: args[0].bankId } : {});
+    case 'memoryBank.refresh': return sampleMemoryBankStatus();
+    case 'memoryBank.recall': return sampleMemoryBankRecall(args[0] || {});
+    case 'memoryBank.reflect': return { bankId: 'principal', query: args[0]?.query || '', answer: '## Réflexion locale\n- Observation test.', confidence: 0.62, evidence: [{ memoryId: 'm1', quote: 'Tâche code réussie', at: '2026-12-24T10:00:00.000Z' }], traits: { skepticism: 0.5, literalism: 0.5, empathy: 0.5 } };
+    case 'memoryBank.defineModel': return { ok: true, model: { id: 'model-test', name: args[0]?.name || 'Modèle test', question: args[0]?.question || '', answer: '- Preuve test', sources: 1, default: false, updatedAt: '2026-12-24T10:00:00.000Z' }, status: sampleMemoryBankStatus() };
+    case 'memoryBank.forget': return { ok: true, removed: 1 };
+    case 'memoryBank.setDisposition': return { ok: true, disposition: { skepticism: 0.5, literalism: 0.5, empathy: 0.5 }, status: sampleMemoryBankStatus() };
     case 'telegram.status': return sampleTelegramStatus();
     case 'telegram.loginStart': return { codeSent: true, isCodeViaApp: true, codeLength: 5 };
     case 'telegram.loginCode': return { ok: true, status: sampleTelegramStatus({ loggedIn: true, hasCredentials: true, accountName: '@moi', pending: false }) };

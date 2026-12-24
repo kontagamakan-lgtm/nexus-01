@@ -15,7 +15,7 @@ const instructions = require('./instructions.cjs');
 const hooksModule = require('./hooks.cjs');
 const connections = require('./connections.cjs');
 const suggestions = require('./suggestions.cjs');
-const memoryModule = require('./memory.cjs');
+const memoryModule = require('./memory.cjs'); const memoryBank = require('./memory-bank.cjs');
 const artifacts = require('./artifacts.cjs');
 const checkpoints = require('./checkpoints.cjs');
 const autonomyGuard = require('./autonomy-guard.cjs');
@@ -199,7 +199,7 @@ function createAgent(options = {}) {
       costUsd: state.costUsd,
       resumed: Boolean(resumed),
     });
-    if (state.command === 'verifier') {
+    memoryBank.recordAgent(dataDir, state); if (state.command === 'verifier') {
       audit.logEvent(dataDir, 'verification_report', {
         runId: state.runId,
         status: state.status,
@@ -807,7 +807,7 @@ function createAgent(options = {}) {
         brainContext = '';
       }
     }
-    let projectInstructions = '';
+    const bankContext = dataDir ? memoryBank.promptContext(dataDir, prompt, 1400) : ''; let projectInstructions = '';
     try {
       projectInstructions = instructions.promptContext(dataDir, settings);
     } catch {
@@ -816,7 +816,7 @@ function createAgent(options = {}) {
     const contentParts = [prompt];
     if (memoryContext) contentParts.push('', 'MÉMOIRE PROJET (faits validés)', memoryContext);
     if (brainContext) contentParts.push('', 'CERVEAU OBSIDIAN (extraits pertinents)', brainContext);
-    const now = new Date().toISOString();
+    if (bankContext) contentParts.push('', bankContext); const now = new Date().toISOString();
     const state = {
       runId,
       prompt,

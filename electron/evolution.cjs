@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { ValidationError } = require('./errors.cjs');
 const memory = require('./memory.cjs');
+const memoryBank = require('./memory-bank.cjs');
 const artifacts = require('./artifacts.cjs');
 const { collectObservations, collectSafeSignals, readTraceEvents, safeToolForSkill } = require('./evolution-signals.cjs');
 const commands = require('./commands.cjs');
@@ -902,6 +903,7 @@ async function applyProposal(dataDir, settings = {}, id, deps = {}) {
     sha256: computedHash,
     snapshot: auditResult.snapshot,
   });
+  memoryBank.recordEvolution(dataDir, { outcome: 'success', actionType: action.type, title: proposal.title || action.title || action.key || '' });
   return { proposal, outcome, cyclesToday: store.cycles.count };
 }
 
@@ -936,6 +938,7 @@ async function rollbackApplied(dataDir, settings = {}, appliedId, deps = {}) {
   entry.rollbackOutcome = outcome;
   save(dataDir, store);
   audit.logEvent(dataDir, 'evolution_rolled_back', { id: entry.id, actionType: action.type });
+  memoryBank.recordEvolution(dataDir, { outcome: 'rollback', actionType: action.type, title: entry.title || '' });
   return { applied: entry, outcome };
 }
 
@@ -946,6 +949,7 @@ function rejectProposal(dataDir, id) {
   if (proposal.status !== 'proposed') throw new ValidationError('Cette proposition a déjà été traitée.');
   proposal.status = 'rejected';
   proposal.rejectedAt = new Date().toISOString();
+  memoryBank.recordEvolution(dataDir, { outcome: 'rejected', actionType: proposal.action?.type || '', title: proposal.title || '' });
   save(dataDir, store);
   return { proposal };
 }

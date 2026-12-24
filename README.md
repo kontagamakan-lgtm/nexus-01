@@ -240,6 +240,7 @@ le budget de contexte et les budgets d'appels sont bornés par les réglages.
 - **Planification** : tâches programmées une fois, chaque jour, chaque semaine ou à intervalle
   régulier.
 - **Mémoire projet** : notes et consignes du projet ajoutées au contexte de l'agent.
+- **Mémoire apprenante locale** : inspirée des concepts publics de Hindsight (MIT), elle garde dans une banque chiffrée les faits validés et les expériences (tâches, échanges, agent, auto-évolution), consolide des observations avec leurs preuves, entretient des modèles mentaux et une réflexion locale, masque les secrets avant stockage et enrichit le contexte des réponses. Aucun serveur, appel réseau ou outil agent supplémentaire ; l’auto-évolution reste inchangée.
 - **Coffre** : stockage local chiffré (AES-256-GCM, clé dérivée par scrypt), verrouillé après
   5 échecs.
 - **Propositions** : l'agent prépare une note, une écriture de fichier ou une commande shell.
@@ -574,7 +575,7 @@ avant `npm run dist:win`.
 | `npm run verify:agent-ui` | Ouvre la page Agent dans Electron et vérifie les 12 onglets (dont Instincts, Évaluations et Revue), l'installation de la bibliothèque libre, les 21 scénarios d'évaluation, la synchronisation automatique et l'import manuel des packs Enquête, AAS, Design DNA (6) et Stickman (7, 4 compétences et 3 commandes, /video-stickman) avec leurs épingles SHA-256, l'import réel de `ui-ux-pro-max`, de la commande `/design-plan` et de quatre fiches de données (`donnees-styles`, `donnees-palettes`, `donnees-typographie`, `donnees-ux`) par « Importer la sélection (4) » (source, contenus, 6 épingles SHA-256, audit `uiux_import`, expansion de `/design-plan` sans modèle réel, recherche BM25 réelle via `skill_read` avec `query` : résultat attendu en tête, limite de lignes, cas sans résultat, corps intact, 62 outils, auto-évolution intacte) et le contrôle du catalogue Pack UI UX Pro Max (18, 16 compétences et 2 commandes), le catalogue Pack API publiques (7, 5 compétences et 2 commandes) avec import réel des 7 éléments (source, contenus, 7 épingles SHA-256, audit `public_apis_import`, expansion de `/api-publique` et `/verifier-api`, recherche BM25 via `skill_read` avec `query`, 62 outils, 12 onglets, 21 scénarios, auto-évolution intacte), la confirmation, les réglages, le scan et l'alerte de mesure dégradée de l'auto-évolution (second scan après 4 échecs, `role="alert"`, toast, aucun retrait automatique), le retrait manuel de toutes les évolutions et l'audit, le bouton « Ajouter « Fidélité visuelle » » (sans ajout), l'ajout manuel idempotent du scénario « Stickman - Portes d'approbation » (21 scénarios par défaut intacts) et le panneau des passeports Design DNA (sans enregistrement) |
 | `npm run verify:pages-ui` | Ouvre Setup, Console, Modèles, Paramètres, Chat, Évolution et Journal dans Electron : synchronisation complète des modèles (ajout, doublon, nettoyage), trio de modèles, panneau MCP avec insertion du modèle MarkItDown (62 outils et 12 onglets Agent inchangés), carte 3D de l'évolution (repli WebGL), sauvegardes, restauration et audit |
 | `npm run verify:sculta-ui` | Ouvre Paramètres, Agent, Chat et Journal dans Electron avec de fausses CLI Sculta et sculta-print et un faux serveur MCP : panneau, Atelier 3D, visualiseur 3D local (repli PNG/SVG, WebGL 2), GLB temporaire borné (valide, optionnel, invalide ou trop gros rejeté, supprimé), GLB réel Draco + KTX2 Basis et GLB animé (AnimationMixer), clic souris Raycaster et glissement OrbitControls dans le canevas, bibliothèque, impression et outils |
-| `npm run verify:viewer-webgl` | Ouvre le Journal dans Electron, ouvre le visualiseur 3D local, charge un petit GLB triangulaire dans un vrai contexte WebGL 2, vérifie que le canevas dessine le modèle, qu’aucune erreur console ou de page ne survient et que le fichier et la bibliothèque restent intacts |
+| `npm run verify:viewer-webgl` | Ouvre le Journal dans Electron, ouvre le visualiseur 3D local, charge un petit GLB triangulaire local, vérifie que le moteur affiché est WebGLRenderer WebGL 2 sans repli ni alerte, que le contexte WebGL 2 est actif, que la capture du canevas dépasse les seuils de 0,2 % de pixels clairs et 0,1 % de pixels colorés et qu’aucune erreur console ou de page ne survient |
 | `npm run verify:affine-ui` | Ouvre Revue, la palette Ctrl+K et Documents et OCR dans Electron : catalogue Pack AFFiNE (7 éléments, 5 compétences et 2 commandes), import réel de `/affine-plan` et de la compétence wiki, palette (focus, recherche « affine » groupée, navigation clavier vers Compétences et options et Documents et OCR, document indexé `rapport-lunaire.md` trouvé), éditeur de blocs local (saisie, ajout d’un bloc Encadré, enregistrement scellé, rechargement, import Markdown en 4 blocs, exports Markdown/HTML, impression PDF, suppression) |
 | `npm run test` | Tests unitaires, puis le scénario complet |
 | `npm run test:unit` | Tests unitaires seuls |
@@ -594,8 +595,10 @@ Avec `NEXUS_VERIFY_WEBGL=1`, `verify:sculta-ui` et `verify:pages-ui` activent We
 vérifier le moteur three.js réel, les interactions, le clic souris Raycaster et le glissement
 OrbitControls dans le canevas, la lecture d’un GLB Draco + KTX2 Basis,l’AnimationMixer d’un GLB animé et la carte 3D de l'évolution.
 Sans cette variable, ces scripts coupent WebGL et vérifient le repli PNG/SVG.
-`verify:viewer-webgl` ouvre le visualiseur 3D du Journal, charge un petit GLB dans WebGL 2 et
-vérifie le rendu réel sans erreur, sans variable d’environnement.
+`verify:viewer-webgl` ouvre le visualiseur 3D du Journal, charge un petit GLB triangulaire local,
+vérifie le contexte WebGL 2 actif, l’absence de repli ou d’alerte, plus de 0,2 % de pixels clairs
+et plus de 0,1 % de pixels colorés dans la capture du canevas, et l’absence d’erreur console ou
+de page, sans variable d’environnement.
 
 GitHub Actions (`.github/workflows/ci.yml`) exécute cette suite, mesure la couverture des
 tests unitaires (`npm run test:coverage`), publie le rapport HTML en artefact
@@ -805,6 +808,8 @@ electron/              noyau (pas de dépendance externe, uniquement Node)
   autonomy.cjs         cycles autonomes et limite quotidienne
   scheduler.cjs        tâches planifiées (une fois, quotidien, hebdo, intervalle)
   project-memory.cjs   mémoire projet
+  memory-bank.cjs      mémoire apprenante locale (concepts Hindsight adaptés)
+  ipc-memory-bank.cjs  canaux IPC de la mémoire apprenante
   memory.cjs           cerveau Obsidian, sources, modèles 3D, journal, tâches, chats
   proposals.cjs        propositions (note, fichier, commande)
   evolution.cjs        auto-évolution autonome encadrée, mesures et retrait

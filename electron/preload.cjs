@@ -165,6 +165,15 @@ contextBridge.exposeInMainWorld('nexus', {
     open: () => invoke('memory:open'),
     onWriteError: (callback) => subscribe('memory:write-error', callback),
   },
+  memoryBank: {
+    status: (payload) => invoke('memory-bank:status', payload),
+    recall: (payload) => invoke('memory-bank:recall', payload),
+    reflect: (payload) => invoke('memory-bank:reflect', payload),
+    refresh: (payload) => invoke('memory-bank:refresh', payload),
+    defineModel: (payload) => invoke('memory-bank:define-model', payload),
+    forget: (payload) => invoke('memory-bank:forget', payload),
+    setDisposition: (payload) => invoke('memory-bank:set-disposition', payload),
+  },
   telegram: {
     status: () => invoke('telegram:status'),
     loginStart: (payload) => invoke('telegram:login-start', payload),
