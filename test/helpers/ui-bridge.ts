@@ -216,6 +216,19 @@ export function sampleArtexPack(patch: Record<string, any> = {}): any {
   };
 }
 
+export function sampleUmamiPack(patch: Record<string, any> = {}): any {
+  return {
+    id: 'umami', title: 'Pack Umami', version: '1.0.0', license: 'MIT',
+    attribution: 'Adaptation française des méthodes d’analyse d’Umami (github.com/umami-software/umami), commit 71b7be542490e6b7b342e4cf6873af592fbc1833, version 3.5.1, Copyright (c) 2022 Umami Software, Inc., licence MIT. Markdown seul, sans tracker ni serveur, source distincte de l’auto-évolution, aucun outil ni droit nouveau.',
+    manifestStatus: { ok: true, problems: [], checked: 0, total: 0 },
+    items: [
+      { id: 'skill:methode-umami', kind: 'skill', name: 'methode-umami', title: 'Méthode Umami : mesurer sans cookies et sans serveur', description: 'Point d’entrée du pack Umami adapté à NEXUS-01.', chars: 1500, maxChars: 200000, valid: true, error: '', findings: [] },
+      { id: 'command:umami-rapport', kind: 'command', name: 'umami-rapport', title: '/umami-rapport', description: 'Rapport Umami : transformer les mesures en synthèse claire.', chars: 450, maxChars: 100000, valid: true, error: '', findings: [] },
+    ],
+    limits: { maxSkills: 80, maxCommands: 80, maxSkillChars: 200000, maxCommandChars: 100000, maxImportItems: 24 }, ...patch,
+  };
+}
+
 export function sampleUnslopPack(patch: Record<string, any> = {}): any {
   return {
     id: 'unslop-anything', title: 'Pack Unslop Anything', version: '1.0.0', license: 'MIT',
@@ -419,6 +432,8 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'openseoPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack OpenSEO', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'artexPack.list': return sampleArtexPack();
     case 'artexPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack ARTEX', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
+    case 'umamiPack.list': return sampleUmamiPack();
+    case 'umamiPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Umami', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'unslopPack.list': return sampleUnslopPack();
     case 'unslopPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Unslop Anything', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'freefall.list': return sampleFreefallPack();

@@ -437,6 +437,10 @@ contextBridge.exposeInMainWorld('nexus', {
     list: () => invoke('artex:list'),
     importItems: (items, allowRepin) => invoke('artex:import', { items, allowRepin: allowRepin === true }),
   },
+  umamiPack: {
+    list: () => invoke('umami:list'),
+    importItems: (items, allowRepin) => invoke('umami:import', { items, allowRepin: allowRepin === true }),
+  },
   unslopPack: {
     list: () => invoke('unslop:list'),
     importItems: (items, allowRepin) => invoke('unslop:import', { items, allowRepin: allowRepin === true }),

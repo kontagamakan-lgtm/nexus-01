@@ -34,6 +34,7 @@ const PACKS = [
   { id: 'superpowers', modulePath: '../electron/superpowers-pack.cjs', blockedEvent: 'superpowers_import_blocked' },
   { id: 'ui-ux-pro-max', modulePath: '../electron/ui-ux-pro-max-pack.cjs', blockedEvent: 'uiux_import_blocked' },
   { id: 'unslop-anything', modulePath: '../electron/unslop-anything-pack.cjs', blockedEvent: 'unslop_import_blocked' },
+  { id: 'umami', modulePath: '../electron/umami-pack.cjs', blockedEvent: 'umami_import_blocked' },
   { id: 'yt-dlp', modulePath: '../electron/ytdlp-pack.cjs', blockedEvent: 'ytdlp_pack_import_blocked' },
 ];
 

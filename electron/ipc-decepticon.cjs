@@ -18,6 +18,7 @@ const superpowersPack = require('./superpowers-pack.cjs');
 const paperclipPack = require('./paperclip-pack.cjs');
 const openseoPack = require('./openseo-pack.cjs');
 const artexPack = require('./artex-pack.cjs');
+const umamiPack = require('./umami-pack.cjs');
 const unslopPack = require('./unslop-anything-pack.cjs');
 const stickmanPack = require('./stickman-pack.cjs');
 const stickmanScenario = require('./stickman-scenario.cjs');
@@ -74,6 +75,8 @@ function registerDecepticon({ handle, dataDir, store, requests }) {
   registerChannel('openseo:import', (payload) => openseoPack.importItems(dataDir, payload || {}));
   registerChannel('artex:list', () => artexPack.list());
   registerChannel('artex:import', (payload) => artexPack.importItems(dataDir, payload || {}));
+  registerChannel('umami:list', () => umamiPack.list());
+  registerChannel('umami:import', (payload) => umamiPack.importItems(dataDir, payload || {}));
   registerChannel('unslop:list', () => unslopPack.list());
   registerChannel('unslop:import', (payload) => unslopPack.importItems(dataDir, payload || {}));
   registerChannel('stickman:eval-scenario', () => stickmanScenario.addStickmanScenario(dataDir));

@@ -9,7 +9,7 @@ import ContratsPanel from './ContratsPanel';
 import DesignPassportsPanel from './DesignPassportsPanel';
 import GoalsRolesPanel from './GoalsRolesPanel';
 
-type PackId = 'ecc' | 'enquete' | 'aas' | 'design-dna' | 'stickman-video' | 'ui-ux-pro-max' | 'playwright-mcp' | 'public-apis' | 'infisical' | 'affine' | 'yt-dlp' | 'humanizer' | 'superpowers' | 'paperclip' | 'open-seo' | 'artex' | 'unslop-anything' | 'freefall';
+type PackId = 'ecc' | 'enquete' | 'aas' | 'design-dna' | 'stickman-video' | 'ui-ux-pro-max' | 'playwright-mcp' | 'public-apis' | 'infisical' | 'affine' | 'yt-dlp' | 'humanizer' | 'superpowers' | 'paperclip' | 'open-seo' | 'artex' | 'umami' | 'unslop-anything' | 'freefall';
 type PackEntry = EccCatalog['items'][number] & { pack: PackId; key: string; rawId: string };
 type PackImportPart = Pick<EccImportResult, 'imported' | 'skipped' | 'errors'>;
 
@@ -46,6 +46,7 @@ export default function ReviewPanel() {
   const [paperclipCatalog, setPaperclipCatalog] = useState<EccCatalog | null>(null);
   const [openseoCatalog, setOpenseoCatalog] = useState<EccCatalog | null>(null);
   const [artexCatalog, setArtexCatalog] = useState<EccCatalog | null>(null);
+  const [umamiCatalog, setUmamiCatalog] = useState<EccCatalog | null>(null);
   const [unslopCatalog, setUnslopCatalog] = useState<EccCatalog | null>(null);
   const [freefallCatalog, setFreefallCatalog] = useState<FreefallPackCatalog | null>(null);
   const [busy, setBusy] = useState('');
@@ -56,7 +57,7 @@ export default function ReviewPanel() {
 
   const refresh = useCallback(async () => {
     try {
-      const [analysis, pack, enquete, aas, design, stickman, uiux, playwright, publicApis, infisical, affine, ytdlp, humanizer, superpowers, paperclip, openseo, artex, unslop, freefall] = await Promise.all([
+      const [analysis, pack, enquete, aas, design, stickman, uiux, playwright, publicApis, infisical, affine, ytdlp, humanizer, superpowers, paperclip, openseo, artex, umami, unslop, freefall] = await Promise.all([
         api.skillReview.analyze(),
         api.ecc.list(),
         api.enquete.list().catch(() => null),
@@ -74,6 +75,7 @@ export default function ReviewPanel() {
         api.paperclipPack.list().catch(() => null),
         api.openseoPack.list().catch(() => null),
         api.artexPack.list().catch(() => null),
+        api.umamiPack.list().catch(() => null),
         api.unslopPack.list().catch(() => null),
         api.freefall.list().catch(() => null),
       ]);
@@ -94,6 +96,7 @@ export default function ReviewPanel() {
       setPaperclipCatalog(paperclip);
       setOpenseoCatalog(openseo);
       setArtexCatalog(artex);
+      setUmamiCatalog(umami);
       setUnslopCatalog(unslop);
       setFreefallCatalog(freefall);
     } catch (err) {
@@ -105,8 +108,8 @@ export default function ReviewPanel() {
 
   useEffect(() => {
     let alive = true;
-    Promise.all([api.skillReview.analyze(), api.ecc.list(), api.enquete.list().catch(() => null), api.aas.list().catch(() => null), api.design.list().catch(() => null), api.stickman.list().catch(() => null), api.uiux.list().catch(() => null), api.playwrightPack.list().catch(() => null), api.publicApis.list().catch(() => null), api.infisicalPack.list().catch(() => null), api.affinePack.list().catch(() => null), api.ytdlpPack.list().catch(() => null), api.humanizerPack.list().catch(() => null), api.superpowersPack.list().catch(() => null), api.paperclipPack.list().catch(() => null), api.openseoPack.list().catch(() => null), api.artexPack.list().catch(() => null), api.unslopPack.list().catch(() => null), api.freefall.list().catch(() => null)])
-      .then(([analysis, pack, enquete, aas, design, stickman, uiux, playwright, publicApis, infisical, affine, ytdlp, humanizer, superpowers, paperclip, openseo, artex, unslop, freefall]) => {
+    Promise.all([api.skillReview.analyze(), api.ecc.list(), api.enquete.list().catch(() => null), api.aas.list().catch(() => null), api.design.list().catch(() => null), api.stickman.list().catch(() => null), api.uiux.list().catch(() => null), api.playwrightPack.list().catch(() => null), api.publicApis.list().catch(() => null), api.infisicalPack.list().catch(() => null), api.affinePack.list().catch(() => null), api.ytdlpPack.list().catch(() => null), api.humanizerPack.list().catch(() => null), api.superpowersPack.list().catch(() => null), api.paperclipPack.list().catch(() => null), api.openseoPack.list().catch(() => null), api.artexPack.list().catch(() => null), api.umamiPack.list().catch(() => null), api.unslopPack.list().catch(() => null), api.freefall.list().catch(() => null)])
+      .then(([analysis, pack, enquete, aas, design, stickman, uiux, playwright, publicApis, infisical, affine, ytdlp, humanizer, superpowers, paperclip, openseo, artex, umami, unslop, freefall]) => {
         if (!alive) return;
         setReport(analysis);
         setCatalog(pack);
@@ -125,6 +128,7 @@ export default function ReviewPanel() {
         setPaperclipCatalog(paperclip);
         setOpenseoCatalog(openseo);
         setArtexCatalog(artex);
+        setUmamiCatalog(umami);
         setUnslopCatalog(unslop);
         setFreefallCatalog(freefall);
         setCatalogReady(true);
@@ -172,6 +176,7 @@ export default function ReviewPanel() {
     ...((paperclipCatalog?.items || []).map((item) => ({ ...item, pack: 'paperclip' as const, key: `paperclip:${item.id}`, rawId: item.id }))),
     ...((openseoCatalog?.items || []).map((item) => ({ ...item, pack: 'open-seo' as const, key: `open-seo:${item.id}`, rawId: item.id }))),
     ...((artexCatalog?.items || []).map((item) => ({ ...item, pack: 'artex' as const, key: `artex:${item.id}`, rawId: item.id }))),
+    ...((umamiCatalog?.items || []).map((item) => ({ ...item, pack: 'umami' as const, key: `umami:${item.id}`, rawId: item.id }))),
     ...((unslopCatalog?.items || []).map((item) => ({ ...item, pack: 'unslop-anything' as const, key: `unslop-anything:${item.id}`, rawId: item.id }))),
     ...((freefallCatalog?.items || []).map((item) => ({ ...item, kind: (item.kind === 'command' ? 'command' : 'skill') as 'skill' | 'command', pack: 'freefall' as const, key: `freefall:${item.id}`, rawId: item.id }))),
   ];
@@ -195,6 +200,7 @@ export default function ReviewPanel() {
     const paperclipIds = chosen.filter((item) => item.pack === 'paperclip').map((item) => item.rawId);
     const openseoIds = chosen.filter((item) => item.pack === 'open-seo').map((item) => item.rawId);
     const artexIds = chosen.filter((item) => item.pack === 'artex').map((item) => item.rawId);
+    const umamiIds = chosen.filter((item) => item.pack === 'umami').map((item) => item.rawId);
     const unslopIds = chosen.filter((item) => item.pack === 'unslop-anything').map((item) => item.rawId);
     const freefallIds = chosen.filter((item) => item.pack === 'freefall').map((item) => item.rawId);
     const parts: PackImportPart[] = [];
@@ -214,6 +220,7 @@ export default function ReviewPanel() {
     if (paperclipIds.length > 0) parts.push(await api.paperclipPack.importItems(paperclipIds));
     if (openseoIds.length > 0) parts.push(await api.openseoPack.importItems(openseoIds));
     if (artexIds.length > 0) parts.push(await api.artexPack.importItems(artexIds));
+    if (umamiIds.length > 0) parts.push(await api.umamiPack.importItems(umamiIds));
     if (unslopIds.length > 0) parts.push(await api.unslopPack.importItems(unslopIds));
     if (freefallIds.length > 0) parts.push((await api.freefall.importItems(freefallIds)) as unknown as PackImportPart);
     const out: PackImportPart = {
@@ -318,7 +325,7 @@ export default function ReviewPanel() {
 
       <div className="rounded-xl border border-line bg-panel p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <h3 className="min-w-0 flex-1 text-sm font-semibold text-ink">Catalogue ECC en import manuel ({packCount(catalog)}) · Enquête et rapport ({packCount(enqueteCatalog)}) · Pack AAS ({packCount(aasCatalog)}) · Pack Design DNA ({packCount(designCatalog)}) · Pack Stickman ({packCount(stickmanCatalog)}) · Pack UI UX Pro Max ({packCount(uiuxCatalog)}) · Pack Playwright MCP ({packCount(playwrightCatalog)}) · Pack API publiques ({packCount(publicApisCatalog)}) · Pack Infisical ({packCount(infisicalCatalog)}) · Pack AFFiNE ({packCount(affineCatalog)}) · Pack yt-dlp ({packCount(ytdlpCatalog)}) · Pack Humanizer ({packCount(humanizerCatalog)}) · Pack Superpowers ({packCount(superpowersCatalog)}) · Pack Paperclip ({packCount(paperclipCatalog)}) · Pack OpenSEO ({packCount(openseoCatalog)}) · Pack ARTEX ({packCount(artexCatalog)}) · Pack Unslop Anything ({packCount(unslopCatalog)}) · Pack Freefall ({packCount(freefallCatalog)})</h3>
+          <h3 className="min-w-0 flex-1 text-sm font-semibold text-ink">Catalogue ECC en import manuel ({packCount(catalog)}) · Enquête et rapport ({packCount(enqueteCatalog)}) · Pack AAS ({packCount(aasCatalog)}) · Pack Design DNA ({packCount(designCatalog)}) · Pack Stickman ({packCount(stickmanCatalog)}) · Pack UI UX Pro Max ({packCount(uiuxCatalog)}) · Pack Playwright MCP ({packCount(playwrightCatalog)}) · Pack API publiques ({packCount(publicApisCatalog)}) · Pack Infisical ({packCount(infisicalCatalog)}) · Pack AFFiNE ({packCount(affineCatalog)}) · Pack yt-dlp ({packCount(ytdlpCatalog)}) · Pack Humanizer ({packCount(humanizerCatalog)}) · Pack Superpowers ({packCount(superpowersCatalog)}) · Pack Paperclip ({packCount(paperclipCatalog)}) · Pack OpenSEO ({packCount(openseoCatalog)}) · Pack ARTEX ({packCount(artexCatalog)}) · Pack Umami ({packCount(umamiCatalog)}) · Pack Unslop Anything ({packCount(unslopCatalog)}) · Pack Freefall ({packCount(freefallCatalog)})</h3>
           <div className="flex shrink-0 flex-wrap gap-2">
             <button type="button" onClick={() => void importSelection(selectedPack)} disabled={Boolean(busy) || selectedPack.length === 0} className="inline-flex items-center gap-1.5 rounded-lg border border-neon/50 bg-neon/10 px-3 py-2 text-xs font-semibold text-neon disabled:opacity-40">
               <Download className="h-3.5 w-3.5" aria-hidden="true" /> Importer la sélection ({selectedPack.length})
@@ -354,6 +361,7 @@ export default function ReviewPanel() {
         {paperclipCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack Paperclip : {paperclipCatalog.attribution} Sans serveur, démon ni agent externe.</p>}
         {openseoCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack OpenSEO : {openseoCatalog.attribution} Sans serveur MCP ni API DataForSEO.</p>}
         {artexCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack ARTEX : {artexCatalog.attribution} Sans outil offensif, sans scanner ni serveur.</p>}
+        {umamiCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack Umami : {umamiCatalog.attribution} Sans tracker ni serveur.</p>}
         {unslopCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack Unslop Anything : {unslopCatalog.attribution} {unslopCatalog.license}. Markdown seul, sans script ni asset, source distincte de l’auto-évolution ; méthodes, style et rapport sans droit supplémentaire.</p>}
         {freefallCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack Freefall : {freefallCatalog.attribution} {freefallCatalog.license}. Markdown seul, sans script ni asset, source `freefall` distincte de l’auto-évolution ; aucun outil ni droit nouveau, aucun 63e outil.</p>}
         {imported && <p role="status" className="mt-2 text-xs text-neon">{imported}</p>}
@@ -364,7 +372,7 @@ export default function ReviewPanel() {
                 <label className="flex min-w-0 items-start gap-2">
                   <input type="checkbox" checked={selectedPack.includes(item.key)} onChange={() => togglePack(item.key)} disabled={!item.valid} aria-label={`Sélectionner ${item.title}`} className="mt-0.5 h-3.5 w-3.5 accent-cyan-400" />
                   <span className="min-w-0">
-                    <span className="block font-semibold text-ink">{item.title} <span className="font-normal text-ink-dim">({item.pack === 'enquete' ? 'Enquête · ' : item.pack === 'aas' ? 'Pack AAS · ' : item.pack === 'design-dna' ? 'Pack Design DNA · ' : item.pack === 'stickman-video' ? 'Pack Stickman · ' : item.pack === 'ui-ux-pro-max' ? 'Pack UI UX Pro Max · ' : item.pack === 'playwright-mcp' ? 'Pack Playwright MCP · ' : item.pack === 'public-apis' ? 'Pack API publiques · ' : item.pack === 'infisical' ? 'Pack Infisical · ' : item.pack === 'affine' ? 'Pack AFFiNE · ' : item.pack === 'yt-dlp' ? 'Pack yt-dlp · ' : item.pack === 'humanizer' ? 'Pack Humanizer · ' : item.pack === 'superpowers' ? 'Pack Superpowers · ' : item.pack === 'paperclip' ? 'Pack Paperclip · ' : item.pack === 'open-seo' ? 'Pack OpenSEO · ' : item.pack === 'artex' ? 'Pack ARTEX · ' : item.pack === 'unslop-anything' ? 'Pack Unslop Anything · ' : item.pack === 'freefall' ? 'Pack Freefall · ' : ''}{item.kind === 'skill' ? 'compétence' : 'commande'} · {item.chars}/{item.maxChars} car.)</span></span>
+                    <span className="block font-semibold text-ink">{item.title} <span className="font-normal text-ink-dim">({item.pack === 'enquete' ? 'Enquête · ' : item.pack === 'aas' ? 'Pack AAS · ' : item.pack === 'design-dna' ? 'Pack Design DNA · ' : item.pack === 'stickman-video' ? 'Pack Stickman · ' : item.pack === 'ui-ux-pro-max' ? 'Pack UI UX Pro Max · ' : item.pack === 'playwright-mcp' ? 'Pack Playwright MCP · ' : item.pack === 'public-apis' ? 'Pack API publiques · ' : item.pack === 'infisical' ? 'Pack Infisical · ' : item.pack === 'affine' ? 'Pack AFFiNE · ' : item.pack === 'yt-dlp' ? 'Pack yt-dlp · ' : item.pack === 'humanizer' ? 'Pack Humanizer · ' : item.pack === 'superpowers' ? 'Pack Superpowers · ' : item.pack === 'paperclip' ? 'Pack Paperclip · ' : item.pack === 'open-seo' ? 'Pack OpenSEO · ' : item.pack === 'artex' ? 'Pack ARTEX · ' : item.pack === 'umami' ? 'Pack Umami · ' : item.pack === 'unslop-anything' ? 'Pack Unslop Anything · ' : item.pack === 'freefall' ? 'Pack Freefall · ' : ''}{item.kind === 'skill' ? 'compétence' : 'commande'} · {item.chars}/{item.maxChars} car.)</span></span>
                     <span className="block text-ink-dim">{item.description}</span>
                     {!item.valid && <span className="mt-1 block text-rose-200">{item.error}</span>}
                     {itemMsg[item.key] && <span className="mt-1 block text-neon">{itemMsg[item.key]}</span>}
