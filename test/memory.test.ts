@@ -217,6 +217,7 @@ describe('mémoire Obsidian', () => {
     const bounded = await memory.recall(settings, 'code secret', { maxChars: 600 });
     expect(bounded.length).toBeLessThanOrEqual(600);
     expect(bounded).toContain('azur-42');
+    expect(await memory.recall(settings, 'inversé')).not.toContain('suffit');
     expect(await memory.recall({ ...settings, obsidianEnabled: false }, 'code secret')).toBe('');
   });
 

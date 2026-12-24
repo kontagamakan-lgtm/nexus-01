@@ -721,7 +721,7 @@ async function runChatInner(store, input, options, runId, controller) {
   const selectedSkill = chosenSkillContext(input, options);
   const emit = streamEmitter({ ...input, runId }, options);
   const memoryContext = await memory.recall(settings, message);
-  const bankContext = options?.dataDir ? memoryBank.promptContext(options.dataDir, message, 1200) : '';
+  const bankContext = options?.dataDir ? memoryBank.promptContext(options.dataDir, message, 1200, { conversationId }) : '';
   const scultaHint = scultaPromptHint(settings, comparison3d, targetDimensions);
   const attachmentContext = attachmentSystemContext(chatAttachments);
   // Memoire bornee : les derniers messages gardent le fil de la conversation.

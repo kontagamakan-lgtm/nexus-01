@@ -232,6 +232,21 @@ describe('mémoire apprenante locale inspirée de Hindsight', () => {
     expect(result.memories.some((row: any) => row.metadata.kind === 'agent')).toBe(true);
   });
 
+  it('n’injecte pas les échanges d’une ancienne conversation dans un nouveau chat', async () => {
+    const dataDir = await setup();
+    memoryBank.recordChat(
+      dataDir,
+      { id: 'u-old', content: 'Code secret ancien chat zeta', conversation_id: 'conv-ancienne', created_at: '2026-12-24T10:00:00.000Z' },
+      { id: 'a-old', content: 'Réponse ancienne zeta', conversation_id: 'conv-ancienne', created_at: '2026-12-24T10:00:01.000Z' },
+    );
+    await memoryBank.flush();
+    const fresh = memoryBank.promptContext(dataDir, 'code secret zeta', 1200, { conversationId: 'conv-nouvelle' });
+    expect(fresh).not.toContain('zeta');
+    const same = memoryBank.promptContext(dataDir, 'code secret zeta', 1200, { conversationId: 'conv-ancienne' });
+    expect(same).toContain('zeta');
+    expect(memoryBank.recall(dataDir, 'zeta').memories.some((row: any) => row.metadata.kind === 'chat')).toBe(true);
+  });
+
   it('enregistre les décisions d’auto-évolution sans casser le cycle existant', async () => {
     const dataDir = await setup();
     memoryBank.recordEvolution(dataDir, { outcome: 'success', actionType: 'set_setting', title: 'Augmenter les étapes' });

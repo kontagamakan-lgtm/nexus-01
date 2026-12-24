@@ -46,7 +46,7 @@ async function recentNoteFiles(vault) {
     for (const entry of entries) {
       if (entry.isSymbolicLink()) continue;
       if (entry.isDirectory()) {
-        if (entry.name.startsWith('.')) continue;
+        if (entry.name.startsWith('.') || entry.name === '50_Conversations') continue;
         await walk(path.join(dir, entry.name));
         continue;
       }
