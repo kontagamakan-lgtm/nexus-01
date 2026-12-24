@@ -246,7 +246,9 @@ describe('pack ARTEX', () => {
       (node.textContent || '').startsWith('Pack ARTEX :'),
     );
     expect(attributionLine?.textContent).toContain('projet BaaRai, licence AGPL-3.0');
-    expect(attributionLine?.textContent).toContain('Sans outil offensif, sans scanner ni serveur.');
+    expect(attributionLine?.textContent).toContain('sans outil offensif');
+    expect(attributionLine?.textContent).toContain('Sans scanner ni serveur.');
+    expect((attributionLine?.textContent?.match(/sans outil offensif/gi) || [])).toHaveLength(1);
     expect((attributionLine?.textContent?.match(/\bAGPL-3\.0\b/g) || [])).toHaveLength(1);
     const boxes = Array.from(document.querySelectorAll('input[type="checkbox"]'));
     const skillBox = boxes.find((input) =>

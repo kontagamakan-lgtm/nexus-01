@@ -360,7 +360,7 @@ export default function ReviewPanel() {
         {superpowersCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack Superpowers : {superpowersCatalog.attribution} Sans script ni asset ; aucun agent externe ni git automatique.</p>}
         {paperclipCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack Paperclip : {paperclipCatalog.attribution} Sans serveur, démon ni agent externe.</p>}
         {openseoCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack OpenSEO : {openseoCatalog.attribution} Sans serveur MCP ni API DataForSEO.</p>}
-        {artexCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack ARTEX : {artexCatalog.attribution} Sans outil offensif, sans scanner ni serveur.</p>}
+        {artexCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack ARTEX : {artexCatalog.attribution} Sans scanner ni serveur.</p>}
         {umamiCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack Umami : {umamiCatalog.attribution} Sans tracker ni serveur.</p>}
         {unslopCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack Unslop Anything : {unslopCatalog.attribution} {unslopCatalog.license}. Markdown seul, sans script ni asset, source distincte de l’auto-évolution ; méthodes, style et rapport sans droit supplémentaire.</p>}
         {freefallCatalog?.items && <p className="mt-1 text-xs text-ink-dim">Pack Freefall : {freefallCatalog.attribution} {freefallCatalog.license}. Markdown seul, sans script ni asset, source `freefall` distincte de l’auto-évolution ; aucun outil ni droit nouveau, aucun 63e outil.</p>}
