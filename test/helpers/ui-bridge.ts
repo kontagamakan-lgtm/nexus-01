@@ -86,7 +86,7 @@ export function sampleSettings(patch: Record<string, any> = {}): any {
     scultaPrinter: 'Bambu A1',
     scultaMaterial: 'PLA',
     riskGateMode: 'advise',
-    voiceSttUrl: 'http://127.0.0.1:8178/v1/audio/transcriptions',
+    voiceSttUrl: 'http://127.0.0.1:8178/inference',
     voiceSttEnabled: false,
     voiceTtsEnabled: true,
     voiceTtsEngine: 'system',

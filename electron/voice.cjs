@@ -9,7 +9,7 @@
 
 const { AppError, ValidationError } = require('./errors.cjs');
 
-const DEFAULT_URL = 'http://127.0.0.1:8178/v1/audio/transcriptions';
+const DEFAULT_URL = 'http://127.0.0.1:8178/inference';
 const ALLOWED_PATHS = new Set(['/v1/audio/transcriptions', '/inference']);
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_MS = 60000;
@@ -116,45 +116,61 @@ async function transcribe(input = {}, options = {}) {
     else options.signal.addEventListener('abort', onAbort, { once: true });
   }
   try {
-    let body;
-    if (typeof FormData === 'function' && typeof Blob === 'function') {
-      body = new FormData();
+    if (typeof FormData !== 'function' || typeof Blob !== 'function') {
+      throw new AppError('VOICE_UNAVAILABLE', 'Traitement audio local indisponible.');
+    }
+    const buildBody = () => {
+      const body = new FormData();
       body.append('file', new Blob([buffer], { type: typed.mime }), typed.filename);
       body.append('model', 'whisper-1');
       body.append('language', language);
       body.append('response_format', 'json');
-    } else {
-      throw new AppError('VOICE_UNAVAILABLE', 'Traitement audio local indisponible.');
-    }
-    const res = await fetchImpl(url, {
-      method: 'POST',
-      body,
-      redirect: 'manual',
-      signal: controller.signal,
-    });
-    if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400)) {
-      throw new AppError('VOICE_REDIRECT_REFUSED', 'Redirection refusée : la dictée reste strictement locale (127.0.0.1).');
-    }
-    if (!res.ok) {
-      throw new AppError('VOICE_STT_FAILED', `Serveur whisper.cpp local en erreur (${res.status}).`);
-    }
-    const raw = (await res.text()).slice(0, 200000);
-    let text = raw.trim();
-    if (text.startsWith('{')) {
-      try {
-        const parsed = JSON.parse(text);
-        text = String(parsed?.text ?? parsed?.result ?? '').trim();
-      } catch {
-        // Réponse texte brute conservée.
-      }
-    }
-    if (!text) throw new AppError('VOICE_EMPTY', 'Transcription vide du serveur whisper.cpp local.');
-    return {
-      ok: true,
-      text: text.replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT),
-      local: true,
-      url,
+      return body;
     };
+    // whisper-server expose /inference ; les serveurs compatibles OpenAI exposent
+    // /v1/audio/transcriptions. En cas de 404 sur cette ancienne adresse, on réessaie
+    // une seule fois sur /inference du même serveur local.
+    const candidates = [url];
+    const parsed = new URL(url);
+    if (parsed.pathname === '/v1/audio/transcriptions') {
+      candidates.push(`${parsed.origin}/inference`);
+    }
+    let lastError = null;
+    for (let index = 0; index < candidates.length; index += 1) {
+      const target = candidates[index];
+      const res = await fetchImpl(target, {
+        method: 'POST',
+        body: buildBody(),
+        redirect: 'manual',
+        signal: controller.signal,
+      });
+      if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400)) {
+        throw new AppError('VOICE_REDIRECT_REFUSED', 'Redirection refusée : la dictée reste strictement locale (127.0.0.1).');
+      }
+      if (!res.ok) {
+        lastError = new AppError('VOICE_STT_FAILED', `Serveur whisper.cpp local en erreur (${res.status}).`);
+        if (res.status === 404 && index + 1 < candidates.length) continue;
+        throw lastError;
+      }
+      const raw = (await res.text()).slice(0, 200000);
+      let text = raw.trim();
+      if (text.startsWith('{')) {
+        try {
+          const payload = JSON.parse(text);
+          text = String(payload?.text ?? payload?.result ?? '').trim();
+        } catch {
+          // Réponse texte brute conservée.
+        }
+      }
+      if (!text) throw new AppError('VOICE_EMPTY', 'Transcription vide du serveur whisper.cpp local.');
+      return {
+        ok: true,
+        text: text.replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT),
+        local: true,
+        url: target,
+      };
+    }
+    throw lastError || new AppError('VOICE_STT_FAILED', 'Serveur whisper.cpp local en erreur.');
   } catch (err) {
     if (err instanceof AppError) throw err;
     if (err?.name === 'AbortError') {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { LoaderCircle, Mic, Square } from 'lucide-react';
 import { api, errorMessage } from '../lib/ipc';
+import { blobToWav } from '../lib/audio-wav';
 import { useToast } from './toast-context';
 
 const CONSENT_KEY = 'nexus.voiceConsent';
@@ -88,15 +89,27 @@ export default function VoiceInputButton({ onText, disabled = false, enabled = f
     }
     setBusy(true);
     try {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ''));
-        reader.onerror = () => reject(new Error('Lecture audio impossible.'));
-        reader.readAsDataURL(blob);
-      });
-      const comma = dataUrl.indexOf(',');
-      const base64 = (comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl).replace(/\s+/g, '');
-      const out = await api.freefall.voiceTranscribe({ audioBase64: base64, mime });
+      const readBase64 = async () => {
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error('Lecture audio impossible.'));
+          reader.readAsDataURL(blob);
+        });
+        const comma = dataUrl.indexOf(',');
+        return (comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl).replace(/\s+/g, '');
+      };
+      let audioBase64 = '';
+      let payloadMime = mime;
+      try {
+        const wav = await blobToWav(blob);
+        audioBase64 = wav.audioBase64;
+        payloadMime = wav.mime;
+      } catch {
+        // Repli : le serveur whisper.cpp local peut convertir le WebM avec --convert.
+        audioBase64 = await readBase64();
+      }
+      const out = await api.freefall.voiceTranscribe({ audioBase64, mime: payloadMime });
       if (out.text) onText(out.text);
       push('Dictée transcrite localement (whisper.cpp, 127.0.0.1).', 'success');
     } catch (err) {

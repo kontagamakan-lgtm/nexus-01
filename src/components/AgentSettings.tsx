@@ -89,7 +89,7 @@ export default function AgentSettings() {
   const [suggestionsEnabled, setSuggestionsEnabled] = useState(false);
   const [instinctObserverEnabled, setInstinctObserverEnabled] = useState(false);
   const [riskGateMode, setRiskGateMode] = useState<'off' | 'advise' | 'block'>('advise');
-  const [voiceSttUrl, setVoiceSttUrl] = useState('http://127.0.0.1:8178/v1/audio/transcriptions');
+  const [voiceSttUrl, setVoiceSttUrl] = useState('http://127.0.0.1:8178/inference');
   const [voiceSttEnabled, setVoiceSttEnabled] = useState(false);
   const [voiceTtsEnabled, setVoiceTtsEnabled] = useState(true);
   const [voiceTtsEngine, setVoiceTtsEngine] = useState<'system' | 'chatterbox'>('system');
@@ -131,7 +131,7 @@ export default function AgentSettings() {
     setSuggestionsEnabled(Boolean(config.suggestionsEnabled));
     setInstinctObserverEnabled(Boolean(config.instinctObserverEnabled));
     setRiskGateMode(config.riskGateMode === 'off' || config.riskGateMode === 'block' ? config.riskGateMode : 'advise');
-    setVoiceSttUrl(config.voiceSttUrl || 'http://127.0.0.1:8178/v1/audio/transcriptions');
+    setVoiceSttUrl(config.voiceSttUrl || 'http://127.0.0.1:8178/inference');
     setVoiceSttEnabled(Boolean(config.voiceSttEnabled));
     setVoiceTtsEnabled(config.voiceTtsEnabled !== false);
     setVoiceTtsEngine(config.voiceTtsEngine === 'chatterbox' ? 'chatterbox' : 'system');
@@ -626,7 +626,7 @@ export default function AgentSettings() {
                 id="voice-stt-url"
                 value={voiceSttUrl}
                 onChange={(event) => setVoiceSttUrl(event.target.value)}
-                placeholder="http://127.0.0.1:8178/v1/audio/transcriptions"
+                placeholder="http://127.0.0.1:8178/inference"
                 className={`${inputClass()} font-mono text-xs`}
               />
             </div>

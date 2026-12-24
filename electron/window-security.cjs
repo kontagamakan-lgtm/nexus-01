@@ -1,8 +1,16 @@
-const HTTP_URL = /^https?:\/\//i;
+const HTTP_URL = /^https?:\/\/[^\s<>"']+$/i;
 const MAILTO_URL = /^mailto:[^\s<>"']+$/i;
 
+function hasControlCharacter(value) {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code < 32 || code === 127) return true;
+  }
+  return false;
+}
+
 function isSafeExternalUrl(url) {
-  if (typeof url !== 'string') return false;
+  if (typeof url !== 'string' || hasControlCharacter(url)) return false;
   return HTTP_URL.test(url) || MAILTO_URL.test(url);
 }
 

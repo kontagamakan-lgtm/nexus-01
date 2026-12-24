@@ -487,7 +487,7 @@ describe('arrêt d’urgence global', () => {
 
 describe('dictée locale whisper.cpp', () => {
   it('accepte uniquement 127.0.0.1 en http avec les chemins autorisés', () => {
-    expect(voice.normalizeSttUrl('')).toBe('http://127.0.0.1:8178/v1/audio/transcriptions');
+    expect(voice.normalizeSttUrl('')).toBe('http://127.0.0.1:8178/inference');
     expect(voice.normalizeSttUrl('http://127.0.0.1:8178/inference')).toBe('http://127.0.0.1:8178/inference');
     expect(voice.normalizeSttUrl('http://127.0.0.1:8178/v1/audio/transcriptions/')).toBe('http://127.0.0.1:8178/v1/audio/transcriptions');
     for (const bad of [
@@ -527,6 +527,30 @@ describe('dictée locale whisper.cpp', () => {
     }, { fetchImpl });
     expect(withCodec.text).toBe('bonjour le monde');
     expect(seenRedirect).toBe('manual');
+
+    const fallbackCalls: string[] = [];
+    const fallbackFetch = async (url: string) => {
+      fallbackCalls.push(url);
+      if (url.endsWith('/v1/audio/transcriptions')) {
+        return { status: 404, ok: false, type: 'basic', text: async () => '' };
+      }
+      return { status: 200, ok: true, type: 'basic', text: async () => JSON.stringify({ text: 'repli local' }) };
+    };
+    const fallback = await voice.transcribe({
+      audioBase64: AUDIO,
+      mime: 'audio/webm',
+      url: 'http://127.0.0.1:8178/v1/audio/transcriptions',
+    }, { fetchImpl: fallbackFetch });
+    expect(fallback).toEqual({ ok: true, text: 'repli local', local: true, url: 'http://127.0.0.1:8178/inference' });
+    expect(fallbackCalls).toEqual([
+      'http://127.0.0.1:8178/v1/audio/transcriptions',
+      'http://127.0.0.1:8178/inference',
+    ]);
+    const both404 = async () => ({ status: 404, ok: false, type: 'basic', text: async () => '' });
+    await expect(voice.transcribe({
+      audioBase64: AUDIO,
+      url: 'http://127.0.0.1:8178/v1/audio/transcriptions',
+    }, { fetchImpl: both404 })).rejects.toMatchObject({ code: 'VOICE_STT_FAILED', message: 'Serveur whisper.cpp local en erreur (404).' });
 
     const redirect = async () => ({ status: 302, ok: false, type: 'basic', text: async () => '' });
     await expect(voice.transcribe({ audioBase64: AUDIO }, { fetchImpl: redirect })).rejects.toMatchObject({ code: 'VOICE_REDIRECT_REFUSED' });

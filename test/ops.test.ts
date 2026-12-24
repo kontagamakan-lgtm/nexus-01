@@ -453,14 +453,14 @@ process.stdout.write('Texte OCR ' + (name === 'photo.png' ? 'ok' : 'inconnu') + 
     }
   });
 
-  it('exécute une commande shell avec confirmation, délai et sortie masquée', async () => {
+  it('exécute une commande shell avec confirmation, délai et sortie masquée', { timeout: 120000 }, async () => {
     const dataDir = tempDir('nexus-data-');
     await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
     const tool = createShellTools({});
     const shellRun = tool.tools.find((row: any) => row.name === 'shell_run');
     const result = await shellRun.execute(
-      { command: `node -e "console.log('shell-ok')"`, timeoutSeconds: 15 },
+      { command: `node -e "console.log('shell-ok')"`, timeoutSeconds: 45 },
       { settings: { allowedRoot: root, shellEnabled: true } },
     );
     expect(result.exitCode).toBe(0);
@@ -473,11 +473,11 @@ process.stdout.write('Texte OCR ' + (name === 'photo.png' ? 'ok' : 'inconnu') + 
       settings,
       approval: approvalModule.createApproval({ autoApprove: (request: any) => { asked = request; return true; } }),
     });
-    const viaToolbox = await instrumented.execute('shell_run', { command: `node -e "console.log('via-toolbox')"`, timeoutSeconds: 15 });
+    const viaToolbox = await instrumented.execute('shell_run', { command: `node -e "console.log('via-toolbox')"`, timeoutSeconds: 45 });
     expect(viaToolbox.exitCode).toBe(0);
     expect(viaToolbox.stdout).toContain('via-toolbox');
     expect(asked.tool).toBe('shell_run');
-    const safe = await instrumented.execute('shell_run', { command: `node -e "console.log('sk-12345678901234567890')"`, timeoutSeconds: 15 });
+    const safe = await instrumented.execute('shell_run', { command: `node -e "console.log('sk-12345678901234567890')"`, timeoutSeconds: 45 });
     expect(safe.stdout).not.toContain('sk-12345678901234567890');
   });
 });

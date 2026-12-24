@@ -58,7 +58,7 @@ function redactSettings(settings, usage) {
     vaccineLoopEnabled: settings.vaccineLoopEnabled !== false,
     scopeGuardMode: ['off', 'observe', 'enforce'].includes(settings.scopeGuardMode) ? settings.scopeGuardMode : 'observe',
     riskGateMode: ['off', 'advise', 'block'].includes(settings.riskGateMode) ? settings.riskGateMode : 'advise',
-    voiceSttUrl: typeof settings.voiceSttUrl === 'string' ? settings.voiceSttUrl : 'http://127.0.0.1:8178/v1/audio/transcriptions',
+    voiceSttUrl: typeof settings.voiceSttUrl === 'string' ? settings.voiceSttUrl : 'http://127.0.0.1:8178/inference',
     voiceSttEnabled: settings.voiceSttEnabled === true,
     voiceTtsEnabled: settings.voiceTtsEnabled !== false,
     voiceTtsEngine: ['system', 'chatterbox'].includes(settings.voiceTtsEngine) ? settings.voiceTtsEngine : 'system',

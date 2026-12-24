@@ -18,6 +18,9 @@ describe('window-security', () => {
     expect(security.isSafeExternalUrl('file:///C:/secret.txt')).toBe(false);
     expect(security.isSafeExternalUrl('data:text/html,<script>')).toBe(false);
     expect(security.isSafeExternalUrl('mailto:test@exemple.test "x"')).toBe(false);
+    expect(security.isSafeExternalUrl('https://exemple.test/a b')).toBe(false);
+    expect(security.isSafeExternalUrl('https://exemple.test/\ncommande')).toBe(false);
+    expect(security.isSafeExternalUrl('https://exemple.test/<script>')).toBe(false);
     expect(security.isSafeExternalUrl(null)).toBe(false);
     expect(security.isSafeExternalUrl(123)).toBe(false);
 

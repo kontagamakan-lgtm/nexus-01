@@ -34,7 +34,7 @@ function createShellTools(options = {}) {
         return { file: process.env.ComSpec || 'cmd.exe', args: ['/d', '/s', '/c', command], windowsVerbatimArguments: true, label: 'cmd' };
       }
       if (choice === 'bash') return { file: 'bash.exe', args: ['-lc', command], label: 'bash' };
-      return { file: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command], label: 'powershell' };
+      return { file: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-Command', command], label: 'powershell' };
     }
     if (choice === 'bash') return { file: 'bash', args: ['-lc', command], label: 'bash' };
     return { file: '/bin/sh', args: ['-lc', command], label: 'sh' };
