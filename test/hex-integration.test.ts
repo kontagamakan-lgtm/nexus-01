@@ -67,6 +67,16 @@ function locateHexBinary(): { bin: string; reason: string } {
     return { bin: '', reason: `NEXUS_HEX ne pointe pas vers un fichier Hex valide (${raw})` };
   }
 
+  if (process.platform === 'win32' && process.env.APPDATA) {
+    for (const rel of [
+      ['hex', 'bin', 'hex.com'],
+      ['hex', 'bin', 'hex.exe'],
+    ]) {
+      const known = path.join(process.env.APPDATA, ...rel);
+      if (isFile(known)) return { bin: known, reason: '' };
+    }
+  }
+
   const locator = process.platform === 'win32' ? 'where' : 'which';
   try {
     const result = spawnSync(locator, ['hex'], { encoding: 'utf8', timeout: 5000, windowsHide: true });

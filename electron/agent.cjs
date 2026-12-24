@@ -25,6 +25,7 @@ const modelProfiles = require('./model-profiles.cjs');
 const conclusionVerifier = require('./conclusion-verifier.cjs');
 const humanizerGuard = require('./humanizer-guard.cjs'); const freefallAgent = require('./freefall-agent.cjs');
 const { createContextTools } = require('./context-tools.cjs');
+const { resolveModel, makeController, waitIfPaused, maskSecrets, collectSecrets } = require('./agent-helpers.cjs');
 const autoSkills = require('./skill-auto.cjs');
 const {
   runsDir,
@@ -60,61 +61,6 @@ function createAgent(options = {}) {
   const notify = typeof options.notify === 'function' ? options.notify : null;
   const baseDir = options.baseDir || '';
   const hooksDefault = typeof options.onEvent === 'function' ? options.onEvent : null;
-  function resolveModel(input, settings) {
-    if (input.modelId && store) {
-      const model = store.listModels().find((row) => row.id === input.modelId && row.status === 'active');
-      if (!model) throw new ValidationError('Modèle actif introuvable.');
-      return { apiModel: model.api_model, label: model.name, provider: model.provider || '' };
-    }
-    if (input.model) return { apiModel: String(input.model).slice(0, 120), label: String(input.model).slice(0, 120), provider: String(input.provider || '').slice(0, 60) };
-    if (store) {
-      const active = store.listModels().filter((model) => model.status === 'active');
-      if (active.length > 0) return { apiModel: active[0].api_model, label: active[0].name, provider: active[0].provider || '' };
-    }
-    if (settings.agentModel) return { apiModel: settings.agentModel, label: settings.agentModel, provider: '' };
-    return { apiModel: '', label: '', provider: '' };
-  }
-  function makeController(runId) {
-    const abort = new AbortController();
-    return {
-      runId,
-      abort,
-      paused: false,
-      cancelled: false,
-      resumeWaiter: null,
-      secrets: [],
-    };
-  }
-  async function waitIfPaused(ctl, state, emit) {
-    if (!ctl.paused || ctl.cancelled) return;
-    state.status = 'paused';
-    persist(state);
-    emit('status', { runId: state.runId, status: 'paused', steps: state.steps });
-    await new Promise((resolve) => {
-      ctl.resumeWaiter = resolve;
-    });
-    ctl.resumeWaiter = null;
-    if (!ctl.cancelled) {
-      state.status = 'running';
-      persist(state);
-      emit('status', { runId: state.runId, status: 'running', steps: state.steps });
-    }
-  }
-  function maskSecrets(text, secrets) {
-    let out = redactText(String(text || ''));
-    for (const secret of secrets || []) {
-      if (!secret || secret.length < 3) continue;
-      out = out.split(secret).join('[MASQUÉ]');
-    }
-    return out;
-  }
-  function collectSecrets(result, secrets) {
-    if (!result || typeof result !== 'object') return;
-    for (const key of ['password', 'secret', 'code', 'totpSecret']) {
-      if (typeof result[key] === 'string' && result[key].length >= 3) secrets.push(result[key]);
-    }
-  }
-
   async function finalize(state, ctl, emit, resumed) {
     try {
       const finishSettings = getSettings();
@@ -413,7 +359,7 @@ function createAgent(options = {}) {
           state.reply = state.reply || 'Exécution arrêtée.';
           break;
         }
-        await waitIfPaused(ctl, state, emit);
+        await waitIfPaused(ctl, state, emit, persist);
         if (ctl.cancelled) {
           state.status = 'cancelled';
           state.stopReason = 'cancelled';
@@ -557,7 +503,7 @@ function createAgent(options = {}) {
         let antiLoopStop = false;
         for (const call of calls) {
           if (ctl.cancelled || ctl.abort.signal.aborted) break;
-          await waitIfPaused(ctl, state, emit);
+          await waitIfPaused(ctl, state, emit, persist);
           if (ctl.cancelled) break;
           let caps;
           try {
@@ -786,7 +732,7 @@ function createAgent(options = {}) {
     const resolvedProfile = !profile && !input.modelId && !input.model && wantedProfile
       ? modelProfiles.resolve(settings, wantedProfile)
       : null;
-    const resolved = resolveModel(profile ? { ...input, model: profileModel || settings.agentModel || '', provider: provider?.name || '' } : resolvedProfile ? { ...input, model: resolvedProfile.model } : input, settings);
+    const resolved = resolveModel(profile ? { ...input, model: profileModel || settings.agentModel || '', provider: provider?.name || '' } : resolvedProfile ? { ...input, model: resolvedProfile.model } : input, settings, store);
     if (!resolved.apiModel) throw new ValidationError('Aucun modèle actif. Ajoutez un modèle dans le Hub.');
     const runId = input.runId && /^[a-zA-Z0-9_-]{1,80}$/.test(input.runId)
       ? input.runId

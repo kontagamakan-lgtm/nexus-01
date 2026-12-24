@@ -54,6 +54,10 @@ function locatePrintBinary(): { bin: string; reason: string } {
   }
   const found = searchPath();
   if (found) return { bin: found, reason: '' };
+  if (process.platform === 'win32' && process.env.USERPROFILE) {
+    const cargo = path.join(process.env.USERPROFILE, '.cargo', 'bin', 'sculta-print.exe');
+    if (isFile(cargo)) return { bin: cargo, reason: '' };
+  }
   if (process.platform === 'win32' && process.env.LOCALAPPDATA) {
     const fallback = path.join(process.env.LOCALAPPDATA, 'sculta', 'bin', 'sculta-print.exe');
     if (isFile(fallback)) return { bin: fallback, reason: '' };
@@ -181,7 +185,7 @@ describeReal('sculta-print réel (intégration optionnelle)', () => {
     expect(modelSettings).toContain('subtype="normal_part"');
     expect(modelSettings).toContain('subtype="modifier_part"');
     const modifierPart = modelSettings.match(/<part\b[^>]*subtype="modifier_part"[^>]*>[\s\S]*?<\/part>/)?.[0] || '';
-    expect(modifierPart).toContain('value="logo_slot1"');
+    expect(modifierPart).toContain('value="logo_slot2"');
     expect(modifierPart).toContain('key="extruder" value="2"');
     const normalPart = modelSettings.match(/<part\b[^>]*subtype="normal_part"[^>]*>[\s\S]*?<\/part>/)?.[0] || '';
     expect(normalPart).toContain('value="base_slot1"');

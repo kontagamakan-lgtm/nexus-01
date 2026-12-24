@@ -5,6 +5,8 @@ const path = require('node:path');
 const { init: initLog, log } = require('./logger.cjs');
 const { AppError } = require('./errors.cjs');
 const store = require('./store.cjs');
+const { restoreBounds, createBoundsSaver, attachRenderDiagnostics } = require('./window-lifecycle.cjs');
+const saveBounds = createBoundsSaver(store);
 const memory = require('./memory.cjs'); const memoryBank = require('./memory-bank.cjs');
 const ipc = require('./ipc.cjs');
 const { createTelegramService } = require('./ipc-telegram.cjs');
@@ -42,7 +44,6 @@ const devArg = process.argv.find((arg) => arg.startsWith('--dev-url='));
 const devUrl = devArg ? devArg.slice('--dev-url='.length) : '';
 
 let mainWindow = null;
-let boundsTimer = null;
 let smokeDir = '';
 let runtime = null;
 let backgroundPaused = false;
@@ -87,62 +88,6 @@ async function cryptoBridge() {
       return { result: out?.result ?? '', shouldReEncrypt: out?.shouldReEncrypt === true };
     },
   };
-}
-
-function restoreBounds() {
-  const saved = store.windowBounds();
-  if (!saved || typeof saved.width !== 'number' || typeof saved.height !== 'number') {
-    return { width: 1320, height: 880 };
-  }
-  // La fenetre revient sur l'ecran ou elle etait, pas forcement l'ecran principal.
-  const display = screen.getDisplayMatching({
-    x: typeof saved.x === 'number' ? saved.x : 0,
-    y: typeof saved.y === 'number' ? saved.y : 0,
-    width: saved.width,
-    height: saved.height,
-  });
-  const area = display.workArea;
-  return {
-    width: Math.min(Math.max(980, saved.width), area.width),
-    height: Math.min(Math.max(700, saved.height), area.height),
-    x: typeof saved.x === 'number' ? Math.min(Math.max(area.x - 20, saved.x), area.x + area.width - 200) : undefined,
-    y: typeof saved.y === 'number' ? Math.min(Math.max(area.y, saved.y), area.y + area.height - 120) : undefined,
-  };
-}
-
-function saveBounds(win) {
-  clearTimeout(boundsTimer);
-  boundsTimer = setTimeout(() => {
-    if (!win || win.isDestroyed()) return;
-    const maximized = win.isMaximized();
-    const bounds = maximized ? store.windowBounds() : win.getBounds();
-    store.saveWindowBounds({ ...(bounds || {}), maximized });
-  }, 400);
-}
-
-function attachRenderDiagnostics(win) {
-  win.webContents.on('render-process-gone', async (_event, details) => {
-    log.error('Processus de rendu interrompu', details);
-    if (win.isDestroyed()) return;
-    try {
-      const { response } = await dialog.showMessageBox(win, {
-        type: 'error',
-        title: 'NEXUS-01',
-        message: "L'interface s'est arrêtée.",
-        detail: 'Vos données locales sont intactes. Rechargez la fenêtre pour reprendre.',
-        buttons: ['Recharger', 'Quitter'],
-        defaultId: 0,
-        cancelId: 1,
-      });
-      if (response === 0) win.reload();
-      else app.quit();
-    } catch {
-      /* fenetre deja fermee */
-    }
-  });
-  win.webContents.on('did-fail-load', (_event, code, description) => {
-    log.error('Chargement de la page en echec', { code, description });
-  });
 }
 
 function capturePages(win) {
@@ -284,7 +229,7 @@ async function importData() {
 }
 
 function createWindow() {
-  const bounds = restoreBounds();
+  const bounds = restoreBounds(store, screen);
   const win = new BrowserWindow({
     ...bounds,
     minWidth: 980,
@@ -311,7 +256,7 @@ function createWindow() {
   });
 
   hardenNavigation(win, shell);
-  attachRenderDiagnostics(win);
+  attachRenderDiagnostics(win, { app, dialog, log });
   if (store.windowBounds()?.maximized) win.maximize();
   win.once('ready-to-show', () => {
     if (!isSmoke && !isWipeTest) win.show();

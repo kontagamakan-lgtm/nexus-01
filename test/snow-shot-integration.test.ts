@@ -92,9 +92,11 @@ function commonInstallCandidates(): string[] {
     process.env.APPDATA,
   ]) {
     add(root, 'Snow Shot', 'bin', BINARY_NAME);
+    add(root, 'SnowShot', 'bin', BINARY_NAME);
   }
   for (const drive of ['C:', 'D:', 'E:']) {
     add(`${drive}${path.sep}`, 'Snow Shot', 'bin', BINARY_NAME);
+    add(`${drive}${path.sep}`, 'SnowShot', 'bin', BINARY_NAME);
   }
 
   if (process.env.LOCALAPPDATA) {
@@ -106,6 +108,7 @@ function commonInstallCandidates(): string[] {
         add(packages, entry.name, BINARY_NAME);
         add(packages, entry.name, 'bin', BINARY_NAME);
         add(packages, entry.name, 'Snow Shot', 'bin', BINARY_NAME);
+        add(packages, entry.name, 'SnowShot', 'bin', BINARY_NAME);
       }
     } catch {
       // WinGet n'est pas installé ou aucun paquet Snow Shot n'est présent.
