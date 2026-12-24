@@ -16,6 +16,7 @@ import type {
   ViewerState,
   ViewerView,
 } from './types';
+import { createViewerController } from './engine';
 
 const VIEW_BUTTONS: { view: ViewerView; label: string }[] = [
   { view: 'front', label: 'Face' },
@@ -129,9 +130,7 @@ export default function ModelViewer3D({
     }));
     const run = async () => {
       try {
-        const engine = await import('./engine');
-        if (cancelled) return;
-        const controller = await engine.createViewerController({
+        const controller = await createViewerController({
           container: host,
           source: effectiveSource,
           parts,

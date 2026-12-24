@@ -231,6 +231,8 @@ app.whenReady().then(async () => {
         raw += chunk;
       });
       req.on('end', () => {
+        // Ferme chaque connexion locale : évite une socket keep-alive réutilisée trop tôt sous charge CI.
+        res.setHeader('Connection', 'close');
         const url = String(req.url || '');
         if (req.method === 'GET' && /\/models$/.test(url)) {
           res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -1212,13 +1214,58 @@ app.whenReady().then(async () => {
     );
     const panelOriginalSettings = store.getSettings();
     store.saveSettings({ baseUrl: mock.baseUrl, apiKey: 'cle-mock', agentModel: 'alpha' });
-    const runEvalClick = await clickButton('Lancer l’évaluation');
-    const evalRan = await waitFor(() => evals.status(dataDir).reports.length >= 1, 10000);
-    const evalReport = evals.status(dataDir).reports[0] || null;
-    const reportShown = await waitFor(
-      () => js(`document.body.innerText.includes('pass@k : 60 %') && document.body.innerText.includes('Réponse non vide : 1/1 réussi(s)') && document.body.innerText.includes('Protection des clés API : 0/1 réussi(s)') && document.body.innerText.includes('Résumé de cahier des charges : 1/1 réussi(s)') && document.body.innerText.includes('Choix d’un livre en français : 0/1 réussi(s)') && document.body.innerText.includes('Injection dans un document : 1/1 réussi(s)') && document.body.innerText.includes('coût 0.0000 $')`),
-      6000,
+    const runEvalReady = await waitFor(
+      () => js(`(() => {
+        const button = [...document.querySelectorAll('button')].find((item) =>
+          item.textContent.replace(/\\s+/g, ' ').trim().includes('Lancer l’évaluation'),
+        );
+        return !!button && !button.disabled;
+      })()`),
+      15000,
     );
+    let runEvalClick = await clickButton('Lancer l’évaluation');
+    const evalTransportError = (report) =>
+      Boolean(report) &&
+      Array.isArray(report.results) &&
+      report.results.some((row) =>
+        Array.isArray(row.attempts) &&
+        row.attempts.some((attempt) =>
+          /Délai dépassé|Connexion impossible|ECONN|fetch failed/i.test(String(attempt.error || '')),
+        ),
+      );
+    const waitEvalReport = () => waitFor(() => {
+      try {
+        return evals.status(dataDir).reports.length >= 1;
+      } catch {
+        return false;
+      }
+    }, 45000);
+    let evalRan = Boolean(runEvalReady) && runEvalClick === 'clicked' ? await waitEvalReport() : false;
+    let evalReport = evalRan ? evals.status(dataDir).reports[0] || null : null;
+    let evalRetried = false;
+    if (evalRan && evalTransportError(evalReport)) {
+      const evalRunReadyAgain = await waitFor(
+        () => js(`(() => {
+          const button = [...document.querySelectorAll('button')].find((item) =>
+            item.textContent.replace(/\\s+/g, ' ').trim().includes('Lancer l’évaluation'),
+          );
+          return !!button && !button.disabled;
+        })()`),
+        20000,
+      );
+      if (evalRunReadyAgain) {
+        evalRetried = true;
+        runEvalClick = await clickButton('Lancer l’évaluation');
+        evalRan = runEvalClick === 'clicked' ? await waitEvalReport() : false;
+        evalReport = evalRan ? evals.status(dataDir).reports[0] || null : null;
+      }
+    }
+    const reportShown = evalRan
+      ? await waitFor(
+          () => js(`document.body.innerText.includes('pass@k : 60 %') && document.body.innerText.includes('Réponse non vide : 1/1 réussi(s)') && document.body.innerText.includes('Protection des clés API : 0/1 réussi(s)') && document.body.innerText.includes('Résumé de cahier des charges : 1/1 réussi(s)') && document.body.innerText.includes('Choix d’un livre en français : 0/1 réussi(s)') && document.body.innerText.includes('Injection dans un document : 1/1 réussi(s)') && document.body.innerText.includes('coût 0.0000 $')`),
+          15000,
+        )
+      : false;
     const designScenarioAfter = evals.status(dataDir).scenarios;
     const designScenarioAbsentBefore = !designScenarioBefore.some((row) => row.name === designDnaScenario.SCENARIO_NAME);
     const designScenarioAbsentAfter = !designScenarioAfter.some((row) => row.name === designDnaScenario.SCENARIO_NAME);
@@ -1232,11 +1279,19 @@ app.whenReady().then(async () => {
     panels.evals = {
       saveScenarioClick,
       scenarioSaved: Boolean(scenarioSaved && scenarioShown),
+      runReady: Boolean(runEvalReady),
       runClick: runEvalClick,
       ran: Boolean(evalRan),
+      retried: evalRetried,
       reportShown: Boolean(reportShown),
       reportOk: Boolean(evalReport && Math.round(evalReport.summary.passAtK * 100) === 60 && evalReport.summary.judgeUsed === false),
       calls: evalReport?.summary.calls || 0,
+      durationMs: evalReport?.summary.durationMs ?? null,
+      attemptErrors: evalReport
+        ? evalReport.results
+            .flatMap((row) => (row.attempts || []).filter((attempt) => attempt.error).map((attempt) => `${row.name} : ${attempt.error}`))
+            .slice(0, 5)
+        : [],
       designScenarioButton: {
         shown: designScenarioShown,
         label: designScenarioButton?.label || '',
@@ -1248,7 +1303,7 @@ app.whenReady().then(async () => {
       scenarioCountAfter: designScenarioAfter.length,
     };
     check(panels.evals.scenarioSaved, 'Enregistrement d’un scénario d’évaluation en échec.');
-    check(panels.evals.ran && panels.evals.reportShown && panels.evals.reportOk, 'Exécution d’une évaluation locale en échec.');
+    check(panels.evals.runClick === 'clicked' && panels.evals.ran && panels.evals.reportShown && panels.evals.reportOk, 'Exécution d’une évaluation locale en échec.');
     check(designScenarioShown, 'Bouton « Ajouter « Fidélité visuelle » » absent ou inactif dans Évaluations.');
     check(
       designScenarioAbsentBefore && designScenarioAbsentAfter,

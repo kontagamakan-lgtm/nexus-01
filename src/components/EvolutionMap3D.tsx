@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CircleAlert, LoaderCircle } from 'lucide-react';
 import { supportsWebGL2 } from '../lib/model-viewer';
 import { buildEvolutionMapData } from '../lib/evolution-map';
+import { createEvolutionMap } from './evolution-map/engine';
 import type { AgentState, GenerationRow, ModelRow } from '../lib/types';
 
 type MapStatus = 'idle' | 'loading' | 'ready' | 'error' | 'fallback';
@@ -28,22 +29,23 @@ export default function EvolutionMap3D({
     if (!webglAvailable || data.generations.length === 0) return;
     const host = hostRef.current;
     if (!host) return;
-    let cancelled = false;
     let dispose: (() => void) | null = null;
-    const run = async () => {
-      try {
-        const engine = await import('./evolution-map/engine');
+    let cancelled = false;
+    try {
+      dispose = createEvolutionMap(host, data);
+      queueMicrotask(() => {
         if (cancelled) return;
-        dispose = engine.createEvolutionMap(host, data);
         setError('');
         setStatus('ready');
-      } catch (err) {
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Carte 3D indisponible.';
+      queueMicrotask(() => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : 'Carte 3D indisponible.');
+        setError(message);
         setStatus('error');
-      }
-    };
-    void run();
+      });
+    }
     return () => {
       cancelled = true;
       if (dispose) dispose();
@@ -73,7 +75,7 @@ export default function EvolutionMap3D({
       <p className="text-xs leading-relaxed text-ink-dim">
         Générations, fitness, mutations et modèles en relief, lus depuis api.stats.get(). Aucun
         calcul, aucune mutation et aucune proposition ne sont modifiés. Le graphique SVG et le JSON
-        du génome restent affichés ci-dessous.
+        du génome restent affichés dans la page.
       </p>
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink-dim" aria-label="Légende de la carte 3D">
         <li><span className="mr-1 inline-block h-2 w-2 rounded-full bg-cyan-400" aria-hidden="true" />Ligne cyan : fitness par génération</li>
