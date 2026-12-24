@@ -441,6 +441,10 @@ contextBridge.exposeInMainWorld('nexus', {
     list: () => invoke('umami:list'),
     importItems: (items, allowRepin) => invoke('umami:import', { items, allowRepin: allowRepin === true }),
   },
+  mailflarePack: {
+    list: () => invoke('mailflare:list'),
+    importItems: (items, allowRepin) => invoke('mailflare:import', { items, allowRepin: allowRepin === true }),
+  },
   unslopPack: {
     list: () => invoke('unslop:list'),
     importItems: (items, allowRepin) => invoke('unslop:import', { items, allowRepin: allowRepin === true }),

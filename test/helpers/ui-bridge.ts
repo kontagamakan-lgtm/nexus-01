@@ -229,6 +229,19 @@ export function sampleUmamiPack(patch: Record<string, any> = {}): any {
   };
 }
 
+export function sampleMailflarePack(patch: Record<string, any> = {}): any {
+  return {
+    id: 'mailflare', title: 'Pack Mailflare', version: '1.0.0', license: 'AGPL-3.0',
+    attribution: 'Adaptation française des méthodes d’organisation et de communication de Mailflare (github.com/coworkinc/mailflare), commit 6bd59fee315775aa9ff8c59474d6c45e390f45d8, version 0.6.5, projet Mailflare de Cowork.inc, licence AGPL-3.0. Markdown seul, sans serveur ni envoi réel, source distincte de l’auto-évolution, aucun outil ni droit nouveau.',
+    manifestStatus: { ok: true, problems: [], checked: 0, total: 0 },
+    items: [
+      { id: 'skill:methode-mailflare', kind: 'skill', name: 'methode-mailflare', title: 'Méthode Mailflare : organiser, rédiger et protéger sans serveur', description: 'Point d’entrée du pack Mailflare adapté à NEXUS-01.', chars: 1900, maxChars: 200000, valid: true, error: '', findings: [] },
+      { id: 'command:mailflare-message', kind: 'command', name: 'mailflare-message', title: '/mailflare-message', description: 'Brouillon Mailflare : préparer ou relire un message sans l’envoyer.', chars: 560, maxChars: 100000, valid: true, error: '', findings: [] },
+    ],
+    limits: { maxSkills: 80, maxCommands: 80, maxSkillChars: 200000, maxCommandChars: 100000, maxImportItems: 24 }, ...patch,
+  };
+}
+
 export function sampleUnslopPack(patch: Record<string, any> = {}): any {
   return {
     id: 'unslop-anything', title: 'Pack Unslop Anything', version: '1.0.0', license: 'MIT',
@@ -434,6 +447,8 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'artexPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack ARTEX', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'umamiPack.list': return sampleUmamiPack();
     case 'umamiPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Umami', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
+    case 'mailflarePack.list': return sampleMailflarePack();
+    case 'mailflarePack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Mailflare', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'unslopPack.list': return sampleUnslopPack();
     case 'unslopPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Unslop Anything', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'freefall.list': return sampleFreefallPack();

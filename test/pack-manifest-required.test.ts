@@ -25,6 +25,7 @@ const PACKS = [
   { id: 'enquete', modulePath: '../electron/enquete-pack.cjs', blockedEvent: 'enquete_import_blocked' },
   { id: 'freefall', modulePath: '../electron/freefall-pack.cjs', blockedEvent: 'freefall_pack_import_blocked' },
   { id: 'humanizer', modulePath: '../electron/humanizer-pack.cjs', blockedEvent: 'humanizer_import_blocked' },
+  { id: 'mailflare', modulePath: '../electron/mailflare-pack.cjs', blockedEvent: 'mailflare_import_blocked' },
   { id: 'infisical', modulePath: '../electron/infisical-pack.cjs', blockedEvent: 'infisical_import_blocked' },
   { id: 'open-seo', modulePath: '../electron/openseo-pack.cjs', blockedEvent: 'openseo_import_blocked' },
   { id: 'paperclip', modulePath: '../electron/paperclip-pack.cjs', blockedEvent: 'paperclip_import_blocked' },
