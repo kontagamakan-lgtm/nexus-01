@@ -101,11 +101,39 @@ const CATALOG_TOOLS = [
 const SKILL_TOOLS = [
   {
     name: 'skill_list',
-    description: 'Liste les compétences disponibles (nom et description, sans le contenu complet).',
-    parameters: { type: 'object', additionalProperties: false, properties: { includeArchived: { type: 'boolean' } } },
+    description: 'Liste compacte des compétences disponibles (noms). Avec query : filtre nom, titre, description et tags ; limit borne les résultats.',
+    parameters: {
+      type: 'object', additionalProperties: false,
+      properties: {
+        includeArchived: { type: 'boolean' },
+        query: { type: 'string', maxLength: 120 },
+        limit: { type: 'integer', minimum: 1, maximum: 50 },
+      },
+    },
     readOnly: true, dangerous: false, sensitive: false, network: false, replay: true, scope: 'files',
     async execute(args, ctx) {
-      return { skills: skills.list(ctx.dataDir, { includeArchived: args.includeArchived === true }) };
+      const rows = skills.list(ctx.dataDir, { includeArchived: args.includeArchived === true });
+      const query = String(args.query || '').trim().toLowerCase();
+      if (!query) {
+        return {
+          count: rows.length,
+          skills: rows.map((row) => ({ name: row.name })),
+          hint: 'Liste compacte : lire une fiche avec skill_read(name), ou filtrer avec query et limit.',
+        };
+      }
+      const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const terms = normalize(query).split(/\s+/).filter(Boolean);
+      const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 50);
+      const matched = rows.filter((row) => {
+        const hay = normalize([row.name, row.title, row.description, (row.tags || []).join(' ')].join(' '));
+        return terms.every((term) => hay.includes(term));
+      }).slice(0, limit);
+      return {
+        query,
+        count: rows.length,
+        matched: matched.length,
+        skills: matched.map((row) => ({ name: row.name, title: row.title, description: row.description, source: row.source })),
+      };
     },
   },
   {
