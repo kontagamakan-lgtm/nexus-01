@@ -94,7 +94,7 @@ function list() {
   };
 }
 
-/** Import manuel d’éléments du pack (tous si items est vide). */
+/** Import d’éléments du pack (manuel ou synchronisation au démarrage ; tous si items est vide). */
 function importItems(dataDir, input = {}) {
   const catalog = list();
   if (!catalog.manifestStatus.ok) {
