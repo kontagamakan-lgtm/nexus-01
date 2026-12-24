@@ -229,6 +229,21 @@ export function sampleUmamiPack(patch: Record<string, any> = {}): any {
   };
 }
 
+export function sampleAutohedgePack(patch: Record<string, any> = {}): any {
+  return {
+    id: 'autohedge', title: 'Pack AutoHedge', version: '1.0.0', license: 'MIT',
+    attribution: 'Adaptation française des méthodes d’analyse de marché et de gestion du risque d’AutoHedge (github.com/The-Swarm-Corporation/AutoHedge), commit c549c7950da112286e76725d49f6a25de8fa99bd, version 0.1.5, Copyright (c) 2023 Eternal Reclaimer, licence MIT. Markdown seul, sans trading ni serveur, source distincte de l’auto-évolution, aucun outil ni droit nouveau.',
+    manifestStatus: { ok: true, problems: [], checked: 2, total: 2 },
+    manifest: null,
+    limits: { maxSkills: Number.MAX_SAFE_INTEGER, maxCommands: Number.MAX_SAFE_INTEGER, maxSkillChars: 200000, maxCommandChars: 100000, maxImportItems: 24 },
+    items: [
+      { id: 'skill:methode-autohedge', kind: 'skill', name: 'methode-autohedge', title: 'Méthode AutoHedge : analyser un marché sans trader ni promettre un gain', description: 'Point d’entrée du pack AutoHedge adapté à NEXUS-01.', chars: 2400, maxChars: 200000, valid: true, error: '', findings: [] },
+      { id: 'command:autohedge-these', kind: 'command', name: 'autohedge-these', title: '/autohedge-these', description: 'Thèse AutoHedge : construire une thèse de marché sans prédiction ni conseil.', chars: 610, maxChars: 100000, valid: true, error: '', findings: [] },
+    ],
+    ...patch,
+  };
+}
+
 export function sampleMailflarePack(patch: Record<string, any> = {}): any {
   return {
     id: 'mailflare', title: 'Pack Mailflare', version: '1.0.0', license: 'AGPL-3.0',
@@ -449,6 +464,8 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'umamiPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Umami', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'mailflarePack.list': return sampleMailflarePack();
     case 'mailflarePack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Mailflare', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
+    case 'autohedgePack.list': return sampleAutohedgePack();
+    case 'autohedgePack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack AutoHedge', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'unslopPack.list': return sampleUnslopPack();
     case 'unslopPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Unslop Anything', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'freefall.list': return sampleFreefallPack();

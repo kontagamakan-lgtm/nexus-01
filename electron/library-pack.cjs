@@ -233,4 +233,5 @@ module.exports = {
   readManifest,
   list,
   install,
+  importStarterItems,
 };

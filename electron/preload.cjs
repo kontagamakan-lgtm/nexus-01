@@ -445,6 +445,10 @@ contextBridge.exposeInMainWorld('nexus', {
     list: () => invoke('mailflare:list'),
     importItems: (items, allowRepin) => invoke('mailflare:import', { items, allowRepin: allowRepin === true }),
   },
+  autohedgePack: {
+    list: () => invoke('autohedge:list'),
+    importItems: (items, allowRepin) => invoke('autohedge:import', { items, allowRepin: allowRepin === true }),
+  },
   unslopPack: {
     list: () => invoke('unslop:list'),
     importItems: (items, allowRepin) => invoke('unslop:import', { items, allowRepin: allowRepin === true }),

@@ -19,6 +19,7 @@ const echoCrypto = {
 
 const PACKS = [
   { id: 'aas', modulePath: '../electron/aas-pack.cjs', blockedEvent: 'aas_import_blocked' },
+  { id: 'autohedge', modulePath: '../electron/autohedge-pack.cjs', blockedEvent: 'autohedge_import_blocked' },
   { id: 'affine', modulePath: '../electron/affine-pack.cjs', blockedEvent: 'affine_import_blocked' },
   { id: 'design-dna', modulePath: '../electron/design-dna-pack.cjs', blockedEvent: 'design_import_blocked' },
   { id: 'ecc', modulePath: '../electron/ecc-pack.cjs', blockedEvent: 'ecc_import_blocked' },

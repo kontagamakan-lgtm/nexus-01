@@ -11,7 +11,7 @@ const { createTelegramService } = require('./ipc-telegram.cjs');
 const { createTelegramAutoSync } = require('./telegram-auto.cjs');
 const { createApproval } = require('./approval.cjs');
 const { createNotifier } = require('./notifications.cjs');
-const { createToolbox } = require('./tools.cjs');
+const { createToolbox } = require('./tools.cjs'); const packAuto = require('./pack-auto.cjs');
 const { createRequests } = require('./requests.cjs');
 const { createMagnitude, isMagnitudeEndpoint } = require('./magnitude.cjs');
 const { createSculta } = require('./sculta.cjs');
@@ -752,6 +752,7 @@ if (!gotLock) {
       contents.on('will-attach-webview', (event) => event.preventDefault());
     });
     const dataDir = path.dirname(store.dbFile());
+    try { const synced = packAuto.syncAll(dataDir); if (synced.imported.length > 0 || synced.errors.length > 0) log.info('Packs synchronisés automatiquement', { imported: synced.imported.length, aliases: synced.aliases.length, errors: synced.errors.length }); } catch (err) { log.warn('Synchronisation automatique des packs impossible', { message: err?.message }); }
     const telegram = createTelegramService({ dataDir, store, app });
     const approval = createApproval();
     approval.setHandler(async (request) => {

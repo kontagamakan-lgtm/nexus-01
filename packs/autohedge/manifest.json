@@ -1,0 +1,191 @@
+{
+  "manifestVersion": 1,
+  "packVersion": "1.0.0",
+  "id": "autohedge",
+  "title": "Pack AutoHedge",
+  "license": "MIT",
+  "attribution": "Adaptation française des méthodes d’analyse de marché et de gestion du risque d’AutoHedge (github.com/The-Swarm-Corporation/AutoHedge), commit c549c7950da112286e76725d49f6a25de8fa99bd, version 0.1.5, Copyright (c) 2023 Eternal Reclaimer, licence MIT. Markdown seul, sans trading ni serveur, source distincte de l’auto-évolution, aucun outil ni droit nouveau.",
+  "items": [
+    {
+      "kind": "skill",
+      "file": "skills/analyse-quantitative.md",
+      "name": "analyse-quantitative",
+      "title": "Analyse quantitative : tendance, momentum et volatilité sans illusion",
+      "description": "À utiliser pour analyser des séries de prix ou de volumes. Calcule et interprète moyennes, RSI, bandes, niveaux, tendance, momentum et volatilité à partir de données fournies, avec limites et sans surinterpréter.",
+      "chars": 3379,
+      "sha256": "6ceb94731439f3538daab85ec9c221ab16cfbdaa173ccd8766a0bee5e25aac09"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/contradiction-et-renversement.md",
+      "name": "contradiction-et-renversement",
+      "title": "Contradiction et renversement : chercher ce qui casse la thèse",
+      "description": "À utiliser pour challenger une thèse ou une analyse quantitative. Cherche les explications concurrentes, les biais, les preuves contraires et les scénarios de rupture avant toute préparation de décision.",
+      "chars": 2688,
+      "sha256": "dc66a165d18962c2489f973fd24e18dc1204b71bb6c7324d434f04483703ca4f"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/crypto-et-specificites.md",
+      "name": "crypto-et-specificites",
+      "title": "Actifs numériques : identifiants, liquidité, réseau et garde",
+      "description": "À utiliser pour analyser un actif numérique ou une place de marché crypto. Vérifie le bon identifiant, le réseau, la liquidité, les frais et les risques de contrat ou de garde, sans portefeuille ni transaction.",
+      "chars": 2737,
+      "sha256": "80e8c536461cf965339ac6209847b84172cce3ad93dbfd2a70e1c61e6dea926c"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/donnees-et-sources.md",
+      "name": "donnees-et-sources",
+      "title": "Données et sources : dater, vérifier et ne jamais inventer un prix",
+      "description": "À utiliser avant toute analyse de marché. Contrôle provenance, fraîcheur, unités, fuseaux, ajustements, données manquantes et réponses partielles, sans appel réseau ni valeur synthétique présentée comme réelle.",
+      "chars": 2875,
+      "sha256": "f4b6b3b3339f02748e680bf34860e9a2b2752679b8ddfc33af91d3f310d5f9c8"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/execution-et-ordre.md",
+      "name": "execution-et-ordre",
+      "title": "Exécution et ordre papier : types, niveaux, coûts et pièges",
+      "description": "À utiliser pour préparer une fiche d’ordre simulé. Décrit type d’ordre, quantité, entrée, stop, objectif, durée, slippage et frais, avec une liste de contrôles, sans router ni exécuter aucun ordre.",
+      "chars": 3207,
+      "sha256": "81839026cfc9db566d3bb890393949817a88735b939dc53868b1f8a1f7344dbf"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/gouvernance-et-limites.md",
+      "name": "gouvernance-et-limites",
+      "title": "Gouvernance et limites : aucun pilote automatique, un humain décide",
+      "description": "À utiliser pour encadrer une analyse ou une simulation de marché. Définit les limites de perte, l’approbation humaine, le bouton d’arrêt, la journalisation et la séparation des rôles, sans autonomie ni exécution.",
+      "chars": 3001,
+      "sha256": "b85f5de753c6cc930647e67f6af341ec92e2c6b64290d8aa88e490a60f8815ce"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/market-making-et-inventaire.md",
+      "name": "market-making-et-inventaire",
+      "title": "Tenue de marché et inventaire : comprendre le spread sans coter en réel",
+      "description": "À utiliser pour étudier ou simuler une tenue de marché. Explique spread, inventaire, taille, exposition maximale, sélection adverse et coûts, sur historique fourni uniquement et sans cotation réelle.",
+      "chars": 2966,
+      "sha256": "fed5e022ca82ed9cde830a8e7e36001d36952a27045f4716fa061a545d464648"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/methode-autohedge.md",
+      "name": "methode-autohedge",
+      "title": "Méthode AutoHedge : analyser un marché sans trader ni promettre un gain",
+      "description": "Point d’entrée du pack AutoHedge adapté à NEXUS-01. Guide une analyse de marché, du risque et des décisions simulées à partir de données fournies, sans trading réel, sans conseil financier et sans service externe.",
+      "chars": 3743,
+      "sha256": "fe6aadc839a15a16ac3f4b06ba7921c1c51a8fe803a6184b7c418f5185cd77a9"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/portefeuille-et-correlation.md",
+      "name": "portefeuille-et-correlation",
+      "title": "Portefeuille et corrélation : voir les paris qui se ressemblent",
+      "description": "À utiliser pour analyser plusieurs positions simulées ou un portefeuille fourni. Regroupe les expositions corrélées, mesure la concentration, teste des scénarios communs et évite de compter dix lignes comme dix paris indépendants.",
+      "chars": 3056,
+      "sha256": "3e9f5ff50ad79418bb4e75487df88deb5c2b60ecee07bf859eeb5705c4995bbf"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/post-mortem-et-apprentissage.md",
+      "name": "post-mortem-et-apprentissage",
+      "title": "Post-mortem et apprentissage : séparer le processus du résultat",
+      "description": "À utiliser après une décision simulée, une erreur ou une série de résultats. Compare le plan aux faits, classe les erreurs, évite l’overfitting et propose une règle à tester sans réécrire l’historique.",
+      "chars": 2830,
+      "sha256": "65fc56be2ca7ae920be24c9cdc5978596f96d638b346d8a95b05598c19000110"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/risque-et-dimensionnement.md",
+      "name": "risque-et-dimensionnement",
+      "title": "Risque et dimensionnement : perte maximale, exposition et stress",
+      "description": "À utiliser pour évaluer le risque d’une décision simulée. Cadre la perte maximale, la taille, le drawdown, la liquidité, la volatilité, la VaR, l’ES et les stress tests, sans levier ni ordre réel.",
+      "chars": 3402,
+      "sha256": "01f34bb9fe1500a9cc6e76ea52af8267ad3b82bfb947378a8c8d994cec2224d7"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/sentiment-et-actualites.md",
+      "name": "sentiment-et-actualites",
+      "title": "Sentiment et actualités : lire les récits sans se laisser porter",
+      "description": "À utiliser pour analyser des actualités ou un sentiment de marché. Sépare presse, réseaux et institutionnels, date les sources, distingue fait, opinion et rumeur et traite le signal contrarien avec prudence.",
+      "chars": 2821,
+      "sha256": "e726b60fcfae2b9e3ffbec586f366cb45b62166862cc9542bcc16d88f081cbe3"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/simulation-et-journal.md",
+      "name": "simulation-et-journal",
+      "title": "Simulation et journal : mesurer une stratégie sans se raconter d’histoires",
+      "description": "À utiliser pour évaluer un backtest, une simulation ou un journal de décisions. Contrôle les biais, les coûts, la taille d’échantillon et les colonnes de traçabilité, sans fabriquer ni modifier de résultat.",
+      "chars": 3080,
+      "sha256": "df2168a55d70966cc189a5e624a9f55673dc56e3854d212c459a33e224eb8b68"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/these-de-marche.md",
+      "name": "these-de-marche",
+      "title": "Thèse de marché : question, régime, catalyseurs et invalidation",
+      "description": "À utiliser pour construire ou relire une thèse de marché. Cadre l’actif, l’horizon, le régime, les scénarios, les catalyseurs et les critères d’invalidation à partir de données fournies, sans prédiction ni conseil.",
+      "chars": 3053,
+      "sha256": "c5aa0d646489c39e0e8f08dc87c63d9d8716040bf99b54d8e97853cf09f7aaa2"
+    },
+    {
+      "kind": "command",
+      "file": "commands/autohedge-audit.md",
+      "name": "autohedge-audit",
+      "title": "/autohedge-audit",
+      "description": "Audit AutoHedge : contrôler données, risques, gouvernance et limites d’une analyse ou simulation de marché, sans trading ni conseil.",
+      "chars": 819,
+      "sha256": "d955752c3ad7618c301e86a734fdfb170f49ba8cd8a5d3b1b7e5d91eeef4e274"
+    },
+    {
+      "kind": "command",
+      "file": "commands/autohedge-journal.md",
+      "name": "autohedge-journal",
+      "title": "/autohedge-journal",
+      "description": "Journal AutoHedge : auditer une simulation ou un journal de décisions, calculer les mesures utiles et tirer un post-mortem sans modifier les données.",
+      "chars": 869,
+      "sha256": "6f8a2a6889f44d0248a166ac6071448b09636190a9bec97f2d8fbdbe79258665"
+    },
+    {
+      "kind": "command",
+      "file": "commands/autohedge-ordre.md",
+      "name": "autohedge-ordre",
+      "title": "/autohedge-ordre",
+      "description": "Ordre papier AutoHedge : rédiger une fiche d’ordre simulé avec entrée, invalidation, objectif, coûts et contrôles, sans exécution.",
+      "chars": 831,
+      "sha256": "b75cc5e10a39af7ba0c3e11970e02e86a06550cd6841dbdbb006c1983de87701"
+    },
+    {
+      "kind": "command",
+      "file": "commands/autohedge-quant.md",
+      "name": "autohedge-quant",
+      "title": "/autohedge-quant",
+      "description": "Analyse Quantitative AutoHedge : indicateurs, volume, volatilité et sentiment à partir de données fournies, avec confiance, sources et limites.",
+      "chars": 829,
+      "sha256": "ca97db60a1faf96a7437ebb83a8533ff87551041df745c3a61535487457b02ff"
+    },
+    {
+      "kind": "command",
+      "file": "commands/autohedge-risque.md",
+      "name": "autohedge-risque",
+      "title": "/autohedge-risque",
+      "description": "Risque AutoHedge : perte maximale, taille indicative, drawdown, corrélations et scénarios de stress, sans levier ni ordre réel.",
+      "chars": 792,
+      "sha256": "526e9a20ced564d2c2bd5c1dc5fa6bf3a1dd51b3abc62573812b7146b39035f5"
+    },
+    {
+      "kind": "command",
+      "file": "commands/autohedge-these.md",
+      "name": "autohedge-these",
+      "title": "/autohedge-these",
+      "description": "Thèse AutoHedge : construire une thèse de marché, ses scénarios et son invalidation à partir de données fournies, sans prédiction ni conseil.",
+      "chars": 799,
+      "sha256": "e34813969f887c67fcd07ec937498411ba0dd7d81a7497961b89adc9f97eb474"
+    }
+  ],
+  "count": 20
+}
