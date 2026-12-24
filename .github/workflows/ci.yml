@@ -52,6 +52,10 @@ jobs:
         run: npm run verify:magnitude-ui
       - name: Vérifier le panneau Sculta avec la CLI factice (interface)
         run: npm run verify:sculta-ui
+      - name: Vérifier le panneau Sculta en WebGL réel avec Draco, KTX2 et les interactions 3D (interface)
+        run: npm run verify:sculta-ui
+        env:
+          NEXUS_VERIFY_WEBGL: '1'
       - name: Vérifier le visualiseur 3D local en WebGL (interface)
         run: npm run verify:viewer-webgl
       - name: Vérifier le pack AFFiNE, la palette Ctrl+K et l’éditeur de blocs (interface)
