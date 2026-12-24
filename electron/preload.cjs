@@ -433,6 +433,10 @@ contextBridge.exposeInMainWorld('nexus', {
     list: () => invoke('openseo:list'),
     importItems: (items, allowRepin) => invoke('openseo:import', { items, allowRepin: allowRepin === true }),
   },
+  artexPack: {
+    list: () => invoke('artex:list'),
+    importItems: (items, allowRepin) => invoke('artex:import', { items, allowRepin: allowRepin === true }),
+  },
   unslopPack: {
     list: () => invoke('unslop:list'),
     importItems: (items, allowRepin) => invoke('unslop:import', { items, allowRepin: allowRepin === true }),

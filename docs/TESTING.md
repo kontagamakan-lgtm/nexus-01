@@ -608,6 +608,17 @@ Les scripts de vérification coupent WebGL par défaut (`disable-gpu`, `disable-
   invariants 62 outils, 12 onglets et 21 scénarios.
 - Aucun script, aucun appel réseau et aucun modèle réel ne sont nécessaires.
 
+## ARTEX
+
+- `npx vitest run test/artex-pack.test.ts` : catalogue de 15 éléments (10 compétences
+  et 5 commandes), manifeste SHA-256, licence AGPL-3.0, provenance et limite défensive,
+  absence de script, d’URL ou d’asset offensif, refus d’un manifeste altéré avec audit
+  `artex_import_blocked`, import avec audit `artex_import`, épingles `pack: artex`,
+  source distincte de `evolution`, non-écrasement, refus d’une épingle modifiée sans
+  `allowRepin`, expansion des commandes `/artex-*`, canaux IPC, carte Revue avec
+  attribution unique, invariants 62 outils, 12 onglets et 21 scénarios.
+- Aucun script, aucun appel réseau et aucun modèle réel ne sont nécessaires.
+
 ## Objectifs et rôles
 
 - `npx vitest run test/goals-roles.test.ts` : stockage chiffré `goals-roles.json`, masquage

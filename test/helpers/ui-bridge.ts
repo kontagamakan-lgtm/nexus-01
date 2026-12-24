@@ -203,6 +203,19 @@ export function sampleOpenSeoPack(patch: Record<string, any> = {}): any {
   };
 }
 
+export function sampleArtexPack(patch: Record<string, any> = {}): any {
+  return {
+    id: 'artex', title: 'Pack ARTEX', version: '1.0.0', license: 'AGPL-3.0',
+    attribution: 'Adaptation française de concepts de sécurité d’ARTEX (github.com/baarai/artex), commit b2431c18ea98e10cb47f14b6d710770a74744ec1, projet BaaRai, licence AGPL-3.0. Markdown seul, sans outil offensif, source distincte de l’auto-évolution, aucun outil ni droit nouveau.',
+    manifestStatus: { ok: true, problems: [], checked: 0, total: 0 },
+    items: [
+      { id: 'skill:methode-artex', kind: 'skill', name: 'methode-artex', title: 'Méthode ARTEX adaptée : sécurité autorisée, preuves et prudence', description: 'Point d’entrée du pack ARTEX adapté à NEXUS-01.', chars: 1500, maxChars: 200000, valid: true, error: '', findings: [] },
+      { id: 'command:artex-revue', kind: 'command', name: 'artex-revue', title: '/artex-revue', description: 'Revue contradictoire : chercher à réfuter un constat de sécurité avant de le confirmer.', chars: 450, maxChars: 100000, valid: true, error: '', findings: [] },
+    ],
+    limits: { maxSkills: 80, maxCommands: 80, maxSkillChars: 200000, maxCommandChars: 100000, maxImportItems: 24 }, ...patch,
+  };
+}
+
 export function sampleUnslopPack(patch: Record<string, any> = {}): any {
   return {
     id: 'unslop-anything', title: 'Pack Unslop Anything', version: '1.0.0', license: 'MIT',
@@ -404,6 +417,8 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'paperclipPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Paperclip', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'openseoPack.list': return sampleOpenSeoPack();
     case 'openseoPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack OpenSEO', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
+    case 'artexPack.list': return sampleArtexPack();
+    case 'artexPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack ARTEX', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'unslopPack.list': return sampleUnslopPack();
     case 'unslopPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Unslop Anything', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'freefall.list': return sampleFreefallPack();

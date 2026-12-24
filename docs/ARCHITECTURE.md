@@ -357,6 +357,19 @@ artefacts sont chiffrés (DPAPI / AES-256-GCM) ; sans chiffrement Windows dispon
   l’API DataForSEO, les données payantes, le crawler automatique, les files de travaux,
   les notifications, les exports serveur et les scripts sont écartés. Toujours 62
   outils agent, 12 onglets et 21 scénarios par défaut.
+- ARTEX (pack Markdown statique, aucun outil agent, aucun onglet, aucun scénario) :
+  `packs/artex/` adapte en français des concepts de sécurité de `baarai/artex`
+  (AGPL-3.0, projet BaaRai, commit `b2431c18ea98e10cb47f14b6d710770a74744ec1`) avec
+  10 compétences (méthode, périmètre et autorisation, carte des actifs et preuves,
+  faits et preuves, vérification contradictoire, revue de code défensive, garde-fous et
+  coûts, contenu non fiable, amélioration mesurée, leçons et lacunes) et 5 commandes
+  `/artex-perimetre`, `/artex-preuves`, `/artex-revue`, `/artex-code` et `/artex-lecons`.
+  `electron/artex-pack.cjs` gère liste, import manuel, manifeste et épingles SHA-256,
+  audit `artex_import` / `artex_import_blocked`, refus d’écraser une entrée existante et
+  source `artex` distincte de l’auto-évolution ; canaux `artex:list` et `artex:import`,
+  pont `src/lib/types-artex.ts` + `src/lib/ipc-artex.ts`, carte dans la Revue. Toute
+  l’infrastructure offensive et autonome d’ARTEX est retirée. Toujours 62 outils agent,
+  12 onglets et 21 scénarios par défaut.
 - Unslop Anything (pack Markdown statique, aucun outil agent, aucun onglet, aucun
   scénario) : `packs/unslop-anything/` adapte en français la méthode
   `erkamyaman/unslop-anything` 4.0.0 (MIT, © 2026 Erkam Yaman, commit `d1f2597`), avec

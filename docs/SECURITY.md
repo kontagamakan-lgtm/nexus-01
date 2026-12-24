@@ -389,6 +389,13 @@ contacter le mainteneur du dépôt en privé.
   compte, base de données, crawler ou script ajouté. Toujours 62 outils agent, 12 onglets
   et 21 scénarios par défaut.
 - Vérifications OpenSEO : `npx vitest run test/open-seo-pack.test.ts`.
+- ARTEX (pack Markdown seul, sans script) : import manuel via `artex:list` et
+  `artex:import`, manifeste SHA-256 vérifié et épingles `pack: artex`, aucune entrée
+  existante écrasée, source `artex` distincte de l’auto-évolution, audit `artex_import`
+  et `artex_import_blocked`. Aucun scanner, proxy, outil offensif, charge utile,
+  serveur, base de données ou script ajouté. Toujours 62 outils agent, 12 onglets et
+  21 scénarios par défaut.
+- Vérifications ARTEX : `npx vitest run test/artex-pack.test.ts`.
 - Unslop Anything (pack Markdown seul, sans script) : import manuel via `unslop:list` et
   `unslop:import`, manifeste SHA-256 vérifié et épingles `pack: unslop-anything`, aucune
   entrée existante écrasée, source `unslop-anything` distincte de l’auto-évolution, audit
