@@ -357,7 +357,7 @@ function createMcp(options = {}) {
         {
           protocolVersion: '2024-11-05',
           capabilities: {},
-          clientInfo: { name: 'NEXUS-01', version: '1.1.0' },
+          clientInfo: { name: 'NEXUS-01', version: '1.1.1' },
         },
         Math.max(1000, defaultTimeoutMs),
       );

@@ -66,7 +66,7 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   const hex = services.hex || createHex({
     dataDir,
     getSettings: () => store.getSettings(),
-    appVersion: typeof app?.getVersion === 'function' ? app.getVersion() : '1.1.0',
+    appVersion: typeof app?.getVersion === 'function' ? app.getVersion() : '1.1.1',
   });
   const applyEvolutionSetting = createEvolutionSettingApplier({
     dataDir,
