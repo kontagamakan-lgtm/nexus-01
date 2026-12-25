@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Activity,
   Atom,
+  Box,
   Compass,
   Dna,
   Filter,
@@ -12,10 +13,11 @@ import {
   Sprout,
   Terminal,
 } from 'lucide-react';
+import ModelViewer3D from '../components/model-viewer/ModelViewer3D';
 import { useToast } from '../components/toast-context';
 import { CAT_LABELS, formatDate, MUT_COLORS, truncate } from '../lib/constants';
 import { api, errorMessage } from '../lib/ipc';
-import type { EventRow, TaskRow } from '../lib/types';
+import type { EventRow, ScultaLibraryEntry, TaskRow } from '../lib/types';
 
 const EVENT_META: Record<string, { icon: LucideIcon; label: string }> = {
   generation: { icon: Activity, label: 'Génération' },
@@ -32,36 +34,47 @@ const EVENT_META: Record<string, { icon: LucideIcon; label: string }> = {
 interface FeedItem {
   key: string;
   date: string;
-  kind: 'evolution' | 'task';
+  kind: 'evolution' | 'task' | 'cad';
   type: string;
   title: string;
   detail: string;
   generation?: number;
+  previewDataUrl?: string;
 }
 
-type FilterKind = 'all' | 'evolution' | 'task';
+type FilterKind = 'all' | 'evolution' | 'task' | 'cad';
 
 const FILTERS: { value: FilterKind; label: string }[] = [
   { value: 'all', label: 'Tous' },
   { value: 'evolution', label: 'Évolution' },
   { value: 'task', label: 'Tâches' },
+  { value: 'cad', label: '3D' },
 ];
 
 export default function Journal() {
   const { push } = useToast();
   const [events, setEvents] = useState<EventRow[]>([]);
   const [tasks, setTasks] = useState<TaskRow[]>([]);
+  const [cadItems, setCadItems] = useState<ScultaLibraryEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterKind>('all');
+  const [viewerKey, setViewerKey] = useState('');
+  const [scultaUnit, setScultaUnit] = useState('mm');
 
   useEffect(() => {
     let alive = true;
     const load = async () => {
       try {
-        const [stats, list] = await Promise.all([api.stats.get(), api.tasks.list()]);
+        const [stats, list, library] = await Promise.all([
+          api.stats.get(),
+          api.tasks.list(),
+          api.sculta.library(40).catch(() => [] as ScultaLibraryEntry[]),
+        ]);
         if (!alive) return;
         setEvents(stats.events);
         setTasks(list);
+        setCadItems(library);
+        setScultaUnit(stats.settings?.scultaUnit || 'mm');
       } catch (err) {
         if (alive) push(errorMessage(err), 'error');
       } finally {
@@ -96,13 +109,23 @@ export default function Journal() {
         } (${CAT_LABELS[task.category] ?? task.category})`,
         generation: task.generation,
       })),
+      ...cadItems.map((item) => ({
+        key: `cad-${item.id}`,
+        date: item.createdAt,
+        kind: 'cad' as const,
+        type: 'cad',
+        title: 'Création 3D',
+        detail: `${item.title} · ${item.format.toUpperCase()} · ${item.path || 'sans fichier'}${item.brainPath ? ' · note Obsidian' : ''}`,
+        previewDataUrl: item.previewDataUrl,
+      })),
     ];
     return feed.sort(
       (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
     );
-  }, [events, tasks]);
+  }, [events, tasks, cadItems]);
 
   const filtered = items.filter((item) => (filter === 'all' ? true : item.kind === filter));
+  const viewerItem = items.find((item) => item.key === viewerKey) || null;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -141,7 +164,9 @@ export default function Journal() {
             const meta =
               item.kind === 'task'
                 ? { icon: Terminal, label: 'Tâche' }
-                : (EVENT_META[item.type] ?? { icon: Info, label: item.type });
+                : item.kind === 'cad'
+                  ? { icon: Box, label: '3D' }
+                  : (EVENT_META[item.type] ?? { icon: Info, label: item.type });
             const Icon = meta.icon;
             const color = MUT_COLORS[item.type] ?? '#94a3b8';
             return (
@@ -179,10 +204,45 @@ export default function Journal() {
                   </span>
                 </div>
                 <p className="text-sm leading-relaxed text-ink">{item.detail}</p>
+                {item.previewDataUrl && (
+                  <img
+                    src={item.previewDataUrl}
+                    alt={`Aperçu de ${item.title}`}
+                    className="mt-3 max-h-40 rounded-lg border border-line bg-void object-contain p-1"
+                  />
+                )}
+                {item.kind === 'cad' && (
+                  <button
+                    type="button"
+                    id={`journal-viewer-toggle-${item.key}`}
+                    onClick={() => setViewerKey((current) => (current === item.key ? '' : item.key))}
+                    aria-expanded={viewerKey === item.key}
+                    aria-controls="journal-viewer"
+                    className="mt-3 rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-neon transition hover:bg-panel-2"
+                  >
+                    {viewerKey === item.key ? 'Fermer le visualiseur 3D' : 'Ouvrir le visualiseur 3D'}
+                  </button>
+                )}
               </li>
             );
           })}
         </ol>
+      )}
+      {viewerItem && (
+        <div className="space-y-1">
+          <ModelViewer3D
+            key={viewerItem.key}
+            idPrefix="journal"
+            source={null}
+            unit={scultaUnit}
+            previewDataUrl={viewerItem.previewDataUrl || ''}
+            title={`Visualiseur 3D local · ${viewerItem.title}`}
+          />
+          <p className="text-[11px] text-ink-dim">
+            La bibliothèque conserve l’aperçu PNG/SVG, pas le maillage. Ouvrez le fichier exporté
+            (.glb, .stl, .obj ou .3mf) pour l’afficher en 3D.
+          </p>
+        </div>
       )}
     </div>
   );

@@ -1,0 +1,83 @@
+/* Styles minimaux du POC BlockSuite : les modules vanilla-extract publiés
+   dans dist ne contiennent pas leur CSS extrait. Ces règles remplacent
+   uniquement les classes utilisées par les notes Edgeless. */
+.nexus-bs-note-container {
+  height: 100%;
+  padding: 20px;
+  box-sizing: border-box;
+  pointer-events: all;
+  transform-origin: 0 0;
+  font-weight: 400;
+  line-height: var(--affine-line-height, 24px);
+}
+
+.nexus-bs-note-collapse {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  z-index: 2;
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  opacity: 0.2;
+  transition: opacity 0.3s;
+}
+
+.nexus-bs-note-collapse:hover {
+  opacity: 1;
+}
+
+.nexus-bs-note-collapse.flip {
+  transform: translateX(-50%) rotate(180deg);
+}
+
+.nexus-bs-note-bg,
+.nexus-bs-note-background {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--affine-border-color, #e3e2e4);
+  border-radius: 8px;
+  background: var(--affine-background-primary-color, #ffffff);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.nexus-bs-note-container[data-editing='true'] .nexus-bs-note-bg,
+.nexus-bs-note-container[data-editing='true'] .nexus-bs-note-background {
+  left: -20px;
+  top: -20px;
+  width: calc(100% + 40px);
+  height: calc(100% + 40px);
+  transition: left 0.3s, top 0.3s, width 0.3s, height 0.3s;
+  box-shadow: var(--affine-active-shadow, 0 4px 12px rgba(0, 0, 0, 0.18));
+}
+
+.nexus-bs-note-clip {
+  width: 100%;
+  height: 100%;
+}
+
+.nexus-bs-note-collapsed {
+  position: absolute;
+  background: var(--affine-white, #ffffff);
+  opacity: 0.5;
+  pointer-events: none;
+  border: 2px solid var(--affine-blue-600, #1e96eb);
+  border-top: none;
+  border-radius: 0 0 8px 8px;
+}
+
+.nexus-bs-page-title {
+  position: relative;
+}
+
+.nexus-bs-page-title .doc-title-container {
+  padding: 26px 0;
+  margin-left: unset;
+  margin-right: unset;
+}

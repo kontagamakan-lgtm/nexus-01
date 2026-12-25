@@ -9,6 +9,7 @@ const KEY_FILE = 'nexus-key.enc';
 
 const JSON_FILES = [
   'project-memory.json',
+  'memory-bank.json',
   'proposals.json',
   'schedules.json',
   'budget.json',
@@ -16,6 +17,26 @@ const JSON_FILES = [
   'autonomy.json',
   'notifications.json',
   'doc-index.json',
+  'sculta-library.json',
+  'skills.json',
+  'commands.json',
+  'skills-usage.json',
+  'commands-usage.json',
+  'snapshots.json',
+  'trusted-projects.json',
+  'hooks.json',
+  'connections.json',
+  'instincts.json',
+  'evals.json',
+  'site-notes.json',
+  'routines.json',
+  'skill-review.json',
+  'design-passports.json',
+  'goals-roles.json',
+  'model-key-pools.json',
+  'infisical.json',
+  'affine-docs.json',
+  'telegram-brain.json',
 ];
 const LINE_FILES = [
   'metrics.jsonl',
@@ -23,6 +44,7 @@ const LINE_FILES = [
   'audit/audit.jsonl',
   'nexus-01.log',
   'nexus-01.log.old',
+  'context-checkpoints.jsonl',
 ];
 const SQLITE_AUX = [
   'doc-index.sqlite-wal',
@@ -127,6 +149,26 @@ function writeRaw(file, data) {
   }
 }
 
+async function writeRawAsync(file, data) {
+  await fs.promises.mkdir(path.dirname(file), { recursive: true });
+  const tmp = nextTemp(file);
+  try {
+    await fs.promises.writeFile(tmp, data);
+    await fs.promises.rename(tmp, file);
+  } catch (err) {
+    try {
+      await fs.promises.unlink(tmp);
+    } catch {
+      /* temporaire déjà supprimé */
+    }
+    throw err;
+  }
+}
+
+async function writeTextAsync(file, value) {
+  await writeRawAsync(file, sealText(value));
+}
+
 function writeText(file, value) {
   writeRaw(file, sealText(value));
 }
@@ -137,6 +179,10 @@ function writeBuffer(file, value) {
 
 function readText(file) {
   return openText(fs.readFileSync(file, 'utf8'));
+}
+
+async function readTextAsync(file) {
+  return openText(await fs.promises.readFile(file, 'utf8'));
 }
 
 function readBuffer(file) {
@@ -420,9 +466,9 @@ function migrateTracesAndChain(baseDir) {
   return changed;
 }
 
-function migrateAgentRuns(baseDir) {
+function migrateJsonDir(baseDir, folder) {
   let changed = 0;
-  const root = path.join(baseDir, 'agent-runs');
+  const root = path.join(baseDir, folder);
   let names = [];
   try {
     names = fs.readdirSync(root).filter((name) => name.endsWith('.json'));
@@ -433,6 +479,10 @@ function migrateAgentRuns(baseDir) {
     if (sealTextFileIfNeeded(path.join(root, name))) changed += 1;
   }
   return changed;
+}
+
+function migrateAgentRuns(baseDir) {
+  return migrateJsonDir(baseDir, 'agent-runs');
 }
 
 function migrateShots(baseDir) {
@@ -494,7 +544,10 @@ function migrateBackupDir(dir, keySource) {
       fileChanged = migrateSqlite(full);
     } else if (JSON_FILES.includes(rel)) {
       fileChanged = sealTextFileIfNeeded(full);
-    } else if (rel.startsWith('agent-runs/') && rel.endsWith('.json')) {
+    } else if (
+      (rel.startsWith('agent-runs/') || rel.startsWith('skills/') || rel.startsWith('commands/')) &&
+      rel.endsWith('.json')
+    ) {
       fileChanged = sealTextFileIfNeeded(full);
     } else if (rel.endsWith('.jsonl')) {
       if (!rel.startsWith('traces/') && rel !== 'audit/chain.jsonl') {
@@ -574,6 +627,8 @@ async function migrate(dataDir) {
     if (sealLinesFileIfNeeded(path.join(dir, name)) > 0) changed += 1;
   }
   changed += migrateAgentRuns(dir);
+  changed += migrateJsonDir(dir, 'skills');
+  changed += migrateJsonDir(dir, 'commands');
   changed += migrateTracesAndChain(dir);
   changed += migrateTransactions(dir);
   changed += migrateShots(dir);
@@ -623,9 +678,11 @@ module.exports = {
   isSealedText,
   isSealedBuffer,
   readText,
+  readTextAsync,
   readBuffer,
   readLines,
   writeText,
+  writeTextAsync,
   writeBuffer,
   writeLines,
   appendLine,

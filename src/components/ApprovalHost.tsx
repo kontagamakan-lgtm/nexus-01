@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ShieldAlert, ShieldCheck } from 'lucide-react';
 import { api, errorMessage } from '../lib/ipc';
+import { useDialogFocus } from '../lib/use-dialog-focus';
 import { useToast } from './toast-context';
 import type { ApprovalRequest } from '../lib/types';
 
@@ -8,6 +9,8 @@ export default function ApprovalHost() {
   const { push } = useToast();
   const [queue, setQueue] = useState<ApprovalRequest[]>([]);
   const [busy, setBusy] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const refuseRef = useRef<HTMLButtonElement>(null);
   const current = queue[0];
 
   useEffect(() => {
@@ -25,15 +28,14 @@ export default function ApprovalHost() {
     return stop;
   }, []);
 
-  useEffect(() => {
-    if (!current) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy) {
-        void respond(false);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+  useDialogFocus({
+    active: Boolean(current),
+    containerRef: panelRef,
+    initialFocusRef: refuseRef,
+    resetKey: current?.id,
+    onEscape: () => {
+      if (!busy) void respond(false);
+    },
   });
 
   async function respond(approved: boolean) {
@@ -53,8 +55,18 @@ export default function ApprovalHost() {
   const danger = current.risk === 'danger';
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="approval-title">
-      <div className="w-full max-w-lg rounded-2xl border border-line bg-panel p-5 shadow-2xl">
+    <div
+      className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto overscroll-contain bg-black/75 p-4 py-10 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="approval-title"
+      aria-describedby="approval-description"
+    >
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="my-auto w-full max-w-lg rounded-2xl border border-line bg-panel p-5 shadow-2xl"
+      >
         <div className="mb-2 flex items-center gap-2">
           {danger ? (
             <ShieldAlert className="h-5 w-5 text-rose-300" aria-hidden="true" />
@@ -68,7 +80,7 @@ export default function ApprovalHost() {
             <span className="ml-auto font-mono text-[11px] text-ink-dim">{queue.length} en attente</span>
           )}
         </div>
-        <p className="mb-3 text-sm text-ink-dim">
+        <p id="approval-description" className="mb-3 text-sm text-ink-dim">
           L’agent veut utiliser un outil qui modifie des données ou demande une autorisation.
         </p>
         <div className="mb-3 rounded-xl border border-line bg-panel-2 p-3">
@@ -95,6 +107,7 @@ export default function ApprovalHost() {
         )}
         <div className="flex flex-wrap justify-end gap-2">
           <button
+            ref={refuseRef}
             type="button"
             onClick={() => void respond(false)}
             disabled={busy}

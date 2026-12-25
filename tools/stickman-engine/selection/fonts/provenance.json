@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "license": "OFL-1.1",
+  "source": {
+    "repository": "https://github.com/doorlessai/stickman-video-director",
+    "commit": "d0a258a6d01139b2671c23f39d218ad15f287da2",
+    "path": "skills/directing-stickman-videos/assets/fonts"
+  },
+  "fonts": [
+    {
+      "file": "ArchivoBlack.ttf",
+      "sha256": "dd9a89a019b4849f66ab75455fe7bdf931311042cbb0f0f97acc061539703180",
+      "bytes": 90988,
+      "family": "Archivo Black",
+      "style": "Regular",
+      "use": "Titres et sous-titres épais (B6).",
+      "license": "SIL Open Font License 1.1",
+      "licenseFile": "OFL-ArchivoBlack.txt",
+      "licenseSha256": "4cafdbbd100af37a23805af09b7068e4daafb4516dc3d6d52436f4a9d7b4c0d3",
+      "sourceUrl": "https://github.com/google/fonts/tree/main/ofl/archivoblack",
+      "copyright": "Copyright 2017 The Archivo Black Project Authors (https://github.com/Omnibus-Type/ArchivoBlack)"
+    },
+    {
+      "file": "ComicNeue-Regular.ttf",
+      "sha256": "eb2986a22ec07d266f11f9e6efa8a03bebad0ebc1f28377d1f751c172620115c",
+      "bytes": 54012,
+      "family": "Comic Neue",
+      "style": "Regular",
+      "use": "Sous-titres et lettrage manuscrit arrondi (B1 et B2).",
+      "license": "SIL Open Font License 1.1",
+      "licenseFile": "OFL-ComicNeue.txt",
+      "licenseSha256": "b726facc10345ba22b2e4531984186f2334f55540aacef3e7e1c785e19f581fd",
+      "sourceUrl": "https://github.com/crozynski/comicneue",
+      "copyright": "Copyright 2014 The Comic Neue Project Authors (https://github.com/crozynski/comicneue)"
+    },
+    {
+      "file": "Nunito.ttf",
+      "sha256": "e67d3588b1bcf9879f814de3696f44d52153a573bf8e41d3be37837e9295ec82",
+      "bytes": 132164,
+      "family": "Nunito",
+      "style": "Static weight 900",
+      "use": "Ouvertures et titres arrondis (B4).",
+      "license": "SIL Open Font License 1.1",
+      "licenseFile": "OFL-Nunito.txt",
+      "licenseSha256": "ee9491ad3ea5d390878695bd6cce49beb3cacd5c4312f8ab574b541e9f7afa21",
+      "sourceUrl": "https://github.com/google/fonts/tree/main/ofl/nunito",
+      "copyright": "Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)",
+      "note": "Instance statique wght=900 dérivée du fichier variable Google Fonts par le dépôt source ; le fichier dérivé reste sous OFL 1.1 avec l'avis d'origine."
+    }
+  ]
+}

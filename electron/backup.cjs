@@ -4,6 +4,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { ValidationError } = require('./errors.cjs');
 const artifacts = require('./artifacts.cjs');
+const store = require('./store.cjs');
 
 const MAX_BRAIN_BYTES = 100 * 1024 * 1024;
 
@@ -135,11 +136,31 @@ function create(dataDir, options = {}) {
     'vault.enc',
     'vault-audit.jsonl',
     'project-memory.json',
+    'memory-bank.json',
+    'sculta-library.json',
+    'skills.json',
+    'commands.json',
+    'skills-usage.json',
+    'commands-usage.json',
+    'skills',
+    'commands',
+    'snapshots.json',
+    'trusted-projects.json',
+    'hooks.json',
+    'connections.json',
     'proposals.json',
     'schedules.json',
     'metrics.jsonl',
     'budget.json',
+    'model-key-pools.json',
+    'infisical.json',
+    'affine-docs.json',
+    'telegram-brain.json',
     'evolution.json',
+    'instincts.json',
+    'evals.json',
+    'skill-review.json',
+    'context-checkpoints.jsonl',
     'doc-index.sqlite',
     'doc-index.json',
     'agent-runs',
@@ -150,6 +171,8 @@ function create(dataDir, options = {}) {
     'traces',
     'audit',
     'evolution',
+    'context-archives',
+    'snapshots',
   ]) {
     const full = path.join(dir, item);
     if (fs.existsSync(full)) collectFiles(dir, files, full, excluded);
@@ -352,7 +375,13 @@ async function drill(dataDir, name) {
         }
       }
     }
-    for (const name of ['evolution.json', 'proposals.json', 'schedules.json', 'budget.json', 'autonomy.json']) {
+    for (const name of [
+      'evolution.json', 'proposals.json', 'schedules.json', 'budget.json', 'autonomy.json',
+      'skills.json', 'commands.json', 'skills-usage.json', 'commands-usage.json',
+      'snapshots.json', 'trusted-projects.json', 'hooks.json', 'connections.json',
+      'instincts.json', 'evals.json', 'skill-review.json', 'model-key-pools.json',
+      'infisical.json', 'affine-docs.json', 'memory-bank.json',
+    ]) {
       const file = path.join(temp, name);
       if (!fs.existsSync(file)) continue;
       try {
@@ -390,6 +419,14 @@ async function restore(dataDir, name, options = {}) {
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
     throw new ValidationError('Manifeste illisible.');
   }
+  const files = Array.isArray(manifest.files) ? manifest.files : [];
+  const manifestPaths = new Set(
+    files
+      .map((row) => (row && typeof row === 'object' ? safeRelativePath(row.path) : null))
+      .filter(Boolean),
+  );
+  // Attendre les écritures en attente pour qu'elles ne remplacent pas les fichiers restaurés.
+  await store.flush();
   // Copie de sécurité de l'état actuel avant remplacement.
   try {
     create(dir, { brainDir: options.brainDir || '' });
@@ -397,7 +434,6 @@ async function restore(dataDir, name, options = {}) {
     // La copie de sécurité ne bloque pas la restauration vérifiée.
   }
   let restored = 0;
-  const files = Array.isArray(manifest.files) ? manifest.files : [];
   for (const row of files) {
     const rawPath = row && typeof row === 'object' ? row.path : '';
     const destInfo = safeDestination(dir, rawPath);
@@ -415,6 +451,17 @@ async function restore(dataDir, name, options = {}) {
     fs.copyFileSync(src, tmp);
     fs.renameSync(tmp, destInfo.file);
     restored += 1;
+  }
+  // Si le journal d'audit restauré ne vient pas avec sa clé HMAC, retirer la clé
+  // courante devenue étrangère à ce journal : la vérification signalera la clé manquante.
+  let hmacKeyCleared = false;
+  if (manifestPaths.has('audit/audit.jsonl') && !manifestPaths.has('audit/audit-hmac.key')) {
+    try {
+      fs.unlinkSync(path.join(dir, 'audit', 'audit-hmac.key'));
+      hmacKeyCleared = true;
+    } catch {
+      hmacKeyCleared = false;
+    }
   }
   let brainRestored = false;
   const brainSource = path.join(source, 'cerveau');
@@ -436,7 +483,7 @@ async function restore(dataDir, name, options = {}) {
     });
     brainRestored = true;
   }
-  return { ok: true, name: safe, restored, brainRestored };
+  return { ok: true, name: safe, restored, brainRestored, hmacKeyCleared };
 }
 
 module.exports = { create, list, drill, restore, backupsDir, dirSize };

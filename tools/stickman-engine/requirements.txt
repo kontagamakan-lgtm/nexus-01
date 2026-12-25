@@ -1,0 +1,2 @@
+# Aucune dépendance Python : bibliothèque standard seulement.
+# Le moteur de rendu du dépôt source s’installe séparément, hors NEXUS-01.

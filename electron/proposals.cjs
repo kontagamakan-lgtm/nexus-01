@@ -3,6 +3,8 @@ const crypto = require('node:crypto');
 const { ValidationError } = require('./errors.cjs');
 const { redactText, redactValue } = require('./security.cjs');
 const artifacts = require('./artifacts.cjs');
+const audit = require('./audit.cjs');
+const extensionAudit = require('./extension-audit.cjs');
 
 const ACTIONS = new Set(['note', 'file_write', 'shell']);
 
@@ -29,6 +31,14 @@ function load(dataDir) {
 function save(dataDir, store) {
   store.proposals = store.proposals.slice(-200);
   artifacts.writeText(fileOf(dataDir), JSON.stringify(store, null, 2));
+}
+
+function hashProposal(proposal) {
+  return extensionAudit.hashContent({
+    title: String(proposal?.title || ''),
+    description: String(proposal?.description || ''),
+    action: proposal?.action || {},
+  });
 }
 
 function cleanAction(action) {
@@ -59,11 +69,15 @@ function create(dataDir, input = {}) {
   const description = String(input.description || '').trim().slice(0, 4000);
   if (!title) throw new ValidationError('Le titre de la proposition est obligatoire.');
   const store = load(dataDir);
+  const action = cleanAction(input.action);
+  const safeTitle = redactText(title);
+  const safeDescription = redactText(description);
+  extensionAudit.auditAndRecord(dataDir, 'proposal', { title: safeTitle, description: safeDescription, action }, 'create');
   const proposal = {
     id: `prop-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
-    title: redactText(title),
-    description: redactText(description),
-    action: cleanAction(input.action),
+    title: safeTitle,
+    description: safeDescription,
+    action,
     status: 'pending',
     runId: String(input.runId || '').slice(0, 80),
     createdAt: new Date().toISOString(),
@@ -71,6 +85,7 @@ function create(dataDir, input = {}) {
     result: '',
     error: '',
   };
+  proposal.contentHash = hashProposal(proposal);
   store.proposals.push(proposal);
   save(dataDir, store);
   return proposal;
@@ -102,6 +117,24 @@ async function approve(dataDir, id, executor) {
   if (!proposal) throw new ValidationError('Proposition introuvable.');
   if (proposal.status !== 'pending') throw new ValidationError('Cette proposition a déjà été traitée.');
   if (typeof executor !== 'function') throw new ValidationError('Exécution des propositions indisponible.');
+  // L’accord est lié au hash exact du contenu. Les anciennes propositions sont migrées sans blocage.
+  let migrated = false;
+  const currentHash = hashProposal(proposal);
+  if (proposal.contentHash) {
+    if (proposal.contentHash !== currentHash) {
+      audit.logEvent(dataDir, 'proposal_integrity_failed', {
+        id: proposal.id,
+        expected: String(proposal.contentHash).slice(0, 64),
+        actual: currentHash,
+      });
+      throw new ValidationError('Contenu de la proposition modifié depuis sa création : approbation refusée.');
+    }
+  } else {
+    proposal.contentHash = currentHash;
+    proposal.hashMigratedAt = new Date().toISOString();
+    migrated = true;
+  }
+  const snapshot = extensionAudit.snapshotOf('proposal', proposal);
   try {
     const outcome = await executor(proposal);
     proposal.status = 'approved';
@@ -109,14 +142,45 @@ async function approve(dataDir, id, executor) {
     proposal.result = redactText(String(outcome?.summary || outcome?.path || 'Action exécutée.')).slice(0, 1000);
     proposal.outcome = redactValue(outcome || {});
     save(dataDir, store);
+    audit.logEvent(dataDir, 'proposal_approval', {
+      id: proposal.id,
+      contentHash: proposal.contentHash,
+      migrated,
+      snapshot,
+      status: 'approved',
+    });
     return proposal;
   } catch (err) {
     proposal.status = 'failed';
     proposal.decidedAt = new Date().toISOString();
     proposal.error = String(err?.message || 'Échec de l’action.').slice(0, 500);
     save(dataDir, store);
+    audit.logEvent(dataDir, 'proposal_approval', {
+      id: proposal.id,
+      contentHash: proposal.contentHash,
+      migrated,
+      snapshot,
+      status: 'failed',
+    });
     throw err;
   }
 }
 
-module.exports = { fileOf, create, list, get, reject, approve, cleanAction, ACTIONS };
+/** Migre les anciennes propositions sans contentHash : aucune n’est bloquée. */
+function migrate(dataDir) {
+  const store = load(dataDir);
+  let changed = 0;
+  for (const proposal of store.proposals) {
+    if (!proposal || typeof proposal !== 'object' || proposal.contentHash) continue;
+    proposal.contentHash = hashProposal(proposal);
+    proposal.hashMigratedAt = new Date().toISOString();
+    changed += 1;
+  }
+  if (changed > 0) {
+    save(dataDir, store);
+    audit.logEvent(dataDir, 'proposal_migrated', { count: changed });
+  }
+  return { migrated: changed };
+}
+
+module.exports = { fileOf, create, list, get, reject, approve, cleanAction, ACTIONS, hashProposal, migrate };

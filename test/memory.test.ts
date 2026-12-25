@@ -1,17 +1,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { EventEmitter } from 'node:events';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
-
-type FakeChild = EventEmitter & {
-  stdout: EventEmitter;
-  stderr: EventEmitter;
-  kill: () => void;
-};
 
 const memory = require('../electron/memory.cjs') as {
   ensureVault: (input?: string, base?: string, options?: { timeoutMs?: number }) => Promise<string>;
@@ -55,7 +49,7 @@ const memory = require('../electron/memory.cjs') as {
     listener: ((error: { scope: string; message: string; at: string }) => void) | null,
   ) => void;
   installObsidian: (options?: {
-    spawn?: () => FakeChild;
+    spawn?: (command: string, args: string[], options?: Record<string, unknown>) => ChildProcess;
     findObsidian?: () => boolean;
     timeoutMs?: number;
   }) => Promise<{ ok: boolean; installed: boolean; error: string; code?: number; output?: string }>;
@@ -64,14 +58,6 @@ const memory = require('../electron/memory.cjs') as {
 
 function tempDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-memory-'));
-}
-
-function fakeChild(): FakeChild {
-  const child = new EventEmitter() as FakeChild;
-  child.stdout = new EventEmitter();
-  child.stderr = new EventEmitter();
-  child.kill = () => {};
-  return child;
 }
 
 const task = (overrides: Record<string, unknown> = {}) => ({
@@ -231,6 +217,7 @@ describe('mémoire Obsidian', () => {
     const bounded = await memory.recall(settings, 'code secret', { maxChars: 600 });
     expect(bounded.length).toBeLessThanOrEqual(600);
     expect(bounded).toContain('azur-42');
+    expect(await memory.recall(settings, 'inversé')).not.toContain('suffit');
     expect(await memory.recall({ ...settings, obsidianEnabled: false }, 'code secret')).toBe('');
   });
 
@@ -244,23 +231,18 @@ describe('mémoire Obsidian', () => {
     const vault = await memory.ensureVault(path.join(tempDir(), 'vault'));
     const errors: { scope: string; message: string; at: string }[] = [];
     memory.setWriteErrorListener((error) => errors.push(error));
-    const original = fs.promises.writeFile;
-    const failing = (async (file: unknown, ...rest: unknown[]) => {
-      if (String(file).startsWith(vault)) throw new Error('vault plein');
-      return (original as unknown as (...inner: unknown[]) => Promise<void>).apply(fs.promises, [
-        file,
-        ...rest,
-      ]);
-    }) as unknown as typeof original;
-    (fs.promises as unknown as { writeFile: typeof original }).writeFile = failing;
+    const tasksFolder = path.join(vault, '40_Taches');
+    // Un vrai fichier à la place du dossier des tâches empêche l’écriture réelle de la note.
+    fs.rmSync(tasksFolder, { recursive: true, force: true });
+    fs.writeFileSync(tasksFolder, 'pas un dossier');
     try {
       await memory.rememberTask({ obsidianEnabled: true, obsidianVault: vault }, task());
       expect(errors).toHaveLength(1);
       expect(errors[0].scope).toBe('note');
       expect(errors[0].message).toMatch(/note/i);
-      expect(errors[0].message).toMatch(/vault plein/);
+      expect(errors[0].message).toMatch(/EEXIST|existe/i);
     } finally {
-      (fs.promises as unknown as { writeFile: typeof original }).writeFile = original;
+      fs.rmSync(tasksFolder, { recursive: true, force: true });
       memory.setWriteErrorListener(null);
       await memory.ensureVault(vault);
     }
@@ -281,74 +263,101 @@ describe('mémoire Obsidian', () => {
     expect(await memory.recall(settings, 'code')).toBe('');
   });
 
-  it('borne la lecture d’un vault lent', async () => {
-    const vault = await memory.ensureVault(path.join(tempDir(), 'vault'));
+  it('borne la lecture d’un vault lent', { timeout: 20000 }, async () => {
+    const root = tempDir();
+    const vault = await memory.ensureVault(path.join(root, 'vault'));
     fs.writeFileSync(path.join(vault, '40_Taches', 'note.md'), '# Note\n\nLe code secret est azur-42.');
-    const settings = { obsidianEnabled: true, obsidianVault: vault };
-    const original = fs.promises.readFile;
-    const hanging = (() => new Promise(() => {})) as unknown as typeof original;
-    (fs.promises as unknown as { readFile: typeof original }).readFile = hanging;
-    const started = Date.now();
+    // Un délai contrôlé sur les lectures du vault dépasse le délai de 50 ms.
+    const statRoot = root.toLowerCase();
+    const originalStat = fs.promises.stat;
+    const slowStat = async (target: fs.PathLike, ...rest: unknown[]): Promise<fs.Stats> => {
+      if (String(target).toLowerCase().startsWith(statRoot)) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 200));
+      }
+      return (originalStat as unknown as (...args: unknown[]) => Promise<fs.Stats>)(target, ...rest);
+    };
+    const statSpy = vi
+      .spyOn(fs.promises, 'stat')
+      .mockImplementation(slowStat as unknown as typeof fs.promises.stat);
     try {
+      const settings = { obsidianEnabled: true, obsidianVault: vault };
+      const started = Date.now();
       expect(await memory.recall(settings, 'code', { timeoutMs: 50 })).toBe('');
       expect(Date.now() - started).toBeLessThan(1000);
-    } finally {
-      (fs.promises as unknown as { readFile: typeof original }).readFile = original;
-    }
 
-    // Le disjoncteur évite une nouvelle attente pendant une minute.
-    const after = Date.now();
-    expect(await memory.recall(settings, 'code', { timeoutMs: 5000 })).toBe('');
-    expect(Date.now() - after).toBeLessThan(500);
+      // Le disjoncteur évite une nouvelle attente pendant une minute.
+      const after = Date.now();
+      expect(await memory.recall(settings, 'code', { timeoutMs: 5000 })).toBe('');
+      expect(Date.now() - after).toBeLessThan(500);
+    } finally {
+      statSpy.mockRestore();
+      await memory.ensureVault(vault);
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('signale winget absent sans bloquer', async () => {
-    const child = fakeChild();
+    const holder: { child: ChildProcess | null } = { child: null };
     const result = await memory.installObsidian({
       findObsidian: () => false,
-      spawn: () => {
-        setImmediate(() => {
-          const error = Object.assign(new Error('spawn winget ENOENT'), { code: 'ENOENT' });
-          child.emit('error', error);
-        });
-        return child;
+      spawn: (_command, args, options) => {
+        // Vrai processus tenté sur une commande absente : Node émet réellement ENOENT.
+        holder.child = spawn('nexus-winget-absent-12345', args, options as never);
+        return holder.child;
       },
     });
     expect(result.ok).toBe(false);
     expect(result.installed).toBe(false);
     expect(result.error).toMatch(/introuvable/);
+    expect(holder.child?.pid).toBeUndefined();
   });
 
   it('signale une installation refusée et ne repropose pas', async () => {
-    const child = fakeChild();
     const result = await memory.installObsidian({
       findObsidian: () => false,
-      spawn: () => {
-        setImmediate(() => child.emit('close', 1));
-        return child;
-      },
+      spawn: () =>
+        spawn(
+          process.execPath,
+          ['-e', 'process.stderr.write("refus winget"); process.exit(1);'],
+          { windowsHide: true },
+        ),
     });
     expect(result.ok).toBe(false);
+    expect(result.code).toBe(1);
     expect(result.error).toMatch(/n’a pas pu installer/);
     expect(memory.shouldOfferMemory({ onboardingDone: true })).toBe(true);
     expect(memory.shouldOfferMemory({ onboardingDone: true, obsidianPrompted: true })).toBe(false);
   });
 
   it('arrête une installation sans réponse', async () => {
-    let killed = false;
-    const child = fakeChild();
-    child.kill = () => {
-      killed = true;
-    };
+    const holder: { child: ChildProcess | null; exited: boolean } = { child: null, exited: false };
     const started = Date.now();
     const result = await memory.installObsidian({
       findObsidian: () => false,
-      spawn: () => child,
+      spawn: () => {
+        holder.child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000);'], {
+          windowsHide: true,
+        });
+        holder.child.once('exit', () => {
+          holder.exited = true;
+        });
+        return holder.child;
+      },
       timeoutMs: 100,
     });
     expect(result.ok).toBe(false);
     expect(result.error).toMatch(/Délai/);
-    expect(killed).toBe(true);
     expect(Date.now() - started).toBeLessThan(1000);
+    await new Promise<void>((resolve) => {
+      const deadline = setTimeout(resolve, 2000);
+      const poll = setInterval(() => {
+        if (holder.exited || (holder.child && holder.child.exitCode !== null)) {
+          clearInterval(poll);
+          clearTimeout(deadline);
+          resolve();
+        }
+      }, 20);
+    });
+    expect(holder.exited || holder.child?.exitCode !== null).toBe(true);
   });
 });

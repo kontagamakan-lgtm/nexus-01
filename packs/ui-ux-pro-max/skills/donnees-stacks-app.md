@@ -1,0 +1,627 @@
+---
+name: donnees-stacks-app
+title: Données : règles par stack application
+description: Fiches distillées des règles UI UX Pro Max pour les stacks applicatives et natives : React Native, Flutter, SwiftUI, Jetpack Compose, JavaFX, WPF, WinUI, Avalonia, Uno, UWP et PySide6.
+tags: donnees, ui-ux-pro-max, donnees-stacks-app
+related: ui-ux-pro-max
+---
+
+# # Données : règles par stack application
+
+Fiches distillées des règles par technologie. Chaque ligne indique la catégorie, la règle, le geste à faire, le geste à éviter et la gravité. Les règles non actives et les URL de documentation sont omises.
+
+Règles de lecture : vérifier la version réelle de la technologie dans le projet avant d’appliquer une règle. En cas de conflit entre une règle générale et la convention du projet, suivre la convention du projet et signaler l’écart. Ces fiches ne lancent aucune commande et n’installent aucun paquet.
+
+## avalonia (56 règles actives)
+
+- [XAML] Use Avalonia XAML namespace — Faire : xmlns= for Avalonia-specific namespace ; Éviter : WPF xmlns or UWP xmlns (High).
+- [XAML] Use compiled bindings with x:DataType — Faire : x:DataType on root or DataTemplate for compiled... ; Éviter : Reflection-based bindings in production (High).
+- [XAML] Enable compiled bindings globally — Faire : Keep the Avalonia 12 default or set AvaloniaUse... ; Éviter : Disable compiled bindings or rely on runtime bi... (High).
+- [XAML] Use #name shorthand for element-to-element bindings — Faire : #name shorthand referencing x:Name controls in... ; Éviter : ElementName binding inside a compiled-binding s... (Medium).
+- [Styling] Use CSS-like selectors — Faire : Selectors targeting control types classes and p... ; Éviter : WPF-style implicit Style with TargetType (High).
+- [Styling] Use pseudoclass selectors for states — Faire : :pointerover :pressed :focus for interactive st... ; Éviter : VisualStateManager or Triggers (Medium).
+- [Styling] Use nesting selectors — Faire : > for direct child and space for descendant ; Éviter : Flat selectors that match too broadly (Medium).
+- [Styling] Use StyleInclude for modularity — Faire : StyleInclude to import themed resource files ; Éviter : All styles in a single monolithic App.axaml (Medium).
+- [Styling] Use Fluent or Simple theme — Faire : FluentTheme or SimpleTheme as base ; Éviter : Custom theme from scratch (High).
+- [Styling] Use theme variants for dark mode — Faire : RequestedThemeVariant for theme switching ; Éviter : Hardcoded colors ignoring theme variants (Medium).
+- [Controls] Use DataGrid for tabular data — Faire : DataGrid after adding package and StyleInclude... ; Éviter : Custom Grid layouts for tabular data or DataGri... (Medium).
+- [Controls] Use TreeView with TreeDataTemplate — Faire : TreeDataTemplate inside TreeView.ItemTemplate w... ; Éviter : HierarchicalDataTemplate copied from WPF or nes... (High).
+- [Controls] Use NativeMenu for platform menus — Faire : NativeMenu for cross-platform menu bar ; Éviter : Custom menu implementation per platform (Medium).
+- [Data Binding] Implement INotifyPropertyChanged — Faire : INotifyPropertyChanged or CommunityToolkit.Mvvm ; Éviter : Properties without change notification (High).
+- [Data Binding] Use ObservableCollection for lists — Faire : ObservableCollection<T> for bound collections ; Éviter : List<T> for ItemsSources (High).
+- [Data Binding] Use binding to named controls — Faire : #ElementName.Property for cross-element binding ; Éviter : Code-behind for element references (Medium).
+- [Data Binding] Use converters or FuncValueConverter — Faire : FuncValueConverter for simple inline conversions ; Éviter : Complex IValueConverter classes for trivial tra... (Medium).
+- [Cross-Platform] Use platform-specific code carefully — Faire : Interface + platform implementation pattern ; Éviter : #if directives scattered through ViewModels (Medium).
+- [Cross-Platform] Test on all target platforms — Faire : CI testing on Windows macOS and Linux ; Éviter : Testing only on development platform (High).
+- [Cross-Platform] Handle platform file paths — Faire : Path.Combine and Environment.SpecialFolder ; Éviter : Hardcoded backslashes or forward slashes (Medium).
+- [Cross-Platform] Use Avalonia asset system — Faire : avares:// URI scheme for embedded resources ; Éviter : File system paths for assets (High).
+- [Performance] Use virtualization for large lists — Faire : ListBox and ItemsRepeater with virtualization ; Éviter : Non-virtualizing ItemsControl for large lists (High).
+- [Performance] Avoid unnecessary bindings — Faire : Bind only properties that change ; Éviter : Binding static labels and headers (Low).
+- [Performance] Set bitmap interpolation mode on scaled images — Faire : RenderOptions.SetBitmapInterpolationMode tuned... ; Éviter : Default interpolation on scaled images that loo... (Low).
+- [Performance] Profile with Avalonia DevTools — Faire : DevTools for visual tree and binding inspection ; Éviter : Console.WriteLine debugging (Medium).
+- [Architecture] Use MVVM with ReactiveUI or CommunityToolkit — Faire : ReactiveUI or CommunityToolkit.Mvvm for ViewModels ; Éviter : Code-behind for all logic (High).
+- [Architecture] Use ViewLocator pattern — Faire : ViewLocator for automatic view resolution ; Éviter : Manual view instantiation and DataContext wiring (Medium).
+- [Architecture] Use dependency injection — Faire : Build the ServiceProvider in BuildAvaloniaApp o... ; Éviter : Static ServiceLocator or new-ing ViewModels inl... (Medium).
+- [Architecture] Separate Views from ViewModels — Faire : ViewModels in a separate class library ; Éviter : ViewModels in the same project referencing Aval... (Medium).
+- [Accessibility] Set AutomationProperties — Faire : AutomationProperties.Name on interactive controls ; Éviter : Controls without accessible names (High).
+- [Accessibility] Support keyboard navigation — Faire : TabIndex and KeyboardNavigation properties ; Éviter : Mouse-only interactions (High).
+- [Accessibility] Use semantic control types — Faire : Button for actions ListBox for selection ; Éviter : TextBlock with PointerPressed as fake button (High).
+- [Testing] Use Avalonia.Headless for UI tests — Faire : Avalonia.Headless for CI-compatible UI testing ; Éviter : Skipping UI tests in CI (Medium).
+- [Testing] Unit test ViewModels — Faire : xUnit or NUnit on ViewModel methods ; Éviter : Testing through UI only (Medium).
+- [Testing] Test converters independently — Faire : Unit tests on Convert and ConvertBack ; Éviter : Assuming converters work without tests (Low).
+- [Navigation] Use ReactiveUI routing for navigation — Faire : ReactiveUI RoutingState with IScreen on main Vi... ; Éviter : Manual content swapping in code-behind (Medium).
+- [Navigation] Use UserControl for views — Faire : UserControl for each view with RoutedViewHost o... ; Éviter : Window per page or nested Windows (Medium).
+- [Navigation] Use page transitions for view switching — Faire : CrossFade PageSlide or CompositePageTransition... ; Éviter : Abrupt content swaps with no visual continuity (Low).
+- [Navigation] Support back navigation — Faire : Router.NavigateBack or custom back stack ; Éviter : No way to return to previous views (Medium).
+- [Controls] Use AutoCompleteBox for search — Faire : AutoCompleteBox with FilterMode and ItemsSource ; Éviter : TextBox with manual Popup and ListBox for sugge... (Medium).
+- [Controls] Use TabControl for tabbed interfaces — Faire : TabControl with TabItem for tabbed layouts ; Éviter : Manual toggle buttons swapping content (Medium).
+- [Controls] Use SplitView for master-detail — Faire : SplitView with Pane and Content areas ; Éviter : Manual Grid with column toggling for sidebar (Medium).
+- [Controls] Use Flyout for contextual actions — Faire : Flyout and MenuFlyout on Button or other controls ; Éviter : Custom Popup positioning and management (Medium).
+- [Lifecycle] Use AppBuilder for app configuration — Faire : AppBuilder with UsePlatformDetect and fluent API ; Éviter : Manual platform initialization (High).
+- [Lifecycle] Initialize MainWindow in OnFrameworkInitializationCompleted — Faire : Override OnFrameworkInitializationCompleted and... ; Éviter : Creating windows in the App constructor or assu... (High).
+- [Animation] Use CSS-like keyframe animations — Faire : Animation with KeyFrame and Setter for property... ; Éviter : Manual timer-based property updates (Medium).
+- [Animation] Use Transitions for implicit animations — Faire : Transitions collection on controls for smooth c... ; Éviter : Instant property changes with no visual feedback (Low).
+- [Performance] Use compiled bindings and TrimmerRoots.xml for PublishAot — Faire : x:CompileBindings=True on every view plus Trimm... ; Éviter : PublishAot with reflection-based {Binding} mark... (Medium).
+- [Threading] Marshal cross-thread work to the UI thread — Faire : Dispatcher.UIThread.Post or InvokeAsync to boun... ; Éviter : Direct property writes from Task.Run or backgro... (High).
+- [Commands] Use AsyncRelayCommand or ReactiveCommand for async work — Faire : [RelayCommand] async Task method or ReactiveCom... ; Éviter : async void event handlers or fire-and-forget Ta... (High).
+- [Styling] Use DynamicResource for theme-aware brushes — Faire : DynamicResource for brushes and colors that fol... ; Éviter : Hardcoded hex colors or StaticResource for valu... (Medium).
+- [Input] Use HotKey or KeyBinding for keyboard shortcuts — Faire : HotKey on a command-bound control or KeyBinding... ; Éviter : Manual KeyDown handlers checking Key and KeyMod... (Medium).
+- [Windowing] Customize window chrome with ExtendClientAreaToDecorationsHint — Faire : ExtendClientAreaToDecorationsHint plus a region... ; Éviter : SystemDecorations=None with hand-rolled Pointer... (Medium).
+- [Storage] Use TopLevel.StorageProvider for file pickers — Faire : TopLevel.StorageProvider with OpenFilePickerAsy... ; Éviter : OpenFileDialog or SaveFileDialog from older Ava... (High).
+- [Windowing] Use TrayIcon for system tray icon — Faire : TrayIcon with NativeMenu inside TrayIcon.Icons... ; Éviter : Custom borderless window pretending to be a tra... (Medium).
+- [Cross-Platform] Use OnPlatform and OnFormFactor markup for per-OS values — Faire : OnPlatform with Default Windows macOS Linux ent... ; Éviter : RuntimeInformation.IsOSPlatform branches in cod... (Medium).
+
+## flutter (52 règles actives)
+
+- [Widgets] Use StatelessWidget when possible — Faire : StatelessWidget for static UI ; Éviter : StatefulWidget for everything (Medium).
+- [Widgets] Keep widgets small — Faire : Extract widgets into smaller pieces ; Éviter : Large build methods (Medium).
+- [Widgets] Use const constructors — Faire : const MyWidget() when possible ; Éviter : Non-const for static widgets (High).
+- [Widgets] Prefer composition over inheritance — Faire : Compose widgets ; Éviter : Extend widget classes (Medium).
+- [State] Use setState correctly — Faire : setState for UI state changes ; Éviter : setState for business logic (Medium).
+- [State] Avoid setState in build — Faire : setState in callbacks only ; Éviter : setState in build method (High).
+- [State] Use state management for complex apps — Faire : State management for shared state ; Éviter : setState for global state (Medium).
+- [State] Prefer Riverpod or Provider — Faire : Riverpod for new projects ; Éviter : InheritedWidget manually (Medium).
+- [State] Dispose resources — Faire : dispose() for cleanup ; Éviter : Memory leaks from subscriptions (High).
+- [Layout] Use Column and Row — Faire : Column Row for linear layouts ; Éviter : Stack for simple layouts (Medium).
+- [Layout] Use Expanded and Flexible — Faire : Expanded to fill space ; Éviter : Fixed sizes in flex containers (Medium).
+- [Layout] Use SizedBox for spacing — Faire : SizedBox for gaps ; Éviter : Container for spacing only (Low).
+- [Layout] Use LayoutBuilder for responsive — Faire : LayoutBuilder for adaptive layouts ; Éviter : Fixed sizes for responsive (Medium).
+- [Layout] Avoid deep nesting — Faire : Extract deeply nested widgets ; Éviter : 10+ levels of nesting (Medium).
+- [Lists] Use ListView.builder — Faire : ListView.builder for long lists ; Éviter : ListView with children for large lists (High).
+- [Lists] Provide itemExtent when known — Faire : itemExtent for fixed height items ; Éviter : No itemExtent for uniform lists (Medium).
+- [Lists] Use keys for stateful items — Faire : Key for stateful list items ; Éviter : No key for dynamic lists (High).
+- [Lists] Use SliverList for custom scroll — Faire : CustomScrollView with Slivers ; Éviter : Nested ListViews (Medium).
+- [Navigation] Use Navigator 2.0 or GoRouter — Faire : go_router for navigation ; Éviter : Navigator.push for complex apps (Medium).
+- [Navigation] Use named routes — Faire : Named routes for clarity ; Éviter : Anonymous routes (Low).
+- [Navigation] Handle back button with PopScope — Faire : Use PopScope with onPopInvokedWithResult ; Éviter : Use WillPopScope (High).
+- [Navigation] Pass typed arguments — Faire : Typed route arguments ; Éviter : Dynamic arguments (Medium).
+- [Async] Use FutureBuilder — Faire : FutureBuilder for async data ; Éviter : setState for async (Medium).
+- [Async] Use StreamBuilder — Faire : StreamBuilder for streams ; Éviter : Manual stream subscription (Medium).
+- [Async] Handle loading and error states — Faire : ConnectionState checks ; Éviter : Only success state (High).
+- [Async] Cancel subscriptions — Faire : Cancel in dispose ; Éviter : Memory leaks (High).
+- [Theming] Use ThemeData — Faire : ThemeData for app theme ; Éviter : Hardcoded colors (Medium).
+- [Theming] Use ColorScheme — Faire : ColorScheme for colors ; Éviter : Individual color properties (Medium).
+- [Theming] Access theme via context — Faire : Theme.of(context) ; Éviter : Static theme reference (Medium).
+- [Theming] Support dark mode — Faire : darkTheme in MaterialApp ; Éviter : Light theme only (Medium).
+- [Animation] Use implicit animations — Faire : AnimatedContainer AnimatedOpacity ; Éviter : Explicit for simple transitions (Low).
+- [Animation] Use AnimationController for complex — Faire : AnimationController with Ticker ; Éviter : Implicit for complex sequences (Medium).
+- [Animation] Dispose AnimationControllers — Faire : dispose() for controllers ; Éviter : Memory leaks (High).
+- [Animation] Use Hero for transitions — Faire : Hero for navigation animations ; Éviter : Manual shared element (Low).
+- [Forms] Use Form widget — Faire : Form with GlobalKey ; Éviter : Individual validation (Medium).
+- [Forms] Use TextEditingController — Faire : Controller for text fields ; Éviter : onChanged for all text (Medium).
+- [Forms] Validate on submit — Faire : _formKey.currentState!.validate() ; Éviter : Skip validation (High).
+- [Forms] Dispose controllers — Faire : dispose() for controllers ; Éviter : Memory leaks (High).
+- [Performance] Use const widgets — Faire : const for static widgets ; Éviter : No const for literals (High).
+- [Performance] Avoid rebuilding entire tree — Faire : Isolate changing widgets ; Éviter : setState on parent (High).
+- [Performance] Use RepaintBoundary — Faire : RepaintBoundary for animations ; Éviter : Full screen repaints (Medium).
+- [Performance] Profile with DevTools — Faire : Flutter DevTools profiling ; Éviter : Guess at performance (Medium).
+- [Accessibility] Use Semantics widget — Faire : Semantics for accessibility ; Éviter : Missing accessibility info (High).
+- [Accessibility] Support large fonts — Faire : Use MediaQuery.textScalerOf(context) ; Éviter : Fixed font sizes (High).
+- [Accessibility] Test with screen readers — Faire : Test accessibility regularly ; Éviter : Skip accessibility testing (High).
+- [Testing] Use widget tests — Faire : WidgetTester for UI tests ; Éviter : Unit tests only (Medium).
+- [Testing] Use integration tests — Faire : integration_test package ; Éviter : Manual testing only (Medium).
+- [Testing] Mock dependencies — Faire : Mockito or mocktail ; Éviter : Real dependencies in tests (Medium).
+- [Platform] Use Platform checks — Faire : Platform.isIOS Platform.isAndroid ; Éviter : Same code for all platforms (Medium).
+- [Platform] Use kIsWeb for web — Faire : kIsWeb for web checks ; Éviter : Platform for web (Medium).
+- [Packages] Use pub.dev packages — Faire : Popular maintained packages ; Éviter : Custom implementations (Medium).
+- [Packages] Check package quality — Faire : Pub points and popularity ; Éviter : Any package without review (Medium).
+
+## javafx (75 règles actives)
+
+- [Application] Start UI from Application subclass — Faire : Extend Application and configure Scene in start() ; Éviter : Create UI from a random main method without lau... (High).
+- [Threading] Keep work off the FX Application Thread — Faire : Use Task or Service for background work ; Éviter : Run network database or file work in button han... (High).
+- [Threading] Update UI only on FX thread — Faire : Use bindings task handlers or Platform.runLater... ; Éviter : Mutate controls directly from background threads (High).
+- [Threading] Bind progress to background tasks — Faire : Bind ProgressBar and Label to task properties ; Éviter : Poll progress manually or leave users without f... (Medium).
+- [FXML] Use FXML for stable declarative layouts — Faire : Place layout in FXML and behavior in controller ; Éviter : Build large screens entirely in one Java method (Medium).
+- [FXML] Keep controllers focused on view behavior — Faire : Inject services or call application services fr... ; Éviter : Put database queries and domain rules directly... (High).
+- [FXML] Use fx:id for injected controls — Faire : Annotate fields with @FXML and keep ids descrip... ; Éviter : Look up controls by CSS selector for normal wiring (Medium).
+- [FXML] Fail fast when loading FXML — Faire : Load resources with getResource and handle IOEx... ; Éviter : Swallow loader errors and show a blank scene (High).
+- [CSS] Style with style classes — Faire : Add semantic style classes and define them in CSS ; Éviter : Set long inline style strings throughout code (Medium).
+- [CSS] Use design tokens through looked-up colors — Faire : Define named colors on root and reuse them in CSS ; Éviter : Repeat hex values in every selector (Medium).
+- [CSS] Avoid overusing inline effects — Faire : Use subtle shadows only on important elevated s... ; Éviter : Apply blur drop shadow and glow to every node (Medium).
+- [Layout] Choose layout panes by responsibility — Faire : Use BorderPane for app shell GridPane for forms... ; Éviter : Use absolute positioning for resizable app screens (High).
+- [Layout] Prefer constraints over fixed coordinates — Faire : Use hgrow vgrow column constraints and alignment ; Éviter : Hard-code pixel positions and sizes (High).
+- [Layout] Set sensible min pref and max sizes — Faire : Use Region.USE_COMPUTED_SIZE and max widths int... ; Éviter : Lock every control to fixed width and height (Medium).
+- [Layout] Use spacing and padding consistently — Faire : Set spacing padding and Insets through shared c... ; Éviter : Use inconsistent ad hoc gaps between controls (Low).
+- [Controls] Use ObservableList for list controls — Faire : Back controls with FXCollections.observableArra... ; Éviter : Mutate plain lists and manually refresh controls (High).
+- [Controls] Configure TableView cell value factories with properties — Faire : Expose StringProperty ObjectProperty or use Rea... ; Éviter : Return transient strings without observable sup... (Medium).
+- [Controls] Use cell factories for custom rendering — Faire : Override updateItem and handle empty state ; Éviter : Place complex Nodes directly in model objects (Medium).
+- [Controls] Virtualized controls are for large data — Faire : Use TableView or ListView for hundreds of rows ; Éviter : Create hundreds of HBoxes inside a VBox (High).
+- [Controls] Handle empty states explicitly — Faire : Set placeholder nodes for empty data views ; Éviter : Leave blank white areas that look broken (Low).
+- [Binding] Use property binding for derived UI state — Faire : Bind disabled visible text and progress propert... ; Éviter : Manually update every dependent control in each... (High).
+- [Binding] Unbind before manual updates — Faire : Call unbind when switching from bound to manual... ; Éviter : Set a bound property directly (Medium).
+- [Binding] Use listeners sparingly — Faire : Use listeners for side effects and bindings for... ; Éviter : Create listener chains for simple computed text (Low).
+- [Events] Use action handlers for commands — Faire : Use setOnAction or @FXML handler methods with c... ; Éviter : Put large lambdas inline for complex operations (Medium).
+- [Events] Use event filters for global shortcuts — Faire : Register accelerators or filters at Scene level ; Éviter : Add duplicate key handlers to every control (Medium).
+- [Accessibility] Connect labels to inputs — Faire : Use Label.setLabelFor and clear prompt text ; Éviter : Use placeholder-only labels (High).
+- [Accessibility] Expose accessible text for icon buttons — Faire : Set accessibleText and Tooltip on icon buttons ; Éviter : Use unlabeled graphic-only buttons (High).
+- [Accessibility] Keep keyboard focus visible — Faire : Preserve focus rings and tab order ; Éviter : Remove outlines without alternative focus state (High).
+- [Accessibility] Use mnemonics for menu and form workflows — Faire : Enable mnemonicParsing and choose unique mnemon... ; Éviter : Ignore keyboard alternatives for frequent actions (Low).
+- [Validation] Show validation near the field — Faire : Bind error labels or pseudo classes next to inv... ; Éviter : Show only a generic alert after submit (Medium).
+- [Validation] Use TextFormatter for constrained input — Faire : Attach TextFormatter for numeric dates and masks ; Éviter : Parse and reject invalid text only after submit (Medium).
+- [Dialogs] Use modal ownership for dialogs — Faire : Set owner modality and use showAndWait ; Éviter : Open unmanaged windows for confirmations (Medium).
+- [Dialogs] Prefer custom DialogPane over ad hoc stages — Faire : Use Dialog<T> for forms confirmations and wizards ; Éviter : Build every modal as a new Stage manually (Low).
+- [Images] Load images as resources — Faire : Use getResourceAsStream for bundled assets ; Éviter : Use absolute local file paths in production UI (High).
+- [Images] Use background loading for large images — Faire : Use Image(url true) or a background Task for he... ; Éviter : Load many full-size images synchronously during... (Medium).
+- [Animation] Keep animations purposeful and short — Faire : Use 150-250ms transitions for reveal hover and... ; Éviter : Animate every layout change with long timelines (Low).
+- [Animation] Respect reduced-motion contexts where possible — Faire : Provide a setting to disable decorative animations ; Éviter : Make animation required for comprehension (Medium).
+- [Performance] Avoid recreating scenes for small state changes — Faire : Swap center content or update view models ; Éviter : Rebuild the entire Stage for every navigation c... (Medium).
+- [Performance] Reuse loaded views when appropriate — Faire : Cache stable views or controllers for frequent... ; Éviter : Reload heavyweight screens repeatedly without need (Low).
+- [Performance] Batch observable list changes — Faire : Use setAll or addAll for bulk replacement ; Éviter : Loop add items one by one to visible lists (Medium).
+- [Architecture] Use view models for complex screens — Faire : Expose JavaFX properties from a screen model ; Éviter : Store all state only inside controls (Medium).
+- [Architecture] Separate navigation from feature controllers — Faire : Use a navigator or application shell service ; Éviter : Call FXMLLoader for unrelated screens from each... (Medium).
+- [Modules] Declare required JavaFX modules — Faire : Add javafx.controls javafx.fxml and opens contr... ; Éviter : Depend on classpath accidents only (High).
+- [Packaging] Use jlink or jpackage for desktop delivery — Faire : Package a runtime image or native installer ; Éviter : Ask end users to install matching Java and Java... (Medium).
+- [Testing] Use TestFX for interaction tests — Faire : Write TestFX tests for key forms dialogs and na... ; Éviter : Only manually click through releases (Medium).
+- [Theme] Use AtlantaFX as the enterprise theme baseline — Faire : Use AtlantaFX user-agent stylesheet plus a smal... ; Éviter : Rewrite every standard control style from scratch (High).
+- [Theme] Prefer Primer for enterprise applications — Faire : Use PrimerLight as default and PrimerDark for d... ; Éviter : Use Dracula or Cupertino as the default enterpr... (Medium).
+- [Theme] Layer brand CSS after AtlantaFX — Faire : Add app.css to the Scene after setting AtlantaFX ; Éviter : Edit AtlantaFX source CSS directly (High).
+- [Theme] Use looked-up colors as enterprise tokens — Faire : Define app-primary app-success app-warning app-... ; Éviter : Repeat hex values in every selector (High).
+- [Theme] Keep theme switching centralized — Faire : Use a ThemeService that sets user-agent stylesh... ; Éviter : Let each controller decide its own theme (Medium).
+- [Theme] Validate contrast for business status colors — Faire : Check text on success warning danger and select... ; Éviter : Assume brand colors are accessible (High).
+- [Theme] Use AtlantaFX style classes before custom CSS — Faire : Prefer Styles constants or documented style cla... ; Éviter : Create one-off class names for every button var... (Medium).
+- [Theme] Treat AtlantaFX as a base not the whole design system — Faire : Define app shell navigation table density form... ; Éviter : Assume theme choice alone solves enterprise usa... (High).
+- [Icons] Use Ikonli for consistent enterprise icons — Faire : Use FontIcon with semantic style classes ; Éviter : Use emoji as toolbar or menu icons (Medium).
+- [Components] Use AtlantaFX controls for common app affordances — Faire : Use built-in AtlantaFX controls before adding a... ; Éviter : Add ControlsFX for components AtlantaFX already... (Medium).
+- [Components] Add ControlsFX only for missing enterprise controls — Faire : Use ControlsFX for SpreadsheetView PropertyShee... ; Éviter : Add ControlsFX by default before requirements a... (Low).
+- [Testing] Test theme-critical flows with TestFX — Faire : Use TestFX for login save validation and modal... ; Éviter : Only inspect AtlantaFX screens manually (Medium).
+- [Architecture] Use application shell plus feature workspaces — Faire : Use BorderPane shell with navigation toolbar an... ; Éviter : Replace the whole Stage for every feature (High).
+- [Architecture] Use MVVM for complex enterprise screens — Faire : Expose JavaFX properties from view models and b... ; Éviter : Put all screen state and validation in the cont... (High).
+- [Architecture] Inject services into controllers — Faire : Use a controller factory or DI container for se... ; Éviter : Create database connections inside FXML control... (High).
+- [Navigation] Use role-aware navigation models — Faire : Build navigation items from commands with requi... ; Éviter : Hide buttons in one place and leave shortcuts e... (High).
+- [Workflow] Represent workflow states visibly — Faire : Use semantic badges row styles and disabled act... ; Éviter : Use only free text status columns (Medium).
+- [TableView] Design TableView for high-density enterprise data — Faire : Use compact row height clear columns sorting fi... ; Éviter : Use card grids for large tabular datasets (High).
+- [TableView] Keep row actions predictable — Faire : Use context menus or a side detail panel for se... ; Éviter : Place many buttons in every row (Medium).
+- [TableView] Use server-side paging for large enterprise datasets — Faire : Fetch pages or filtered slices from services ; Éviter : Load all records and filter in the UI (High).
+- [Forms] Use form sections for enterprise data entry — Faire : Group fields into titled sections with validati... ; Éviter : Place dozens of inputs in one unbroken GridPane (Medium).
+- [Forms] Provide validation summary plus field errors — Faire : Show a summary at top and field-level messages... ; Éviter : Show only one modal alert after Save (High).
+- [Tasks] Make long operations cancellable — Faire : Expose cancel button bound to Task running state ; Éviter : Force users to wait or kill the app (High).
+- [Tasks] Surface retryable errors without losing context — Faire : Show inline retry messages and keep form/table... ; Éviter : Clear the screen on service failure (High).
+- [Audit] Log business actions through services — Faire : Record user action entity result and timestamp... ; Éviter : Log only UI button clicks (Medium).
+- [Configuration] Separate user preferences from application config — Faire : Use config files for endpoints and Preferences... ; Éviter : Hard-code environment URLs and window state (Medium).
+- [Deployment] Package resources and themes inside the runtime image — Faire : Load resources from classpath or module resources ; Éviter : Load theme files from developer machine paths (High).
+- [Deployment] Write logs to user-writable locations — Faire : Use platform-specific user data directories for... ; Éviter : Write logs beside the executable (Medium).
+- [Testing] Cover enterprise happy path and failure path — Faire : Use TestFX for core workflows and service fakes ; Éviter : Only test controller methods without UI interac... (High).
+- [Dependencies] Keep optional UI libraries behind actual needs — Faire : Start with JavaFX AtlantaFX Ikonli TestFX and a... ; Éviter : Adopt many UI libraries at project start (Medium).
+
+## jetpack-compose (52 règles actives)
+
+- [Composable] Pure UI composables — Faire : Accept state and callbacks ; Éviter : Calling usecase/repo (High).
+- [Composable] Small composables — Faire : Split into components ; Éviter : Huge composable (Medium).
+- [Composable] Stateless by default — Faire : Hoist state ; Éviter : Local mutable state (High).
+- [State] Single source of truth — Faire : StateFlow from VM ; Éviter : Multiple states (High).
+- [State] Model UI State — Faire : UiState.Loading ; Éviter : Boolean flags (High).
+- [State] remember only UI state — Faire : Scroll, animation ; Éviter : Business state (High).
+- [State] rememberSaveable — Faire : rememberSaveable ; Éviter : remember (High).
+- [State] derivedStateOf — Faire : derivedStateOf ; Éviter : Recompute always (Medium).
+- [SideEffect] LaunchedEffect keys — Faire : LaunchedEffect(id) ; Éviter : LaunchedEffect(Unit) (High).
+- [SideEffect] rememberUpdatedState — Faire : rememberUpdatedState ; Éviter : Capture directly (Medium).
+- [SideEffect] DisposableEffect — Faire : onDispose ; Éviter : No cleanup (High).
+- [Architecture] Unidirectional data flow — Faire : onEvent ; Éviter : Two-way binding (High).
+- [Architecture] No business logic in UI — Faire : Collect state ; Éviter : Call repo (High).
+- [Architecture] Expose immutable state — Faire : asStateFlow ; Éviter : Mutable exposed (High).
+- [Lifecycle] Lifecycle-aware collect — Faire : Lifecycle aware ; Éviter : collectAsState (High).
+- [Navigation] Event-based navigation — Faire : VM: Channel + receiveAsFlow(), V: Collect with... ; Éviter : Nav in UI (High).
+- [Navigation] Typed routes — Faire : sealed class Route ; Éviter : String routes (Medium).
+- [Performance] Stable parameters — Faire : @Immutable ; Éviter : Mutable params (High).
+- [Performance] Use key in Lazy — Faire : key=id ; Éviter : No key (High).
+- [Performance] Avoid heavy work — Faire : Precompute in VM ; Éviter : Compute in UI (High).
+- [Performance] Remember expensive objects — Faire : remember ; Éviter : Recreate each recomposition (Medium).
+- [Theming] Design system — Faire : Material3 tokens ; Éviter : Hardcoded values (High).
+- [Theming] Dark mode support — Faire : colorScheme ; Éviter : Fixed color (Medium).
+- [Layout] Prefer Modifier over extra layouts — Faire : Use Modifier.padding() ; Éviter : Wrap content with extra Box (High).
+- [Layout] Avoid deep layout nesting — Faire : Keep layout flat ; Éviter : Box ? Column ? Box ? Row (High).
+- [Layout] Use Row/Column for linear layout — Faire : Use Row / Column ; Éviter : Custom layout for simple cases (High).
+- [Layout] Use Box only for overlapping content — Faire : Stack elements ; Éviter : Use Box as Column (Medium).
+- [Layout] Prefer LazyColumn over Column scroll — Faire : LazyColumn ; Éviter : Column.verticalScroll() (High).
+- [Layout] Avoid nested scroll containers — Faire : Single scroll container ; Éviter : Scroll inside scroll (High).
+- [Layout] Avoid fillMaxSize by default — Faire : Use exact size ; Éviter : Fill max everywhere (Medium).
+- [Layout] Avoid intrinsic size unless necessary — Faire : Explicit sizing ; Éviter : IntrinsicSize.Min (High).
+- [Layout] Use Arrangement and Alignment APIs — Faire : Use Arrangement / Alignment ; Éviter : Manual spacing hacks (High).
+- [Layout] Extract reusable layout patterns — Faire : Create layout composable ; Éviter : Copy-paste layouts (High).
+- [Theming] No hardcoded text style — Faire : MaterialTheme.typography ; Éviter : Hardcode sp (Medium).
+- [Testing] Stateless UI testing — Faire : Pass state ; Éviter : Hidden state (High).
+- [Testing] Use testTag — Faire : Modifier.testTag ; Éviter : Find by text (Medium).
+- [Preview] Multiple previews — Faire : @Preview ; Éviter : Single preview (Low).
+- [DI] Inject VM via Hilt — Faire : @HiltViewModel ; Éviter : Manual VM (High).
+- [DI] No DI in UI — Faire : Constructor inject ; Éviter : Inject composable (High).
+- [Accessibility] Content description — Faire : contentDescription ; Éviter : Ignore a11y (Medium).
+- [Accessibility] Semantics — Faire : Modifier.semantics ; Éviter : None (Medium).
+- [Animation] Compose animation APIs — Faire : AnimatedVisibility ; Éviter : Manual anim (Medium).
+- [Animation] Avoid animation logic in VM — Faire : Animate in UI ; Éviter : Animate in VM (Low).
+- [Modularization] Feature-based UI modules — Faire : :feature:ui ; Éviter : God module (High).
+- [Modularization] Public UI contracts — Faire : Interface/Route ; Éviter : Expose impl (Medium).
+- [State] Snapshot state only — Faire : mutableStateOf ; Éviter : Custom observable (Medium).
+- [State] Avoid mutable collections — Faire : PersistentList ; Éviter : MutableList (High).
+- [Lifecycle] RememberCoroutineScope usage — Faire : UI coroutine ; Éviter : Long jobs (Medium).
+- [Interop] Interop View carefully — Faire : Isolated usage ; Éviter : Mix everywhere (Low).
+- [Interop] Avoid legacy patterns — Faire : StateFlow ; Éviter : LiveData (Medium).
+- [Debug] Use layout inspector — Faire : Tools ; Éviter : Blind debug (Low).
+- [Debug] Enable recomposition counts — Faire : Debug flags ; Éviter : Ignore (Low).
+
+## pyside6-qss (68 règles actives)
+
+- [Theming] Use the library theme system instead of global stylesheet o... — Faire : Apply the library theme once at startup and let... ; Éviter : Do not apply a global stylesheet that overwrite... (High).
+- [Theming] Use ThemeColor presets for accent colors — Faire : Set a ThemeColor preset and let the library der... ; Éviter : Do not hardcode accent hex values that drift aw... (Medium).
+- [Layout] Size content cards to their content — Faire : Let content cards take their natural height and... ; Éviter : Do not give content cards a stretch factor (High).
+- [Layout] Use explicit spacing instead of implicit defaults — Faire : Set spacing explicitly on every container to ma... ; Éviter : Do not leave the implicit Qt default spacing in... (Medium).
+- [Layout] Set a size policy so cards keep their intended height — Faire : Set an explicit size policy so a content card k... ; Éviter : Do not let cards expand vertically by default (High).
+- [Layout] Use QSizePolicy Maximum for content-sized vertical widgets — Faire : Use an expanding horizontal and maximum vertica... ; Éviter : Do not make every widget expand in both directions (Medium).
+- [Animation] Use QPropertyAnimation for state transitions — Faire : Animate a concrete widget property with QProper... ; Éviter : Do not hand-roll interpolation with a timer and... (High).
+- [Animation] Use OutCubic for entering transitions and OutQuart for nume... — Faire : Use OutCubic for entering panels and OutQuart f... ; Éviter : Do not use an accelerating curve for an enterin... (Medium).
+- [Animation] Keep the animation object on the widget — Faire : Keep the animation as an instance attribute on... ; Éviter : Do not create the animation as a throwaway local (High).
+- [Animation] Guard against re-entrant animation triggers — Faire : Ignore a trigger while an animation is still ru... ; Éviter : Do not restart a running animation from its ori... (Medium).
+- [Animation] Never sleep on the UI thread — Faire : Drive waiting with a QTimer or a worker thread ; Éviter : Do not sleep on the UI thread (Critical).
+- [Animation] Never use processEvents to fake asynchronous work — Faire : Use a real QThread worker or a queued signal co... ; Éviter : Do not fake asynchrony with processEvents (Critical).
+- [Threading] Never touch widgets from a worker thread — Faire : Emit a Signal from the worker and connect it to... ; Éviter : Do not mutate widgets from inside a worker thread (Critical).
+- [Threading] Throttle progress updates from a long scan — Faire : Batch progress updates and emit at most every 1... ; Éviter : Do not emit one signal per scanned file (High).
+- [Threading] Use a queued connection when the worker lives in another th... — Faire : Connect across threads with an explicit queued... ; Éviter : Do not rely on AutoConnection resolving correct... (High).
+- [Typography] Set a readable minimum body size — Faire : Keep body text at 14 px or larger and secondary... ; Éviter : Do not drop body text below 14 px (Medium).
+- [Typography] Use the library label components instead of raw QLabel — Faire : Use the library label components so type and co... ; Éviter : Do not use a bare QLabel for styled text (Medium).
+- [Typography] Set font size once per role not per widget — Faire : Define the type scale in one place and apply it... ; Éviter : Do not scatter individual font size calls acros... (Low).
+- [Layout] Use the library layout helpers for consistent spacing — Faire : Use the library layout classes so spacing is co... ; Éviter : Do not mix raw Qt layouts with library layouts... (Low).
+- [Layout] Use the library card components instead of custom QFrame — Faire : Build grouped content on a library card that al... ; Éviter : Do not hand-roll a card frame with a custom sty... (Medium).
+- [Lists] Use model view for large result lists — Faire : Use a model with a view for large result sets ; Éviter : Do not create one widget per row for hundreds o... (High).
+- [Lists] Use a custom delegate for row rendering — Faire : Paint rows inside a delegate so scrolling stays... ; Éviter : Do not render a widget inside the delegate pain... (Medium).
+- [Lists] Give every interactive row a visible hover and selected state — Faire : Implement a distinct hover state and a stronger... ; Éviter : Do not leave rows without any hover or selected... (High).
+- [Interaction] Give destructive actions a confirm step and a distinct affo... — Faire : Use the primary button for the main action and... ; Éviter : Do not style a permanent delete as an ordinary... (High).
+- [Interaction] Never let the confirm dialog default to the destructive choice — Faire : Make the safe option the default so a stray Ent... ; Éviter : Do not make the destructive button the default... (Critical).
+- [Interaction] Show progress during long operations — Faire : Show a determinate progress bar with a percenta... ; Éviter : Do not leave a long operation with no visible p... (High).
+- [Interaction] Keep the minimum hit area at 32 by 32 — Faire : Enforce a minimum hit area on icon buttons and... ; Éviter : Do not shrink interactive controls below a usab... (Medium).
+- [Accessibility] Set an accessible name on icon-only controls — Faire : Set an accessible name on every icon-only control ; Éviter : Do not rely on a tooltip as the only accessible... (High).
+- [Accessibility] Keep focus visible and reachable by keyboard — Faire : Keep the focus indicator and keep every control... ; Éviter : Do not remove the focus policy from interactive... (High).
+- [Accessibility] Use QLabel buddy for form fields — Faire : Bind each label to its field as a buddy ; Éviter : Do not leave a standalone label next to an unbo... (Medium).
+- [Window] Use FluentWindow for the shell and addSubInterface for pages — Faire : Use FluentWindow for the shell and addSubInterf... ; Éviter : Do not build the shell from a bare QMainWindow... (Medium).
+- [Window] Use the library icon set for navigation — Faire : Map every navigation and action icon to a Fluen... ; Éviter : Do not mix icon families or draw ad hoc glyphs (Low).
+- [Motion] Respect the system reduce-motion setting — Faire : Shorten or skip transitions when the system rep... ; Éviter : Do not ignore the system reduce motion setting (Medium).
+- [Motion] Do not add motion to every state change — Faire : Animate only the changes the user initiated ; Éviter : Do not animate every state change on every widget (Medium).
+- [Motion] Keep transition durations in the 160 to 220 ms band — Faire : Keep panel and card transitions in the 160 to 2... ; Éviter : Do not use transitions long enough to feel slug... (Medium).
+- [Density] Do not fill the viewport with equally weighted panels — Faire : Give the primary task the largest area and let... ; Éviter : Do not give every panel an equal stretch (High).
+- [Density] Prefer a card list over a multi-column table for categorica... — Faire : Render each category as a card with an icon a t... ; Éviter : Do not use a multi column table with an index a... (Medium).
+- [Density] Keep one visual focus per screen — Faire : Make the single most important number large and... ; Éviter : Do not give several numbers the same visual weight (Medium).
+- [Threading] Use QThread subclass with run for background work — Faire : Subclass QThread and emit a Signal when the wor... ; Éviter : Do not run the work directly on the GUI thread (High).
+- [Threading] Use QObject worker with moveToThread for long jobs — Faire : Move a QObject worker to a dedicated QThread fo... ; Éviter : Do not leave a long job on the GUI thread (Medium).
+- [Threading] Signal and Slot are the thread-safe boundary — Faire : Declare a Signal on the worker and connect it t... ; Éviter : Do not touch the widget directly from the worker (Critical).
+- [Threading] Wait for a worker to finish before closing the window — Faire : Quit and wait for the thread before the window... ; Éviter : Do not exit while a worker thread is still running (Critical).
+- [Threading] Guard the shutdown of a running worker — Faire : Set the stop event and wait for the worker befo... ; Éviter : Do not terminate the thread abruptly (High).
+- [Dialogs] Use QMessageBox with an explicit safe default — Faire : Make the cancel button the default and require... ; Éviter : Do not make the destructive button the default... (Critical).
+- [Dialogs] Show the concrete impact in the confirmation text — Faire : State the item count and the total size in the... ; Éviter : Do not ask a generic confirmation with no numbers (Medium).
+- [Dialogs] Keep a modal dialog on top of its parent — Faire : Pass the parent widget so the dialog is centred... ; Éviter : Do not open the dialog without a parent (Medium).
+- [Data] Use QAbstractListModel with QAbstractItemModel for result rows — Faire : Use a QAbstractListModel with QListView or QTab... ; Éviter : Do not create one widget per row for hundreds o... (High).
+- [Data] Implement data as a model role rather than a custom widget... — Faire : Expose the display text through a model role an... ; Éviter : Do not subclass a widget per row type (Medium).
+- [Data] Update models with beginResetModel and endResetModel — Faire : Wrap a full reload in beginResetModel and endRe... ; Éviter : Do not replace the row list without a reset (High).
+- [Input] Use SearchLineEdit for search fields — Faire : Use SearchLineEdit for any filter field ; Éviter : Do not use a bare LineEdit for a search field (Low).
+- [Input] Give every input a label bound as buddy — Faire : Bind each label to its field as a buddy ; Éviter : Do not leave a standalone label next to an unbo... (Medium).
+- [Input] Validate input before accepting it with a QValidator — Faire : Attach a QIntValidator or QDoubleValidator and... ; Éviter : Do not silently coerce a bad value (Medium).
+- [Feedback] Show a determinate progress bar with a percentage and a rem... — Faire : Set a range and a value and pair the bar with a... ; Éviter : Do not use an indeterminate range for a known t... (High).
+- [Feedback] Make the cancel action reachable during a long operation — Faire : Offer a cancel button that sets the worker stop... ; Éviter : Do not disable the cancel action during a long... (High).
+- [Feedback] Distinguish a stale result from a fresh one — Faire : Mark a snapshot as stale and say so next to the... ; Éviter : Do not present an old value as a current one (Medium).
+- [Focus] Keep focus order matching the visual order — Faire : Set the tab order explicitly to follow the visu... ; Éviter : Do not leave the tab order to follow insertion... (Medium).
+- [Focus] Do not steal focus on a background update — Faire : Update the label text without activating the wi... ; Éviter : Do not steal focus during a background update (High).
+- [Focus] Move focus into a dialog when it opens — Faire : Set the initial focus to the safe action inside... ; Éviter : Do not open the dialog with focus on the destru... (Medium).
+- [Painting] Use QPainter with the antialiasing hint for custom painting — Faire : Enable the antialiasing render hint before draw... ; Éviter : Do not draw custom shapes without antialiasing (Medium).
+- [Painting] Use devicePixelRatio for crisp output on high DPI screens — Faire : Multiply by devicePixelRatio and set it on the... ; Éviter : Do not draw custom art at logical pixels only (High).
+- [Painting] Prefer drawing a cached sprite over rebuilding gradients ea... — Faire : Build the sprite once and draw it each frame ; Éviter : Do not rebuild a gradient every frame (High).
+- [Painting] Keep custom painting off the hot path when the view is hidden — Faire : Skip painting while the widget is not visible ; Éviter : Do not keep painting a hidden widget (Medium).
+- [Icons] Use FluentIcon for every navigation and action icon — Faire : Map every action to a FluentIcon from the library ; Éviter : Do not mix icon families or draw ad hoc glyphs (Low).
+- [Icons] Do not use an icon whose shape implies a different action — Faire : Pick an icon that matches the action and keep t... ; Éviter : Do not use an icon whose shape implies a differ... (Medium).
+- [Layout] Use QScrollArea for content that can exceed the viewport — Faire : Wrap the page content in a QScrollArea so nothi... ; Éviter : Do not let content overflow the viewport silently (High).
+- [Layout] Keep the scroll area background transparent — Faire : Set the viewport background to transparent and... ; Éviter : Do not leave an opaque band behind the scroll area (Medium).
+- [Layout] Use a QStackedWidget for in-page mode switches — Faire : Keep one widget and switch its content inside a... ; Éviter : Do not remove and re-add page widgets to change... (Medium).
+- [Layout] Keep the window minimum size large enough for the layout — Faire : Set a minimum size that fits the narrowest supp... ; Éviter : Do not set a minimum size below the content size (Medium).
+
+## react-native (51 règles actives)
+
+- [Components] Use functional components — Faire : Functional components with hooks ; Éviter : Class components (Medium).
+- [Components] Keep components small — Faire : Split into smaller components ; Éviter : Large monolithic components (Medium).
+- [Components] Use TypeScript — Faire : TypeScript for new projects ; Éviter : JavaScript without types (Medium).
+- [Components] Colocate component files — Faire : Component folder with styles ; Éviter : Flat structure (Low).
+- [Styling] Use StyleSheet.create — Faire : StyleSheet for all styles ; Éviter : Inline style objects (High).
+- [Styling] Avoid inline styles — Faire : Styles in StyleSheet ; Éviter : Inline style objects in render (Medium).
+- [Styling] Use flexbox for layout — Faire : flexDirection alignItems justifyContent ; Éviter : Absolute positioning everywhere (Medium).
+- [Styling] Handle platform differences — Faire : Platform.select or .ios/.android files ; Éviter : Same styles for both platforms (Medium).
+- [Styling] Use responsive dimensions — Faire : Dimensions or useWindowDimensions ; Éviter : Fixed pixel values (Medium).
+- [Navigation] Use React Navigation — Faire : React Navigation for routing ; Éviter : Manual navigation management (Medium).
+- [Navigation] Type navigation params — Faire : Typed navigation props ; Éviter : Untyped navigation (Medium).
+- [Navigation] Use deep linking — Faire : Configure linking prop ; Éviter : No deep link support (Medium).
+- [Navigation] Handle back button — Faire : useFocusEffect with BackHandler ; Éviter : Ignore back button (High).
+- [State] Use useState for local state — Faire : useState for UI state ; Éviter : Class component state (Medium).
+- [State] Use useReducer for complex state — Faire : useReducer for related state ; Éviter : Multiple useState for related values (Medium).
+- [State] Use context sparingly — Faire : Context for theme auth locale ; Éviter : Context for frequently changing data (Medium).
+- [State] Consider Zustand or Redux — Faire : Zustand for simple Redux for complex ; Éviter : useState for global state (Medium).
+- [Lists] Use FlatList for long lists — Faire : FlatList for 50+ items ; Éviter : ScrollView with map (High).
+- [Lists] Provide keyExtractor — Faire : keyExtractor with stable ID ; Éviter : Index as key (High).
+- [Lists] Optimize renderItem — Faire : React.memo for list items ; Éviter : Inline render function (High).
+- [Lists] Use getItemLayout for fixed height — Faire : getItemLayout when height known ; Éviter : Dynamic measurement for fixed items (Medium).
+- [Lists] Implement windowSize — Faire : Smaller windowSize for memory ; Éviter : Default windowSize for large lists (Medium).
+- [Performance] Use React.memo — Faire : memo for pure components ; Éviter : No memoization (Medium).
+- [Performance] Use useCallback for handlers — Faire : useCallback for props ; Éviter : New function on every render (Medium).
+- [Performance] Use useMemo for expensive ops — Faire : useMemo for heavy computations ; Éviter : Recalculate every render (Medium).
+- [Performance] Avoid anonymous functions in JSX — Faire : Named handlers or useCallback ; Éviter : Inline arrow functions (Medium).
+- [Performance] Use bundled Hermes by default — Faire : Keep the bundled Hermes default unless an expli... ; Éviter : Opt out of Hermes by default (Medium).
+- [Images] Use expo-image — Faire : Use expo-image for caching, blurring, and perfo... ; Éviter : Use default Image for heavy lists or unmaintain... (Medium).
+- [Images] Specify image dimensions — Faire : width and height for remote images ; Éviter : No dimensions for network images (High).
+- [Images] Use resizeMode — Faire : resizeMode cover contain ; Éviter : Stretch images (Low).
+- [Forms] Use controlled inputs — Faire : value + onChangeText ; Éviter : Uncontrolled inputs (Medium).
+- [Forms] Handle keyboard — Faire : KeyboardAvoidingView ; Éviter : Content hidden by keyboard (High).
+- [Forms] Use proper keyboard types — Faire : keyboardType for input type ; Éviter : Default keyboard for all (Low).
+- [Touch] Use Pressable — Faire : Pressable for touch interactions ; Éviter : TouchableOpacity for new code (Low).
+- [Touch] Provide touch feedback — Faire : Ripple or opacity change ; Éviter : No feedback on press (Medium).
+- [Touch] Set hitSlop for small targets — Faire : hitSlop for icons and small buttons ; Éviter : Tiny touch targets (Medium).
+- [Animation] Use Reanimated — Faire : react-native-reanimated ; Éviter : Animated API for complex (Medium).
+- [Animation] Run on UI thread — Faire : Run animations on UI thread ; Éviter : JS thread animations (High).
+- [Animation] Use gesture handler — Faire : react-native-gesture-handler ; Éviter : JS-based gesture handling (Medium).
+- [Async] Handle loading states — Faire : ActivityIndicator during load ; Éviter : Empty screen during load (Medium).
+- [Async] Use an error boundary for rendering failures — Faire : Catch rendering errors at a feature boundary an... ; Éviter : Let a render error unmount the whole app (High).
+- [Async] Cancel async operations — Faire : AbortController or cleanup ; Éviter : Memory leaks from async (High).
+- [Accessibility] Add accessibility labels — Faire : accessibilityLabel for all interactive ; Éviter : Missing labels (High).
+- [Accessibility] Use accessibility roles — Faire : accessibilityRole for elements ; Éviter : Wrong roles (Medium).
+- [Accessibility] Support screen readers — Faire : Test with screen readers ; Éviter : Skip accessibility testing (High).
+- [Testing] Use React Native Testing Library — Faire : render and fireEvent ; Éviter : Enzyme or manual testing (Medium).
+- [Testing] Test on real devices — Faire : Test on iOS and Android devices ; Éviter : Simulator only (High).
+- [Testing] Use Detox for E2E — Faire : Detox for critical flows ; Éviter : Manual E2E testing (Medium).
+- [Native] Use native modules carefully — Faire : Batch native calls ; Éviter : Frequent bridge crossing (High).
+- [Native] Use Expo when possible — Faire : Expo for standard features ; Éviter : Bare RN for simple apps (Low).
+- [Native] Handle permissions — Faire : Check and request permissions ; Éviter : Assume permissions granted (High).
+
+## swiftui (50 règles actives)
+
+- [Views] Use struct for views — Faire : struct MyView: View ; Éviter : class MyView: View (High).
+- [Views] Keep views small and focused — Faire : Extract subviews for complex layouts ; Éviter : Large monolithic views (Medium).
+- [Views] Use body computed property — Faire : var body: some View { } ; Éviter : func body() -> some View (High).
+- [Views] Prefer composition over inheritance — Faire : Combine smaller views ; Éviter : Inheritance hierarchies (Medium).
+- [State] Use @State for local state — Faire : @State for view-local primitives ; Éviter : @State for shared data (High).
+- [State] Use @Binding for two-way data — Faire : @Binding for child input ; Éviter : @State in child for parent data (Medium).
+- [State] Use @StateObject for reference types — Faire : @StateObject for view-created objects ; Éviter : @ObservedObject for owned objects (High).
+- [State] Use @ObservedObject for injected objects — Faire : @ObservedObject for injected dependencies ; Éviter : @StateObject for injected objects (High).
+- [State] Use @EnvironmentObject for shared state — Faire : @EnvironmentObject for global state ; Éviter : Prop drilling through views (Medium).
+- [State] Use @Published in ObservableObject — Faire : @Published for observed properties ; Éviter : Manual objectWillChange calls (Medium).
+- [Observable] Use @Observable macro (iOS 17+) — Faire : @Observable class for view models ; Éviter : ObservableObject for new projects (Medium).
+- [Observable] Use @Bindable for @Observable — Faire : @Bindable var vm for bindings ; Éviter : @Binding with @Observable (Medium).
+- [Layout] Use VStack HStack ZStack — Faire : Stacks for linear arrangements ; Éviter : GeometryReader for simple layouts (Medium).
+- [Layout] Use LazyVStack LazyHStack for lists — Faire : Lazy stacks for long lists ; Éviter : Regular stacks for 100+ items (High).
+- [Layout] Use GeometryReader sparingly — Faire : GeometryReader for responsive layouts ; Éviter : GeometryReader everywhere (Medium).
+- [Layout] Use spacing and padding consistently — Faire : Design system spacing values ; Éviter : Magic numbers for spacing (Low).
+- [Layout] Use frame modifiers correctly — Faire : .frame(maxWidth: .infinity) ; Éviter : Fixed sizes for responsive content (Medium).
+- [Modifiers] Order modifiers correctly — Faire : Background before padding for full coverage ; Éviter : Wrong modifier order (High).
+- [Modifiers] Create custom ViewModifiers — Faire : ViewModifier for repeated styling ; Éviter : Duplicate modifier chains (Medium).
+- [Modifiers] Use conditional modifiers carefully — Faire : if-else with same view type ; Éviter : Conditional that changes view identity (Medium).
+- [Navigation] Use NavigationStack or NavigationSplitView (iOS 16+) — Faire : NavigationStack for single-column; NavigationSp... ; Éviter : NavigationView for new projects (Medium).
+- [Navigation] Use navigationDestination — Faire : .navigationDestination(for:) ; Éviter : NavigationLink(destination:) (Medium).
+- [Navigation] Use @Environment for dismiss — Faire : @Environment(\.dismiss) var dismiss ; Éviter : presentationMode (deprecated) (Low).
+- [Lists] Use List for scrollable content — Faire : List for standard scrollable content ; Éviter : ScrollView + VStack for simple lists (Low).
+- [Lists] Provide stable identifiers — Faire : Identifiable protocol or id parameter ; Éviter : Index as identifier (High).
+- [Lists] Use onDelete and onMove — Faire : onDelete for swipe to delete ; Éviter : Custom delete implementation (Low).
+- [Forms] Use Form for settings — Faire : Form for settings screens ; Éviter : Manual grouping for forms (Low).
+- [Forms] Use @FocusState for keyboard — Faire : @FocusState for text field focus ; Éviter : Manual first responder handling (Medium).
+- [Forms] Validate input properly — Faire : Real-time validation feedback ; Éviter : Submit without validation (Medium).
+- [Async] Use .task for async work — Faire : .task for view lifecycle async ; Éviter : onAppear with Task (Medium).
+- [Async] Handle loading states — Faire : ProgressView during loading ; Éviter : Empty view during load (Medium).
+- [Async] Use @MainActor for UI updates — Faire : @MainActor on view models ; Éviter : Manual DispatchQueue.main (Medium).
+- [Animation] Use withAnimation — Faire : withAnimation for state transitions ; Éviter : No animation for state changes (Low).
+- [Animation] Use .animation modifier — Faire : .animation(.spring()) on view ; Éviter : Manual animation timing (Low).
+- [Animation] Respect reduced motion — Faire : Check accessibilityReduceMotion ; Éviter : Ignore motion preferences (High).
+- [Preview] Use #Preview macro (Xcode 15+) — Faire : #Preview for view previews ; Éviter : PreviewProvider protocol (Low).
+- [Preview] Create multiple previews — Faire : Multiple previews for states ; Éviter : Single preview only (Low).
+- [Preview] Use preview data — Faire : Static preview data ; Éviter : Production data in previews (Low).
+- [Performance] Avoid expensive body computations — Faire : Precompute in view model ; Éviter : Heavy computation in body (High).
+- [Performance] Use Equatable views — Faire : Equatable for complex views ; Éviter : Default equality for all views (Medium).
+- [Performance] Profile with Instruments — Faire : Use SwiftUI Instruments ; Éviter : Guess at performance issues (Medium).
+- [Accessibility] Add accessibility labels — Faire : .accessibilityLabel for context ; Éviter : Missing labels (High).
+- [Accessibility] Support Dynamic Type — Faire : Scalable fonts and layouts ; Éviter : Fixed font sizes (High).
+- [Accessibility] Use semantic views — Faire : Correct accessibilityTraits ; Éviter : Wrong semantic meaning (Medium).
+- [Testing] Use ViewInspector for testing — Faire : ViewInspector for unit tests ; Éviter : UI tests only (Medium).
+- [Testing] Test view models — Faire : XCTest for view model ; Éviter : Skip view model testing (Medium).
+- [Testing] Use preview as visual test — Faire : Multiple preview configurations ; Éviter : No visual verification (Low).
+- [Architecture] Use MVVM pattern — Faire : ViewModel for business logic ; Éviter : Logic in View (Medium).
+- [Architecture] Keep views dumb — Faire : View reads from ViewModel ; Éviter : Business logic in View (Medium).
+- [Architecture] Use dependency injection — Faire : Initialize with dependencies ; Éviter : Hard-coded dependencies (Medium).
+
+## uno (59 règles actives)
+
+- [XAML] Use WinUI XAML API surface — Faire : Microsoft.UI.Xaml namespace for all UI code ; Éviter : WPF or Xamarin.Forms namespaces (High).
+- [XAML] Check API implementation status — Faire : Uno API compatibility docs before using new APIs ; Éviter : Assuming all WinUI APIs work everywhere (High).
+- [XAML] Use Uno.WinUI not Uno.UI for new projects — Faire : Uno.WinUI NuGet packages for new projects ; Éviter : Uno.UI (UWP API surface) for new projects (Medium).
+- [XAML] Use XAML Hot Reload — Faire : Hot Reload for iterating on layouts ; Éviter : Restarting app for every XAML change (Medium).
+- [Conditional] Use platform-specific XAML — Faire : xmlns:android xmlns:ios xmlns:wasm for platform... ; Éviter : Shared XAML when platforms need different controls (Medium).
+- [Conditional] Use partial classes for platform code — Faire : Partial class files with platform-specific logic ; Éviter : #if directives in shared code for large blocks (Medium).
+- [Conditional] Use preprocessor symbols correctly — Faire : __IOS__ __ANDROID__ __WASM__ __DESKTOP__ for pl... ; Éviter : Inventing custom symbols or checking OS at runtime (Medium).
+- [Conditional] Minimize platform-specific code — Faire : Abstract platform differences behind interfaces ; Éviter : Duplicating logic across platform files (High).
+- [Navigation] Use Frame-based navigation — Faire : Frame.Navigate with page types ; Éviter : Manual content swapping (Medium).
+- [Navigation] Use Uno.Extensions.Navigation — Faire : Uno.Extensions navigation for complex apps ; Éviter : Manual Frame management in large apps (Medium).
+- [Navigation] Handle platform back navigation — Faire : Subscribe to BackRequested only on platforms th... ; Éviter : Calling SystemNavigationManager.GetForCurrentVi... (High).
+- [Navigation] Use deep linking — Faire : Handle protocol activation and URI routing ; Éviter : Single entry point ignoring activation (Medium).
+- [Renderers] Understand Skia vs native rendering — Faire : Skia for pixel-perfect cross-platform consistency ; Éviter : Assuming native rendering on all platforms (High).
+- [Renderers] Use unified net10.0-desktop target — Faire : net10.0-desktop TFM with UnoPlatformHostBuilder... ; Éviter : Targeting the legacy Skia.Gtk or Skia.Linux.Fra... (Medium).
+- [Renderers] Test rendering on each target — Faire : Visual testing on each active target platform ; Éviter : Testing only on Windows assuming others match (High).
+- [Renderers] Use platform-native features when needed — Faire : Native platform APIs via platform-specific code ; Éviter : Avoiding native features for purity (Medium).
+- [Performance] Optimize WASM bundle size — Faire : IL linker and AOT for smaller WASM bundles ; Éviter : Default settings for production WASM (High).
+- [Performance] Use x:Load for deferred XAML — Faire : x:Load=False for hidden panels and tabs ; Éviter : Loading all UI elements upfront (Medium).
+- [Data Binding] Use x:Bind for compiled bindings — Faire : x:Bind for property and event bindings; reserve... ; Éviter : {Binding} everywhere when x:Bind would compile (High).
+- [Performance] Profile per platform — Faire : Platform-specific profiling tools ; Éviter : Assuming desktop perf equals mobile (Medium).
+- [Styling] Use WinUI theme resources — Faire : ThemeResource for adaptive colors ; Éviter : Hardcoded colors per platform (High).
+- [Styling] Support light and dark themes — Faire : Omit Application.RequestedTheme so the OS theme... ; Éviter : Setting Application.RequestedTheme="Default" —... (Medium).
+- [Styling] Use Lightweight Styling — Faire : Lightweight styling keys for minor tweaks ; Éviter : Full ControlTemplate for small changes (Medium).
+- [Styling] Test themes on each platform — Faire : Visual theme testing on all targets ; Éviter : Assuming themes look identical everywhere (Low).
+- [Architecture] Use MVVM pattern — Faire : CommunityToolkit.Mvvm or Prism for MVVM ; Éviter : Code-behind for business logic (High).
+- [Architecture] Use Uno.Extensions — Faire : Uno.Extensions for DI navigation configuration ; Éviter : Building infrastructure from scratch (Medium).
+- [Architecture] Use dependency injection — Faire : Microsoft.Extensions.DI through Uno.Extensions ; Éviter : Static service locators and singletons (Medium).
+- [Architecture] Share code via class libraries — Faire : Business logic in .NET Standard or shared library ; Éviter : Business logic in platform head projects (Medium).
+- [Architecture] Use Uno.Resizetizer for assets — Faire : UnoImage for automatic asset generation from SVG ; Éviter : Manual asset export per resolution and platform (Medium).
+- [Accessibility] Set AutomationProperties — Faire : AutomationProperties.Name on interactive controls ; Éviter : Controls without accessible names (High).
+- [Accessibility] Test accessibility per platform — Faire : Test with VoiceOver TalkBack and Narrator ; Éviter : Testing accessibility on one platform only (High).
+- [Accessibility] Support platform text scaling — Faire : Dynamic font scaling for all text ; Éviter : Fixed font sizes ignoring accessibility (Medium).
+- [Testing] Unit test ViewModels — Faire : xUnit or MSTest on shared ViewModel code ; Éviter : UI testing only (Medium).
+- [Testing] Use Uno.UITest for integration — Faire : Uno.UITest for automated UI tests across platforms ; Éviter : Manual regression testing (Medium).
+- [WASM] Show an extended splash screen on WASM — Faire : Render a splash overlay in wwwroot/index.html t... ; Éviter : Letting the user wait on a blank white page whi... (Medium).
+- [WASM] Use AOT compilation for performance — Faire : AOT for production WASM builds ; Éviter : Interpreter mode in production (Medium).
+- [WASM] Handle browser limitations — Faire : Feature detection for browser APIs ; Éviter : Assuming desktop capabilities in browser (Medium).
+- [Controls] Use NavigationView for app shell — Faire : NavigationView with MenuItems for app navigation ; Éviter : Custom hamburger menu implementation (High).
+- [Controls] Use ContentDialog for modal interactions — Faire : ContentDialog for confirmations and input ; Éviter : Custom overlay Panel as dialog (Medium).
+- [Controls] Use CommandBar for app actions — Faire : CommandBar with AppBarButtons for toolbar actions ; Éviter : Custom StackPanel toolbar (Medium).
+- [Controls] Use ToggleSwitch for boolean settings — Faire : ToggleSwitch for settings and feature flags ; Éviter : CheckBox for toggle settings (Low).
+- [Data Binding] Implement INotifyPropertyChanged — Faire : CommunityToolkit.Mvvm [ObservableProperty] for... ; Éviter : Properties without change notification (High).
+- [Data Binding] Use ObservableCollection for bound lists — Faire : ObservableCollection<T> for data-bound lists ; Éviter : List<T> for bound ItemsSources (High).
+- [Lifecycle] Handle app suspension on mobile — Faire : Save state in OnSuspending and restore on activ... ; Éviter : Ignoring lifecycle losing user state on mobile (High).
+- [Lifecycle] Use Uno.Extensions.Hosting for startup — Faire : IHost builder pattern for app startup and servi... ; Éviter : Manual initialization in App constructor (Medium).
+- [Performance] Use ListView virtualization for large lists — Faire : ListView with default ItemsStackPanel virtualiz... ; Éviter : ItemsControl or StackPanel for large data sets (High).
+- [Accessibility] Support keyboard navigation on desktop — Faire : AccessKey and KeyboardAccelerator on Skia and W... ; Éviter : Mouse-only interactions on desktop (High).
+- [WASM] Use service workers for offline support — Faire : Service worker registration for caching and off... ; Éviter : Online-only WASM app with no offline fallback (Low).
+- [Performance] Marshal to UI thread with DispatcherQueue — Faire : DispatcherQueue.GetForCurrentThread().TryEnqueu... ; Éviter : Touching UI controls directly from a Task (High).
+- [Styling] Merge XamlControlsResources in App.xaml — Faire : Add XamlControlsResources at the top of Applica... ; Éviter : Skipping the merged dictionary and wondering wh... (High).
+- [Architecture] Use async [RelayCommand] for I/O — Faire : [RelayCommand] on a Task-returning method for a... ; Éviter : async void event handlers calling .Wait() or .R... (Medium).
+- [Architecture] Use x:Uid for localized strings — Faire : x:Uid on every user-facing string with matching... ; Éviter : Hardcoding language-specific strings into XAML... (High).
+- [Architecture] Wire up ILogger via Uno.Extensions.Logging — Faire : Inject ILogger<T> into ViewModels and services... ; Éviter : Console.WriteLine or platform-specific log APIs... (Medium).
+- [Performance] Enable PublishAot on net10.0-desktop — Faire : <PublishAot>true</PublishAot> in a TFM-conditio... ; Éviter : Enabling PublishAot globally and breaking debug... (Medium).
+- [Performance] Never block on async with .Result or .Wait() — Faire : Await async methods all the way up; in librarie... ; Éviter : Calling .Result .Wait() or GetAwaiter().GetResu... (High).
+- [Styling] Define ThemeDictionaries for Light Dark and HighContrast — Faire : Wrap brushes in a ThemeDictionaries dictionary... ; Éviter : Defining a single brush at the root and missing... (Medium).
+- [Architecture] Use Uno.Sdk with UnoFeatures — Faire : Declare features in the csproj via <UnoFeatures... ; Éviter : Hand-adding every Uno.* PackageReference and ma... (Medium).
+- [Lifecycle] Persist desktop window state via Window.Closed — Faire : Subscribe to MainWindow.Closed and persist any... ; Éviter : Relying on Application.Suspending to fire on de... (Medium).
+- [Architecture] Use WinRT.Interop for native window handle on Windows — Faire : GetWindowHandle inside a #if WINDOWS block when... ; Éviter : Calling WinRT.Interop in shared code without a... (Medium).
+
+## uwp (0 règles actives, 55 non actives omises)
+
+
+
+## winui (59 règles actives)
+
+- [XAML] Use x:Bind for compiled bindings — Faire : x:Bind for type-safe bindings ; Éviter : {Binding} when x:Bind works (High).
+- [XAML] Use x:Load for deferred loading — Faire : x:Load=False for hidden panels and dialogs ; Éviter : Loading all UI upfront (Medium).
+- [XAML] Use x:Phase for incremental rendering — Faire : x:Phase on secondary content in DataTemplates ; Éviter : Loading all template content in phase 0 (Medium).
+- [XAML] Use x:DefaultBindMode — Faire : x:DefaultBindMode=OneWay on containers with man... ; Éviter : Mode=OneWay on every individual x:Bind (Low).
+- [Controls] Use NavigationView for app navigation — Faire : NavigationView with PaneDisplayMode for main ap... ; Éviter : Custom hamburger menu implementation (High).
+- [Controls] Use InfoBar for status messages — Faire : InfoBar for success warning and error messages ; Éviter : Custom styled StackPanel for status (Medium).
+- [Controls] Use TeachingTip for onboarding — Faire : TeachingTip for feature discovery ; Éviter : Custom popup for teaching (Low).
+- [Controls] Use ContentDialog for modal interactions — Faire : ContentDialog for confirmations and input ; Éviter : Custom overlay Panel as dialog (Medium).
+- [Controls] Use BreadcrumbBar for hierarchy — Faire : BreadcrumbBar for folder or category navigation ; Éviter : Manual TextBlock breadcrumb chain (Low).
+- [Styling] Use Lightweight Styling — Faire : Lightweight styling resource keys to tweak cont... ; Éviter : Full ControlTemplate override for small changes (High).
+- [Styling] Use WinUI theme resources — Faire : WinUI theme resource keys for colors ; Éviter : Hardcoded hex color values (High).
+- [Styling] Support light and dark themes — Faire : ThemeResource for theme-adaptive values ; Éviter : Hardcoded colors that break in dark mode (High).
+- [Styling] Use Fluent Design system — Faire : Built-in Fluent materials and effects ; Éviter : Custom blur and shadow implementations (Medium).
+- [Navigation] Use Frame for page navigation — Faire : Frame.Navigate with page types and parameters ; Éviter : Swapping UserControls in a ContentControl (Medium).
+- [Navigation] Pass typed navigation parameters — Faire : Typed parameter in OnNavigatedTo ; Éviter : Dictionary or string parsing for parameters (Medium).
+- [Navigation] Handle back navigation — Faire : Register NavigationView.BackRequested handler a... ; Éviter : Ignoring back navigation (Medium).
+- [Navigation] Use deep linking — Faire : Register protocol then check ExtendedActivation... ; Éviter : Single entry point ignoring activation context (Medium).
+- [Data Binding] Use ObservableCollection for lists — Faire : ObservableCollection<T> for bound ItemsSources ; Éviter : List<T> for bound collections (High).
+- [Data Binding] Use INotifyPropertyChanged — Faire : INotifyPropertyChanged on ViewModels ; Éviter : Properties without notification (High).
+- [Data Binding] Use function binding with x:Bind — Faire : x:Bind with method references for transforms ; Éviter : IValueConverter for simple logic (Medium).
+- [Data Binding] Specify Mode explicitly on x:Bind — Faire : Mode=OneWay or Mode=TwoWay when updates needed ; Éviter : Forgetting Mode and getting stale UI (High).
+- [Performance] Use ItemsRepeater for custom lists — Faire : ItemsRepeater for custom list layouts ; Éviter : ListView for highly customized item layouts (Medium).
+- [Performance] Use incremental loading — Faire : ISupportIncrementalLoading for large data sets ; Éviter : Loading entire dataset upfront (Medium).
+- [Performance] Reduce visual tree complexity — Faire : Minimal nesting in DataTemplates ; Éviter : Deeply nested panels in item templates (Medium).
+- [Performance] Use compiled bindings over reflection — Faire : x:Bind for hot paths and list items ; Éviter : {Binding} in DataTemplates and frequently updat... (High).
+- [Threading] Use DispatcherQueue not Dispatcher — Faire : DispatcherQueue.TryEnqueue for UI thread access ; Éviter : Dispatcher.RunAsync (UWP pattern) (High).
+- [Threading] Use async/await for IO operations — Faire : async/await for IO so the UI thread keeps rende... ; Éviter : Synchronous IO on UI thread (High).
+- [Threading] Use Task.Run for CPU-bound work — Faire : Task.Run for heavy computation ; Éviter : Long-running CPU work on UI thread (High).
+- [Packaging] Use WinAppSDK correctly — Faire : WinAppSDK NuGet package and WindowsAppSDK boots... ; Éviter : Mixing UWP and WinUI 3 APIs (High).
+- [Packaging] Use unpackaged or packaged appropriately — Faire : Packaged (MSIX) for Store distribution ; Éviter : Unpackaged without considering API limitations (Medium).
+- [Packaging] Use single-project MSIX — Faire : Single-project MSIX packaging ; Éviter : Separate WAP project when not needed (Low).
+- [Accessibility] Set AutomationProperties — Faire : AutomationProperties.Name on all interactive co... ; Éviter : Controls without accessible names (High).
+- [Accessibility] Support keyboard navigation — Faire : Tab navigation and access keys for all controls ; Éviter : Mouse-only interactions (High).
+- [Accessibility] Use proper heading levels — Faire : AutomationProperties.HeadingLevel on section he... ; Éviter : All text at same heading level (Medium).
+- [Accessibility] Support high contrast — Faire : ThemeResource brushes that adapt to high contrast ; Éviter : Hardcoded colors ignoring high contrast (High).
+- [Accessibility] Test with Accessibility Insights — Faire : Accessibility Insights for Windows scanning ; Éviter : Manual accessibility checking only (Medium).
+- [Architecture] Use MVVM with CommunityToolkit — Faire : [ObservableProperty] and [RelayCommand] attributes ; Éviter : Manual INotifyPropertyChanged and ICommand (Medium).
+- [Architecture] Use dependency injection — Faire : IServiceProvider for ViewModel and service reso... ; Éviter : new ViewModel() and new Service() everywhere (Medium).
+- [Architecture] Use Template Studio patterns — Faire : Template Studio for WinUI 3 project scaffolding ; Éviter : Blank project with manual setup for complex apps (Low).
+- [Architecture] Separate platform from business logic — Faire : Business logic in separate class library ; Éviter : Business logic mixed with WinUI types (Medium).
+- [Architecture] Use WinUI 3 Window management — Faire : AppWindow API for multi-window scenarios ; Éviter : Single Window assumption in complex apps (Medium).
+- [Testing] Unit test ViewModels — Faire : xUnit or MSTest on ViewModel properties and com... ; Éviter : Testing through UI only (Medium).
+- [Testing] Use WinAppDriver for UI tests — Faire : WinAppDriver or Appium for end-to-end tests ; Éviter : Manual regression testing (Medium).
+- [Testing] Mock WinRT APIs in tests — Faire : Interface wrappers around WinRT APIs ; Éviter : Direct WinRT API calls in testable code (Medium).
+- [Controls] Use NumberBox for numeric input — Faire : NumberBox with Minimum Maximum and SpinButtonPl... ; Éviter : TextBox with manual numeric parsing and validation (Medium).
+- [Controls] Use Expander for collapsible sections — Faire : Expander for settings groups and optional content ; Éviter : Manual visibility toggling with buttons (Low).
+- [Controls] Use ProgressRing and ProgressBar for loading — Faire : ProgressRing for indeterminate and ProgressBar... ; Éviter : Custom spinning animation or text-based loading... (Medium).
+- [Layout] Use VisualStateManager for responsive layouts — Faire : AdaptiveTrigger with MinWindowWidth for respons... ; Éviter : Fixed layouts that break at different window sizes (High).
+- [Lifecycle] Handle app activation and launch — Faire : Check LaunchActivatedEventArgs in OnLaunched fo... ; Éviter : Ignoring activation arguments losing deep link... (Medium).
+- [Lifecycle] Use single instancing with AppInstance — Faire : AppInstance.FindOrRegisterForKey for single-ins... ; Éviter : Multiple instances with conflicting state (Medium).
+- [Lifecycle] Save and restore app state — Faire : Save state to local settings on window close or... ; Éviter : Losing user context on every restart (Medium).
+- [Styling] Choose Mica vs Acrylic by surface lifetime — Faire : Mica on root window backgrounds and Acrylic on... ; Éviter : Acrylic on the main window or Mica on transient... (Medium).
+- [Styling] Set SystemBackdrop on Window directly — Faire : Window.SystemBackdrop in XAML or code ; Éviter : Hand-rolled MicaController wiring when SystemBa... (Medium).
+- [Architecture] Open secondary windows with new Window — Faire : new Window().Activate() for secondary windows t... ; Éviter : Faking multi-window via main-window content swa... (Medium).
+- [Architecture] Extend client area into the title bar — Faire : ExtendsContentIntoTitleBar=true plus SetTitleBa... ; Éviter : Hardcoded chrome height or custom caption butto... (Medium).
+- [Accessibility] Use KeyboardAccelerator for shortcuts — Faire : KeyboardAccelerator with Modifiers and Key on r... ; Éviter : Manual KeyDown handlers swallowing shortcuts (High).
+- [Styling] Organize resources with merged dictionaries — Faire : MergedDictionaries in App.xaml for shared style... ; Éviter : Duplicating SolidColorBrush definitions on ever... (Medium).
+- [Architecture] Use AsyncRelayCommand for async commands — Faire : [RelayCommand] on async Task method or AsyncRel... ; Éviter : async void event handlers or fire-and-forget Ta... (Medium).
+- [Architecture] Use ILogger for structured logging — Faire : ILogger<T> injected via constructor for diagnos... ; Éviter : Debug.WriteLine or Console.WriteLine for app di... (Medium).
+
+## wpf (56 règles actives)
+
+- [XAML] Use XAML for declarative UI — Faire : XAML for structure and styling ; Éviter : Build UI trees in C# code-behind (Low).
+- [XAML] Set x:Class on root element — Faire : x:Class on Window UserControl and Page ; Éviter : Missing x:Class or mismatched namespace (High).
+- [XAML] Use x:Name sparingly — Faire : x:Name when code-behind reference is needed ; Éviter : Naming every element (Low).
+- [XAML] Prefer attached properties for layout — Faire : Attached properties for panel positioning ; Éviter : Margin hacks for alignment (Medium).
+- [XAML] Use routed events for tree-wide handling — Faire : Handler at parent using TypeName.EventName synt... ; Éviter : Wiring identical handlers on every child when o... (Medium).
+- [Data Binding] Implement INotifyPropertyChanged — Faire : INotifyPropertyChanged on ViewModels ; Éviter : Public properties without notification (High).
+- [Data Binding] Use ObservableCollection for lists — Faire : ObservableCollection<T> for bound collections ; Éviter : List<T> or Array for bound ItemsSources (High).
+- [Data Binding] Set DataContext at the right level — Faire : DataContext on Window or root container ; Éviter : DataContext on every child control (Medium).
+- [Data Binding] Prefer Binding over code-behind assignments — Faire : {Binding Path=Name} in XAML ; Éviter : textBlock.Text = viewModel.Name in code-behind (Medium).
+- [Data Binding] Use UpdateSourceTrigger appropriately — Faire : PropertyChanged for instant feedback ; Éviter : Default LostFocus when search-as-you-type is ne... (Medium).
+- [Data Binding] Use IValueConverter for display transforms — Faire : IValueConverter for bool-to-visibility etc ; Éviter : Visibility properties on ViewModel (Medium).
+- [Data Binding] Use INotifyDataErrorInfo for validation — Faire : ObservableValidator with DataAnnotations attrib... ; Éviter : Throwing in setters or maintaining separate err... (Medium).
+- [Layout] Use Grid for complex layouts — Faire : Grid with RowDefinitions and ColumnDefinitions ; Éviter : Canvas with absolute positions for forms (Medium).
+- [Layout] Use StackPanel for linear content — Faire : StackPanel for toolbars and simple lists ; Éviter : Grid with single column for linear content (Medium).
+- [Layout] Use DockPanel for docked regions — Faire : DockPanel for shell layouts (menu top sidebar l... ; Éviter : Nested StackPanels to simulate docking (Medium).
+- [Layout] Avoid hardcoded sizes — Faire : Proportional sizing with * and Auto ; Éviter : Fixed pixel widths on resizable content (Medium).
+- [Layout] Use ScrollViewer for overflow — Faire : ScrollViewer around long forms or lists ; Éviter : Clipping content without scroll (Medium).
+- [Styling] Use Resource Dictionaries — Faire : ResourceDictionary in App.xaml for theme values ; Éviter : Inline colors and font sizes on every element (Medium).
+- [Styling] Use pack URIs for embedded resources — Faire : pack://application:,,, syntax for cross-assembl... ; Éviter : File-system paths for resources compiled into t... (Medium).
+- [Styling] Use implicit styles — Faire : Style with TargetType and no x:Key for defaults ; Éviter : Manually styling every Button instance (Medium).
+- [Styling] Use explicit styles with x:Key and BasedOn — Faire : x:Key styles that BasedOn an implicit or named... ; Éviter : Duplicating setters across variants (Medium).
+- [Styling] Prefer StaticResource over DynamicResource — Faire : StaticResource for values that do not change at... ; Éviter : DynamicResource for static theme values (Medium).
+- [Styling] Use ControlTemplate for full control — Faire : ControlTemplate when built-in styles are insuff... ; Éviter : Nesting extra panels to hide the default template (Medium).
+- [Styling] Use DataTemplate for data presentation — Faire : DataTemplate for ListBox ComboBox and ItemsCont... ; Éviter : ToString overrides for display (Medium).
+- [Styling] Use Fluent theme on .NET 9+ — Faire : ThemeMode on Application or Window ; Éviter : Legacy Aero2 styling for new Windows 11 apps (Medium).
+- [Commands] Use ICommand for user actions — Faire : ICommand implementations (RelayCommand Delegate... ; Éviter : Click event handlers in code-behind (High).
+- [Commands] Use CanExecute for enable/disable — Faire : CanExecute returning false to disable buttons ; Éviter : IsEnabled binding to a separate bool (Medium).
+- [Commands] Use RelayCommand or DelegateCommand — Faire : RelayCommand (CommunityToolkit.Mvvm) or Delegat... ; Éviter : New ICommand class per command (Medium).
+- [Commands] Use AsyncRelayCommand for async operations — Faire : AsyncRelayCommand or [RelayCommand] on async Ta... ; Éviter : async void event handlers in code-behind (Medium).
+- [Commands] Use CommandParameter for context — Faire : CommandParameter for item-specific actions ; Éviter : Relying on SelectedItem in every command (Low).
+- [Commands] Use InputBindings for keyboard shortcuts — Faire : KeyBinding inside Window.InputBindings ; Éviter : Custom key handling in PreviewKeyDown (Medium).
+- [Performance] Use VirtualizingStackPanel for large lists — Faire : VirtualizingStackPanel.IsVirtualizing=True (set... ; Éviter : Disabling virtualization on long lists (High).
+- [Performance] Freeze Freezable objects — Faire : Freeze brushes and pens that do not change ; Éviter : Mutable brushes used as static resources (Medium).
+- [Performance] Use DependencyProperty for custom-control binding targets — Faire : Define DependencyProperty for properties bound... ; Éviter : Plain CLR properties as binding targets on cust... (Medium).
+- [Performance] Use async for long operations — Faire : async/await with Task.Run for CPU work ; Éviter : Synchronous operations that freeze the UI (High).
+- [Performance] Profile with PerfView and Visual Studio — Faire : Visual Studio diagnostic tools and PerfView ; Éviter : Guessing at performance bottlenecks (Medium).
+- [Threading] Use Dispatcher for UI updates — Faire : Dispatcher.Invoke or BeginInvoke from backgroun... ; Éviter : Accessing UI elements from background threads (High).
+- [Threading] Prefer async/await over Dispatcher — Faire : async/await which resumes on captured Synchroni... ; Éviter : Manual Dispatcher.BeginInvoke for every callback (Medium).
+- [Threading] Use Task.Run for CPU-bound work — Faire : Task.Run for compute-bound work ; Éviter : Long-running computations on UI thread (High).
+- [Threading] Report progress from background tasks — Faire : IProgress<T> with Task.Run ; Éviter : Polling a shared variable for progress (Medium).
+- [Threading] Handle DispatcherUnhandledException — Faire : Subscribe in App.xaml or App.OnStartup and set... ; Éviter : Letting WPF show its default crash dialog and s... (High).
+- [Accessibility] Set AutomationProperties — Faire : AutomationProperties.Name on interactive controls ; Éviter : Controls without automation names (High).
+- [Accessibility] Support keyboard navigation — Faire : Tab order and KeyboardNavigation properties ; Éviter : Mouse-only interactions (High).
+- [Accessibility] Support high contrast themes — Faire : SystemColors and SystemFonts resources ; Éviter : Hardcoded colors that disappear in high contrast (Medium).
+- [Accessibility] Use appropriate control types — Faire : Button for actions CheckBox for toggles ; Éviter : Styled TextBlock with click handler as fake button (High).
+- [Accessibility] Support DPI scaling — Faire : Device-independent units and vector graphics ; Éviter : Pixel-based bitmaps that blur at high DPI (Medium).
+- [Accessibility] Declare PerMonitorV2 DPI awareness — Faire : app.manifest with dpiAwareness PerMonitorV2 ; Éviter : Default System DPI awareness for Windows 10/11... (Medium).
+- [Architecture] Use MVVM pattern — Faire : MVVM with data binding and commands ; Éviter : Logic in code-behind (High).
+- [Architecture] Override App.OnStartup for app initialization — Faire : Override OnStartup when DI or argument parsing... ; Éviter : Relying on StartupUri when MainWindow needs con... (Medium).
+- [Architecture] Use dependency injection — Faire : Generic Host with Microsoft.Extensions.Dependen... ; Éviter : new Service() in ViewModel constructors (Medium).
+- [Architecture] Use CommunityToolkit.Mvvm — Faire : [ObservableProperty] and [RelayCommand] attributes ; Éviter : Hand-written INotifyPropertyChanged for every p... (Medium).
+- [Architecture] Keep code-behind minimal — Faire : View logic like focus management and animations... ; Éviter : Business logic and data access in code-behind (Medium).
+- [Architecture] Use messaging for loose coupling — Faire : WeakReferenceMessenger from CommunityToolkit.Mvvm ; Éviter : Direct ViewModel-to-ViewModel references (Medium).
+- [Testing] Unit test ViewModels — Faire : xUnit or NUnit tests on ViewModel methods and p... ; Éviter : Manual testing through the UI only (Medium).
+- [Testing] Mock services in tests — Faire : Moq or NSubstitute for service interfaces ; Éviter : Real database calls in unit tests (Medium).
+- [Testing] Use UI Automation for integration tests — Faire : FlaUI or Appium 2 (appium-windows-driver) for e... ; Éviter : Manual regression testing only (Medium).
+
+Total de cette fiche : 578 règles actives réparties sur 11 technologies.

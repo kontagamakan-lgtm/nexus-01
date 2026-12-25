@@ -1,0 +1,74 @@
+{
+  "manifestVersion": 1,
+  "packVersion": "1.0.0",
+  "id": "affine",
+  "title": "Pack AFFiNE",
+  "license": "MIT",
+  "attribution": "Adapté en français des concepts publics d’AFFiNE (github.com/toeverything/affine), Copyright (c) 2022-present TOEVERYTHING PTE. LTD. and affiliates, licence MIT. Compétences et commandes originales pour NEXUS-01 ; aucun code serveur, aucun script, aucun asset.",
+  "items": [
+    {
+      "kind": "skill",
+      "file": "skills/affine-copilote-documentaire.md",
+      "name": "affine-copilote-documentaire",
+      "title": "Copilote documentaire",
+      "description": "Résumer, planifier, réécrire, traduire ou structurer un document avec les fournisseurs existants de NEXUS-01, avec sources, détection des consignes cachées et validation humaine avant écriture.",
+      "chars": 2913,
+      "sha256": "7b8577729614a7d779c0879fc19cbd0307dd2b2da99ecd535dfba8a81fd57c31"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/affine-journal-liens.md",
+      "name": "affine-journal-liens",
+      "title": "Journal quotidien et liens Obsidian",
+      "description": "Créer une note de journal datée, la relier aux notes existantes et retrouver les décisions par date avec le cerveau Obsidian existant, sans nouveau stockage.",
+      "chars": 2708,
+      "sha256": "01bf33c3449facb74805074f77869ecc3c98ba90b0207514e2840bb1d69802af"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/affine-modeles-documents.md",
+      "name": "affine-modeles-documents",
+      "title": "Modèles de documents AFFiNE",
+      "description": "Six modèles de texte originaux en français prêts à remplir : journal quotidien, Cornell, one-pager, fiche de lecture, plan de projet et page wiki.",
+      "chars": 2834,
+      "sha256": "0d75abc34b8e6f16e356c09c535b243542ee4fccb2021d59e105907edff59c57"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/affine-plan-tableau-blanc.md",
+      "name": "affine-plan-tableau-blanc",
+      "title": "Planifier un tableau blanc, une table ou un kanban",
+      "description": "Transformer une idée en plan de tableau blanc, carte mentale Mermaid ou SVG, tableau Markdown, kanban ou galerie, sans onglet supplémentaire et sans dépendance lourde.",
+      "chars": 3331,
+      "sha256": "10efa5da8c2815d0f5e322616b5f5c370c9e6f64de5301113826d2d78eb73e2a"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/affine-structuration-wiki.md",
+      "name": "affine-structuration-wiki",
+      "title": "Structurer un wiki et une base documentaire",
+      "description": "Organiser un wiki, une note ou une base de connaissances en sections claires, avec liens, sources, décisions et relecture documentaire, sans nouvel outil et sans écriture non confirmée.",
+      "chars": 3315,
+      "sha256": "e0a1f5d50483cda3ed51bcb64723965619a1f73e70887fc557681a9eecdb6f8f"
+    },
+    {
+      "kind": "command",
+      "file": "commands/affine-doc.md",
+      "name": "affine-doc",
+      "title": "/affine-doc",
+      "description": "Structurer, relire ou rédiger un document en français avec les méthodes AFFiNE et les outils existants, sans écriture avant confirmation.",
+      "chars": 1653,
+      "sha256": "9458c15164f84659e28c253bc09980c0c98649ae38fa19013f7c8d50c207a7d2"
+    },
+    {
+      "kind": "command",
+      "file": "commands/affine-plan.md",
+      "name": "affine-plan",
+      "title": "/affine-plan",
+      "description": "Établir un plan de travail documentaire, de wiki, de tableau blanc léger, de tableau Markdown ou de présentation, avec validation avant écriture.",
+      "chars": 1591,
+      "sha256": "9e031b80f0caa453dce451a4bc6143ba6d81abf33acc9f422866be4c0f94ed79"
+    }
+  ],
+  "count": 7
+}

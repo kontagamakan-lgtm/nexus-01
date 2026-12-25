@@ -9,6 +9,8 @@ const routing = require('../electron/routing.cjs') as {
     random?: () => number,
   ) => { id: string; weight: number }[];
   estimateCategory: (prompt: string) => string;
+  isLocalModel: (model: Record<string, unknown>) => boolean;
+  preferRemoteModels: <T extends Record<string, unknown>>(models: T[]) => T[];
 };
 
 const models = [
@@ -64,6 +66,22 @@ describe('pickModels', () => {
 
   it('gère une liste vide', () => {
     expect(routing.pickModels([], 3)).toEqual([]);
+  });
+});
+
+describe('preferRemoteModels', () => {
+  const remote = { id: 'k1', name: 'Solar Mini', api_model: 'upstage/solar-mini-4-5-free', provider: 'Kilo Code' };
+  const local = { id: 'l1', name: 'Qwen local', api_model: 'hf:qwen/local', provider: 'Fournisseur local' };
+
+  it('écarte un modèle local quand un modèle distant est actif', () => {
+    expect(routing.isLocalModel(local)).toBe(true);
+    expect(routing.isLocalModel(remote)).toBe(false);
+    expect(routing.preferRemoteModels([remote, local])).toEqual([remote]);
+  });
+
+  it('garde le modèle local quand aucun modèle distant n’est actif', () => {
+    expect(routing.preferRemoteModels([local])).toEqual([local]);
+    expect(routing.preferRemoteModels([])).toEqual([]);
   });
 });
 

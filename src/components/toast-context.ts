@@ -13,3 +13,8 @@ export function useToast(): ToastApi {
   if (!value) throw new Error('useToast doit être utilisé dans ToastProvider.');
   return value;
 }
+
+/** Variante tolérante pour les composants montés seuls (tests, en-tête). */
+export function useOptionalToast(): ToastApi | null {
+  return useContext(ToastContext);
+}

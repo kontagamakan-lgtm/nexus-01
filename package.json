@@ -20,7 +20,12 @@
     "test": "vitest run && node scripts/verify-local.cjs",
     "test:unit": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "check": "npm run lint && npm run typecheck && npm run typecheck:tests && npm test",
+    "test:integration:sculta-print": "vitest run test/sculta-print-integration.test.ts",
+    "test:integration:snow-shot": "vitest run test/snow-shot-integration.test.ts",
+    "test:integration:hex": "vitest run test/hex-integration.test.ts",
+    "test:a11y": "vitest run test/accessibility.test.ts",
+    "verify:architecture": "node scripts/verify-architecture.cjs",
+    "check": "npm run lint && npm run typecheck && npm run typecheck:tests && npm run verify:architecture && npm test",
     "verify:local": "node scripts/verify-local.cjs",
     "verify:live": "node scripts/live-check.cjs",
     "stress": "node scripts/stress.cjs",
@@ -29,20 +34,31 @@
     "smoke": "electron . --smoke-test",
     "verify:wipe": "electron . --wipe-test",
     "verify:chat-ui": "electron scripts/verify-chat-ui.cjs",
+    "verify:chat-model-ui": "node scripts/verify-chat-model-ui.cjs",
     "verify:agent-ui": "electron scripts/verify-agent-ui.cjs",
+    "verify:pages-ui": "electron scripts/verify-pages-ui.cjs",
+    "verify:magnitude-ui": "electron scripts/verify-magnitude-ui.cjs",
+    "verify:sculta-ui": "electron scripts/verify-sculta-ui.cjs",
+    "verify:viewer-webgl": "electron scripts/verify-viewer-webgl.cjs",
+    "verify:affine-ui": "electron scripts/verify-affine-ui.cjs",
+    "verify:blocksuite-poc": "node scripts/verify-blocksuite-poc.cjs",
     "capture": "electron . --capture=docs/screenshots",
     "dist:win": "npm run build && electron-builder --win"
   },
   "devDependencies": {
+    "@blocksuite/affine": "^0.22.4",
     "@eslint/js": "^9.39.5",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^24.19.1",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
+    "@types/three": "0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/coverage-v8": "^5.1.2",
+    "axe-core": "^4.10.3",
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
@@ -54,6 +70,7 @@
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
     "tailwindcss": "^4.3.5",
+    "three": "0.187.0",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.48.0",
     "vite": "^8.4.2",
@@ -65,8 +82,15 @@
     "glob": "14.0.9",
     "tar": "8.1.8",
     "app-builder-lib": {
-      "minimatch": "11.0.13"
-    }
+      "minimatch": "11.0.13",
+      "semver": "7.8.6"
+    },
+    "css-what": "8.1.0",
+    "katex": "0.18.11",
+    "minimatch@^10.0.1": "11.0.20",
+    "plist": "5.0.1",
+    "vitest": "$vitest",
+    "zod": "4.6.7"
   },
   "build": {
     "appId": "com.nexus01.agent",
@@ -79,6 +103,7 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
+      "packs/**/*",
       "LICENSE",
       "package.json"
     ],
@@ -111,5 +136,9 @@
     "portable": {
       "artifactName": "NEXUS-01-Portable-${version}.${ext}"
     }
+  },
+  "dependencies": {
+    "@playwright/mcp": "^0.0.88",
+    "teleproto": "^1.237.0"
   }
 }

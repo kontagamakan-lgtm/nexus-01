@@ -5,17 +5,34 @@ const path = require('node:path');
 const { init: initLog, log } = require('./logger.cjs');
 const { AppError } = require('./errors.cjs');
 const store = require('./store.cjs');
-const memory = require('./memory.cjs');
+const { restoreBounds, createBoundsSaver, attachRenderDiagnostics } = require('./window-lifecycle.cjs');
+const saveBounds = createBoundsSaver(store);
+const memory = require('./memory.cjs'); const memoryBank = require('./memory-bank.cjs');
 const ipc = require('./ipc.cjs');
+const { createTelegramService } = require('./ipc-telegram.cjs');
+const { createTelegramAutoSync } = require('./telegram-auto.cjs');
 const { createApproval } = require('./approval.cjs');
 const { createNotifier } = require('./notifications.cjs');
-const { createToolbox } = require('./tools.cjs');
+const { createToolbox } = require('./tools.cjs'); const packAuto = require('./pack-auto.cjs');
 const { createRequests } = require('./requests.cjs');
+const { createMagnitude, isMagnitudeEndpoint } = require('./magnitude.cjs');
+const { createSculta } = require('./sculta.cjs');
 const { createAgent } = require('./agent.cjs');
 const { createAutonomy } = require('./autonomy.cjs');
 const scheduler = require('./scheduler.cjs');
 const evolution = require('./evolution.cjs');
+const { createEvolutionSettingApplier } = require('./evolution-effects.cjs');
+const modelPresets = require('./model-presets.cjs');
 const artifacts = require('./artifacts.cjs');
+const {
+  applyResponseSecurity,
+  hardenSession,
+  hardenNavigation,
+  hardenWebContents,
+  allowMicrophoneSession,
+} = require('./window-security.cjs');
+const { createCapture } = require('./capture.cjs');
+const { startLocalTestProvider } = require('./test-provider.cjs');
 
 const APP_ID = 'com.nexus01.agent';
 const isSmoke = process.argv.includes('--smoke-test');
@@ -27,12 +44,16 @@ const devArg = process.argv.find((arg) => arg.startsWith('--dev-url='));
 const devUrl = devArg ? devArg.slice('--dev-url='.length) : '';
 
 let mainWindow = null;
-let boundsTimer = null;
 let smokeDir = '';
 let runtime = null;
 let backgroundPaused = false;
 let scheduleBusy = false;
 const runtimeTimers = [];
+
+app.enableSandbox();
+app.on('web-contents-created', (_event, contents) => {
+  hardenWebContents(contents);
+});
 
 function broadcast(channel, payload) {
   for (const win of BrowserWindow.getAllWindows()) {
@@ -69,230 +90,15 @@ async function cryptoBridge() {
   };
 }
 
-function restoreBounds() {
-  const saved = store.windowBounds();
-  if (!saved || typeof saved.width !== 'number' || typeof saved.height !== 'number') {
-    return { width: 1320, height: 880 };
-  }
-  // La fenetre revient sur l'ecran ou elle etait, pas forcement l'ecran principal.
-  const display = screen.getDisplayMatching({
-    x: typeof saved.x === 'number' ? saved.x : 0,
-    y: typeof saved.y === 'number' ? saved.y : 0,
-    width: saved.width,
-    height: saved.height,
+function capturePages(win) {
+  const capture = createCapture({
+    captureDir,
+    store,
+    startLocalTestProvider,
+    cleanupSmoke,
+    exit: (code) => app.exit(code),
   });
-  const area = display.workArea;
-  return {
-    width: Math.min(Math.max(980, saved.width), area.width),
-    height: Math.min(Math.max(700, saved.height), area.height),
-    x: typeof saved.x === 'number' ? Math.min(Math.max(area.x - 20, saved.x), area.x + area.width - 200) : undefined,
-    y: typeof saved.y === 'number' ? Math.min(Math.max(area.y, saved.y), area.y + area.height - 120) : undefined,
-  };
-}
-
-function saveBounds(win) {
-  clearTimeout(boundsTimer);
-  boundsTimer = setTimeout(() => {
-    if (!win || win.isDestroyed()) return;
-    const maximized = win.isMaximized();
-    const bounds = maximized ? store.windowBounds() : win.getBounds();
-    store.saveWindowBounds({ ...(bounds || {}), maximized });
-  }, 400);
-}
-
-function applyCsp() {
-  // En developpement, React injecte un script en ligne : on l'autorise uniquement dans ce cas.
-  const scriptSrc = devUrl ? "script-src 'self' 'unsafe-inline'" : "script-src 'self'";
-  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-    const connectSrc = devUrl
-      ? "connect-src 'self' https: http://127.0.0.1:* ws://127.0.0.1:*"
-      : "connect-src 'none'";
-    const csp = [
-      "default-src 'self'",
-      scriptSrc,
-      "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data:",
-      "font-src 'self' data:",
-      connectSrc,
-      "object-src 'none'",
-      "base-uri 'none'",
-      "form-action 'none'",
-      "frame-ancestors 'none'",
-    ].join('; ');
-    callback({
-      responseHeaders: {
-        ...details.responseHeaders,
-        'Content-Security-Policy': [csp],
-        'X-Content-Type-Options': ['nosniff'],
-      },
-    });
-  });
-}
-
-function hardenSession() {
-  // L'application n'a besoin d'aucune permission du navigateur.
-  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
-    callback(false);
-  });
-  session.defaultSession.setPermissionCheckHandler(() => false);
-}
-
-/** Seuls http(s) et mailto sortent vers le systeme ; les autres schemas restent bloques. */
-function openExternalAllowed(url) {
-  if (typeof url !== 'string') return false;
-  if (/^https?:\/\//i.test(url)) {
-    shell.openExternal(url);
-    return true;
-  }
-  if (/^mailto:[^\s<>"']+$/i.test(url)) {
-    shell.openExternal(url);
-    return true;
-  }
-  return false;
-}
-
-function hardenNavigation(win) {
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    openExternalAllowed(url);
-    return { action: 'deny' };
-  });
-  win.webContents.on('will-navigate', (event, url) => {
-    const current = win.webContents.getURL();
-    if (url !== current) {
-      event.preventDefault();
-      openExternalAllowed(url);
-    }
-  });
-  win.webContents.on('render-process-gone', async (_event, details) => {
-    log.error('Processus de rendu interrompu', details);
-    if (win.isDestroyed()) return;
-    try {
-      const { response } = await dialog.showMessageBox(win, {
-        type: 'error',
-        title: 'NEXUS-01',
-        message: "L'interface s'est arrêtée.",
-        detail: 'Vos données locales sont intactes. Rechargez la fenêtre pour reprendre.',
-        buttons: ['Recharger', 'Quitter'],
-        defaultId: 0,
-        cancelId: 1,
-      });
-      if (response === 0) win.reload();
-      else app.quit();
-    } catch {
-      /* fenetre deja fermee */
-    }
-  });
-  win.webContents.on('did-fail-load', (_event, code, description) => {
-    log.error('Chargement de la page en echec', { code, description });
-  });
-}
-
-function seedDemo() {
-  if (store.listModels().length > 0) return;
-  const now = new Date().toISOString();
-  store.saveSettings({ onboardingDone: true, apiKey: 'demonstration-locale', maxParallel: 3 });
-  const aria = store.createModel({
-    name: 'Aria', provider: 'OpenAI', api_model: 'gpt-4o', specialty: 'general', temperature: 0.7,
-  });
-  const atlas = store.createModel({
-    name: 'Atlas', provider: 'Mistral', api_model: 'mistral-large', specialty: 'code', temperature: 0.4,
-  });
-  const nova = store.createModel({
-    name: 'Nova', provider: 'Google', api_model: 'gemini-pro', specialty: 'analyse', temperature: 0.8,
-  });
-  const result = (model, score, chosen, output) => ({
-    model_id: model.id, name: model.name, provider: model.provider, color: model.color,
-    score, latency_ms: 2100 + score * 1000, tokens: 520 + Math.round(score * 200), output,
-    error: null, judge_model: nova.name, score_source: 'juge', chosen,
-  });
-  store.addTask({
-    id: 'demo-task-1',
-    prompt: 'Compare deux architectures pour un moteur de recherche local',
-    category: 'analyse',
-    status: 'completed',
-    best_model: aria.name,
-    consensus_response: 'Pour un moteur local, une architecture en trois couches reste le meilleur compromis.',
-    scores: [
-      result(aria, 0.93, true, 'Pour un moteur local, une architecture en trois couches reste le meilleur compromis.'),
-      result(atlas, 0.77, false, 'Un index inversé compact suffit pour moins de 100 000 documents.'),
-      { ...result(nova, 0, false, 'Début de réponse'), error: 'Connexion interrompue avec le fournisseur.', failed: true },
-    ],
-    duration_ms: 3120, generation: 1, judge_model: nova.name, score_source: 'juge',
-    error_count: 1, failures: [{ name: nova.name, error: 'Connexion interrompue avec le fournisseur.' }],
-    created_at: now,
-  });
-  store.addChat([
-    { id: 'demo-chat-1', conversation_id: 'main', role: 'user', author: 'Vous', content: 'Comment choisis-tu la meilleure réponse ?', created_at: now },
-    {
-      id: 'demo-chat-2', conversation_id: 'main', role: 'agent', author: 'NEXUS-01',
-      content: 'Je compare les réponses avec un modèle juge, choisi hors du lot noté. Le meilleur score est retenu, puis les poids des modèles sont ajustés.',
-      scores: [result(aria, 0.88, true, 'Je compare les réponses avec un modèle juge.'), result(atlas, 0.72, false, 'Un juge externe note chaque réponse.')],
-      judge_model: nova.name, score_source: 'juge', created_at: now,
-    },
-  ]);
-  store.addGeneration({
-    id: 'demo-gen-1', generation: 1, fitness: 78.4, population: 3,
-    mutations: [{ type: 'mutation', model: 'Atlas', detail: 'Poids de Atlas ajusté 1.00 → 1.18', impact: 0.18 }],
-    created_at: now,
-  });
-  store.addEvents([
-    { id: 'demo-event-1', type: 'generation', description: 'Cycle terminé : fitness 78,4 %', impact: 28.4, generation: 1, model: '', created_at: now },
-    { id: 'demo-event-2', type: 'mutation', description: 'Poids de Atlas ajusté 1.00 → 1.18', impact: 0.18, generation: 1, model: 'Atlas', created_at: now },
-  ]);
-  store.updateAgent({ tasks_processed: 3, fitness: 78.4 });
-}
-
-async function capturePages(win) {
-  fs.mkdirSync(captureDir, { recursive: true });
-  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  const until = (selector, title) =>
-    win.webContents.executeJavaScript(`(async () => {
-      for (let index = 0; index < 80; index += 1) {
-        const heading = document.querySelector('h1')?.textContent?.trim() ?? '';
-        if (document.querySelector(${JSON.stringify(selector)}) && heading.includes(${JSON.stringify(title)})) {
-          return true;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      }
-      return false;
-    })()`);
-  await new Promise((resolve) => {
-    if (!win.webContents.isLoading()) return resolve();
-    win.webContents.once('did-finish-load', resolve);
-  });
-  await wait(1200);
-  await win.webContents.executeJavaScript(`(async () => {
-    for (let index = 0; index < 150; index += 1) {
-      const text = document.body.innerText;
-      if (document.querySelector('#prompt') && text.includes('Nouvelle tâche') && text.includes('Noyau prêt')) {
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        return true;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-    return false;
-  })()`);
-  const pages = [
-    ['console', '/console', '#prompt', "Console d'orchestration"],
-    ['agent', '/agent', 'button[role="tab"]', 'Agent'],
-    ['chat', '/chat', '#chat-input', 'Chat'],
-    ['modeles', '/modeles', 'input[type="range"]', 'Hub des modèles'],
-    ['evolution', '/evolution', 'main section', 'Optimisation des paramètres'],
-    ['journal', '/journal', 'main section', 'Journal de bord'],
-    ['parametres', '/parametres', '#settings-base', 'Paramètres'],
-    ['confidentialite', '/confidentialite', 'main section', 'Confidentialité'],
-    ['conditions', '/conditions', 'main section', "Conditions d'utilisation"],
-  ];
-  for (const [name, route, selector, title] of pages) {
-    await win.webContents.executeJavaScript(`window.location.hash = ${JSON.stringify(route)};`);
-    await until(selector, title);
-    await wait(400);
-    const image = await win.webContents.capturePage();
-    fs.writeFileSync(path.join(captureDir, `${name}.png`), image.toPNG());
-  }
-  process.stdout.write(`CAPTURE ${captureDir}\n`);
-  cleanupSmoke();
-  app.exit(0);
+  return capture.capturePages(win);
 }
 
 function cleanupSmoke() {
@@ -423,7 +229,7 @@ async function importData() {
 }
 
 function createWindow() {
-  const bounds = restoreBounds();
+  const bounds = restoreBounds(store, screen);
   const win = new BrowserWindow({
     ...bounds,
     minWidth: 980,
@@ -437,13 +243,20 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      webSecurity: true,
+      webviewTag: false,
+      allowRunningInsecureContent: false,
+      nodeIntegrationInWorker: false,
+      nodeIntegrationInSubFrames: false,
+      safeDialogs: true,
       spellcheck: false,
       backgroundThrottling: false,
       devTools: Boolean(devUrl),
     },
   });
 
-  hardenNavigation(win);
+  hardenNavigation(win, shell);
+  attachRenderDiagnostics(win, { app, dialog, log });
   if (store.windowBounds()?.maximized) win.maximize();
   win.once('ready-to-show', () => {
     if (!isSmoke && !isWipeTest) win.show();
@@ -468,6 +281,14 @@ async function runWipeTest(win) {
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const js = (code) => win.webContents.executeJavaScript(code);
   const result = { ok: false };
+  let provider = null;
+  const stopProvider = () => {
+    try {
+      provider?.close();
+    } catch {
+      /* serveur déjà fermé */
+    }
+  };
   try {
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('Délai de chargement dépassé.')), 20000);
@@ -476,15 +297,75 @@ async function runWipeTest(win) {
         resolve();
       });
     });
+    // Le test part d'une base vide : il crée ses données par les opérations réelles.
+    provider = await startLocalTestProvider();
+    const baseUrl = provider.baseUrl;
+    let setupReady = false;
+    for (let index = 0; index < 120 && !setupReady; index += 1) {
+      try {
+        setupReady = await js(`document.body.innerText.includes('Bienvenue dans NEXUS-01')`);
+      } catch {
+        /* interface en cours de chargement */
+      }
+      if (!setupReady) await wait(100);
+    }
+    if (!setupReady) throw new Error('Écran de configuration initial introuvable.');
+    const setupPayload = {
+      settings: {
+        baseUrl,
+        apiKey: 'cle-wipe-reelle',
+        onboardingDone: true,
+        maxParallel: 3,
+        autoJudge: false,
+        obsidianEnabled: false,
+        obsidianPrompted: true,
+        brainLimitMb: 500,
+      },
+      models: [
+        { name: 'Alpha', provider: 'Local', api_model: 'alpha', specialty: 'general', temperature: 0.4 },
+        { name: 'Beta', provider: 'Local', api_model: 'beta', specialty: 'code', temperature: 0.4 },
+        { name: 'Gamma', provider: 'Local', api_model: 'gamma', specialty: 'analyse', temperature: 0.4 },
+      ],
+    };
+    const setupResult = await js(
+      `window.nexus.settings.completeSetup(${JSON.stringify(setupPayload)})`,
+    );
+    if (!setupResult?.ok) {
+      throw new Error(`Configuration réelle en échec : ${JSON.stringify(setupResult?.error || null)}`);
+    }
+    win.reload();
     // Attendre la console : en CI lente, l'interface peut finir de se monter apres le chargement.
     let booted = false;
     for (let index = 0; index < 120 && !booted; index += 1) {
       try {
-        booted = await js(`document.body.innerText.includes("Console d'orchestration")`);
+        booted = await js(
+          `document.body.innerText.includes("Console d'orchestration") && Boolean(document.querySelector('#prompt'))`,
+        );
       } catch {
         /* interface en cours de chargement */
       }
       if (!booted) await wait(100);
+    }
+    if (!booted) throw new Error('Console indisponible après la configuration réelle.');
+    const taskResult = await js(
+      `window.nexus.tasks.run(${JSON.stringify('Tâche réelle pour le test d’effacement')}, 'wipe-task-1')`,
+    );
+    if (!taskResult?.ok || !taskResult?.data?.task) {
+      throw new Error(`Tâche réelle en échec : ${JSON.stringify(taskResult?.error || null)}`);
+    }
+    const chatResult = await js(
+      `window.nexus.chat.send(${JSON.stringify('Bonjour réel pour le test d’effacement')}, 'wipe-chat-1')`,
+    );
+    if (!chatResult?.ok) {
+      throw new Error(`Chat réel en échec : ${JSON.stringify(chatResult?.error || null)}`);
+    }
+    await store.flush();
+    const createdStats = store.stats();
+    result.createdModels = createdStats.models.length;
+    result.createdTasks = createdStats.taskCount;
+    result.createdChat = createdStats.chatCount;
+    if (result.createdModels !== 3 || result.createdTasks !== 1 || result.createdChat < 2) {
+      throw new Error('Les données réelles n’ont pas été créées.');
     }
     // Une copie locale existe avant l'effacement : elle doit revenir depuis l'assistant.
     await store.flush();
@@ -603,6 +484,7 @@ async function runWipeTest(win) {
     const restoredStats = store.stats();
     result.restoredModels = restoredStats.models.length;
     result.restoredTasks = restoredStats.taskCount;
+    result.restoredChat = restoredStats.chatCount;
     result.restoredOnboarding = Boolean(restoredStats.settings.onboardingDone);
     result.restored = Boolean(
       restoreFound &&
@@ -612,6 +494,7 @@ async function runWipeTest(win) {
         restoredUi &&
         result.restoredModels === 3 &&
         result.restoredTasks === 1 &&
+        result.restoredChat >= 2 &&
         result.restoredOnboarding,
     );
 
@@ -636,6 +519,7 @@ async function runWipeTest(win) {
   } catch (err) {
     result.error = err.message;
   }
+  stopProvider();
   process.stdout.write(`WIPE ${JSON.stringify(result)}\n`);
   cleanupSmoke();
   app.exit(result.ok ? 0 : 1);
@@ -700,9 +584,20 @@ if (!gotLock) {
     event.preventDefault();
     for (const timer of runtimeTimers) clearInterval(timer);
     try {
+      runtime?.telegramAuto?.stop();
+    } catch {
+      // Planificateur Telegram déjà arrêté.
+    }
+    try {
       runtime?.toolbox?.close();
     } catch {
       // Navigateur déjà fermé.
+    }
+    try {
+      // Seul le processus Magnitude lancé par NEXUS-01 est arrêté ici.
+      runtime?.magnitude?.stopOwnedSync();
+    } catch {
+      // Moteur déjà arrêté ou externe.
     }
     const pending = [
       Promise.resolve(store.flush()).catch((err) => {
@@ -711,6 +606,7 @@ if (!gotLock) {
       Promise.resolve(memory.flush()).catch((err) => {
         log.warn('Écriture des notes avant fermeture impossible', { message: err?.message });
       }),
+      Promise.resolve(memoryBank.flush()).catch((err) => log.warn('Mémoire apprenante non écrite avant fermeture', { message: err?.message })),
     ];
     Promise.all(pending).finally(() => app.quit());
   });
@@ -792,26 +688,35 @@ if (!gotLock) {
     } catch (err) {
       log.warn('Migration des artefacts de travail impossible', { message: err?.message });
     }
-    applyCsp();
-    hardenSession();
+    // Le document peut demander le micro ; la permission n’est accordée que si la dictée locale est activée.
+    applyResponseSecurity(session.defaultSession, { devUrl, allowMicrophone: true });
+    hardenSession(session.defaultSession);
+    allowMicrophoneSession(session.defaultSession, {
+      allowMicrophone: () => store.getSettings().voiceSttEnabled === true,
+    });
     app.on('web-contents-created', (_event, contents) => {
       contents.on('will-attach-webview', (event) => event.preventDefault());
     });
     const dataDir = path.dirname(store.dbFile());
+    try { const synced = packAuto.syncAll(dataDir); if (synced.imported.length > 0 || synced.errors.length > 0) log.info('Packs synchronisés automatiquement', { imported: synced.imported.length, aliases: synced.aliases.length, errors: synced.errors.length }); } catch (err) { log.warn('Synchronisation automatique des packs impossible', { message: err?.message }); }
+    const telegram = createTelegramService({ dataDir, store, app });
     const approval = createApproval();
     approval.setHandler(async (request) => {
       broadcast('approval:request', request);
       return undefined;
     });
     const notifier = createNotifier({ dataDir, broadcast, Notification });
+    const sculta = createSculta({ dataDir });
     const toolbox = createToolbox({
       dataDir,
       getSettings: store.getSettings,
       approval,
       BrowserWindow,
       baseDir: app.getPath('documents'),
+      sculta,
     });
     const requests = createRequests({ dataDir });
+    const magnitude = createMagnitude({ dataDir });
     const agent = createAgent({
       dataDir,
       toolbox,
@@ -829,7 +734,7 @@ if (!gotLock) {
       notify: notifier.notify,
       onEvent: (event) => broadcast('agent:event', event),
     });
-    runtime = { toolbox, agent, autonomy, approval, notifier, dataDir };
+    runtime = { toolbox, agent, autonomy, approval, notifier, dataDir, magnitude, sculta };
     // Arrete tout ce qui ecrit en fond avant une restauration complete.
     const pauseBackground = async () => {
       backgroundPaused = true;
@@ -841,6 +746,10 @@ if (!gotLock) {
       if (typeof agent.cancelAll === 'function') agent.cancelAll();
       if (typeof autonomy.waitForIdle === 'function') await autonomy.waitForIdle();
       if (typeof agent.waitForIdle === 'function') await agent.waitForIdle();
+      if (typeof telegram?.waitForIdle === 'function') await telegram.waitForIdle();
+      if (typeof runtime?.telegramAuto?.waitForIdle === 'function') {
+        await runtime.telegramAuto.waitForIdle();
+      }
       const started = Date.now();
       while (scheduleBusy && Date.now() - started < 5000) {
         await new Promise((resolve) => setTimeout(resolve, 20));
@@ -849,6 +758,72 @@ if (!gotLock) {
     const resumeBackground = () => {
       backgroundPaused = false;
     };
+    const syncModels = async () => {
+      if (backgroundPaused) return null;
+      const settings = store.getSettings();
+      const provider = modelPresets.providerFor(settings);
+      if (!settings.baseUrl || (!settings.apiKey && settings.allowNoKey !== true)) {
+        const status = {
+          at: new Date().toISOString(),
+          status: 'no_key',
+          provider,
+          total: 0,
+          added: 0,
+          skipped: 0,
+          error: '',
+          addedNames: [],
+        };
+        store.setModelSync(status);
+        broadcast('models:synced', status);
+        return null;
+      }
+      try {
+        const result = await modelPresets.syncAll(store, settings);
+        const status = {
+          at: new Date().toISOString(),
+          status: result.status,
+          provider: result.provider,
+          total: result.total,
+          added: result.created.length,
+          skipped: result.skipped.length,
+          error: result.error || '',
+          addedNames: result.created.slice(0, 12).map((row) => row.api_model || row.name || ''),
+        };
+        store.setModelSync(status);
+        broadcast('models:synced', status);
+        if (result.created.length > 0) {
+          log.info('Modèles ajoutés automatiquement', {
+            count: result.created.length,
+            provider: result.provider,
+          });
+        } else if (result.status === 'error') {
+          log.warn('Synchronisation des modèles sans réponse', {
+            provider: result.provider,
+            error: result.error,
+          });
+        }
+        return result;
+      } catch (err) {
+        const status = {
+          at: new Date().toISOString(),
+          status: 'error',
+          provider,
+          total: 0,
+          added: 0,
+          skipped: 0,
+          error: String(err?.message || 'Le fournisseur n’a pas répondu.').slice(0, 200),
+          addedNames: [],
+        };
+        try {
+          store.setModelSync(status);
+          broadcast('models:synced', status);
+        } catch {
+          // Statut non enregistré : le journal garde la trace.
+        }
+        log.warn('Synchronisation des modèles ignorée', { message: err?.message });
+        return null;
+      }
+    };
     const services = {
       dataDir,
       toolbox,
@@ -856,8 +831,13 @@ if (!gotLock) {
       autonomy,
       approval,
       notifier,
+      requests,
+      magnitude,
+      sculta,
       pauseBackground,
       resumeBackground,
+      syncModels,
+      telegram,
       reloadStore: async () => {
         await store.init({ dir: dataDir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
         await artifacts.init({ dir: dataDir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
@@ -874,6 +854,9 @@ if (!gotLock) {
       devUrl,
     });
     if (!isSmoke && !isCapture && !isWipeTest) {
+      const modelSyncTimer = setInterval(() => { void syncModels(); }, 900000);
+      runtimeTimers.push(modelSyncTimer);
+      void syncModels();
       const tickSchedules = async () => {
         if (backgroundPaused || scheduleBusy) return;
         scheduleBusy = true;
@@ -898,12 +881,39 @@ if (!gotLock) {
       const scheduleTimer = setInterval(() => { void tickSchedules(); }, 30000);
       runtimeTimers.push(scheduleTimer);
       runtimeTimers.push(setTimeout(() => { void tickSchedules(); }, 6000));
+      const telegramAuto = createTelegramAutoSync({
+        service: telegram,
+        isPaused: () => backgroundPaused,
+        log,
+      });
+      telegramAuto.start();
+      runtime.telegramAuto = telegramAuto;
+      const initSettings = store.getSettings();
+      const usesMagnitude = isMagnitudeEndpoint(initSettings.baseUrl)
+        || (Array.isArray(initSettings.providers) && initSettings.providers.some((row) => row && row.enabled !== false && isMagnitudeEndpoint(row.baseUrl)));
+      if (initSettings.magnitudeAutoStart !== false && usesMagnitude) {
+        void magnitude.ensureServe(initSettings).then((result) => {
+          if (!result.ready) log.warn('Moteur Magnitude indisponible au démarrage', { error: result.error || '' });
+        }).catch((err) => log.warn('Cycle de vie Magnitude en échec', { message: err?.message }));
+      }
+      const applyEvolutionSetting = createEvolutionSettingApplier({
+        dataDir,
+        store,
+        toolbox,
+        magnitude,
+        syncModels,
+        evolution,
+        log,
+        isMagnitudeEndpoint,
+      });
       const runEvolution = async () => {
         if (backgroundPaused) return;
         const settings = store.getSettings();
         if (!settings.evolutionEnabled) return;
         try {
-          evolution.scan(dataDir, settings);
+          await evolution.scan(dataDir, settings, {}, {
+            applySetting: applyEvolutionSetting,
+          });
         } catch (err) {
           log.warn('Auto-évolution ignorée', { message: err?.message });
         }
@@ -913,7 +923,6 @@ if (!gotLock) {
       runtimeTimers.push(setTimeout(() => { void runEvolution(); }, 15000));
     }
     if (!isSmoke && !isCapture) buildMenu();
-    if (isCapture || isWipeTest) seedDemo();
 
     const win = createWindow();
     if (isCapture) {

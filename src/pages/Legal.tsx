@@ -56,8 +56,9 @@ export function Privacy() {
           .
         </li>
         <li>
-          Clé API : chiffrée par Windows (DPAPI). Elle n'apparaît jamais dans l'interface et elle est
-          absente de l'export. Une sauvegarde complète contient la clé chiffrée.
+          Clés API et clé réseau Magnitude : chiffrées par Windows (DPAPI). Elles n'apparaissent
+          jamais dans l'interface et elles sont absentes de l'export. Une sauvegarde complète
+          contient les clés chiffrées.
         </li>
         <li>
           Le fichier local est chiffré par Windows. Les artefacts de travail le sont aussi :
@@ -80,12 +81,13 @@ export function Privacy() {
       </p>
       <h3 className="font-semibold text-ink">Exports et sauvegardes</h3>
       <p>
-        L'export des données produit un fichier chiffré par Windows et sans la clé API. Seul
-        NEXUS-01, sur le compte Windows qui l'a créé, peut le relire.
+        L'export des données produit un fichier chiffré par Windows et sans les clés API ni la clé
+        réseau Magnitude. Seul NEXUS-01, sur le compte Windows qui l'a créé, peut le relire.
       </p>
       <p>
-        Une sauvegarde complète copie le fichier de données chiffré, qui contient la clé API
-        chiffrée, le coffre chiffré, la clé locale des artefacts protégée par Windows et les
+        Une sauvegarde complète copie le fichier de données chiffré, qui contient les clés API et
+        la clé réseau Magnitude chiffrées, le coffre chiffré, la clé locale des artefacts protégée
+        par Windows et les
         fichiers de travail chiffrés : traces, journal d'audit, journal du coffre, index, mémoire
         projet, propositions, plannings, métriques, budget, auto-évolution, autonomie,
         notifications, transactions, captures et exécutions de l'agent. Le manifeste de la
@@ -93,16 +95,17 @@ export function Privacy() {
         Le dossier de sauvegarde n'est pas chiffré en entier.
       </p>
       <p>
-        Restaurer une sauvegarde sur le même compte Windows remet la clé API. Sur un autre compte
-        ou un autre ordinateur, le fichier de données est illisible et la clé doit être saisie à
-        nouveau. Restaurer un export ne remet jamais la clé API.
+        Restaurer une sauvegarde sur le même compte Windows remet les clés API et la clé réseau
+        Magnitude. Sur un autre compte ou un autre ordinateur, le fichier de données est illisible
+        et les clés doivent être saisies à nouveau. Restaurer un export ne remet jamais les clés.
       </p>
       <h3 className="font-semibold text-ink">Mémoire Obsidian (facultative)</h3>
       <p>
         Si vous l'activez, les tâches et les messages terminés sont copiés en clair dans le dossier
-        Obsidian que vous choisissez. Ces notes ne sont pas chiffrées et tout compte qui ouvre le
-        dossier peut les lire. « Effacer toutes mes données » ne les supprime pas : désactivez la
-        mémoire ou effacez le dossier vous-même.
+        Obsidian que vous choisissez. Les modèles 3D enregistrés le sont aussi dans `03_Modeles`
+        (script Sculta, note Markdown, aperçu PNG et plan SVG). Ces notes ne sont pas chiffrées et
+        tout compte qui ouvre le dossier peut les lire. « Effacer toutes mes données » ne les
+        supprime pas : désactivez la mémoire ou effacez le dossier vous-même.
       </p>
       <h3 className="font-semibold text-ink">Aucun traceur</h3>
       <p>
@@ -118,10 +121,10 @@ export function Privacy() {
         <li>
           <strong className="font-medium text-ink">Partent :</strong> tâches, messages, scores,
           modèles, réglages, clé API, clé locale des artefacts, coffre, exécutions de l'agent,
-          traces, journal d'audit, index des documents, mémoire projet, propositions, plannings,
-          métriques, budget, auto-évolution, autonomie, notifications, transactions, captures du
-          navigateur, sauvegardes complètes et journal technique. Une nouvelle clé locale aléatoire
-          est recréée aussitôt, sans lien avec les données effacées.
+          traces, journal d'audit, index des documents, mémoire projet, bibliothèque CAO,
+          propositions, plannings, métriques, budget, auto-évolution, autonomie, notifications,
+          transactions, captures du navigateur, sauvegardes complètes et journal technique. Une
+          nouvelle clé locale aléatoire est recréée aussitôt, sans lien avec les données effacées.
         </li>
         <li>
           <strong className="font-medium text-ink">Restent :</strong> les copies de secours locales
@@ -211,9 +214,22 @@ export function Terms() {
         Logiciel propriétaire, tous droits réservés. Voir le fichier <code className="font-mono text-xs">LICENSE</code>{' '}
         livré avec le projet.
       </p>
+      <h3 className="font-semibold text-ink">Logiciels externes facultatifs</h3>
+      <p>
+        Sculta, sculta-print et les serveurs MCP sont des logiciels séparés, non fournis avec
+        NEXUS-01. Vous les installez et les configurez vous-même ; leurs licences et leurs
+        responsabilités s'appliquent à leur usage. Sculta est publié sous licence GPL-3.0-or-later.
+        MarkItDown et markitdown-mcp (optionnels, externes, non fournis) sont publiés sous licence
+        MIT, Copyright Microsoft Corporation ; l’adaptateur local désactive les plugins, l’OCR
+        cloud, l’audio, YouTube et Azure.
+      </p>
       <h3 className="font-semibold text-ink">Bibliothèques tierces</h3>
       <ul className="list-disc space-y-1.5 pl-5">
         <li>Electron, React, React Router, Tailwind CSS, Vite : licence MIT.</li>
+        <li>
+          three.js 0.187.0 (visualiseur 3D local et carte 3D de l’évolution) : licence MIT,
+          Copyright © 2010-2026 three.js authors.
+        </li>
         <li>Lucide (icônes) : licence ISC.</li>
         <li>Aucune image tierce, aucune police embarquée : les polices viennent de Windows.</li>
       </ul>

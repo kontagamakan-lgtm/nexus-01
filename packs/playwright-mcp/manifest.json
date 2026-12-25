@@ -1,0 +1,47 @@
+{
+  "manifestVersion": 1,
+  "packVersion": "1.0.0",
+  "id": "playwright-mcp",
+  "title": "Pack Playwright MCP",
+  "license": "Interne NEXUS-01",
+  "attribution": "Textes originaux écrits pour NEXUS-01. Playwright MCP reste un serveur externe de Microsoft (Apache-2.0), non inclus dans le pack.",
+  "items": [
+    {
+      "kind": "skill",
+      "file": "skills/audit-ui-playwright.md",
+      "name": "audit-ui-playwright",
+      "title": "Audit UI avec Playwright MCP",
+      "description": "Auditer une page par arbre d’accessibilité, console, réseau et captures locales, sans interaction non confirmée ni outil dangereux.",
+      "chars": 2488,
+      "sha256": "59eceefeff5f4b4ed63a63c930ffdc8529afb115b9b4cbc6130f15540acf1564"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/test-parcours-playwright.md",
+      "name": "test-parcours-playwright",
+      "title": "Test de parcours avec Playwright MCP",
+      "description": "Dérouler un parcours utilisateur local avec confirmation, assertions, preuves dans Captures et réseau simulé seulement si le profil le permet.",
+      "chars": 2730,
+      "sha256": "d5d6f613bed80d49e9ee63098ca967ecded97dc852abffcc8e89ae7395ae90c3"
+    },
+    {
+      "kind": "command",
+      "file": "commands/audit-ui-playwright.md",
+      "name": "audit-ui-playwright",
+      "title": "/audit-ui-playwright",
+      "description": "Audit d’une page avec Playwright MCP en lecture contrôlée, preuves dans Captures et rapport court.",
+      "chars": 1219,
+      "sha256": "5f3b26d1991ac4d422cb187e86c99e825ac734b3e9a8d8449be757f0e5f17a1d"
+    },
+    {
+      "kind": "command",
+      "file": "commands/test-parcours-playwright.md",
+      "name": "test-parcours-playwright",
+      "title": "/test-parcours-playwright",
+      "description": "Teste un parcours utilisateur local avec Playwright MCP, assertions et captures locales dans Captures.",
+      "chars": 1435,
+      "sha256": "2cda9a0111bda24db55416da00af7256838a2d78ee6782e7c437ffa751d8c453"
+    }
+  ],
+  "count": 4
+}

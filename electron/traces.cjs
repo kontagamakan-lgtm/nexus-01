@@ -3,6 +3,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { ValidationError } = require('./errors.cjs');
 const { redactValue } = require('./security.cjs');
+const timing = require('./timing.cjs');
 const artifacts = require('./artifacts.cjs');
 
 const MAX_TRACES = 80;
@@ -163,6 +164,7 @@ function get(dataDir, runId) {
     result: endEvent?.result || lastReply?.content || '',
     events,
     toolCalls,
+    timings: timing.summarizeEvents(events),
     interrupted: !endEvent,
   };
 }
@@ -202,6 +204,12 @@ function list(dataDir, limit = 50) {
     }
   }
   return rows.sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt))).slice(0, limit);
+}
+
+/** Exporte les événements déchiffrés d’une exécution au format JSONL stable. */
+function exportJsonl(dataDir, runId) {
+  const trace = get(dataDir, runId);
+  return trace.events.map((event) => JSON.stringify({ schema: 'nexus-run-event-v1', runId: trace.id, ...event })).join('\n') + '\n';
 }
 
 function prune(dataDir, max = MAX_TRACES) {
@@ -308,5 +316,5 @@ async function replay(dataDir, runId, options = {}) {
 }
 
 module.exports = {
-  start, append, finish, get, list, prune, verifyAudit, replay, tracePath, auditPath, MAX_TRACES,
+  start, append, finish, get, list, prune, verifyAudit, replay, exportJsonl, tracePath, auditPath, MAX_TRACES,
 };

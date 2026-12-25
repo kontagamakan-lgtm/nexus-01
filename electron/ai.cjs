@@ -1,4 +1,6 @@
 const { AppError } = require('./errors.cjs');
+const { createStreamGuard } = require('./stream-guard.cjs');
+const security = require('./security.cjs');
 const { log } = require('./logger.cjs');
 const { createSseReader } = require('./sse.cjs');
 
@@ -43,11 +45,11 @@ function providerMessage(raw) {
   try {
     const parsed = JSON.parse(raw);
     const message = parsed?.error?.message ?? parsed?.message;
-    if (typeof message === 'string') return message.replace(/\s+/g, ' ').slice(0, 180);
+    if (typeof message === 'string') return security.redactText(message).replace(/\s+/g, ' ').slice(0, 180);
   } catch {
     /* corps non JSON */
   }
-  return String(raw).replace(/\s+/g, ' ').slice(0, 180);
+  return security.redactText(String(raw)).replace(/\s+/g, ' ').slice(0, 180);
 }
 
 function httpError(status, raw) {
@@ -55,6 +57,9 @@ function httpError(status, raw) {
   const suffix = detail ? ` ${detail}` : '';
   if (status === 401 || status === 403) {
     return new AppError('PROVIDER_AUTH', `Clé API refusée (${status}). Vérifiez la clé.${suffix}`);
+  }
+  if (status === 402) {
+    return new AppError('PROVIDER_BILLING', `Crédit ou quota épuisé (402).${suffix}`);
   }
   if (status === 404) {
     return new AppError('PROVIDER_NOT_FOUND', `Modèle ou route introuvable (404).${suffix}`);
@@ -84,7 +89,7 @@ async function requestOnce({ url, apiKey, body, timeoutMs, signalLabel, signal }
     const res = await fetch(url, {
       method: body ? 'POST' : 'GET',
       headers: {
-        Authorization: `Bearer ${apiKey}`,
+        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
         ...(body ? { 'Content-Type': 'application/json' } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -108,7 +113,7 @@ async function requestOnce({ url, apiKey, body, timeoutMs, signalLabel, signal }
       );
     }
     if (err instanceof AppError) throw err;
-    log.warn('Réseau indisponible', { url, message: err?.message });
+    log.warn('Réseau indisponible', { url: security.redactText(url), message: security.redactText(err?.message) });
     throw new AppError(
       'PROVIDER_NETWORK',
       'Connexion impossible au fournisseur. Vérifiez l’adresse et le réseau.',
@@ -124,6 +129,8 @@ async function withRetry(args) {
     return await requestOnce(args);
   } catch (err) {
     if (!isRetryable(err)) throw err;
+    // Avec un pool de clés, un 429 marque la clé épuisée et la rotation passe à la suivante.
+    if (args.noQuotaRetry && err?.code === 'PROVIDER_QUOTA') throw err;
     await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
     if (args.signal?.aborted) {
       throw new AppError('RUN_CANCELLED', 'Requête arrêtée par vous.');
@@ -153,11 +160,13 @@ async function chat({
   maxTokens = 1400,
   timeoutMs,
   signal,
+  noQuotaRetry = false,
 }) {
   const started = Date.now();
   const data = await withRetry({
     url: endpoint(baseUrl, '/chat/completions'),
     apiKey,
+    noQuotaRetry,
     timeoutMs,
     body: {
       model,
@@ -178,7 +187,8 @@ async function chat({
     Math.ceil(messages.reduce((sum, m) => sum + m.content.length, 0) / 4) +
       Math.ceil(content.length / 4);
 
-  return { content, tokens, latency_ms: Date.now() - started };
+  const latencyMs = Date.now() - started;
+  return { content, tokens, latency_ms: latencyMs, transportMs: latencyMs, firstTokenMs: latencyMs };
 }
 
 /**
@@ -220,12 +230,31 @@ async function chatStream({
     timer = setTimeout(() => controller.abort(), timeoutMs);
   };
   arm();
+  let firstTokenMs = 0;
+  let transportMs = 0;
+  let gotFirst = false;
+  const guard = createStreamGuard();
+  const emitDelta = (raw, meta) => {
+    const accepted = guard.push(raw, meta);
+    if (!accepted) return;
+    content += accepted;
+    if (content.length > MAX_CONTENT_CHARS) {
+      controller.abort();
+      throw new AppError('PROVIDER_TOO_LARGE', 'Réponse du fournisseur trop longue.');
+    }
+    if (!gotFirst) {
+      firstTokenMs = Date.now() - started;
+      gotFirst = true;
+    }
+    arm();
+    onDelta?.(accepted);
+  };
 
   try {
     const res = await fetch(endpoint(baseUrl, '/chat/completions'), {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${apiKey}`,
+        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
         'Content-Type': 'application/json',
         Accept: 'text/event-stream',
       },
@@ -242,6 +271,7 @@ async function chatStream({
       signal: controller.signal,
     });
 
+    transportMs = Date.now() - started;
     if (!res.ok) {
       const raw = await readLimited(res, MAX_RESPONSE_BYTES).catch(() => '');
       throw httpError(res.status, raw);
@@ -260,12 +290,17 @@ async function chatStream({
       }
       const text = textOf(data?.choices?.[0]?.message);
       if (!text) throw new AppError('PROVIDER_EMPTY', `Réponse vide de ${model}.`);
-      content = text;
-      onDelta?.(text);
+      content = '';
+      if (!gotFirst) {
+        firstTokenMs = Date.now() - started;
+        gotFirst = true;
+      }
+      content = guard.push(text);
+      if (content) onDelta?.(content);
     } else {
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
-      const sse = createSseReader((payload) => {
+      const sse = createSseReader((payload, meta) => {
         let event;
         try {
           event = JSON.parse(payload);
@@ -275,23 +310,12 @@ async function chatStream({
         const choice = event?.choices?.[0];
         const delta = choice?.delta?.content;
         if (typeof delta === 'string' && delta) {
-          content += delta;
-          if (content.length > MAX_CONTENT_CHARS) {
-            controller.abort();
-            throw new AppError('PROVIDER_TOO_LARGE', 'Réponse du fournisseur trop longue.');
-          }
-          arm();
-          onDelta?.(delta);
+          emitDelta(delta, meta);
           return;
         }
         const full = choice?.message?.content;
         if (typeof full === 'string' && full && !content) {
-          if (full.length > MAX_CONTENT_CHARS) {
-            controller.abort();
-            throw new AppError('PROVIDER_TOO_LARGE', 'Réponse du fournisseur trop longue.');
-          }
-          content = full;
-          onDelta?.(full);
+          emitDelta(full, meta);
         }
       });
 
@@ -302,6 +326,15 @@ async function chatStream({
       }
       // Un dernier saut de ligne traite une eventuelle ligne sans fin explicite.
       sse.push(`${decoder.decode()}\n`);
+      const flushed = guard.flush();
+      if (flushed) {
+        content += flushed;
+        if (!gotFirst) {
+          firstTokenMs = Date.now() - started;
+          gotFirst = true;
+        }
+        onDelta?.(flushed);
+      }
       try {
         await reader.cancel();
       } catch {
@@ -318,6 +351,8 @@ async function chatStream({
       content: content.trim(),
       tokens: Math.ceil((inputChars + content.length) / 4),
       latency_ms: Date.now() - started,
+      transportMs: transportMs || Date.now() - started,
+      firstTokenMs: firstTokenMs || 0,
     };
   } catch (err) {
     if (err?.name === 'AbortError') {
@@ -334,7 +369,7 @@ async function chatStream({
       err.partial = content;
       throw err;
     }
-    log.warn('Flux interrompu', { model, message: err?.message });
+    log.warn('Flux interrompu', { model, message: security.redactText(err?.message) });
     const error = new AppError(
       'PROVIDER_NETWORK',
       'Connexion interrompue avec le fournisseur.',
@@ -347,10 +382,11 @@ async function chatStream({
   }
 }
 
-async function listModels({ baseUrl, apiKey, timeoutMs = 15000 }) {
+async function listModels({ baseUrl, apiKey, timeoutMs = 15000, noQuotaRetry = false }) {
   const data = await withRetry({
     url: endpoint(baseUrl, '/models'),
     apiKey,
+    noQuotaRetry,
     timeoutMs,
     body: null,
   });

@@ -2,6 +2,8 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { ValidationError } = require('./errors.cjs');
 const artifacts = require('./artifacts.cjs');
+const audit = require('./audit.cjs');
+const autonomyGuard = require('./autonomy-guard.cjs');
 
 function fileOf(dataDir) {
   return path.join(path.resolve(dataDir), 'autonomy.json');
@@ -41,7 +43,7 @@ function status(dataDir, settings = {}) {
   return {
     enabled: Boolean(settings.autonomyMode),
     allowDangerous: Boolean(settings.autonomyAllowDangerous),
-    maxPerDay: Math.max(1, Math.min(20, Number(settings.autonomyMaxCyclesPerDay) || 5)),
+    maxPerDay: Math.max(1, Math.min(1000, Number(settings.autonomyMaxCyclesPerDay) || 5)),
     cyclesToday: store.cyclesUsed,
     current: store.current,
     history: store.history.slice().reverse(),
@@ -69,7 +71,7 @@ function createAutonomy(options = {}) {
 
   function consumeCycle(settings) {
     const store = load(dataDir);
-    const max = Math.max(1, Math.min(20, Number(settings.autonomyMaxCyclesPerDay) || 5));
+    const max = Math.max(1, Math.min(1000, Number(settings.autonomyMaxCyclesPerDay) || 5));
     if (store.cyclesUsed >= max) throw new ValidationError(`Limite de cycles autonomes atteinte aujourd’hui (${max}).`);
     store.cyclesUsed += 1;
     return store;
@@ -117,6 +119,37 @@ function createAutonomy(options = {}) {
     state.cycleDone = true;
     state.updatedAt = new Date().toISOString();
     const reply = state.lastReply;
+    const shouldGuard = result?.status !== 'cancelled' && (
+      reply.includes('AUTO_CONTINUE')
+      || result?.status === 'error'
+      || (result?.status === 'stopped' && result?.stopReason === 'anti_loop')
+    );
+    if (shouldGuard) {
+      if (!state.guard || typeof state.guard !== 'object') state.guard = autonomyGuard.createState();
+      const verdict = autonomyGuard.evaluateCycle(state.guard, {
+        cycle: state.cycle,
+        status: result?.status || 'done',
+        stopReason: result?.stopReason || '',
+        reply,
+        error: result?.error || '',
+        costUsd: Number(result?.costUsd) || 0,
+      });
+      if (verdict.pause) {
+        state.status = 'paused';
+        state.stopReason = verdict.reason;
+        state.guardMessage = verdict.message;
+        state.guardPausedAt = new Date().toISOString();
+        audit.logEvent(dataDir, 'autonomy_guard_paused', {
+          id: state.id,
+          scope: 'autonomy',
+          reason: verdict.reason,
+          cycle: state.cycle,
+          costUsd: state.costUsd,
+          message: verdict.message,
+        });
+        return;
+      }
+    }
     if (result?.status === 'cancelled') {
       state.status = 'cancelled';
       state.stopReason = 'cancelled';
@@ -148,6 +181,7 @@ function createAutonomy(options = {}) {
       tokens: state.tokens,
       costUsd: state.costUsd,
       lastReply: state.lastReply,
+      guardMessage: state.guardMessage || '',
       createdAt: state.createdAt,
       finishedAt: state.updatedAt,
     });
@@ -177,7 +211,7 @@ function createAutonomy(options = {}) {
           store.current = state;
           save(dataDir, store);
           emit(state, 'autonomy', { status: 'paused', cycle: state.cycle, maxCycles: state.maxCycles, reply: state.lastReply });
-          return { id: state.id, status: 'paused', active: false, cycles: state.cycle, tokens: state.tokens, costUsd: state.costUsd, reply: state.lastReply, stopReason: '' };
+          return { id: state.id, status: 'paused', active: false, cycles: state.cycle, tokens: state.tokens, costUsd: state.costUsd, reply: state.lastReply, stopReason: state.stopReason || '', guardMessage: state.guardMessage || '' };
         }
         if (!state.cycleDone) {
           if (state.cycle === 0) state.cycle = 1;
@@ -205,6 +239,33 @@ function createAutonomy(options = {}) {
             state.status = 'error';
             state.error = String(err?.message || 'Erreur').slice(0, 500);
             state.updatedAt = new Date().toISOString();
+            if (!state.guard || typeof state.guard !== 'object') state.guard = autonomyGuard.createState();
+            const verdict = autonomyGuard.evaluateCycle(state.guard, {
+              cycle: state.cycle,
+              status: 'error',
+              stopReason: 'error',
+              reply: '',
+              error: state.error,
+              costUsd: 0,
+            });
+            if (verdict.pause) {
+              state.status = 'paused';
+              state.stopReason = verdict.reason;
+              state.guardMessage = verdict.message;
+              state.guardPausedAt = new Date().toISOString();
+              audit.logEvent(dataDir, 'autonomy_guard_paused', {
+                id: state.id,
+                scope: 'autonomy',
+                reason: verdict.reason,
+                cycle: state.cycle,
+                costUsd: state.costUsd,
+                message: verdict.message,
+              });
+              store.current = state;
+              save(dataDir, store);
+              emit(state, 'autonomy', { status: 'paused', cycle: state.cycle, maxCycles: state.maxCycles, stopReason: verdict.reason, message: verdict.message });
+              return { id: state.id, status: 'paused', active: false, cycles: state.cycle, tokens: state.tokens, costUsd: state.costUsd, reply: state.lastReply, stopReason: verdict.reason, guardMessage: verdict.message };
+            }
             break;
           }
           processResult(state, result);
@@ -221,7 +282,7 @@ function createAutonomy(options = {}) {
           break;
         }
         // Préparer le cycle suivant.
-        if (getSettings().autonomyMaxCyclesPerDay && load(dataDir).cyclesUsed >= Math.max(1, Math.min(20, Number(getSettings().autonomyMaxCyclesPerDay) || 5))) {
+        if (getSettings().autonomyMaxCyclesPerDay && load(dataDir).cyclesUsed >= Math.max(1, Math.min(1000, Number(getSettings().autonomyMaxCyclesPerDay) || 5))) {
           state.status = 'stopped';
           state.stopReason = 'daily_limit';
           break;
@@ -261,7 +322,7 @@ function createAutonomy(options = {}) {
     const goal = String(input.goal || input.prompt || '').trim();
     if (!goal) throw new ValidationError('L’objectif autonome est obligatoire.');
     if (goal.length > 4000) throw new ValidationError('L’objectif dépasse 4000 caractères.');
-    const maxPerDay = Math.max(1, Math.min(20, Number(settings.autonomyMaxCyclesPerDay) || 5));
+    const maxPerDay = Math.max(1, Math.min(1000, Number(settings.autonomyMaxCyclesPerDay) || 5));
     const store = load(dataDir);
     if (store.cyclesUsed >= maxPerDay) {
       throw new ValidationError(`Limite de cycles autonomes atteinte aujourd’hui (${maxPerDay}).`);
@@ -283,6 +344,9 @@ function createAutonomy(options = {}) {
       status: 'running',
       stopReason: '',
       error: '',
+      guard: autonomyGuard.createState(),
+      guardMessage: '',
+      guardPausedAt: '',
       createdAt: now,
       updatedAt: now,
       runIds: [],
@@ -301,8 +365,12 @@ function createAutonomy(options = {}) {
     if (entry) {
       const live = entry.state;
       if (live.status !== 'paused') throw new ValidationError('Une exécution autonome est déjà en cours.');
+      if (live.guard) autonomyGuard.resetForHumanResume(live.guard);
+      live.guardMessage = '';
+      live.stopReason = '';
       live.status = 'running';
       live.updatedAt = new Date().toISOString();
+      audit.logEvent(dataDir, 'autonomy_guard_resumed', { id: live.id, by: 'human' });
       store.current = live;
       save(dataDir, store);
       if (live.lastRunId && typeof agent.resume === 'function') {
@@ -320,8 +388,12 @@ function createAutonomy(options = {}) {
     if (!['paused', 'interrupted', 'running'].includes(state.status)) {
       throw new ValidationError('Cette exécution autonome est déjà terminée.');
     }
+    if (state.guard) autonomyGuard.resetForHumanResume(state.guard);
+    state.guardMessage = '';
+    state.stopReason = '';
     state.status = 'running';
     state.updatedAt = new Date().toISOString();
+    audit.logEvent(dataDir, 'autonomy_guard_resumed', { id: state.id, by: 'human' });
     // Reprend l'éventuel run d'agent interrompu dans le cycle courant.
     if (!state.cycleDone && state.lastRunId) {
       try {

@@ -77,6 +77,7 @@ export default function App() {
       <ToastProvider>
         <StorageAlert />
         <ApprovalHost />
+        <div id="app-content">
         <HashRouter>
           <Gate>
             <Layout>
@@ -96,6 +97,7 @@ export default function App() {
             </Layout>
           </Gate>
         </HashRouter>
+        </div>
       </ToastProvider>
     </ErrorBoundary>
   );

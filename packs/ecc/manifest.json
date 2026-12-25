@@ -1,0 +1,92 @@
+{
+  "manifestVersion": 1,
+  "packVersion": "1.0.0",
+  "id": "ecc",
+  "title": "Pack ECC adapté",
+  "license": "MIT",
+  "attribution": "Adapté de ECC (everything-claude-code, github.com/affaan-m/ECC), Copyright (c) 2026 Affaan Mustafa, licence MIT.",
+  "items": [
+    {
+      "kind": "skill",
+      "file": "skills/checklist-common.md",
+      "name": "checklist-common",
+      "title": "checklist-common",
+      "description": "Checklist courte et commune avant de livrer un changement : périmètre, secrets, erreurs, entrées, confirmations, tests et diff. Adaptée de rules/common d’ECC.",
+      "chars": 1316,
+      "sha256": "db20eef4f924e27b5bc829ae3b1dc13ef230fe5184330cbdbc059dd6c76e5637"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/checklist-typescript.md",
+      "name": "checklist-typescript",
+      "title": "checklist-typescript",
+      "description": "Checklist TypeScript avant livraison : pas de any implicite, types partagés cohérents, promesses gérées, unions validées, typecheck et tests de types lancés. Adaptée de rules/typescript d’ECC.",
+      "chars": 1246,
+      "sha256": "229bdd1700ae453c371926500f2b89296b7cca83f74fb0dd0a17e7aff86a5f10"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/planificateur.md",
+      "name": "planificateur",
+      "title": "planificateur",
+      "description": "Transforme une demande en plan court, vérifiable et sans sous-agents. Sortie à format fixe avec objectif, faits, étapes, risques et critères de vérification.",
+      "chars": 1786,
+      "sha256": "40beb48e1ab0ae0a8ab37d9cabaabdcfa2df8aa8738caf59cbc245d2cbcbc878"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/recherche-avant-code.md",
+      "name": "recherche-avant-code",
+      "title": "recherche-avant-code",
+      "description": "Chercher dans le dépôt, les outils, les compétences, les documents, les serveurs MCP et le web avant de coder ou d’ajouter une dépendance. Décider : adopter, étendre ou construire.",
+      "chars": 2076,
+      "sha256": "28d9209c41135c58b360a2982e8c992434a47826695a9a2f6300c33ee82e231c"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/revue-code.md",
+      "name": "revue-code",
+      "title": "revue-code",
+      "description": "Relire un code ou un diff avec une grille fixe : défauts, sécurité, entrées, erreurs, tests, lisibilité. Sortie classée par gravité, sans écriture directe ni sous-agent.",
+      "chars": 2553,
+      "sha256": "4b70565f547bf0f6515a89bf7e9be47f8082cac01f894aaaa6ea5c17e1dfd5ee"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/revue-securite.md",
+      "name": "revue-securite",
+      "title": "revue-securite",
+      "description": "Chercher les failles avec une grille fixe : secrets, injections, permissions, entrées, réseau, fichiers, dépendances. Recommandations seulement, aucune autorité sur la sécurité.",
+      "chars": 2209,
+      "sha256": "d578d2950b14ee0ca1bf4119de8dccd9aa245c0f4a4b5d31fff85839eab8e618"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/verification-loop.md",
+      "name": "verification-loop",
+      "title": "verification-loop",
+      "description": "Boucle de vérification honnête : build, types, lint, tests, sécurité et diff. Sépare « vérifié localement » de « cible non testée ». Aucune commande sans confirmation.",
+      "chars": 2151,
+      "sha256": "846ec9e27f2a5eb80e094b12651ed8d4587ce941f9a695aa9ac10f6185a9794a"
+    },
+    {
+      "kind": "command",
+      "file": "commands/recherche.md",
+      "name": "recherche",
+      "title": "/recherche",
+      "description": "Cherche dans le dépôt, les documents, les compétences, les outils, les serveurs MCP et le web avant de coder. Décision : adopter, étendre ou construire.",
+      "chars": 1337,
+      "sha256": "12bfce252eb68c35f71b2c8f2dfc957d81f10bfa5a434694f27e09dac5413309"
+    },
+    {
+      "kind": "command",
+      "file": "commands/verifier.md",
+      "name": "verifier",
+      "title": "/verifier",
+      "description": "Vérifie un changement (build, types, lint, tests, sécurité, diff) avec un rapport honnête. Commandes via shell_run avec confirmation.",
+      "chars": 1400,
+      "sha256": "779c49831c5bb157ddef50a77baef9cebd7723d13c2410ec39707484c6992237"
+    }
+  ],
+  "count": 9
+}

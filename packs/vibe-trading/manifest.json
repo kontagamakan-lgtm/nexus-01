@@ -1,0 +1,290 @@
+{
+  "manifestVersion": 1,
+  "packVersion": "1.0.0",
+  "id": "vibe-trading",
+  "title": "Pack Vibe-Trading",
+  "license": "MIT",
+  "attribution": "Adaptation française des méthodes de recherche, de test et d’analyse de Vibe-Trading (github.com/HKUDS/Vibe-Trading), commit 3177e156e4914069669779e0734396a993195b30, version 0.1.21, Copyright (c) 2026 Vibe-Trading Contributors, licence MIT. Markdown seul, sans courtier ni serveur, source distincte de l’auto-évolution, aucun outil ni droit nouveau.",
+  "items": [
+    {
+      "kind": "skill",
+      "file": "skills/analyse-fondamentale.md",
+      "name": "analyse-fondamentale",
+      "title": "Analyse fondamentale : qualité des comptes, direction et révisions",
+      "description": "À utiliser pour lire des comptes, rapports ou documents fournis sur une entreprise ou un fonds. Contrôle qualité du résultat, trésorerie, dette, dilution, management et frais, sans inventer de chiffre.",
+      "chars": 2254,
+      "sha256": "e02941ce75774dd5b16c1b2f4aaf05e6bb9a2eb3b775a5fa4cc3d9aa1f2415a8"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/attribution-performance.md",
+      "name": "attribution-performance",
+      "title": "Attribution de performance : Brinson, facteurs et timing",
+      "description": "À utiliser pour expliquer d’où vient la performance d’un portefeuille ou d’une stratégie simulée. Décompose allocation, sélection, interaction, facteurs et timing par rapport à une référence.",
+      "chars": 2778,
+      "sha256": "3feef4c9a2e883da074ccbb670d1c5c5aa857f2d79a693e4e1abaffbfefac368"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/backtest-validation.md",
+      "name": "backtest-validation",
+      "title": "Validation de backtest : hors échantillon, coûts et robustesse",
+      "description": "À utiliser pour juger un backtest ou un résultat de simulation. Contrôle lookahead, survivance, coûts, fenêtres successives, Monte-Carlo, bootstrap et tests multiples, sans inventer de données.",
+      "chars": 2675,
+      "sha256": "7638599662f6bacdb0a35a1dd4b4d318e07bc09da0c1ac6ad8ef522ed244bd60"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/compte-miroir.md",
+      "name": "compte-miroir",
+      "title": "Compte miroir : extraire une règle d’un journal et la suivre en papier",
+      "description": "À utiliser pour transformer un journal de transactions fourni en règle personnelle, la tester sur l’historique puis la suivre en simulation. Sépare réel et simulé, sans courtier ni ordre.",
+      "chars": 2384,
+      "sha256": "94000f28beffdfff4fc8e614c00c5472dadcc30115cd47da6f57c0536e7c6077"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/conception-strategie.md",
+      "name": "conception-strategie",
+      "title": "Conception de stratégie : écrire la règle avant de la tester",
+      "description": "À utiliser pour transformer une idée en règle de simulation testable. Définit univers, signal, entrée, sortie, taille, coûts, période réservée et critères d’abandon avant tout calcul.",
+      "chars": 2701,
+      "sha256": "67c1c2f7049727705146ae0953be9493bff231be4738454643252ca1f9ace14d"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/donnees-point-in-time.md",
+      "name": "donnees-point-in-time",
+      "title": "Données point-in-time : source, date de publication et calendrier",
+      "description": "À utiliser avant un calcul de marché ou fondamental. Contrôle identifiant, devise, fuseau, calendrier, ajustements, date de publication, données manquantes et provenance locale.",
+      "chars": 2226,
+      "sha256": "4deadbde2e5671be18e039f441069531f53b73ac9fd92ea9e4632b130eee12b3"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/equipe-recherche.md",
+      "name": "equipe-recherche",
+      "title": "Équipe de recherche : rôles, preuves et revue indépendante",
+      "description": "À utiliser pour organiser une recherche complexe en rôles successifs. Définit meneur, spécialiste, thèse haussière, thèse baissière, risque et revue indépendante, sans agents réels ni trading.",
+      "chars": 2512,
+      "sha256": "1d6f209b62dab07c5354d2e5fd429a87986af00fbf45d10605a87e113a4ad039"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/facteurs-et-alpha.md",
+      "name": "facteurs-et-alpha",
+      "title": "Facteurs et alpha : IC, IR, quantiles et décroissance",
+      "description": "À utiliser pour évaluer un facteur ou une famille d’alphas à partir de panneaux fournis. Calcule IC, IR, groupes quantiles, monotonicité, décroissance et combinaison, avec contrôle des tests multiples.",
+      "chars": 2874,
+      "sha256": "aa068e860554cdb9c817207b7c7a669faf9e5e3b04cae1804aa8a92ad2c08efa"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/journal-comportement.md",
+      "name": "journal-comportement",
+      "title": "Journal comportemental : profil et quatre diagnostics de biais",
+      "description": "À utiliser pour analyser un export de transactions fourni. Mesure durée de détention, fréquence, réussite, perte et drawdown, puis signale surtrading, disposition, poursuite et ancrage.",
+      "chars": 2354,
+      "sha256": "3f797756bb7ed3770cdc51bc4250dcae19dd6dafe6fd1da35991cacbaa288e20"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/macro-et-evenements.md",
+      "name": "macro-et-evenements",
+      "title": "Macro et événements : taux, change, politique et flux",
+      "description": "À utiliser pour relier un actif ou un secteur aux données macro, aux événements d’entreprise et aux flux. Décrit les canaux de transmission, les dates et les scénarios, sans prédiction certaine.",
+      "chars": 2455,
+      "sha256": "a2108af4fb203327e3514809e8b12a8742e5cb530fb82d24034dd0a85d6e99ac"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/memoire-recherche-et-evolution.md",
+      "name": "memoire-recherche-et-evolution",
+      "title": "Mémoire de recherche et auto-évolution : leçons, décroissance et propositions",
+      "description": "À utiliser pour conserver une leçon de recherche et préparer une amélioration sans modifier l’auto-évolution. Sépare source, preuve, décroissance et Proposition relue par un humain.",
+      "chars": 2510,
+      "sha256": "25326b649602eb7d80c2b59db5cda5c4faa71490c8f6dc918123f768a30caecf"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/methode-vibe-trading.md",
+      "name": "methode-vibe-trading",
+      "title": "Méthode Vibe-Trading : recherche testable, preuves et simulation",
+      "description": "Point d’entrée du pack Vibe-Trading adapté à NEXUS-01. Organise plan, données, test, validation et livraison à partir de contenus fournis, sans courtier, réseau ni conseil financier.",
+      "chars": 3461,
+      "sha256": "c084ed45a16eaca8ef5f067784388c87c5f195d568ea1619fb38ecc64ac7e5e6"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/optimisation-portefeuille.md",
+      "name": "optimisation-portefeuille",
+      "title": "Optimisation de portefeuille : poids, contraintes et rotation",
+      "description": "À utiliser pour proposer ou comparer des pondérations simulées à partir de rendements fournis. Compare poids égaux, parité de risque, volatilité égale et variance moyenne, avec contraintes et coûts.",
+      "chars": 2414,
+      "sha256": "91abd4908ef8335869aa5b183d3873a06c5be86a6019a97eba76976d34c9d29c"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/options-payoff.md",
+      "name": "options-payoff",
+      "title": "Options et payoff : jambes, seuils, grecques et risques",
+      "description": "À utiliser pour étudier une structure d’options à partir de paramètres fournis. Décrit payoff à l’échéance, valeur théorique, points morts, profit/perte maximaux, grecques et pièges.",
+      "chars": 2923,
+      "sha256": "836cc3b2aa548e71347be5c289d435c8966998d7181464d414edb990f717b918"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/pairs-statistiques.md",
+      "name": "pairs-statistiques",
+      "title": "Paires statistiques : cointégration, ratio de couverture et demi-vie",
+      "description": "À utiliser pour étudier deux actifs liés à partir de séries alignées. Vérifie stationnarité, cointégration, spread, z-score, demi-vie et ruptures, sans exécuter de trade.",
+      "chars": 2424,
+      "sha256": "20afba552d824c0e9b988d105cf00383b51abf4dc95b3cd99699054483fa7801"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/plan-trading.md",
+      "name": "plan-trading",
+      "title": "Plan de trading : faits observés, niveaux dérivés et liste de contrôle",
+      "description": "À utiliser pour créer, relire ou mettre à jour un plan hebdomadaire ou une liste de décisions simulées. Sépare les prix observés datés des niveaux dérivés et évite toute exécution réelle.",
+      "chars": 2651,
+      "sha256": "e044caba8bfcdca5a9871e9db80484f7fbbc387d7f2fce921bf4a2f94da6ddf1"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/projet-recherche.md",
+      "name": "projet-recherche",
+      "title": "Projet de recherche : idées, notes versionnées et suivi de décroissance",
+      "description": "À utiliser pour conserver une question de recherche, ses hypothèses, ses notes, ses versions et ses tests dans le temps. Organise les étapes et la décroissance sans modifier l’auto-évolution.",
+      "chars": 3020,
+      "sha256": "2f2c53291c3d75a6075424cdae6e406160fd08a6a06a0b549be636c3eff0079e"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/recherche-financiere-disciplinee.md",
+      "name": "recherche-financiere-disciplinee",
+      "title": "Recherche financière disciplinée : biais, sources et preuve contraire",
+      "description": "À utiliser au début d’une recherche sur une entreprise, un secteur ou un actif. Applique une liste de biais, exige des preuves datées et une preuve contraire, et signale ce qui reste inconnu.",
+      "chars": 2624,
+      "sha256": "431ba140d7979bc008d40c2d0b3e3be2ed6b6d0591b4c64bd935931e721d74af"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/risque-avance.md",
+      "name": "risque-avance",
+      "title": "Risque avancé : VaR, CVaR, queues, drawdowns et stress",
+      "description": "À utiliser pour une analyse de risque approfondie à partir de rendements ou de poids fournis. Couvre VaR historique, paramétrique et simulée, CVaR, GPD, drawdowns, concentration et scénarios.",
+      "chars": 2894,
+      "sha256": "1d8511bab9e42aaa27cef790513ab2e5cafc844f5674cd6f214b49da800739ce"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/statistiques-quantitatives.md",
+      "name": "statistiques-quantitatives",
+      "title": "Statistiques quantitatives : stationnarité, cointégration et GARCH",
+      "description": "À utiliser quand une affirmation financière demande un test de significativité, de stationnarité, de cointégration, de volatilité ou de régression. Décrit le test, les hypothèses et les pièges.",
+      "chars": 2850,
+      "sha256": "4fcd0c741822afb0f04cfc030751306fa1776bf7b35b1d7cbd3a84cec532df05"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/these-suivi.md",
+      "name": "these-suivi",
+      "title": "Suivi de thèse : hypothèses vérifiables, lignes rouges et santé",
+      "description": "À utiliser pour construire ou revoir la thèse d’une position après l’achat simulé. Définit les hypothèses vérifiables, les lignes rouges et un score de santé, sans ordre réel ni promesse.",
+      "chars": 2920,
+      "sha256": "20da0278a335ef03f2a56a4f100865d22d5f843b718e639a2975a326fbb895e8"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/valorisation.md",
+      "name": "valorisation",
+      "title": "Valorisation : DCF, multiples, sensibilité et pièges de valeur",
+      "description": "À utiliser pour estimer la valeur d’une entreprise cotée à partir d’états financiers fournis. Compare au moins deux méthodes, teste la sensibilité et vérifie les pièges classiques.",
+      "chars": 2807,
+      "sha256": "d4e5f3ad9d4cd2ccb6287889bc5f9b09b2190b4380156eaea2f8da85176e3ad3"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/volatilite-et-regimes.md",
+      "name": "volatilite-et-regimes",
+      "title": "Volatilité et régimes : percentiles, GARCH et changements de corrélation",
+      "description": "À utiliser pour analyser un régime de volatilité ou de corrélation. Distingue volatilité réalisée, implicite et prévision conditionnelle, avec limites et scénarios.",
+      "chars": 2448,
+      "sha256": "c28e509727caee7d73aae7918e777c90483d70e1bd792782b749188b6d1450c6"
+    },
+    {
+      "kind": "command",
+      "file": "commands/vibe-backtest.md",
+      "name": "vibe-backtest",
+      "title": "/vibe-backtest",
+      "description": "Backtest Vibe-Trading : contrôler règle, données, coûts, hors échantillon, Monte-Carlo et bootstrap, sans inventer de résultat.",
+      "chars": 847,
+      "sha256": "6b859015160d769aca782d60224f1a35b4b259ff6c5e979ee141c0a26a8942a6"
+    },
+    {
+      "kind": "command",
+      "file": "commands/vibe-evolution.md",
+      "name": "vibe-evolution",
+      "title": "/vibe-evolution",
+      "description": "Évolution Vibe-Trading : enregistrer une leçon, vérifier la décroissance et préparer une Proposition sans modifier l’auto-évolution.",
+      "chars": 866,
+      "sha256": "0134d77876da37f017aecbe7b2f9318c7e9d85c8a8bb5833ce199b7949280c78"
+    },
+    {
+      "kind": "command",
+      "file": "commands/vibe-facteurs.md",
+      "name": "vibe-facteurs",
+      "title": "/vibe-facteurs",
+      "description": "Facteurs Vibe-Trading : évaluer IC, IR, groupes quantiles, monotonicité, décroissance et tests multiples.",
+      "chars": 768,
+      "sha256": "9cf7989f7f9435f637fb06bf484a8998aeea4e70be3e848c0bba19313dc12e46"
+    },
+    {
+      "kind": "command",
+      "file": "commands/vibe-journal.md",
+      "name": "vibe-journal",
+      "title": "/vibe-journal",
+      "description": "Journal Vibe-Trading : analyser le profil, les biais et le suivi de thèse à partir d’un journal ou de notes fournis.",
+      "chars": 798,
+      "sha256": "7c908679f310f7b586eadaa5b9dc3e405f93910e6204432395114049bc11ca71"
+    },
+    {
+      "kind": "command",
+      "file": "commands/vibe-options.md",
+      "name": "vibe-options",
+      "title": "/vibe-options",
+      "description": "Options Vibe-Trading : décrire les jambes, le payoff, les points morts, les grecques et les risques d’une structure simulée.",
+      "chars": 782,
+      "sha256": "140b25e91146b2544648d951e852ceb38a122efc0bfe49e68f1d39fc187b2833"
+    },
+    {
+      "kind": "command",
+      "file": "commands/vibe-portefeuille.md",
+      "name": "vibe-portefeuille",
+      "title": "/vibe-portefeuille",
+      "description": "Portefeuille Vibe-Trading : comparer des pondérations, mesurer le risque, la rotation et attribuer la performance simulée.",
+      "chars": 822,
+      "sha256": "b8f7ceb8a7de5a71061ee5c73398457ca7381df88cb1f44f4492e3248dc070e2"
+    },
+    {
+      "kind": "command",
+      "file": "commands/vibe-recherche.md",
+      "name": "vibe-recherche",
+      "title": "/vibe-recherche",
+      "description": "Recherche Vibe-Trading : cadrer une question, vérifier les biais et les données, produire une note de preuve sans conseil financier.",
+      "chars": 787,
+      "sha256": "61494771e224c0f918b7fc205dc33ff0a3f440f6933208397df68b84f7b9c71b"
+    },
+    {
+      "kind": "command",
+      "file": "commands/vibe-risque.md",
+      "name": "vibe-risque",
+      "title": "/vibe-risque",
+      "description": "Risque avancé Vibe-Trading : VaR, CVaR, queues, drawdowns, corrélations et scénarios de stress.",
+      "chars": 770,
+      "sha256": "d0a10d672948d01eb4e00cc4f65896183d3e3642a042d01c60659299bd83f5ca"
+    }
+  ],
+  "count": 31
+}

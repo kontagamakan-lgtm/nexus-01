@@ -7,9 +7,16 @@ import os from 'node:os';
 import tls from 'node:tls';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import {
+  createRealCrypto,
+  startLocalProvider,
+  type LocalProvider,
+} from './helpers/backend-fixtures';
 
 const require = createRequire(import.meta.url);
 const createToolbox = require('../electron/tools.cjs').createToolbox as any;
+const requestsModule = require('../electron/requests.cjs') as any;
+const vault = require('../electron/vault.cjs') as any;
 const webTools = require('../electron/web-tools.cjs') as any;
 const capabilities = require('../electron/capabilities.cjs') as any;
 const approvalModule = require('../electron/approval.cjs') as any;
@@ -20,6 +27,21 @@ const traces = require('../electron/traces.cjs') as any;
 const audit = require('../electron/audit.cjs') as any;
 const artifacts = require('../electron/artifacts.cjs') as any;
 const tempDirs: string[] = [];
+const providers: LocalProvider[] = [];
+
+async function localProvider(options: Parameters<typeof startLocalProvider>[0] = {}) {
+  const provider = await startLocalProvider(options);
+  providers.push(provider);
+  return provider;
+}
+
+async function waitFor(check: () => boolean, timeoutMs = 5000): Promise<void> {
+  const started = Date.now();
+  while (!check()) {
+    if (Date.now() - started > timeoutMs) throw new Error('Condition non atteinte à temps.');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
 
 function tempDir(prefix = 'nexus-test-'): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -28,14 +50,11 @@ function tempDir(prefix = 'nexus-test-'): string {
 }
 
 async function initArtifacts(dir: string) {
+  const bridge = createRealCrypto();
   const state = await artifacts.init({
     dir,
-    encrypt: async (value: string) => Buffer.from(`test:${value}`, 'utf8').toString('base64'),
-    decrypt: async (value: string) => {
-      const text = Buffer.from(value, 'base64').toString('utf8');
-      if (!text.startsWith('test:')) throw new Error('clé de test illisible');
-      return text.slice('test:'.length);
-    },
+    encrypt: bridge.encrypt,
+    decrypt: bridge.decrypt,
   });
   expect(state).toMatchObject({ ok: true, mode: 'sealed' });
 }
@@ -48,7 +67,11 @@ function baseSettings(root: string, extra: Record<string, unknown> = {}) {
     shellEnabled: false,
     obsidianEnabled: false,
     autonomyMode: false,
-    agentModel: 'fake-model',
+    agentModel: 'alpha-local',
+    apiKey: 'cle-locale',
+    priceInputPerM: 0,
+    priceOutputPerM: 0,
+    timeoutMs: 5000,
     agentMaxSteps: 8,
     contextBudgetTokens: 4000,
     ...extra,
@@ -59,8 +82,11 @@ function autoApproval() {
   return approvalModule.createApproval({ autoApprove: () => true });
 }
 
-afterEach(() => {
+afterEach(async () => {
   artifacts.reset();
+  for (const provider of providers.splice(0)) {
+    await provider.close();
+  }
   for (const dir of tempDirs.splice(0)) {
     try {
       fs.rmSync(dir, { recursive: true, force: true });
@@ -71,7 +97,7 @@ afterEach(() => {
 });
 
 describe('contrat de sécurité et outils fichiers', () => {
-  it('valide les 48 outils et refuse la lecture hors dossier autorisé', async () => {
+  it('valide les 62 outils et refuse la lecture hors dossier autorisé', async () => {
     const dataDir = tempDir('nexus-data-');
     await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
@@ -81,7 +107,7 @@ describe('contrat de sécurité et outils fichiers', () => {
     const settings = baseSettings(root);
     const toolbox = createToolbox({ dataDir, settings, approval: autoApproval() });
     expect(capabilities.validateCapabilities(toolbox.tools)).toEqual([]);
-    expect(toolbox.tools.length).toBe(48);
+    expect(toolbox.tools.length).toBe(62);
     expect(toolbox.tools.some((tool: any) => tool.name === 'vault_generate_password')).toBe(false);
     const read = await toolbox.execute('fs_read_text', { path: 'note.txt' });
     expect(read.text).toBe('bonjour');
@@ -391,7 +417,7 @@ describe('recherche web et cerveau Obsidian', () => {
     expect(fs.existsSync(saved.path)).toBe(true);
     const source = await toolbox.execute('obsidian_remember', { title: 'Source web', body: 'Page sur les poires.', kind: 'source', url: 'https://example.com/poires' });
     expect(source.written).toBe(true);
-    const journal = await memory.rememberJournal(settings, { id: 'run-test', prompt: 'Question', reply: 'Réponse', status: 'done', model: 'fake', steps: [] });
+    const journal = await memory.rememberJournal(settings, { id: 'run-test', prompt: 'Question', reply: 'Réponse', status: 'done', model: 'alpha-local', steps: [] });
     expect(journal.written).toBe(true);
     const found = await toolbox.execute('obsidian_search', { query: 'pomme' });
     expect(found.results.some((row: any) => row.relativePath.includes('02_Knowledge'))).toBe(true);
@@ -401,18 +427,6 @@ describe('recherche web et cerveau Obsidian', () => {
     expect(status.notes).toBeGreaterThanOrEqual(3);
   });
 });
-
-function fakeRequests(handler: (request: any) => Promise<any>) {
-  return {
-    chat: handler,
-    routesFor: () => [],
-    routeStatus: () => ({ configured: true, count: 1, routes: [] }),
-  };
-}
-
-function aiAnswer(content: string) {
-  return { content, tokens: 50, costUsd: 0.001, route: { label: 'Fake', model: 'fake-model' }, attempts: [{ route: 'Fake', model: 'fake-model', ok: true }], latency_ms: 5 };
-}
 
 function toolCall(name: string, args: Record<string, unknown> = {}): string {
   return `<tool_call>${JSON.stringify({ name, arguments: args })}</tool_call>`;
@@ -424,25 +438,31 @@ describe('agent ReAct, confirmation, pause et anti-boucle', () => {
     await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
     fs.writeFileSync(path.join(root, 'doc.txt'), 'contenu');
-    const settings = baseSettings(root);
+    const provider = await localProvider({
+      replies: [toolCall('fs_list', { path: '.' }), 'Il y a un fichier doc.txt.'],
+    });
+    const settings = baseSettings(root, { baseUrl: provider.baseUrl });
     const toolbox = createToolbox({ dataDir, settings, approval: autoApproval() });
-    const calls: string[] = [];
     const agent = createAgent({
       dataDir,
       toolbox,
       getSettings: () => settings,
-      requests: fakeRequests(async (request) => {
-        calls.push(request.messages[request.messages.length - 1].content);
-        if (calls.length === 1) return aiAnswer(toolCall('fs_list', { path: '.' }));
-        return aiAnswer('Il y a un fichier doc.txt.');
-      }),
+      requests: requestsModule.createRequests({ dataDir }),
     });
     const result = await agent.run({ prompt: 'Liste les fichiers', runId: 'run-react' }, {});
     expect(result.status).toBe('done');
     expect(result.reply).toContain('doc.txt');
     expect(result.steps).toBe(2);
     expect(result.toolCalls).toBe(1);
-    expect(calls[1]).toContain('doc.txt');
+    expect(provider.requests).toHaveLength(2);
+    expect(provider.requests[0]).toMatchObject({
+      method: 'POST',
+      url: '/v1/chat/completions',
+      authorization: 'Bearer cle-locale',
+      body: { model: 'alpha-local' },
+    });
+    const secondMessages = provider.requests[1]?.body?.messages || [];
+    expect(secondMessages.at(-1)?.content).toContain('doc.txt');
     const trace = traces.get(dataDir, 'run-react');
     expect(trace.events.some((event: any) => event.type === 'tool_call' && event.tool === 'fs_list')).toBe(true);
     expect(traces.list(dataDir).some((row: any) => row.id === 'run-react')).toBe(true);
@@ -454,23 +474,20 @@ describe('agent ReAct, confirmation, pause et anti-boucle', () => {
     const dataDir = tempDir('nexus-data-');
     await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
-    const settings = baseSettings(root);
+    const provider = await localProvider({ defaultReply: toolCall('fs_list', { path: '.' }) });
+    const settings = baseSettings(root, { baseUrl: provider.baseUrl });
     const toolbox = createToolbox({ dataDir, settings, approval: autoApproval() });
-    let modelCalls = 0;
     const agent = createAgent({
       dataDir,
       toolbox,
       getSettings: () => settings,
-      requests: fakeRequests(async () => {
-        modelCalls += 1;
-        return aiAnswer(toolCall('fs_list', { path: '.' }));
-      }),
+      requests: requestsModule.createRequests({ dataDir }),
     });
     const events: any[] = [];
     const result = await agent.run({ prompt: 'Boucle', runId: 'run-loop' }, { onEvent: (event: any) => events.push(event) });
     expect(result.status).toBe('stopped');
     expect(result.stopReason).toBe('anti_loop');
-    expect(modelCalls).toBe(3);
+    expect(provider.requests).toHaveLength(3);
     expect(events.some((event) => event.type === 'anti_loop')).toBe(true);
   });
 
@@ -478,42 +495,42 @@ describe('agent ReAct, confirmation, pause et anti-boucle', () => {
     const dataDir = tempDir('nexus-data-');
     await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
-    const settings = baseSettings(root);
+    const provider = await localProvider({
+      replies: [
+        toolCall('fs_write_text', { path: 'refuse.txt', content: 'x' }),
+        'Action refusée, je n’écris rien.',
+      ],
+    });
+    const settings = baseSettings(root, { baseUrl: provider.baseUrl });
     const approval = approvalModule.createApproval({ autoApprove: () => false });
     const toolbox = createToolbox({ dataDir, settings, approval });
-    let call = 0;
     const agent = createAgent({
       dataDir,
       toolbox,
       getSettings: () => settings,
-      requests: fakeRequests(async () => {
-        call += 1;
-        if (call === 1) return aiAnswer(toolCall('fs_write_text', { path: 'refuse.txt', content: 'x' }));
-        return aiAnswer('Action refusée, je n’écris rien.');
-      }),
+      requests: requestsModule.createRequests({ dataDir }),
     });
     const result = await agent.run({ prompt: 'Écris un fichier', runId: 'run-denied' }, {});
     expect(result.status).toBe('done');
     expect(fs.existsSync(path.join(root, 'refuse.txt'))).toBe(false);
     expect(result.toolErrors.fs_write_text).toBe(1);
+    expect(provider.requests).toHaveLength(2);
   });
 
   it('met en pause, reprend et annule une exécution', async () => {
     const dataDir = tempDir('nexus-data-');
     await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
-    const settings = baseSettings(root);
+    const provider = await localProvider({
+      replies: [toolCall('fs_list', { path: '.' }), 'Terminé après reprise.'],
+    });
+    const settings = baseSettings(root, { baseUrl: provider.baseUrl });
     const toolbox = createToolbox({ dataDir, settings, approval: autoApproval() });
-    let call = 0;
     const agent = createAgent({
       dataDir,
       toolbox,
       getSettings: () => settings,
-      requests: fakeRequests(async () => {
-        call += 1;
-        if (call === 1) return aiAnswer(toolCall('fs_list', { path: '.' }));
-        return aiAnswer('Terminé après reprise.');
-      }),
+      requests: requestsModule.createRequests({ dataDir }),
     });
     const running = agent.run({ prompt: 'Pause test', runId: 'run-pause' }, {});
     const paused = agent.pause('run-pause');
@@ -526,84 +543,82 @@ describe('agent ReAct, confirmation, pause et anti-boucle', () => {
     const result = await running;
     expect(result.status).toBe('done');
     expect(result.reply).toContain('reprise');
+    expect(provider.requests).toHaveLength(2);
 
-    let cancelledCalls = 0;
-    const never = new Promise((_, reject) => {
-      // Le signal d'annulation est vérifié par le routeur réel.
-      setTimeout(() => reject(Object.assign(new Error('stop'), { code: 'RUN_CANCELLED' })), 2000);
+    const cancelProvider = await localProvider({
+      handler: (_body, index) => (index === 0 ? toolCall('fs_list', { path: '.' }) : { hang: true }),
     });
+    const cancelSettings = baseSettings(root, { baseUrl: cancelProvider.baseUrl });
     const cancelAgent = createAgent({
       dataDir,
       toolbox,
-      getSettings: () => settings,
-      requests: fakeRequests(async (request) => {
-        cancelledCalls += 1;
-        if (cancelledCalls === 1) return aiAnswer(toolCall('fs_list', { path: '.' }));
-        if (request.signal?.aborted) throw Object.assign(new Error('stop'), { code: 'RUN_CANCELLED' });
-        return never;
-      }),
+      getSettings: () => cancelSettings,
+      requests: requestsModule.createRequests({ dataDir }),
     });
     const cancelRun = cancelAgent.run({ prompt: 'Annuler', runId: 'run-cancel' }, {});
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await waitFor(() => cancelProvider.requests.length >= 2);
     const out = cancelAgent.cancel('run-cancel');
     expect(out.ok).toBe(true);
     const cancelled = await cancelRun;
     expect(cancelled.status).toBe('cancelled');
+    expect(cancelled.stopReason).toBe('cancelled');
+    expect(cancelProvider.requests).toHaveLength(2);
   });
 
   it('ne transmet jamais un résultat sensible au fournisseur', async () => {
     const dataDir = tempDir('nexus-data-');
     await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
-    const settings = baseSettings(root);
-    const seen: any[] = [];
-    const toolbox = {
-      tools: [],
-      execute: async (name: string) => {
-        if (name === 'vault_get_entry') {
-          return { id: 'v1', service: 'Banque', password: 'secret-du-coffre' };
-        }
-        if (name === 'vault_totp') {
-          return { code: 'code-totp-secret' };
-        }
-        return { ok: true };
-      },
-    };
-    let call = 0;
+    const password = 'secret-du-coffre';
+    vault.create(dataDir, 'mot-de-passe-solide-42');
+    const entry = vault.addEntry(dataDir, {
+      service: 'Banque',
+      username: 'moi',
+      password,
+      totpSecret: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+    });
+    const expectedCode = vault.totp(dataDir, entry.id).code as string;
+    const provider = await localProvider({
+      replies: [
+        toolCall('vault_get_entry', { id: entry.id, reveal: true }),
+        toolCall('vault_totp', { id: entry.id }),
+        'Fini.',
+      ],
+    });
+    const settings = baseSettings(root, { baseUrl: provider.baseUrl });
+    const toolbox = createToolbox({ dataDir, settings, approval: autoApproval() });
     const agent = createAgent({
       dataDir,
       toolbox,
       getSettings: () => settings,
-      requests: fakeRequests(async (request: any) => {
-        seen.push(request.messages);
-        call += 1;
-        if (call === 1) return aiAnswer(toolCall('vault_get_entry', { id: 'v1', reveal: true }));
-        if (call === 2) return aiAnswer(toolCall('vault_totp', { id: 'v1' }));
-        return aiAnswer('Fini.');
-      }),
+      requests: requestsModule.createRequests({ dataDir }),
     });
     const result = await agent.run({ prompt: 'Lis le coffre', runId: 'run-secret' }, {});
     expect(result.status).toBe('done');
-    const sent = JSON.stringify(seen);
-    expect(sent).not.toContain('secret-du-coffre');
-    expect(sent).not.toContain('code-totp-secret');
-    expect(JSON.stringify(seen[1])).toContain('Résultat sensible non transmis');
-    expect(JSON.stringify(seen[2])).toContain('Résultat sensible non transmis');
-    const stored = fs.readFileSync(path.join(dataDir, 'agent-runs', 'run-secret.json'), 'utf8');
-    expect(stored).not.toContain('secret-du-coffre');
-    expect(stored).not.toContain('code-totp-secret');
+    expect(provider.requests).toHaveLength(3);
+    const sentRequests = provider.requests.map((request) => request.body?.messages || []);
+    const sent = JSON.stringify(sentRequests);
+    expect(sent).not.toContain(password);
+    expect(sent).not.toContain(expectedCode);
+    expect(JSON.stringify(sentRequests[1])).toContain('Résultat sensible non transmis');
+    expect(JSON.stringify(sentRequests[2])).toContain('Résultat sensible non transmis');
+    const stored = artifacts.readText(path.join(dataDir, 'agent-runs', 'run-secret.json'));
+    expect(stored).not.toContain(password);
+    expect(stored).not.toContain(expectedCode);
   });
 
   it('détecte une altération du fichier de trace', async () => {
     const dataDir = tempDir('nexus-data-');
     await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
-    const settings = baseSettings(root);
+    const provider = await localProvider({ defaultReply: 'Fini.' });
+    const settings = baseSettings(root, { baseUrl: provider.baseUrl });
+    const toolbox = createToolbox({ dataDir, settings, approval: autoApproval() });
     const agent = createAgent({
       dataDir,
-      toolbox: { tools: [], execute: async () => ({ ok: true }) },
+      toolbox,
       getSettings: () => settings,
-      requests: fakeRequests(async () => aiAnswer('Fini.')),
+      requests: requestsModule.createRequests({ dataDir }),
     });
     await agent.run({ prompt: 'Trace à sceller', runId: 'run-trace' }, {});
     expect(traces.verifyAudit(dataDir)).toMatchObject({ ok: true, problem: '' });
@@ -628,21 +643,24 @@ describe('agent ReAct, confirmation, pause et anti-boucle', () => {
     await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
     fs.writeFileSync(path.join(root, 'a.txt'), 'abc');
-    const settings = baseSettings(root);
+    const provider = await localProvider({
+      replies: [
+        toolCall('fs_read_text', { path: 'a.txt' }),
+        toolCall('fs_write_text', { path: 'b.txt', content: 'écrit' }),
+        'Fini.',
+      ],
+    });
+    const settings = baseSettings(root, { baseUrl: provider.baseUrl });
     const toolbox = createToolbox({ dataDir, settings, approval: autoApproval() });
-    let call = 0;
     const agent = createAgent({
       dataDir,
       toolbox,
       getSettings: () => settings,
-      requests: fakeRequests(async () => {
-        call += 1;
-        if (call === 1) return aiAnswer(toolCall('fs_read_text', { path: 'a.txt' }));
-        if (call === 2) return aiAnswer(toolCall('fs_write_text', { path: 'b.txt', content: 'écrit' }));
-        return aiAnswer('Fini.');
-      }),
+      requests: requestsModule.createRequests({ dataDir }),
     });
     await agent.run({ prompt: 'Lire puis écrire', runId: 'run-replay' }, {});
+    expect(provider.requests).toHaveLength(3);
+    expect(fs.readFileSync(path.join(root, 'b.txt'), 'utf8')).toBe('écrit');
     const replay = await traces.replay(dataDir, 'run-replay', { executeTool: async (name: string, args: any) => ({ name, args }) });
     expect(replay.replayed.length).toBe(1);
     expect(replay.replayed[0].tool).toBe('fs_read_text');

@@ -1,0 +1,29 @@
+{
+  "manifestVersion": 1,
+  "packVersion": "1.0.0",
+  "id": "humanizer",
+  "title": "Pack Humanizer",
+  "license": "MIT",
+  "attribution": "Adaptation française de Humanizer (github.com/blader/humanizer), version 5.0.2, Copyright (c) 2025 Siqi Chen, licence MIT. Markdown seul, source distincte de l’auto-évolution, aucun outil ni droit nouveau.",
+  "items": [
+    {
+      "kind": "skill",
+      "file": "skills/humanizer.md",
+      "name": "humanizer",
+      "title": "Réécrire un texte pour qu’il sonne humain",
+      "description": "Réécrire ou relire un texte en français pour qu’il sonne comme son auteur, sans changer les faits, chiffres, citations ni conclusions. Contient 26 motifs, les garde-fous et les modes réécriture, revue, voix et fichier.",
+      "chars": 28408,
+      "sha256": "2bd8554bfeba65ea25d1c98f51d83e38e689b8542be6af13c9cac122bf904b4d"
+    },
+    {
+      "kind": "command",
+      "file": "commands/humanizer.md",
+      "name": "humanizer",
+      "title": "/humanizer",
+      "description": "Humanizer : 26 motifs ; skill_read.",
+      "chars": 348,
+      "sha256": "53a14bd83e137e0c2801cfdf87f3fdaedd52eb8b267018637d0cbd3b495c323a"
+    }
+  ],
+  "count": 2
+}

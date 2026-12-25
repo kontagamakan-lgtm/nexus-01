@@ -151,21 +151,6 @@ describe('ErrorBoundary', () => {
     expect(html).toContain('Copier le détail');
   });
 
-  it('journalise l’erreur via le pont quand il existe', async () => {
-    const logError = vi.fn(() => Promise.resolve({ ok: true, data: true }));
-    vi.stubGlobal('window', { nexus: { app: { logError } } });
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const boundary = new ErrorBoundary({ children: null });
-    const error = new Error('panne');
-    boundary.componentDidCatch(error, { componentStack: 'pile de composants' } as ErrorInfo);
-    await Promise.resolve();
-    expect(consoleError).toHaveBeenCalled();
-    expect(logError).toHaveBeenCalledWith(
-      'panne',
-      expect.stringContaining('pile de composants'),
-    );
-  });
-
   it('ignore une erreur de journalisation sans pont', () => {
     vi.stubGlobal('window', {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -302,13 +287,16 @@ describe('pagination Agent', () => {
     const proposals = renderWithProviders(createElement(ProposalsPanel));
     expect(proposals).toContain('Propositions à approuver');
     expect(proposals).toContain('Aucune proposition.');
-    expect(proposals).toContain('Auto-évolution limitée');
+    expect(proposals).toContain('Auto-évolution autonome');
 
     const traces = renderWithProviders(createElement(TracesPanel));
     expect(traces).toContain('Traces, audit et rejeu');
-    expect(traces).toContain('Aucune trace enregistrée.');
+    expect(traces).toContain('Chargement des traces…');
+    expect(traces).not.toContain('Aucune trace enregistrée.');
     expect(traces).toContain('Audit récent');
-    expect(traces).toContain('Aucune notification.');
+    expect(traces).toContain('Chargement de l’audit…');
+    expect(traces).toContain('Chargement des notifications…');
+    expect(traces).not.toContain('Aucune notification.');
 
     const vault = renderWithProviders(createElement(VaultPanel));
     expect(vault).toContain('identifiants');

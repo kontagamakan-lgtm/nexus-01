@@ -1,0 +1,47 @@
+{
+  "manifestVersion": 1,
+  "packVersion": "1.0.0",
+  "id": "enquete",
+  "title": "Enquête et rapport",
+  "license": "Apache-2.0",
+  "attribution": "Adapté des concepts de Decepticon (github.com/BitterSecurity/Decepticon), Copyright (c) BitterSecurity, licence Apache-2.0. Textes rédigés pour NEXUS-01.",
+  "items": [
+    {
+      "kind": "skill",
+      "file": "skills/cadrage-enquete.md",
+      "name": "cadrage-enquete",
+      "title": "Cadrer une enquête",
+      "description": "Cadrer une demande d’analyse ou d’audit : objectif, périmètre, preuves attendues, limites et critères de fin.",
+      "chars": 933,
+      "sha256": "1ab2ff6e0ae218237656c09beb181141c5ea025e1e491b320f07400085f88e27"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/rapport-preuves.md",
+      "name": "rapport-preuves",
+      "title": "Rédiger un rapport avec preuves",
+      "description": "Rédiger un rapport clair : résumé, constats, preuves, gravité, confiance, remédiation et limites.",
+      "chars": 1115,
+      "sha256": "5da7778783cf3230c5827253218dbb8e3c4e196b07b000d0ad81323c0b6fec92"
+    },
+    {
+      "kind": "command",
+      "file": "commands/enquete.md",
+      "name": "enquete",
+      "title": "/enquete",
+      "description": "Cadrer une enquête ou un audit avant de commencer.",
+      "chars": 389,
+      "sha256": "90ab42bf7033b7a6d857b7b1c46768646b442c72f545633004b20b3cc95028a7"
+    },
+    {
+      "kind": "command",
+      "file": "commands/rapport.md",
+      "name": "rapport",
+      "title": "/rapport",
+      "description": "Produire un rapport structuré à partir des faits et preuves collectés.",
+      "chars": 484,
+      "sha256": "64cad81be700ee9d844c0e4359005ad48af79511fd3dc3adfddebdc9bd912009"
+    }
+  ],
+  "count": 4
+}

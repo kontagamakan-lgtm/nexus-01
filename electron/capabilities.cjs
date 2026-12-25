@@ -2,7 +2,7 @@
  * Contrat central des capacités d'outils.
  * Un outil non classé, ou dont les drapeaux divergent, bloque le démarrage de l'agent.
  */
-const SCOPES = new Set(['files', 'vault', 'web', 'browser', 'shell', 'index', 'ocr']);
+const SCOPES = new Set(['files', 'vault', 'web', 'browser', 'shell', 'index', 'ocr', 'cad', 'mcp', 'context']);
 
 function read(scope = 'files', options = {}) {
   return {
@@ -47,6 +47,11 @@ const CAPABILITIES = Object.freeze({
   obsidian_search: read('files', { replay: true }),
   obsidian_status: read('files', { replay: true }),
 
+  skill_list: read('files', { replay: true }),
+  skill_read: read('files', { replay: true }),
+  tool_describe: read('files', { replay: true }),
+  context_manage: write('context'),
+
   web_search: read('web', { network: true, replay: true }),
   web_fetch: read('web', { network: true, replay: true }),
   web_search_and_fetch: read('web', { network: true, replay: true }),
@@ -84,6 +89,17 @@ const CAPABILITIES = Object.freeze({
 
   proposal_create: write('files'),
   proposal_list: read('files', { replay: true }),
+
+  sculta_eval: read('cad'),
+  sculta_inspect: read('cad'),
+  sculta_export: write('cad'),
+  sculta_tx: read('cad'),
+  sculta_print_profiles: read('cad'),
+  sculta_print_check: write('cad'),
+  sculta_print_orient: read('cad'),
+  sculta_print_export: write('cad'),
+  mcp_list_tools: read('mcp', { network: true }),
+  mcp_call_tool: write('mcp', { network: true, dangerous: true }),
 });
 
 function capabilitiesFor(name) {

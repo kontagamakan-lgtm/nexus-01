@@ -1,0 +1,65 @@
+{
+  "manifestVersion": 1,
+  "packVersion": "1.0.0",
+  "id": "yt-dlp",
+  "title": "Pack yt-dlp",
+  "license": "MIT",
+  "attribution": "Contenus originaux NEXUS-01 en français, licence MIT. Aucun script, aucun binaire, aucune écriture dans l’auto-évolution.",
+  "items": [
+    {
+      "kind": "skill",
+      "file": "skills/ytdlp-choisir-qualite.md",
+      "name": "ytdlp-choisir-qualite",
+      "title": "Choisir une qualité fixe",
+      "description": "Choisir parmi 1080p, 720p, 480p ou 360p, arbitrer taille et durée, et comprendre le mode dégradé sans ffmpeg pour l’audio.",
+      "chars": 1814,
+      "sha256": "d74e3068d6abd08ebc64d346c1c6e843d5ee6471c1de36ed813df6f876ce4958"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/ytdlp-controler-fichiers.md",
+      "name": "ytdlp-controler-fichiers",
+      "title": "Contrôler les fichiers et la note source",
+      "description": "Vérifier le nom nettoyé, le dossier Medias autorisé, la miniature limitée, la note Markdown source et la traçabilité d’audit après une opération yt-dlp.",
+      "chars": 1959,
+      "sha256": "49c013a9e7f4208e676112ad31c6f007e662426a0960dbe2ccc1908a52b8ea59"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/ytdlp-preparer-demande.md",
+      "name": "ytdlp-preparer-demande",
+      "title": "Préparer une demande de média",
+      "description": "Clarifier l’URL publique, le type de média, la qualité fixe, la langue des sous-titres et le dossier de destination avant toute action yt-dlp.",
+      "chars": 2044,
+      "sha256": "44e39ded6bb45640c010d7fc8d07a0bef02c5e9d19f23d45852094618fe15c5c"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/ytdlp-verifier-droits.md",
+      "name": "ytdlp-verifier-droits",
+      "title": "Vérifier les droits avant téléchargement",
+      "description": "Contrôler la licence, l’usage personnel ou autorisé, les mentions de source et l’absence de contournement avant tout téléchargement de média.",
+      "chars": 1802,
+      "sha256": "7546c83693a121cb9b99cb6df4ad1da55ae677234b3d25ca550cd68666281e42"
+    },
+    {
+      "kind": "command",
+      "file": "commands/ytdlp-controle.md",
+      "name": "ytdlp-controle",
+      "title": "/ytdlp-controle",
+      "description": "Dresser une checklist de contrôle après un téléchargement ou une récupération de sous-titres (fichier, nom, dossier Medias, note source, miniature, audit).",
+      "chars": 1371,
+      "sha256": "8078a67bae22206a27b174215ed1b6d2b80b7981fe16b3b376e933d5e2705322"
+    },
+    {
+      "kind": "command",
+      "file": "commands/ytdlp-demande.md",
+      "name": "ytdlp-demande",
+      "title": "/ytdlp-demande",
+      "description": "Préparer une demande complète de téléchargement de média (URL publique, type, qualité fixe, sous-titres, destination, droits) avant de l’envoyer à la carte yt-dlp.",
+      "chars": 1438,
+      "sha256": "7adc8b42ca27ba7bf7023aace07ba469cd1f8cc9c8a1c393512609e4d6890cbf"
+    }
+  ],
+  "count": 6
+}

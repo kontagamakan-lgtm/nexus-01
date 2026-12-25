@@ -2,11 +2,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const { ValidationError } = require('./errors.cjs');
+const { resolveInside } = require('./paths.cjs');
+const markitdown = require('./markitdown.cjs');
 
 const TEXT_EXTENSIONS = new Set([
   '.txt', '.md', '.markdown', '.json', '.csv', '.log', '.xml', '.html', '.htm',
   '.js', '.cjs', '.mjs', '.ts', '.tsx', '.jsx', '.css', '.py', '.ps1', '.sh', '.yml', '.yaml', '.ini',
 ]);
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
+const BUILTIN_MARKITDOWN_FALLBACK = new Set(['.pdf', '.docx', '.xlsx']);
 const MAX_ZIP_ENTRIES = 1000;
 const MAX_ZIP_ENTRY_BYTES = 16 * 1024 * 1024;
 const MAX_ZIP_TOTAL_BYTES = 32 * 1024 * 1024;
@@ -197,7 +201,7 @@ function extractText(filePath, options = {}) {
     throw new ValidationError('Fichier introuvable.');
   }
   if (!stat.isFile()) throw new ValidationError('Le chemin n’est pas un fichier.');
-  if (stat.size > 50 * 1024 * 1024) throw new ValidationError('Fichier trop volumineux (50 Mo maximum).');
+  if (stat.size > MAX_FILE_BYTES) throw new ValidationError('Fichier trop volumineux (50 Mo maximum).');
   const ext = path.extname(file).toLowerCase();
   let text = '';
   if (TEXT_EXTENSIONS.has(ext)) {
@@ -209,10 +213,58 @@ function extractText(filePath, options = {}) {
   } else if (ext === '.pdf') {
     text = pdfText(fs.readFileSync(file));
   } else {
-    throw new ValidationError(`Format non pris en charge : ${ext || 'sans extension'}. Formats acceptés : txt, md, pdf, docx, xlsx.`);
+    throw new ValidationError(`Format non pris en charge : ${ext || 'sans extension'}. Formats acceptés : txt, md, html, csv, json, xml, pdf, docx, xlsx. Formats MarkItDown optionnels : pptx, xls, msg, epub, zip, images.`);
   }
   const truncated = text.length > maxChars;
   return { path: file, extension: ext, text: truncated ? text.slice(0, maxChars) : text, chars: Math.min(text.length, maxChars), truncated };
 }
 
-module.exports = { extractText, readZipEntries, docxText, xlsxText, pdfText, TEXT_EXTENSIONS };
+/** Extraction asynchrone : tente MarkItDown s’il est configuré, puis garde l’extracteur intégré. */
+async function extractTextAsync(filePath, options = {}) {
+  const raw = String(filePath || '');
+  const file = options.allowedRoot
+    ? resolveInside(options.allowedRoot, raw, { mustExist: true })
+    : path.resolve(raw);
+  let stat;
+  try {
+    stat = fs.statSync(file);
+  } catch {
+    throw new ValidationError('Fichier introuvable.');
+  }
+  if (!stat.isFile()) throw new ValidationError('Le chemin n’est pas un fichier.');
+  if (stat.size > MAX_FILE_BYTES) throw new ValidationError('Fichier trop volumineux (50 Mo maximum).');
+  const ext = path.extname(file).toLowerCase();
+  const maxChars = Math.max(1000, Number(options.maxChars) || 120000);
+  if (options.markitdown !== false && markitdown.MARKITDOWN_EXTENSIONS.has(ext)) {
+    let converted = null;
+    try {
+      converted = await markitdown.convertFile(file, {
+        allowedRoot: options.allowedRoot,
+        maxChars,
+        timeoutMs: options.timeoutMs,
+        env: options.env,
+      });
+    } catch (err) {
+      if (!TEXT_EXTENSIONS.has(ext) && !BUILTIN_MARKITDOWN_FALLBACK.has(ext)) {
+        throw err instanceof ValidationError
+          ? err
+          : new ValidationError(`Conversion MarkItDown impossible : ${String(err?.message || err).slice(0, 200)}`);
+      }
+    }
+    if (converted && converted.text.trim()) {
+      return {
+        path: file,
+        extension: ext,
+        text: converted.text,
+        chars: converted.chars ?? converted.text.length,
+        truncated: Boolean(converted.truncated),
+      };
+    }
+    if (converted && !TEXT_EXTENSIONS.has(ext) && !BUILTIN_MARKITDOWN_FALLBACK.has(ext)) {
+      return { path: file, extension: ext, text: '', chars: 0, truncated: Boolean(converted.truncated) };
+    }
+  }
+  return extractText(file, { ...options, maxChars });
+}
+
+module.exports = { extractText, extractTextAsync, readZipEntries, docxText, xlsxText, pdfText, TEXT_EXTENSIONS };

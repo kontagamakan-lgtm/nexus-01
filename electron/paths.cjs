@@ -64,18 +64,17 @@ function checkSegments(input) {
 function resolveInside(root, input = '.', options = {}) {
   const raw = typeof input === 'string' ? input.trim() : '';
   const requested = raw || '.';
-  const lexical = path.isAbsolute(requested) ? path.resolve(requested) : path.resolve(root, requested);
-  if (!relativeInside(root, lexical)) {
+  const rootResolved = path.resolve(root);
+  const rootReal = realOrNearest(rootResolved).base;
+  const lexical = path.isAbsolute(requested) ? path.resolve(requested) : path.resolve(rootResolved, requested);
+  const lexicalInRoot = relativeInside(rootResolved, lexical);
+  if (!lexicalInRoot && !relativeInside(rootReal, lexical)) {
     throw new ValidationError('Ce chemin sort du dossier autorisé.');
   }
-  const relative = path.relative(root, lexical);
+  const relative = path.relative(lexicalInRoot ? rootResolved : rootReal, lexical);
   checkSegments(relative);
   if (path.parse(lexical).root === lexical) {
     throw new ValidationError('La racine du disque n’est pas autorisée.');
-  }
-  const rootReal = realOrNearest(root).base;
-  if (!relativeInside(rootReal, lexical) && !relativeInside(root, lexical)) {
-    throw new ValidationError('Ce chemin sort du dossier autorisé.');
   }
   const { base, tail } = realOrNearest(lexical);
   const realTarget = tail.length ? path.join(base, ...tail) : base;
@@ -89,7 +88,9 @@ function resolveInside(root, input = '.', options = {}) {
       throw new ValidationError('Fichier ou dossier introuvable.');
     }
   }
-  return realTarget;
+  // Garde le préfixe fourni (chemin court Windows RUNNER~1, lien ou lecteur)
+  // pour que path.relative(root, résultat) reste correct chez les appelants.
+  return relative ? path.resolve(rootResolved, relative) : rootResolved;
 }
 
 function resolveDir(settings, input = '.', options = {}) {

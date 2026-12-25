@@ -88,12 +88,12 @@ export default function FullBackups() {
         <Archive className="h-4 w-4 text-neon" aria-hidden="true" /> Sauvegarde complète et test de restauration
       </h2>
       <p className="mb-3 text-sm text-ink-dim">
-        Copie le fichier de données chiffré, qui contient la clé API chiffrée par Windows, le coffre
-        chiffré, la clé locale des artefacts protégée par Windows et les fichiers de travail
-        chiffrés : traces, audit, index, mémoire projet, plannings, auto-évolution, autonomie,
-        notifications, transactions, captures et exécutions. Le manifeste et le cerveau Obsidian
-        restent en clair dans la sauvegarde. Chaque sauvegarde peut être vérifiée sans toucher aux
-        données actuelles.
+        Copie le fichier de données chiffré, qui contient les clés API et la clé réseau Magnitude
+        chiffrées par Windows, le coffre chiffré, la clé locale des artefacts protégée par Windows
+        et les fichiers de travail chiffrés : traces, audit, index, mémoire projet, plannings,
+        auto-évolution, autonomie, notifications, transactions, captures et exécutions. Le
+        manifeste et le cerveau Obsidian restent en clair dans la sauvegarde. Chaque sauvegarde
+        peut être vérifiée sans toucher aux données actuelles.
       </p>
       <div className="mb-3 flex flex-wrap gap-2">
         <button

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   Bot,
@@ -8,12 +8,15 @@ import {
   KeyRound,
   MessagesSquare,
   ScrollText,
+  Search,
   Settings as SettingsIcon,
   Terminal,
   WifiOff,
 } from 'lucide-react';
 import { api, errorMessage } from '../lib/ipc';
 import BrandMark from './BrandMark';
+import CommandPalette from './CommandPalette';
+import EmergencyStop from './EmergencyStop';
 import type { StatsPayload } from '../lib/types';
 
 const NAV = [
@@ -45,7 +48,7 @@ const TITLES: Record<string, { title: string; sub: string }> = {
   },
   '/evolution': {
     title: "Optimisation des paramètres",
-    sub: 'Le génome ajuste les poids et les températures selon les scores',
+    sub: 'La note (fitness) et les petits changements (mutations) qui améliorent les modèles',
   },
   '/journal': {
     title: 'Journal de bord',
@@ -67,8 +70,11 @@ const TITLES: Record<string, { title: string; sub: string }> = {
 
 export default function Layout({ children }: { children: ReactNode }) {
   const location = useLocation();
+  const mainRef = useRef<HTMLElement>(null);
+  const previousPath = useRef(location.pathname);
   const [stats, setStats] = useState<StatsPayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   const refreshNow = useCallback(() => {
     api.stats
@@ -110,12 +116,37 @@ export default function Layout({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.title = `${meta.title} · NEXUS-01`;
   }, [meta.title]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+      } else if (event.key === 'Escape') {
+        setPaletteOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (previousPath.current === location.pathname) return;
+    previousPath.current = location.pathname;
+    // Après une navigation interne, le focus quitte la barre latérale pour le contenu.
+    mainRef.current?.focus({ preventScroll: false });
+  }, [location.pathname]);
+
   const configured = stats?.settings.hasKey ?? false;
 
   return (
     <div className="min-h-screen">
       <a
         href="#contenu"
+        onClick={(event) => {
+          event.preventDefault();
+          mainRef.current?.focus();
+        }}
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[80] focus:rounded-lg focus:bg-neon focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-void"
       >
         Aller au contenu
@@ -137,6 +168,8 @@ export default function Layout({ children }: { children: ReactNode }) {
             <NavLink
               key={to}
               to={to}
+              aria-label={label}
+              title={label}
               className={({ isActive }) =>
                 `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${
                   isActive
@@ -146,7 +179,9 @@ export default function Layout({ children }: { children: ReactNode }) {
               }
             >
               <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-              <span className="hidden lg:inline">{label}</span>
+              <span className="hidden lg:inline" aria-hidden="true">
+                {label}
+              </span>
             </NavLink>
           ))}
         </nav>
@@ -179,6 +214,18 @@ export default function Layout({ children }: { children: ReactNode }) {
               <p className="hidden truncate text-xs text-ink-dim sm:block">{meta.sub}</p>
             </div>
             <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+              <EmergencyStop />
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                aria-label="Rechercher (Ctrl+K)"
+                title="Rechercher (Ctrl+K)"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-xs text-ink-dim hover:text-ink"
+              >
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden lg:inline">Rechercher</span>
+                <kbd className="hidden rounded border border-line px-1 font-mono text-[10px] sm:inline">Ctrl+K</kbd>
+              </button>
               {state && configured && (
                 <>
                   <span className="hidden rounded-lg border border-line bg-panel px-3 py-1.5 font-mono text-xs text-ink-dim md:block">
@@ -217,7 +264,12 @@ export default function Layout({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main id="contenu" className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
+        <main
+          ref={mainRef}
+          id="contenu"
+          tabIndex={-1}
+          className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8"
+        >
           {!configured && !loadError && (
             <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
               <KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -250,6 +302,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           </div>
         </main>
       </div>
+      {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
     </div>
   );
 }

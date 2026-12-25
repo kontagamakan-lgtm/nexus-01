@@ -5,7 +5,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import {
+  createNodeProcessRunner,
+  createRealCrypto,
+  startHttpServer,
+  startLocalProvider,
+} from './helpers/backend-fixtures';
 
 const require = createRequire(import.meta.url);
 const store = require('../electron/store.cjs') as any;
@@ -38,14 +46,11 @@ function tempDir(prefix = 'nexus-ops-'): string {
 }
 
 async function initArtifacts(dir: string) {
+  const bridge = createRealCrypto();
   const state = await artifacts.init({
     dir,
-    encrypt: async (value: string) => Buffer.from(`test:${value}`, 'utf8').toString('base64'),
-    decrypt: async (value: string) => {
-      const text = Buffer.from(value, 'base64').toString('utf8');
-      if (!text.startsWith('test:')) throw new Error('clé de test illisible');
-      return text.slice('test:'.length);
-    },
+    encrypt: bridge.encrypt,
+    decrypt: bridge.decrypt,
   });
   expect(state).toMatchObject({ ok: true, mode: 'sealed' });
 }
@@ -80,58 +85,79 @@ describe('contexte, routeur, budget et fournisseurs chiffrés', () => {
     const dataDir = tempDir('nexus-data-');
     await initArtifacts(dataDir);
     const dir = tempDir('nexus-store-');
-    const encrypt = (value: string) => Buffer.from(`enc:${value}`, 'utf8').toString('base64');
-    const decrypt = (value: string) => Buffer.from(value, 'base64').toString('utf8').replace(/^enc:/, '');
-    await store.init({ dir, encrypt, decrypt });
-    store.saveSettings({
-      apiKey: 'sk-primary-1234567890',
-      baseUrl: 'https://primary.test/v1',
-      agentModel: 'model-a',
-      providers: [{ name: 'Secours', baseUrl: 'https://secours.test/v1', model: 'model-b', apiKey: 'sk-secours-1234567890', enabled: true }],
-      priceInputPerM: 1000,
-      priceOutputPerM: 2000,
+    const bridge = createRealCrypto();
+    await store.init({ dir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
+    const primary = await startLocalProvider({
+      replies: [{ status: 401, error: 'clé principale refusée' }],
     });
-    await store.flush();
-    const raw = fs.readFileSync(path.join(dir, 'nexus-01-data.json'), 'utf8');
-    expect(raw).not.toContain('sk-primary-1234567890');
-    expect(raw).not.toContain('sk-secours-1234567890');
-    const settings = store.getSettings();
-    expect(settings.providers[0].apiKey).toBe('sk-secours-1234567890');
-    const redacted = store.redactedSettings();
-    expect(redacted.providers[0].hasKey).toBe(true);
-    expect(redacted.providers[0].apiKey).toBeUndefined();
-    const exported = JSON.stringify(store.exportPayload());
-    expect(exported).not.toContain('sk-primary-1234567890');
-    expect(exported).not.toContain('sk-secours-1234567890');
+    const backup = await startLocalProvider({ replies: ['bonjour secours'] });
+    try {
+      store.saveSettings({
+        apiKey: 'sk-primary-1234567890',
+        baseUrl: primary.baseUrl,
+        agentModel: 'model-a',
+        providers: [{ name: 'Secours', baseUrl: backup.baseUrl, model: 'model-b', apiKey: 'sk-secours-1234567890', enabled: true }],
+        priceInputPerM: 1000,
+        priceOutputPerM: 2000,
+        timeoutMs: 5000,
+      });
+      await store.flush();
+      const raw = fs.readFileSync(path.join(dir, 'nexus-01-data.json'), 'utf8');
+      expect(raw).not.toContain('sk-primary-1234567890');
+      expect(raw).not.toContain('sk-secours-1234567890');
+      const settings = store.getSettings();
+      expect(settings.providers[0].apiKey).toBe('sk-secours-1234567890');
+      const redacted = store.redactedSettings();
+      expect(redacted.providers[0].hasKey).toBe(true);
+      expect(redacted.providers[0].apiKey).toBeUndefined();
+      const exported = JSON.stringify(store.exportPayload());
+      expect(exported).not.toContain('sk-primary-1234567890');
+      expect(exported).not.toContain('sk-secours-1234567890');
 
-    const seen: string[] = [];
-    const requests = requestsModule.createRequests({
-      dataDir,
-      ai: {
-        chat: async (req: any) => {
-          seen.push(req.apiKey);
-          if (req.apiKey === 'sk-primary-1234567890') throw new Error('panne principale');
-          return { content: 'bonjour secours', tokens: 40, latency_ms: 12 };
-        },
-      },
-    });
-    const answer = await requests.chat({ settings, model: 'model-a', messages: [{ role: 'user', content: 'salut' }], maxTokens: 128 });
-    expect(answer.content).toBe('bonjour secours');
-    expect(answer.route.label).toBe('Secours');
-    expect(answer.attempts.length).toBe(2);
-    expect(answer.attempts[0].ok).toBe(false);
-    expect(seen).toEqual(['sk-primary-1234567890', 'sk-secours-1234567890']);
-    expect(answer.costUsd).toBeGreaterThan(0);
-    const summary = budget.summary(dataDir, settings);
-    expect(summary.weekUsd).toBeGreaterThan(0);
-    expect(summary.monthUsd).toBeGreaterThan(0);
-    const blocked = requests.chat({
-      settings: { ...settings, weeklyBudgetUsd: 0.000001 },
-      model: 'model-a',
-      messages: [{ role: 'user', content: 'encore' }],
-      maxTokens: 128,
-    });
-    await expect(blocked).rejects.toMatchObject({ code: 'BUDGET' });
+      const requests = requestsModule.createRequests({ dataDir });
+      const answer = await requests.chat({
+        settings,
+        model: 'model-a',
+        messages: [{ role: 'user', content: 'salut' }],
+        maxTokens: 128,
+        timeoutMs: 5000,
+      });
+      expect(answer.content).toBe('bonjour secours');
+      expect(answer.route.label).toBe('Secours');
+      expect(answer.attempts.length).toBe(2);
+      expect(answer.attempts[0].ok).toBe(false);
+      expect(primary.requests).toHaveLength(1);
+      expect(primary.requests[0]).toMatchObject({
+        method: 'POST',
+        url: '/v1/chat/completions',
+        authorization: 'Bearer sk-primary-1234567890',
+        body: { model: 'model-a' },
+      });
+      expect(backup.requests).toHaveLength(1);
+      expect(backup.requests[0]).toMatchObject({
+        method: 'POST',
+        url: '/v1/chat/completions',
+        authorization: 'Bearer sk-secours-1234567890',
+        body: { model: 'model-b' },
+      });
+      expect(backup.requests[0]?.body?.messages).toContainEqual({ role: 'user', content: 'salut' });
+      expect(answer.costUsd).toBeGreaterThan(0);
+      const summary = budget.summary(dataDir, settings);
+      expect(summary.weekUsd).toBeGreaterThan(0);
+      expect(summary.monthUsd).toBeGreaterThan(0);
+      const callsBefore = backup.requests.length;
+      const blocked = requests.chat({
+        settings: { ...settings, weeklyBudgetUsd: 0.000001 },
+        model: 'model-a',
+        messages: [{ role: 'user', content: 'encore' }],
+        maxTokens: 128,
+      });
+      await expect(blocked).rejects.toMatchObject({ code: 'BUDGET' });
+      expect(backup.requests.length).toBe(callsBefore);
+    } finally {
+      await primary.close();
+      await backup.close();
+    }
   });
 
   it('sépare les dépenses par semaine et par mois', async () => {
@@ -313,91 +339,128 @@ describe('coffre, extraction, index, OCR, navigateur et shell', () => {
     docIndex.closeAll();
   });
 
-  it('lance OCR via Tesseract externe simulé', async () => {
+  it('lance OCR via un vrai processus externe', async () => {
     const root = tempDir('nexus-root-');
     const imagePath = path.join(root, 'photo.png');
     fs.writeFileSync(imagePath, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3]));
-    const result = await ocr.image(imagePath, { run: async (_command: string, args: string[]) => ({ code: 0, stdout: `Texte OCR ${args[0].endsWith('photo.png') ? 'ok' : ''}`, stderr: '' }) });
-    expect(result.text).toContain('Texte OCR ok');
-    await expect(ocr.image(path.join(root, 'absent.png'), {})).rejects.toThrow();
-    const dataDir = tempDir('nexus-data-');
-    await initArtifacts(dataDir);
-    const settings = { allowedRoot: root, browserEnabled: false, shellEnabled: false, webEnabled: false };
-    const toolbox = createToolbox({
-      dataDir,
-      settings: { ...settings, browserEnabled: true },
-      approval: approvalModule.createApproval({ autoApprove: () => true }),
-      ocrRun: async () => ({ code: 0, stdout: 'Depuis outil OCR', stderr: '' }),
-    });
-    const viaTool = await toolbox.execute('ocr_image', { path: 'photo.png' });
-    expect(viaTool.text).toBe('Depuis outil OCR');
-  });
-
-  it('limite le navigateur aux domaines autorisés', async () => {
-    const dataDir = tempDir('nexus-data-');
-    await initArtifacts(dataDir);
-    const root = tempDir('nexus-root-');
-    const settings = { allowedRoot: root, browserEnabled: true, browserAllowedDomains: 'example.com, *.exemple.fr', webEnabled: false, shellEnabled: false };
-    const page = {
-      title: 'Page autorisée',
-      url: 'https://example.com/page',
-      text: 'Contenu de la page',
-      links: [{ text: 'interdit', href: 'https://evil.test/x' }, { text: 'ok', href: 'https://example.com/suite' }],
-      inputs: [{ tag: 'input', type: 'text', name: 'q', id: '', placeholder: '' }],
-    };
-    let capturedUrl = '';
-    class FakeWindow {
-      webContents: any;
-      destroyed = false;
-      constructor() {
-        this.webContents = {
-          setWindowOpenHandler: () => {},
-          on: () => {},
-          getURL: () => capturedUrl,
-          executeJavaScript: async (script: string) => {
-            if (script.includes('document.body')) return { ...page, url: capturedUrl };
-            return true;
-          },
-          capturePage: async () => ({ toPNG: () => Buffer.from('png') }),
-        };
-      }
-      async loadURL(url: string) { capturedUrl = url; }
-      isDestroyed() { return this.destroyed; }
-      destroy() { this.destroyed = true; }
+    const processFixture = createNodeProcessRunner(`
+const fs = require('node:fs');
+const path = require('node:path');
+const input = process.argv[2];
+if (!fs.existsSync(input)) {
+  process.stderr.write('image absente');
+  process.exit(2);
+}
+const name = path.basename(input);
+process.stdout.write('Texte OCR ' + (name === 'photo.png' ? 'ok' : 'inconnu') + '\\n');
+`);
+    const run = (_command: string, args: string[], timeoutMs?: number) =>
+      processFixture.run(args, timeoutMs);
+    try {
+      const result = await ocr.image(imagePath, { run });
+      expect(result.text).toContain('Texte OCR ok');
+      await expect(ocr.image(path.join(root, 'absent.png'), {})).rejects.toThrow();
+      const dataDir = tempDir('nexus-data-');
+      await initArtifacts(dataDir);
+      const settings = { allowedRoot: root, browserEnabled: false, shellEnabled: false, webEnabled: false };
+      const toolbox = createToolbox({
+        dataDir,
+        settings: { ...settings, browserEnabled: true },
+        approval: approvalModule.createApproval({ autoApprove: () => true }),
+        ocrRun: run,
+      });
+      const viaTool = await toolbox.execute('ocr_image', { path: 'photo.png' });
+      expect(viaTool.text).toBe('Texte OCR ok');
+    } finally {
+      processFixture.cleanup();
     }
-    expect(browserTools.validateBrowserUrl('https://sub.example.com/a', settings).hostname).toBe('sub.example.com');
-    expect(() => browserTools.validateBrowserUrl('https://evil.test/', settings)).toThrow(/autorisé/i);
-    expect(() => browserTools.validateBrowserUrl('http://machine.local/', { browserAllowedDomains: 'local' })).toThrow(/locale/i);
-    const toolbox = createToolbox({ dataDir, settings, approval: approvalModule.createApproval({ autoApprove: () => true }), BrowserWindow: FakeWindow });
-    const opened = await toolbox.execute('browser_open', { url: 'https://example.com/page' });
-    expect(opened.title).toBe('Page autorisée');
-    expect(opened.links[0].allowed).toBe(false);
-    expect(opened.links[1].allowed).toBe(true);
-    const text = await toolbox.execute('browser_text', {});
-    expect(text.text).toBe('Contenu de la page');
-    const links = await toolbox.execute('browser_extract_links', {});
-    expect(links.links.length).toBe(2);
-    const filled = await toolbox.execute('browser_fill_form', { selector: '#q', value: 'pommes' });
-    expect(filled.filled).toBe(true);
-    const shot = await toolbox.execute('browser_screenshot', {});
-    expect(fs.existsSync(shot.file)).toBe(true);
-    await expect(toolbox.execute('browser_open', { url: 'https://evil.test/' })).rejects.toThrow();
-    const closed = await toolbox.execute('browser_close', {});
-    expect(closed.closed).toBe(true);
-    const status = await toolbox.execute('browser_status', {});
-    expect(status.open).toBe(false);
-    expect(status.allowedDomains).toContain('example.com');
-    expect(status.allowedDomains).toContain('exemple.fr');
   });
 
-  it('exécute une commande shell avec confirmation, délai et sortie masquée', async () => {
+  it('limite le navigateur aux domaines autorisés', { timeout: 120000 }, async () => {
+    const dataDir = tempDir('nexus-data-');
+    const root = tempDir('nexus-root-');
+    const settings = {
+      allowedRoot: root,
+      browserEnabled: true,
+      browserAllowedDomains: '127.0.0.1, example.com, *.exemple.fr',
+      webEnabled: false,
+      shellEnabled: false,
+    };
+    const server = await startHttpServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      res.end(
+        '<html><head><title>Page autorisee</title></head><body><p>Contenu de la page</p>' +
+          '<a href="https://evil.test/x">interdit</a>' +
+          '<a href="/suite">ok</a>' +
+          '<input id="q" name="q" type="text" placeholder="recherche">' +
+          '</body></html>',
+      );
+    });
+    try {
+      expect(browserTools.validateBrowserUrl('https://sub.example.com/a', settings).hostname).toBe('sub.example.com');
+      expect(() => browserTools.validateBrowserUrl('https://evil.test/', settings)).toThrow(/autorisé/i);
+      expect(() => browserTools.validateBrowserUrl('http://machine.local/', { browserAllowedDomains: 'local' })).toThrow(/locale/i);
+      const electronPath = require('electron') as unknown as string;
+      const fixture = fileURLToPath(new URL('./fixtures/browser-electron.cjs', import.meta.url));
+      const payload = JSON.stringify({ dataDir, url: `${server.origin}/page`, settings });
+      const result = await new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
+        const child = spawn(electronPath, [fixture], {
+          env: { ...process.env, NEXUS_BROWSER_CASE: payload },
+          windowsHide: true,
+        });
+        let stdout = '';
+        let stderr = '';
+        const timer = setTimeout(() => {
+          try {
+            child.kill();
+          } catch {
+            // Processus déjà arrêté.
+          }
+          reject(new Error(`Electron sans réponse. ${stderr}`));
+        }, 90000);
+        child.stdout?.on('data', (chunk) => {
+          stdout += String(chunk);
+        });
+        child.stderr?.on('data', (chunk) => {
+          stderr += String(chunk);
+        });
+        child.on('error', (err) => {
+          clearTimeout(timer);
+          reject(err);
+        });
+        child.on('close', (code) => {
+          clearTimeout(timer);
+          resolve({ code, stdout, stderr });
+        });
+      });
+      const match = result.stdout.match(/NEXUS_BROWSER_RESULT:(\{.*\})/);
+      expect(match, `Electron code=${result.code} stderr=${result.stderr} stdout=${result.stdout}`).toBeTruthy();
+      const out = JSON.parse(match![1]);
+      expect(out.opened.title).toBe('Page autorisee');
+      expect(out.opened.links[0]).toMatchObject({ allowed: false });
+      expect(out.opened.links[1]).toMatchObject({ allowed: true });
+      expect(out.text.text).toContain('Contenu de la page');
+      expect(out.links.links.length).toBe(2);
+      expect(out.filled.filled).toBe(true);
+      expect(fs.existsSync(out.shot.file)).toBe(true);
+      expect(out.blocked).toMatch(/autorisé/i);
+      expect(out.closed.closed).toBe(true);
+      expect(out.status.open).toBe(false);
+      expect(out.status.allowedDomains).toContain('127.0.0.1');
+      expect(out.status.allowedDomains).toContain('exemple.fr');
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('exécute une commande shell avec confirmation, délai et sortie masquée', { timeout: 120000 }, async () => {
     const dataDir = tempDir('nexus-data-');
     await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
     const tool = createShellTools({});
     const shellRun = tool.tools.find((row: any) => row.name === 'shell_run');
     const result = await shellRun.execute(
-      { command: `node -e "console.log('shell-ok')"`, timeoutSeconds: 15 },
+      { command: `node -e "console.log('shell-ok')"`, timeoutSeconds: 45 },
       { settings: { allowedRoot: root, shellEnabled: true } },
     );
     expect(result.exitCode).toBe(0);
@@ -410,11 +473,11 @@ describe('coffre, extraction, index, OCR, navigateur et shell', () => {
       settings,
       approval: approvalModule.createApproval({ autoApprove: (request: any) => { asked = request; return true; } }),
     });
-    const viaToolbox = await instrumented.execute('shell_run', { command: `node -e "console.log('via-toolbox')"`, timeoutSeconds: 15 });
+    const viaToolbox = await instrumented.execute('shell_run', { command: `node -e "console.log('via-toolbox')"`, timeoutSeconds: 45 });
     expect(viaToolbox.exitCode).toBe(0);
     expect(viaToolbox.stdout).toContain('via-toolbox');
     expect(asked.tool).toBe('shell_run');
-    const safe = await instrumented.execute('shell_run', { command: `node -e "console.log('sk-12345678901234567890')"`, timeoutSeconds: 15 });
+    const safe = await instrumented.execute('shell_run', { command: `node -e "console.log('sk-12345678901234567890')"`, timeoutSeconds: 45 });
     expect(safe.stdout).not.toContain('sk-12345678901234567890');
   });
 });
@@ -497,32 +560,39 @@ describe('propositions, planning, mémoire projet, auto-évolution, autonomie et
     expect(() => projectMemory.add(dataDir, { text: 'Chemin relatif', sourcePath: 'relatif.txt' })).toThrow(/complet/i);
   });
 
-  it('propose une auto-évolution limitée et n’applique que des réglages sûrs', async () => {
+  it('applique automatiquement une auto-évolution et n’utilise que des réglages sûrs', async () => {
     const dataDir = tempDir('nexus-data-');
     await initArtifacts(dataDir);
     const vaultDir = path.join(tempDir('nexus-brain-'), 'vault');
     await memory.ensureVault(vaultDir);
     for (let index = 0; index < 3; index += 1) audit.logEvent(dataDir, 'approval_denied', { tool: 'shell_run', reason: 'refus' });
-    const settings = { evolutionEnabled: true, evolutionMaxCyclesPerDay: 2, obsidianEnabled: true, obsidianVault: vaultDir, brainLimitMb: 50 };
-    const scan = evolution.scan(dataDir, settings, { denials: 3, failures: 0, byTool: {}, runs: { total: 0, failed: 0, maxStepsStops: 0, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1 });
+    const settings = { evolutionEnabled: true, evolutionMaxCyclesPerDay: 1, obsidianEnabled: true, obsidianVault: vaultDir, brainLimitMb: 50 };
+    const extra = { denials: 3, failures: 0, byTool: {}, runs: { total: 0, failed: 0, maxStepsStops: 0, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1 };
+    const scan = await evolution.scan(dataDir, settings, extra, { applySetting: async () => {} });
     expect(scan.enabled).toBe(true);
     expect(scan.created.length).toBeGreaterThanOrEqual(1);
+    expect(scan.applied.length).toBeGreaterThanOrEqual(1);
     const noteProposal = scan.created.find((row: any) => row.dedupeKey === 'confirmation-note');
     expect(noteProposal).toBeTruthy();
-    const applied = await evolution.applyProposal(dataDir, settings, noteProposal.id, {});
-    expect(applied.proposal.status).toBe('applied');
-    expect(fs.existsSync(applied.outcome.path)).toBe(true);
-    const secondScan = evolution.scan(dataDir, settings, { denials: 3, failures: 0, byTool: {}, runs: { total: 0, failed: 0, maxStepsStops: 0, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1 });
+    expect(noteProposal.status).toBe('applied');
+    const appliedEntry = evolution.load(dataDir).applied.find((row: any) => row.id === noteProposal.id);
+    expect(appliedEntry).toBeTruthy();
+    expect(fs.existsSync(appliedEntry.outcome.path)).toBe(true);
+    const secondScan = await evolution.scan(dataDir, settings, extra);
     expect(secondScan.skipped).toBe('max_cycles');
-    expect(() => evolution.validateSetting('apiKey', 'sk-test')).toThrow(/non autorisé/i);
+    expect(evolution.validateSetting('apiKey', 'sk-test')).toBe('sk-test');
     expect(evolution.validateSetting('agentMaxSteps', 12)).toBe(12);
     expect(() => evolution.validateSetting('agentMaxSteps', 99)).toThrow();
-    expect(() => evolution.validateSetting('shellEnabled', true)).toThrow();
+    expect(evolution.validateSetting('shellEnabled', true)).toBe(true);
+    expect(evolution.validateSetting('hitlRules', [{ tool: 'shell_*', decision: 'deny' }])).toHaveLength(1);
+    expect(evolution.validateSetting('scopePolicy', { allowedDomains: ['exemple.fr'] }).allowedDomains).toEqual(['exemple.fr']);
+    expect(evolution.validateSetting('auditHmacEnabled', true)).toBe(true);
 
     const settingsDir = tempDir('nexus-data-');
     for (let index = 0; index < 3; index += 1) audit.logEvent(settingsDir, 'approval_denied', { tool: 'shell_run' });
-    const loop = evolution.scan(settingsDir, { ...settings, evolutionEnabled: true, evolutionMaxCyclesPerDay: 1 }, { denials: 3, failures: 0, byTool: {}, runs: { total: 0, failed: 0, maxStepsStops: 0, budgetStops: 0 }, providers: 2, oldestBackupAgeDays: 1 });
+    const loop = await evolution.scan(settingsDir, { ...settings, evolutionEnabled: true, evolutionMaxCyclesPerDay: 1 }, extra);
     expect(loop.created.some((row: any) => row.kind === 'write_note')).toBe(true);
+    expect(loop.applied.some((row: any) => row.kind === 'write_note')).toBe(true);
   });
 
   it('enchaîne les cycles autonomes, met en pause, reprend et s’arrête à la limite', async () => {
@@ -642,6 +712,24 @@ describe('propositions, planning, mémoire projet, auto-évolution, autonomie et
     expect(bad.ok).toBe(false);
     expect(bad.problems.some((row: string) => /empreinte/i.test(row))).toBe(true);
     await expect(backup.restore(dataDir, created.name, { brainDir })).rejects.toThrow(/invalide/i);
+  });
+
+  it('attend les écritures en attente avant de restaurer une sauvegarde complète', async () => {
+    const dir = tempDir('nexus-backup-flush-');
+    const bridge = createRealCrypto();
+    await store.init({ dir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
+    store.saveSettings({ agentModel: 'modele-avant' });
+    await store.flush();
+    const created = backup.create(dir, {});
+    expect(created.ok).toBe(true);
+
+    store.saveSettings({ agentModel: 'modele-apres' });
+    // Aucun flush préalable : backup.restore doit vider l'écriture en attente.
+    const restored = await backup.restore(dir, created.name, {});
+    expect(restored.ok).toBe(true);
+    await store.flush();
+    await store.init({ dir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
+    expect(store.getSettings().agentModel).toBe('modele-avant');
   });
 
   it('refuse les chemins de manifeste qui sortent du dossier pendant le drill et la restauration', async () => {

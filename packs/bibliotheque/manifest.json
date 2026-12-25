@@ -1,0 +1,193 @@
+{
+  "format": 1,
+  "id": "bibliotheque-free-programming-books",
+  "title": "Bibliothèque libre free-programming-books",
+  "repository": "https://github.com/EbookFoundation/free-programming-books",
+  "commit": "43334dd3fcb0f13018bbada1c07f2e852d0b6a57",
+  "importedAt": "2026-12-19",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "attribution": "Ebook Foundation et les contributeurs de free-programming-books, licence CC BY 4.0, modifié pour NEXUS-01.",
+  "sourceReadOnly": true,
+  "cards": [
+    {
+      "id": "index",
+      "title": "Index de la bibliothèque",
+      "description": "Mode d’emploi, attribution CC BY 4.0, recherche dans les fiches et dans l’index documentaire.",
+      "file": "00_INDEX.md",
+      "chars": 2489,
+      "entries": 0
+    },
+    {
+      "id": "01_livres-fr-1",
+      "title": "Livres en français",
+      "description": "Livres gratuits ou à prix libre pour apprendre un langage ou un sujet informatique en français.",
+      "file": "01_livres-fr-1.md",
+      "chars": 11194,
+      "entries": 64,
+      "heading": "Bibliothèque — Livres en français"
+    },
+    {
+      "id": "01_livres-fr-2",
+      "title": "Livres en français — partie 2",
+      "description": "Livres gratuits ou à prix libre pour apprendre un langage ou un sujet informatique en français. (suite)",
+      "file": "01_livres-fr-2.md",
+      "chars": 5365,
+      "entries": 31,
+      "heading": "Bibliothèque — Livres en français (suite)"
+    },
+    {
+      "id": "02_cours-fr",
+      "title": "Cours en français",
+      "description": "Cours, vidéos et tutoriels en français pour pratiquer le code, les bases de données et l’administration.",
+      "file": "02_cours-fr.md",
+      "chars": 8117,
+      "entries": 57,
+      "heading": "Bibliothèque — Cours en français"
+    },
+    {
+      "id": "03_podcasts-fr",
+      "title": "Podcasts et screencasts en français",
+      "description": "Podcasts et screencasts en français pour la veille et les discussions techniques.",
+      "file": "03_podcasts-fr.md",
+      "chars": 1888,
+      "entries": 12,
+      "heading": "Bibliothèque — Podcasts et screencasts en français"
+    }
+  ],
+  "sources": [
+    {
+      "file": "free-programming-books-langs.md",
+      "title": "Livres anglais par langage",
+      "description": "Liste anglaise des livres gratuits classés par langage de programmation."
+    },
+    {
+      "file": "free-programming-books-subjects.md",
+      "title": "Livres anglais par sujet",
+      "description": "Livres gratuits classés par sujet : IA, sécurité, algorithmes, systèmes, réseaux."
+    },
+    {
+      "file": "free-courses-en.md",
+      "title": "Cours en anglais",
+      "description": "Cours et formations gratuits en anglais."
+    },
+    {
+      "file": "free-programming-cheatsheets.md",
+      "title": "Antisèches",
+      "description": "Antisèches et références courtes pour développeurs."
+    },
+    {
+      "file": "free-programming-interactive-tutorials-en.md",
+      "title": "Tutoriels interactifs",
+      "description": "Tutoriels pratiques interactifs en anglais."
+    },
+    {
+      "file": "free-programming-playgrounds.md",
+      "title": "Terrains de jeu",
+      "description": "Bacs à sable en ligne pour expérimenter sans installation."
+    },
+    {
+      "file": "problem-sets-competitive-programming.md",
+      "title": "Problèmes d’algorithmique",
+      "description": "Ensembles de problèmes pour s’entraîner en algorithmique."
+    }
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "role": "licence",
+      "bytes": 18658,
+      "sha256": "f5b745ef98087f531e719ee8ca6a96809444573ecc7173c6fa68eaad39b3cc3f"
+    },
+    {
+      "path": "NOTICE.md",
+      "role": "attribution",
+      "bytes": 1190,
+      "sha256": "b71d3db8d52e74107c79a5957f48036ac138b0a2bf550af65faad029341001e3"
+    },
+    {
+      "path": "fiches/00_INDEX.md",
+      "role": "fiche-compacte",
+      "bytes": 2566,
+      "sha256": "0d59c5ec95e49a133dff650d693f06c1c5810b491805431e9bf93393ca3750a9"
+    },
+    {
+      "path": "fiches/01_livres-fr-1.md",
+      "role": "fiche-compacte",
+      "bytes": 11396,
+      "sha256": "304b91c51960cf4993e9c4de88e6969c0846c30bf844a5ed75023642f015ac13"
+    },
+    {
+      "path": "fiches/01_livres-fr-2.md",
+      "role": "fiche-compacte",
+      "bytes": 5482,
+      "sha256": "b4eb884e6668ccd77f72dc7be35c23d634eb82403ec5aecfd7a23435d6ad08d0"
+    },
+    {
+      "path": "fiches/02_cours-fr.md",
+      "role": "fiche-compacte",
+      "bytes": 8286,
+      "sha256": "0143a3a89b2abe10bee570fa890e889a4797a88cd0c659902b58d60ed2905375"
+    },
+    {
+      "path": "fiches/03_podcasts-fr.md",
+      "role": "fiche-compacte",
+      "bytes": 1947,
+      "sha256": "5e9121cce8bd9ed8fa251876775041df28772bd0a4d77a1e21fb76afc22840ea"
+    },
+    {
+      "path": "sources/free-courses-en.md",
+      "role": "source-indexable",
+      "bytes": 174802,
+      "sha256": "499695bcd555ad117776c4fb53b9be74c0239f55f98217f3ada24ee825634dea"
+    },
+    {
+      "path": "sources/free-programming-books-langs.md",
+      "role": "source-indexable",
+      "bytes": 202973,
+      "sha256": "a769e7e0f8071e3811297a1312c930cf6fbeeec1b0d2aae518fd11001b92c352"
+    },
+    {
+      "path": "sources/free-programming-books-subjects.md",
+      "role": "source-indexable",
+      "bytes": 112598,
+      "sha256": "0f2108aa3084c9408a6687b256bb5247edee46a7d56340fedc7cd6b55ef358e6"
+    },
+    {
+      "path": "sources/free-programming-cheatsheets.md",
+      "role": "source-indexable",
+      "bytes": 41117,
+      "sha256": "01b293750ec27a10f2b304f29bc625321aa3be42fc96ce3093ca69114a561e3e"
+    },
+    {
+      "path": "sources/free-programming-interactive-tutorials-en.md",
+      "role": "source-indexable",
+      "bytes": 22236,
+      "sha256": "90fe7fab43f6bf1b3db90e0805089d415dc7c2928be3357674be8404ca5d5ee1"
+    },
+    {
+      "path": "sources/free-programming-playgrounds.md",
+      "role": "source-indexable",
+      "bytes": 13529,
+      "sha256": "417df9459afea86e4a2d3463d2d94cb4c7911206c9fcb7ab2642ab487a520163"
+    },
+    {
+      "path": "sources/problem-sets-competitive-programming.md",
+      "role": "source-indexable",
+      "bytes": 8675,
+      "sha256": "663b9336d971205f02d12e4702e45831b868236a6b76786b8b8752af19d1b174"
+    },
+    {
+      "path": "app/commandes/ressource.md",
+      "role": "ressource-app",
+      "bytes": 645,
+      "sha256": "2b2db190431328ea0905d9fa8791ac35b1ae05e2bb46a117dc6e222928a8073c"
+    },
+    {
+      "path": "app/competences/bibliotheque-ressources.md",
+      "role": "ressource-app",
+      "bytes": 891,
+      "sha256": "5bea0e29c68e35636e5be7f030d835c0a75c4706ef888ebb2d17863ca34cbb44"
+    }
+  ]
+}

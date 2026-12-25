@@ -1,0 +1,146 @@
+{
+  "manifestVersion": 1,
+  "packVersion": "1.0.0",
+  "id": "umami",
+  "title": "Pack Umami",
+  "license": "MIT",
+  "attribution": "Adaptation française des méthodes d’analyse d’Umami (github.com/umami-software/umami), commit 71b7be542490e6b7b342e4cf6873af592fbc1833, version 3.5.1, Copyright (c) 2022 Umami Software, Inc., licence MIT. Markdown seul, sans tracker ni serveur, source distincte de l’auto-évolution, aucun outil ni droit nouveau.",
+  "items": [
+    {
+      "kind": "skill",
+      "file": "skills/attribution-et-valeur.md",
+      "name": "attribution-et-valeur",
+      "title": "Attribution et valeur : premier clic, dernier clic, revenus et limites",
+      "description": "À utiliser pour analyser l’attribution ou les revenus. Cadre les modèles premier clic et dernier clic, les devises, les remboursements et l’ARPU, sans surinterpréter un chiffre ni collecter de paiement.",
+      "chars": 2243,
+      "sha256": "68197ff9b0d25810df55511f315b9ad37714d1ea3190510949e8d8102a894b5c"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/entonnoirs-et-objectifs.md",
+      "name": "entonnoirs-et-objectifs",
+      "title": "Entonnoirs et objectifs : mesurer une conversion sans se tromper",
+      "description": "À utiliser pour définir un objectif ou analyser un entonnoir. Relie pages et événements, précise la fenêtre et le mode strict, identifie les abandons et distingue preuve et hypothèse.",
+      "chars": 2150,
+      "sha256": "888f3c8b9d025f4bf8b4e53c581323d493452f59edb27a7b8ec62abce24c1e9f"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/evenements-et-proprietes.md",
+      "name": "evenements-et-proprietes",
+      "title": "Événements et propriétés : nommer peu, mesurer juste",
+      "description": "À utiliser pour définir un plan d’événements et de propriétés. Impose des noms stables, des dimensions bornées et aucune donnée personnelle, avec des exemples d’événements personnalisés sans télémétrie cachée.",
+      "chars": 2263,
+      "sha256": "db112e8d394be15603be0e83e838c3e5923c8f721b87ef41479d5efba41d3355"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/mesure-sans-cookies.md",
+      "name": "mesure-sans-cookies",
+      "title": "Mesure sans cookies : respecter la vie privée et la confiance",
+      "description": "À utiliser pour cadrer une mesure d’audience respectueuse de la vie privée. Distingue consentement, signaux de respect, pseudonymisation et limites, sans tracker ni stockage local de session dans NEXUS-01.",
+      "chars": 2441,
+      "sha256": "5332a59b963228c4c81ca522a2ebf651e54be45d73ca25bb2f3777e4fa501f19"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/methode-umami.md",
+      "name": "methode-umami",
+      "title": "Méthode Umami : mesurer sans cookies et sans serveur",
+      "description": "Point d’entrée du pack Umami adapté à NEXUS-01. Guide une analyse d’audience respectueuse de la vie privée à partir de données fournies ou déclarées, sans tracker, sans collecte ni serveur.",
+      "chars": 2901,
+      "sha256": "3f12a9d46e68be656803d8454db0e5813a65edb2e95546eff9c163ffac1f636b"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/parcours-et-sessions.md",
+      "name": "parcours-et-sessions",
+      "title": "Parcours et sessions : entrées, sorties et étapes utiles",
+      "description": "À utiliser pour analyser des sessions ou des parcours. Définit les fenêtres, distingue rebond et sortie, lit les parcours déclarés et évite de confondre corrélation et causalité.",
+      "chars": 2226,
+      "sha256": "520fc759d92c092751137ae5bf5daca3cd5c53ea81ae3c883348125732707931"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/retention-et-cohortes.md",
+      "name": "retention-et-cohortes",
+      "title": "Rétention et cohortes : observer le retour sans pister les personnes",
+      "description": "À utiliser pour analyser la rétention ou comparer des cohortes. Explique les fenêtres d’observation, les petits effectifs et la pseudonymisation, sans suivi individuel ni identifiant persistant.",
+      "chars": 2123,
+      "sha256": "8ca75db371e7f321f24c6db6cfb958f2e64c8a1e5588aa9c2e33ade99c69a47a"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/tableaux-de-bord-et-gouvernance.md",
+      "name": "tableaux-de-bord-et-gouvernance",
+      "title": "Tableaux de bord et gouvernance : montrer peu, partager sûrement",
+      "description": "À utiliser pour concevoir un tableau de bord ou encadrer l’accès aux analyses. Relie questions, filtres, segments, annotations et droits, avec partage assaini et conservation minimale.",
+      "chars": 2336,
+      "sha256": "23468c213597225a8c45878ac63d3d5e0c7471e850d35dd004e0b2067940ea18"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/trafic-et-sources.md",
+      "name": "trafic-et-sources",
+      "title": "Trafic et sources : pages, référents et campagnes UTM",
+      "description": "À utiliser pour lire les pages vues, sources de trafic, référents et campagnes UTM. Normalise les libellés, sépare direct et référent inconnu, et évite les conclusions hâtives sur l’acquisition.",
+      "chars": 2343,
+      "sha256": "c863f31e9f83cc1aa7d45c86a6893261db8ef185b6177b3b147005b7e0decf51"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/web-vitals-et-qualite.md",
+      "name": "web-vitals-et-qualite",
+      "title": "Web Vitals et qualité : vitesse réelle et erreurs sans fuite de secrets",
+      "description": "À utiliser pour analyser les Web Vitals ou des erreurs JavaScript. Cadre LCP, INP, CLS, FCP et TTFB, sépare terrain et laboratoire et impose le masquage des données sensibles.",
+      "chars": 2057,
+      "sha256": "62ab79507fe2c28c5e0fc22fc5447f9360f77359af87de486ca871d5d5b352c1"
+    },
+    {
+      "kind": "command",
+      "file": "commands/umami-audit.md",
+      "name": "umami-audit",
+      "title": "/umami-audit",
+      "description": "Audit Umami : contrôler la qualité et la vie privée d’un dispositif de mesure ou d’un export, sans collecter ni modifier de page.",
+      "chars": 669,
+      "sha256": "c0cc5c92b93313fb446b93d2ee1ae6ab7229547d35f1cf7a125c251c8caf343e"
+    },
+    {
+      "kind": "command",
+      "file": "commands/umami-entonnoir.md",
+      "name": "umami-entonnoir",
+      "title": "/umami-entonnoir",
+      "description": "Entonnoir Umami : cadrer un objectif et un parcours, calculer les passages fournis et identifier l’étape à vérifier sans surinterpréter.",
+      "chars": 620,
+      "sha256": "14949499a0a66319cae4760c00d3784e37f89f80fcefe0fb98ed2eac9b1c2f39"
+    },
+    {
+      "kind": "command",
+      "file": "commands/umami-parcours.md",
+      "name": "umami-parcours",
+      "title": "/umami-parcours",
+      "description": "Parcours Umami : analyser sessions, rétention, cohortes et attribution avec des effectifs visibles et des limites de preuve.",
+      "chars": 677,
+      "sha256": "52be17969df4819139090ed941855a6e1b5d437f02acba6527944c7f459086d9"
+    },
+    {
+      "kind": "command",
+      "file": "commands/umami-plan.md",
+      "name": "umami-plan",
+      "title": "/umami-plan",
+      "description": "Plan de mesure Umami : définir questions, événements, propriétés, sources, objectifs et règles de vie privée sans installer de tracker.",
+      "chars": 663,
+      "sha256": "80ef311e474785f15541600486585c6b61110f44591b294701d3c521a89b62aa"
+    },
+    {
+      "kind": "command",
+      "file": "commands/umami-rapport.md",
+      "name": "umami-rapport",
+      "title": "/umami-rapport",
+      "description": "Rapport Umami : transformer les mesures en synthèse claire avec priorités, qualité des données, Web Vitals, gouvernance et preuves.",
+      "chars": 673,
+      "sha256": "38378e4b459a562683ffd81a728b4596eb9257b931033907e2cd72dc9dfcdfc0"
+    }
+  ],
+  "count": 15
+}

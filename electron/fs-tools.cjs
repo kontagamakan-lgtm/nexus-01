@@ -633,7 +633,7 @@ function createFsTools(options = {}) {
     },
     {
       name: 'fs_convert',
-      description: 'Extrait le texte d’un fichier PDF, DOCX ou XLSX du dossier autorisé.',
+      description: 'Extrait le texte d’un fichier du dossier autorisé (PDF, DOCX, PPTX, XLSX, XLS, MSG, EPUB, HTML, CSV, JSON, XML, ZIP, images ; MarkItDown optionnel).',
       parameters: {
         type: 'object', additionalProperties: false, required: ['path'],
         properties: { path: { type: 'string', maxLength: 500 }, maxChars: { type: 'integer', minimum: 500, maximum: 60000 } },
@@ -641,7 +641,10 @@ function createFsTools(options = {}) {
       readOnly: true, dangerous: false, sensitive: false, network: false, replay: true, scope: 'files',
       async execute(args, ctx) {
         const { root, target } = resolve(ctx, args.path, { mustExist: true });
-        const result = extract.extractText(target, { maxChars: Math.max(500, Math.min(60000, Number(args.maxChars) || 16000)) });
+        const result = await extract.extractTextAsync(target, {
+          maxChars: Math.max(500, Math.min(60000, Number(args.maxChars) || 16000)),
+          allowedRoot: root,
+        });
         return { path: displayPath(root, target), extension: result.extension, chars: result.chars, truncated: result.truncated, text: result.text };
       },
     },

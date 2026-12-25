@@ -9,7 +9,7 @@ permissions:
 jobs:
   analyze:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     env:
       ARTIFACT_PATH: release/win-unpacked/resources/app.asar
     steps:
@@ -25,9 +25,9 @@ jobs:
             printf 'directory_win=%s\n' "${directory_win}"
           } >> "${GITHUB_OUTPUT:?}"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.22.1
           cache: npm
@@ -55,10 +55,14 @@ jobs:
         shell: bash
         env:
           REPORT_DIR: ${{ steps.reports.outputs.directory }}
+          NODE_OPTIONS: --max-old-space-size=6144
+          REA_JAVASCRIPT_MEMBER_MUTATION_ALIAS_STATES: "1048576"
         run: |
           set +e
           target="$(cygpath -w "$(cygpath -u "${GITHUB_WORKSPACE:?}")/${ARTIFACT_PATH}")"
           rea analyze-javascript-application "${target}" --json --full-output --detail complete \
+            --max-heap-mb 4096 \
+            --analysis-timeout-ms 900000 \
             > "${REPORT_DIR}/analysis.json" 2> "${REPORT_DIR}/analysis.stderr"
           status=$?
           set -e
@@ -67,7 +71,7 @@ jobs:
 
       - name: Envoyer les rapports disponibles, même après un échec
         if: ${{ always() && steps.reports.outputs.directory_win != '' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rea-analysis
           path: ${{ steps.reports.outputs.directory_win }}

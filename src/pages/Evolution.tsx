@@ -3,11 +3,13 @@ import {
   Atom,
   Dna,
   FlaskConical,
+  Lightbulb,
   LoaderCircle,
   TrendingDown,
   TrendingUp,
   TriangleAlert,
 } from 'lucide-react';
+import EvolutionMap3D from '../components/EvolutionMap3D';
 import FitnessChart from '../components/FitnessChart';
 import { useToast } from '../components/toast-context';
 import {
@@ -17,6 +19,20 @@ import {
 } from '../lib/constants';
 import { api, errorMessage } from '../lib/ipc';
 import type { EventRow, StatsPayload } from '../lib/types';
+
+const MUTATION_LABELS: Record<string, string> = {
+  mutation: 'Changement',
+  recombinaison: 'Mélange',
+  crossover: 'Mélange',
+  extinction: 'Mis de côté',
+  genesis: 'Réintégré',
+  generation: 'Cycle',
+  meta: 'Réglage NEXUS',
+  exploration: 'Essai libre',
+  selection: 'Aucun changement',
+  task: 'Tâche',
+  cad: 'Dessin 3D',
+};
 
 export default function Evolution() {
   const { push } = useToast();
@@ -101,7 +117,11 @@ export default function Evolution() {
             <p className="text-[11px] font-semibold uppercase tracking-widest text-ink-dim">
               Fitness global
             </p>
-            <p className="mt-1 flex items-baseline gap-1 font-mono text-5xl font-bold tabular-nums">
+            <p className="mt-1 max-w-sm text-xs leading-relaxed text-ink-dim">
+              La note globale des modèles actifs, sur 100. Plus le chiffre est haut, mieux les
+              modèles travaillent.
+            </p>
+            <p className="mt-2 flex items-baseline gap-1 font-mono text-5xl font-bold tabular-nums">
               {state ? state.fitness.toFixed(1) : '-'}
               <span className="text-xl font-semibold text-ink-dim">%</span>
             </p>
@@ -129,28 +149,79 @@ export default function Evolution() {
               <dd className="mt-0.5 font-mono text-sm font-semibold">
                 {state ? `G${state.generation}` : '-'}
               </dd>
-              <dd className="text-[11px] text-ink-dim">{gens.length} cycle(s)</dd>
+              <dd className="text-[11px] text-ink-dim">
+                {state?.generation ?? 0} cycle(s) déjà faits
+              </dd>
             </div>
             <div>
               <dt className="text-ink-dim">Mutation</dt>
               <dd className="mt-0.5 font-mono text-sm font-semibold">
                 {genome ? genome.mutation_rate.toFixed(2) : '-'}
               </dd>
-              <dd className="text-[11px] text-ink-dim">
-                croisement {genome ? genome.crossover_rate.toFixed(2) : '-'}
-              </dd>
+              <dd className="text-[11px] text-ink-dim">taille des changements</dd>
             </div>
             <div>
               <dt className="text-ink-dim">Sélection</dt>
               <dd className="mt-0.5 font-mono text-sm font-semibold">
                 {genome ? (SELECTION_LABELS[genome.selection] ?? genome.selection) : '-'}
               </dd>
-              <dd className="text-[11px] text-ink-dim">
-                exploration {genome ? Number(genome.exploration).toFixed(2) : '-'}
-              </dd>
+              <dd className="text-[11px] text-ink-dim">façon de choisir les modèles</dd>
             </div>
           </dl>
         </div>
+      </section>
+
+      <section
+        className="rounded-2xl border border-line bg-panel p-5 sm:p-6"
+        aria-labelledby="evolution-guide-title"
+      >
+        <h2 id="evolution-guide-title" className="flex items-center gap-2 text-base font-semibold">
+          <Lightbulb className="h-5 w-5 text-neon" aria-hidden="true" /> Comprendre en langage simple
+        </h2>
+        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-dim">
+          Imagine plusieurs amis qui répondent à tes questions. NEXUS note chaque réponse, puis
+          améliore petit à petit sa façon de choisir les réponses. C'est ça, l'évolution.
+        </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl border border-line bg-panel-2 p-4">
+            <h3 className="text-sm font-semibold text-neon">Fitness = la note</h3>
+            <p className="mt-1 text-xs leading-relaxed text-ink-dim">
+              C'est la moyenne des notes des modèles actifs, sur 100. Par exemple, 80 % veut dire
+              que les modèles réussissent bien leur travail en ce moment. Plus le chiffre monte,
+              mieux c'est.
+            </p>
+          </div>
+          <div className="rounded-xl border border-line bg-panel-2 p-4">
+            <h3 className="text-sm font-semibold text-neon">Cycle = un tour d'entraînement</h3>
+            <p className="mt-1 text-xs leading-relaxed text-ink-dim">
+              Quand tu cliques sur « Déclencher un cycle », NEXUS regarde les notes, change un ou
+              deux réglages, puis enregistre le résultat. Chaque tour crée une nouvelle génération.
+            </p>
+          </div>
+          <div className="rounded-xl border border-line bg-panel-2 p-4">
+            <h3 className="text-sm font-semibold text-neon">Mutation = un petit changement</h3>
+            <p className="mt-1 text-xs leading-relaxed text-ink-dim">
+              NEXUS modifie légèrement un réglage d'un modèle. Le « poids » est sa chance d'être
+              choisi pour répondre : un bon modèle gagne un peu de poids, un modèle moins bon en
+              perd. NEXUS peut aussi changer un peu sa « température », qui rend les réponses plus
+              ou moins libres. Parfois, NEXUS ajuste aussi ses propres règles : c'est une
+              méta-mutation.
+            </p>
+          </div>
+          <div className="rounded-xl border border-line bg-panel-2 p-4">
+            <h3 className="text-sm font-semibold text-neon">Génération = une photo du résultat</h3>
+            <p className="mt-1 text-xs leading-relaxed text-ink-dim">
+              Chaque génération garde la note (fitness) et la liste des changements. Le graphique
+              montre si les notes montent ou descendent d'un cycle à l'autre. Un modèle vraiment
+              faible peut être mis de côté (quarantaine), mais NEXUS garde toujours au moins deux
+              modèles actifs.
+            </p>
+          </div>
+        </div>
+        <p className="mt-3 text-xs text-ink-dim">
+          Tout reste sur cet ordinateur. Un cycle ne supprime aucun modèle et ne modifie pas les
+          réponses déjà enregistrées.
+        </p>
       </section>
 
       <section className="rounded-2xl border border-line bg-panel p-6">
@@ -161,13 +232,14 @@ export default function Evolution() {
               d'optimisation
             </h2>
             <p className="mt-1 max-w-xl text-sm text-ink-dim">
-              Un cycle calcule la fitness pondérée, ajuste des poids et des températures (utilisées
-              même en mode expert), met en quarantaine un modèle faible et fait dériver le génome.
-              Chaque changement est écrit dans les données.
+              Un cycle, c'est un tour de réglage. NEXUS calcule la note globale, change légèrement
+              le poids ou la température de quelques modèles, met de côté un modèle vraiment faible
+              si besoin, puis garde une trace de tout ce qu'elle a changé.
             </p>
             {scored.length === 0 && (
               <p className="mt-2 text-xs text-amber-200">
-                Aucun modèle n'a encore de score : lancez au moins une tâche dans la Console.
+                Aucun modèle n'a encore de note : lancez d'abord une tâche dans la Console. Sans
+                note, NEXUS ne sait pas quoi améliorer.
               </p>
             )}
           </div>
@@ -199,8 +271,9 @@ export default function Evolution() {
                 <span
                   className="mt-0.5 shrink-0 rounded bg-panel-2 px-1.5 py-0.5 font-mono text-[11px] uppercase"
                   style={{ color: MUT_COLORS[event.type] ?? '#94a3b8' }}
+                  title={event.type}
                 >
-                  {event.type}
+                  {MUTATION_LABELS[event.type] ?? event.type}
                 </span>
                 <span className="min-w-0 text-ink">{event.description}</span>
               </li>
@@ -209,36 +282,51 @@ export default function Evolution() {
         )}
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-5">
-        <section className="rounded-2xl border border-line bg-panel p-5 lg:col-span-3">
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-ink-dim">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+        <section className="min-w-0 rounded-2xl border border-line bg-panel p-5 lg:col-span-3">
+          <h2 className="mb-1 text-xs font-semibold uppercase tracking-widest text-ink-dim">
             Fitness par génération
           </h2>
+          <p className="mb-3 text-xs text-ink-dim">
+            Chaque point est la note d'un cycle. Si la ligne monte, les réglages s'améliorent.
+          </p>
           <FitnessChart data={gens} />
         </section>
 
-        <section className="rounded-2xl border border-line bg-panel p-5 lg:col-span-2">
+        <section className="min-w-0 rounded-2xl border border-line bg-panel p-5 lg:col-span-2">
           <h2 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-ink-dim">
             <Atom className="h-4 w-4 text-neon" aria-hidden="true" /> Génome actuel
           </h2>
           {genome ? (
-            <pre className="overflow-x-auto rounded-xl bg-panel-2 p-4 font-mono text-xs leading-relaxed text-neon">
+            <pre
+              tabIndex={0}
+              aria-label="Génome actuel au format JSON"
+              className="overflow-x-auto rounded-xl bg-panel-2 p-4 font-mono text-xs leading-relaxed text-neon"
+            >
               {JSON.stringify(genome, null, 2)}
             </pre>
           ) : (
             <p className="text-sm text-ink-dim">Génome non initialisé.</p>
           )}
           <p className="mt-3 text-xs leading-relaxed text-ink-dim">
-            Le taux de mutation règle l'amplitude des ajustements. La sélection choisit les modèles
-            à modifier. L'exploration déplace un modèle hors du choix habituel.
+            <strong className="text-ink">En clair :</strong> le génome est le carnet de réglages de
+            NEXUS. Le taux de mutation dit combien elle ose changer les réglages. La sélection dit
+            comment elle choisit les modèles à améliorer. L'exploration lui permet parfois d'essayer
+            un modèle hors du choix habituel.
           </p>
         </section>
       </div>
 
+      <EvolutionMap3D generations={gens} models={stats?.models ?? []} state={state ?? null} />
+
       <section>
-        <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-ink-dim">
+        <h2 className="mb-1 text-xs font-semibold uppercase tracking-widest text-ink-dim">
           Historique des générations
         </h2>
+        <p className="mb-3 text-xs text-ink-dim">
+          Les derniers cycles, du plus récent au plus ancien. Chaque carte montre la note obtenue et
+          les changements du cycle.
+        </p>
         {gens.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-line bg-panel/50 px-6 py-10 text-center text-sm text-ink-dim">
             Aucun cycle pour l'instant.
@@ -258,7 +346,7 @@ export default function Evolution() {
                       GÉNÉRATION {generation.generation}
                     </span>
                     <span className="font-mono text-[11px] text-ink-dim">
-                      {formatDate(generation.created_at)} · pop. {generation.population}
+                      {formatDate(generation.created_at)} · {generation.population} modèle(s)
                     </span>
                   </div>
                   <div className="mb-3 flex items-center gap-3">
@@ -273,7 +361,7 @@ export default function Evolution() {
                     </span>
                   </div>
                   {generation.mutations.length === 0 ? (
-                    <p className="text-xs text-ink-dim">Aucun changement.</p>
+                    <p className="text-xs text-ink-dim">Aucun réglage modifié pendant ce cycle.</p>
                   ) : (
                     <ul className="space-y-1.5">
                       {generation.mutations.map((mutation, index) => (
@@ -284,8 +372,9 @@ export default function Evolution() {
                           <span
                             className="mt-0.5 shrink-0 rounded bg-panel-2 px-1.5 py-0.5 font-mono text-[11px] uppercase"
                             style={{ color: MUT_COLORS[mutation.type] ?? '#94a3b8' }}
+                            title={mutation.type}
                           >
-                            {mutation.type}
+                            {MUTATION_LABELS[mutation.type] ?? mutation.type}
                           </span>
                           <span className="min-w-0">{mutation.detail}</span>
                         </li>

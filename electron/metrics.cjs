@@ -31,16 +31,24 @@ function record(dataDir, entry = {}) {
   const row = {
     id: entry.id || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     kind: entry.kind || 'run',
+    command: entry.command || '',
     ok: entry.ok !== false,
     status: entry.status || (entry.ok === false ? 'failed' : 'completed'),
     model: entry.model || '',
     duration_ms: Math.max(0, Math.round(Number(entry.duration_ms) || 0)),
     tokens: Math.max(0, Math.round(Number(entry.tokens) || 0)),
+    cost_usd: Math.max(0, Number(entry.cost_usd ?? entry.costUsd) || 0),
     calls: Math.max(0, Math.round(Number(entry.calls) || 0)),
     tool_calls: Math.max(0, Math.round(Number(entry.tool_calls) || 0)),
     tool_errors: entry.tool_errors && typeof entry.tool_errors === 'object' ? entry.tool_errors : {},
     context_folds: Math.max(0, Math.round(Number(entry.context_folds) || 0)),
     recoveries: Math.max(0, Math.round(Number(entry.recoveries) || 0)),
+    request_ms: Math.max(0, Math.round(Number(entry.request_ms) || 0)),
+    transport_ms: Math.max(0, Math.round(Number(entry.transport_ms) || 0)),
+    first_token_ms: Math.max(0, Math.round(Number(entry.first_token_ms) || 0)),
+    tool_ms: Math.max(0, Math.round(Number(entry.tool_ms) || 0)),
+    tool_response_ms: Math.max(0, Math.round(Number(entry.tool_response_ms) || 0)),
+    user_return_ms: Math.max(0, Math.round(Number(entry.user_return_ms) || 0)),
     created_at: entry.created_at || new Date().toISOString(),
   };
   try {
@@ -62,6 +70,7 @@ function summarize(rows) {
   const totals = rows.reduce(
     (acc, row) => {
       acc.tokens += row.tokens || 0;
+      acc.cost += Number(row.cost_usd) || 0;
       acc.calls += row.calls || 0;
       acc.duration += row.duration_ms || 0;
       acc.toolCalls += row.tool_calls || 0;
@@ -72,8 +81,13 @@ function summarize(rows) {
       }
       return acc;
     },
-    { tokens: 0, calls: 0, duration: 0, toolCalls: 0, tools: {} },
+    { tokens: 0, cost: 0, calls: 0, duration: 0, toolCalls: 0, tools: {} },
   );
+  const timingKeys = ['request_ms', 'transport_ms', 'first_token_ms', 'tool_ms', 'tool_response_ms', 'user_return_ms'];
+  const timingTotals = Object.fromEntries(timingKeys.map((key) => [key, 0]));
+  for (const row of rows) {
+    for (const key of timingKeys) timingTotals[key] += Number(row[key]) || 0;
+  }
   const toolStats = {};
   for (const row of rows) {
     for (const name of Object.keys(row.tool_errors || {})) {
@@ -87,11 +101,17 @@ function summarize(rows) {
     failed,
     failureRate: total > 0 ? Math.round((failed / total) * 1000) / 1000 : 0,
     tokens: totals.tokens,
+    cost_usd: Math.round(totals.cost * 1e6) / 1e6,
+    avg_cost_usd: total > 0 ? Math.round((totals.cost / total) * 1e6) / 1e6 : 0,
     calls: totals.calls,
     tool_calls: totals.toolCalls,
     avg_duration_ms: total > 0 ? Math.round(totals.duration / total) : 0,
     tool_errors: toolStats,
     models: [...new Set(rows.map((row) => row.model).filter(Boolean))],
+    timings: Object.fromEntries(timingKeys.map((key) => [
+      `avg_${key}`,
+      total > 0 ? Math.round(timingTotals[key] / total) : 0,
+    ])),
   };
 }
 

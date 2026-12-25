@@ -1,0 +1,191 @@
+{
+  "manifestVersion": 1,
+  "packVersion": "1.0.0",
+  "id": "mailflare",
+  "title": "Pack Mailflare",
+  "license": "AGPL-3.0",
+  "attribution": "Adaptation française des méthodes d’organisation et de communication de Mailflare (github.com/coworkinc/mailflare), commit 6bd59fee315775aa9ff8c59474d6c45e390f45d8, version 0.6.5, projet Mailflare de Cowork.inc, licence AGPL-3.0. Markdown seul, sans serveur ni envoi réel, source distincte de l’auto-évolution, aucun outil ni droit nouveau.",
+  "items": [
+    {
+      "kind": "skill",
+      "file": "skills/anti-spam-et-reputation.md",
+      "name": "anti-spam-et-reputation",
+      "title": "Anti-spam et réputation : juger un message sans le supprimer",
+      "description": "À utiliser pour expliquer un score de spam ou réviser un message suspect. Décrit les seuils, les signaux d’authentification, les relations et l’apprentissage, puis produit un avis prudent sans blocage automatique.",
+      "chars": 2684,
+      "sha256": "0dc85332a1e0922ffaf850ee246f4e720cab278b630afd93ff069d0f91156210"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/assistant-ia-et-mcp.md",
+      "name": "assistant-ia-et-mcp",
+      "title": "Assistant IA et MCP : brouillons, droits et approbations humaines",
+      "description": "À utiliser pour encadrer un assistant de messagerie ou une connexion MCP. Explique les lectures limitées, les brouillons relus, les envois approuvés, les fichiers traités et les risques d’injection, sans clé ni réseau.",
+      "chars": 3382,
+      "sha256": "ee79b0a107b8aaf69e4ceaad9211ecd5870fcb658e5261e6ce6d5caa3cc44559"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/calendrier-et-reservation.md",
+      "name": "calendrier-et-reservation",
+      "title": "Calendrier et réservation : événements, fuseaux et disponibilités",
+      "description": "À utiliser pour préparer une réunion, une invitation ou une page de réservation. Cadre dates, fuseaux, récurrence, disponibilités, hôtes et annulation, sans créer d’événement ni envoyer d’invitation.",
+      "chars": 2598,
+      "sha256": "229ab605ce13324d71169a302258606befc3361634ff5f06e14c855b8c9805f8"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/comptes-et-secrets.md",
+      "name": "comptes-et-secrets",
+      "title": "Comptes et secrets : passkeys, double vérification, clés et révocation",
+      "description": "À utiliser pour vérifier la sécurité des accès ou réagir à un secret exposé. Explique passkeys, codes de secours, SSO, mots de passe d’application, clés API et chiffrement, sans demander de secret.",
+      "chars": 3218,
+      "sha256": "61e1f9ff7812f3b4fad6de2ca50272bd24fbf3ba138ee9af45f070ccfd2b4c6c"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/delivrabilite-et-domaines.md",
+      "name": "delivrabilite-et-domaines",
+      "title": "Délivrabilité et domaines : DMARC, MTA-STS, rebonds et suppression",
+      "description": "À utiliser pour analyser l’envoi ou la réception d’un domaine. Explique SPF, DKIM, DMARC, rapports, MTA-STS, TLS et liste de suppression, puis recommande des vérifications sans modifier le DNS.",
+      "chars": 3307,
+      "sha256": "b1cee369754a0ed623458f76342df29317e686114cc2a7b51bc6862ae6a4b44e"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/equipe-et-gouvernance.md",
+      "name": "equipe-et-gouvernance",
+      "title": "Équipe et gouvernance : rôles, boîtes partagées, audit et changements",
+      "description": "À utiliser pour organiser les accès d’une équipe ou encadrer un changement sensible. Traite rôles, boîtes partagées, départs, journaux d’audit, règles de routage et extensions, sans modifier les droits ni l’auto-évolution.",
+      "chars": 3034,
+      "sha256": "915d92dcb5b614853e926245c02cda2929605d83724cc07787d927083dca66c2"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/fichiers-et-partage.md",
+      "name": "fichiers-et-partage",
+      "title": "Fichiers et partage : pièces jointes, liens, rétention et suppression",
+      "description": "À utiliser pour préparer un partage de fichiers ou un nettoyage. Compare pièces jointes et Drive, explique les droits, liens publics, corbeille de 30 jours et limites de suppression, sans aucun transfert réel.",
+      "chars": 2847,
+      "sha256": "bc6b8f96868c4c65c5e9f1b64d33322723435a1e5eef0206b833420c821c3a6f"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/methode-mailflare.md",
+      "name": "methode-mailflare",
+      "title": "Méthode Mailflare : organiser, rédiger et protéger sans serveur",
+      "description": "Point d’entrée du pack Mailflare adapté à NEXUS-01. Guide une communication par courriel et des fichiers sains à partir de contenus fournis, sans serveur, sans envoi réel ni collecte.",
+      "chars": 3027,
+      "sha256": "0d7c0998d806c97106c458322743e3af6e12ce729c7c8c95d42de59e463c2478"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/phishing-et-pieces-jointes.md",
+      "name": "phishing-et-pieces-jointes",
+      "title": "Hameçonnage et pièces jointes : vérifier avant d’ouvrir ou de répondre",
+      "description": "À utiliser pour évaluer un message suspect ou une pièce jointe. Sépare l’expéditeur affiché du domaine réel, décrit les liens et fichiers dangereux et propose une vérification sans clic ni exécution.",
+      "chars": 2810,
+      "sha256": "e1162d626d3eb73d23e6940c3ab5375bc7c8339ee3ad05bdbf6c142d4c972361"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/promotions-et-desabonnements.md",
+      "name": "promotions-et-desabonnements",
+      "title": "Promotions et abonnements : classer sans supprimer, se désinscrire",
+      "description": "À utiliser pour trier infolettres et abonnements. Explique les signaux d’en-tête, les faux positifs, la revue des abonnements et les règles de désinscription prudentes, sans clic ni suppression automatique.",
+      "chars": 2691,
+      "sha256": "dd27bd738b336c251e26b5657fdda4a5818189b2a3d0b0b514e2c9a0cb13c18c"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/rediger-et-envoyer.md",
+      "name": "rediger-et-envoyer",
+      "title": "Rédiger et envoyer : objet, destinataires, pièces et délais",
+      "description": "À utiliser pour rédiger, relire ou préparer un courriel. Cadre destinataires, objet, demande claire, pièces jointes, délais d’annulation et limites des accusés, sans envoi réel.",
+      "chars": 2974,
+      "sha256": "9364789cc7872863a6fa2ff44ba99f6603362750f249f3aab771b7992b1226c2"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/relances-et-suivi.md",
+      "name": "relances-et-suivi",
+      "title": "Relances et suivi : rappels sans réponse, report et notes",
+      "description": "À utiliser pour suivre un message sans réponse, planifier une relance ou documenter un échange. Distingue rappel dû, réponse réelle et report, et prépare des relances courtes sans envoi automatique.",
+      "chars": 2251,
+      "sha256": "732dd369d01bce10b0deadf1c4564bf77845323d3be4c6011b55e63257975475"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/sauvegardes-et-import.md",
+      "name": "sauvegardes-et-import",
+      "title": "Sauvegardes, import et export : préserver et vérifier les données",
+      "description": "À utiliser pour préparer une sauvegarde, un import ou un export. Cadre périmètre, ordre des tables, format, essai isolé, contrôle des quantités et retour arrière, sans toucher aux données réelles.",
+      "chars": 2871,
+      "sha256": "91e65c048949c2e0c73edde1e04840f1b0c58b2dee6db8ce42946335586e6cd1"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/trier-et-rechercher.md",
+      "name": "trier-et-rechercher",
+      "title": "Trier et rechercher : dossiers, étiquettes, règles et recherche",
+      "description": "À utiliser pour organiser une boîte, préparer des règles ou retrouver des messages. Fournit la grammaire de recherche, une taxonomie simple et des règles non destructives à tester avant application.",
+      "chars": 2505,
+      "sha256": "2dea5d6db0c651b27c30edddc12d863e8cda4e29538ce82ccf313eac8c0f4d93"
+    },
+    {
+      "kind": "command",
+      "file": "commands/mailflare-audit.md",
+      "name": "mailflare-audit",
+      "title": "/mailflare-audit",
+      "description": "Audit Mailflare : synthèse des pratiques de communication, sécurité, délivrabilité, sauvegardes et gouvernance, avec priorités et preuves.",
+      "chars": 755,
+      "sha256": "727516a0f78eb60ebe19823e04040d9b9033449ae4f39146327832a2a6579cd6"
+    },
+    {
+      "kind": "command",
+      "file": "commands/mailflare-fichiers.md",
+      "name": "mailflare-fichiers",
+      "title": "/mailflare-fichiers",
+      "description": "Fichiers Mailflare : préparer partage, droits, rétention et sauvegarde d’un fichier ou d’une pièce, sans envoi ni suppression.",
+      "chars": 755,
+      "sha256": "076e49092381d25755ed752c10d598f9a532b770055936cf11dbc98df1c89820"
+    },
+    {
+      "kind": "command",
+      "file": "commands/mailflare-message.md",
+      "name": "mailflare-message",
+      "title": "/mailflare-message",
+      "description": "Brouillon Mailflare : préparer ou relire un message avec destinataires, objet, corps, pièces et vérifications, sans l’envoyer.",
+      "chars": 670,
+      "sha256": "c9d123edd3f710ac9a2050fc54fc9af68618bfd656a74254e7fd3bef90f0c991"
+    },
+    {
+      "kind": "command",
+      "file": "commands/mailflare-reunion.md",
+      "name": "mailflare-reunion",
+      "title": "/mailflare-reunion",
+      "description": "Réunion Mailflare : préparer un événement ou une réservation avec fuseaux, disponibilités, ordre du jour et suivi, sans créer aucun créneau.",
+      "chars": 773,
+      "sha256": "c9c379ec4be521656d92b6fa49baf18e6f75784e3aa618fd89a478791856c1cc"
+    },
+    {
+      "kind": "command",
+      "file": "commands/mailflare-securite.md",
+      "name": "mailflare-securite",
+      "title": "/mailflare-securite",
+      "description": "Sécurité Mailflare : examiner message suspect, pièce jointe, accès ou MCP et rendre un tableau de risques et d’actions, sans clic ni réseau.",
+      "chars": 785,
+      "sha256": "4dc3de28b26894669bfd218c548d84f6dd5a00b09de0b07acabdbf40c3cd6b73"
+    },
+    {
+      "kind": "command",
+      "file": "commands/mailflare-tri.md",
+      "name": "mailflare-tri",
+      "title": "/mailflare-tri",
+      "description": "Tri Mailflare : classer des messages fournis et proposer recherche, rangement et relances non destructifs, sans toucher à la boîte.",
+      "chars": 705,
+      "sha256": "8dda5cb4647689329e59edd5283272ed2b85d7158926ef06e65c414b00bb9b4c"
+    }
+  ],
+  "count": 20
+}
