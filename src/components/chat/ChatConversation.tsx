@@ -20,40 +20,15 @@ import BrandMark from '../BrandMark';
 import { MessageAttachments, PendingAttachments } from '../ChatAttachments';
 import GeometricMetrics from '../GeometricMetrics';
 import HexDictationButton from '../HexDictationButton'; import VoiceInputButton from '../VoiceInputButton'; import VoiceReadButton from '../VoiceReadButton';
-import ModelViewer3D from '../model-viewer/ModelViewer3D';
 import { ConfirmDialog } from '../Modal';
+import ChatRecentCad from './ChatRecentCad';
+import { MAX_CHAT_ATTACHMENTS, mergeAttachmentList, monotonicNow, SUGGESTIONS } from './chat-conversation-utils';
 import { useToast } from '../toast-context';
 import { formatDate } from '../../lib/constants';
 import { api, errorMessage } from '../../lib/ipc';
 import { newId } from '../../lib/id';
 import { scrollToEnd } from '../../lib/scroll';
 import type { ChatAttachment, ChatMessage, LiveAnswer, ModelRow, ScultaLibraryEntry, SkillSummary } from '../../lib/types';
-
-function monotonicNow(): number {
-  return Date.now();
-}
-
-const SUGGESTIONS = [
-  'Comment choisis-tu la meilleure réponse ?',
-  'Explique-moi le rôle du poids dans la sélection',
-  'Écris une fonction qui inverse une chaîne',
-];
-
-const MAX_CHAT_ATTACHMENTS = 10;
-
-function mergeAttachmentList(current: ChatAttachment[], incoming: ChatAttachment[]) {
-  const next = [...current];
-  let skipped = 0;
-  for (const item of incoming) {
-    if (!item?.id || next.some((row) => row.id === item.id || (item.path && row.path === item.path))) continue;
-    if (next.length >= MAX_CHAT_ATTACHMENTS) {
-      skipped += 1;
-      continue;
-    }
-    next.push(item);
-  }
-  return { attachments: next, added: next.length > current.length, skipped };
-}
 
 type ChatConversationProps = {
   conversationId?: string;
@@ -668,73 +643,15 @@ export default function ChatConversation({ conversationId = 'main', onTitle }: C
         <div ref={bottomRef} />
       </div>
 
-      {cadItems.length > 0 && (
-        <div className="border-t border-line px-3 py-2 sm:px-4">
-          <p className="mb-1.5 font-mono text-[10px] uppercase tracking-wider text-ink-dim">
-            Créations 3D récentes
-          </p>
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {cadItems.map((item) => {
-              const open = viewerId === item.id;
-              return (
-                <div
-                  key={item.id}
-                  className="flex min-w-[13rem] max-w-[18rem] flex-col gap-1.5 rounded-lg border border-line bg-panel-2 px-2.5 py-2"
-                >
-                  <div className="flex items-center gap-2">
-                    {item.previewDataUrl ? (
-                      <img
-                        src={item.previewDataUrl}
-                        alt={`Aperçu de ${item.title}`}
-                        className="h-10 w-10 shrink-0 rounded border border-line bg-void object-contain"
-                      />
-                    ) : (
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-line bg-void text-neon">
-                        <Box className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                    )}
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold">{item.title}</p>
-                      <p className="truncate font-mono text-[10px] text-ink-dim">
-                        {item.format.toUpperCase()} · {item.path || 'sans fichier'}{item.brainPath ? ' · Obsidian' : ''}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    id={domId(`chat-viewer-toggle-${item.id}`)}
-                    onClick={() => setViewerId((current) => (current === item.id ? '' : item.id))}
-                    aria-expanded={open}
-                    aria-controls={domId('chat-viewer')}
-                    className="rounded-lg border border-line px-2 py-1 text-[11px] font-semibold text-neon transition hover:bg-panel"
-                  >
-                    {open ? 'Fermer le visualiseur 3D' : 'Ouvrir le visualiseur 3D'}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-          {cadItems
-            .filter((item) => item.id === viewerId)
-            .map((item) => (
-              <div key={item.id} className="mt-3">
-                <ModelViewer3D
-                  key={item.id}
-                  idPrefix={isMainConversation ? 'chat' : `chat-${conversationId}`}
-                  source={null}
-                  parts={undefined}
-                  unit={scultaUnit}
-                  previewDataUrl={item.previewDataUrl}
-                  title={`Visualiseur 3D local · ${item.title}`}
-                />
-                <p className="mt-1 text-[11px] text-ink-dim">
-                  La bibliothèque conserve l’aperçu PNG/SVG, pas le maillage. Ouvrez le fichier exporté
-                  (.glb, .stl, .obj ou .3mf) pour l’afficher en 3D.
-                </p>
-              </div>
-            ))}
-        </div>
-      )}
+      <ChatRecentCad
+        cadItems={cadItems}
+        viewerId={viewerId}
+        onToggle={(id) => setViewerId((current) => (current === id ? '' : id))}
+        domId={domId}
+        isMainConversation={isMainConversation}
+        conversationId={conversationId}
+        scultaUnit={scultaUnit}
+      />
 
       <div className="border-t border-line p-3 sm:p-4">
         {comparison3d && scultaEnabled && (
