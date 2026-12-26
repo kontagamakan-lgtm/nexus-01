@@ -424,3 +424,10 @@ contacter le mainteneur du dépôt en privé.
   `open_llm_vtuber_import` / `open_llm_vtuber_import_blocked` avec source distincte de
   l’auto-évolution ; aucun outil, onglet, scénario, micro permanent, caméra, cloud ou
   accès réseau ajouté. Toujours 62 outils agent, 12 onglets et 21 scénarios par défaut.
+- Vérifications RAG-Anything : `npx vitest run test/rag-anything-pack.test.ts`.
+  Le pack Markdown `packs/rag-anything/` ne contient ni Python, ni LightRAG, ni MinerU,
+  ni asset, ni script ; l’import refuse un manifeste altéré, n’écrase aucune entrée,
+  épingle SHA-256, audite `rag_anything_import` / `rag_anything_import_blocked` avec
+  source distincte de l’auto-évolution ; aucun outil, onglet, scénario, parseur externe,
+  modèle d’embedding ou accès réseau ajouté. Toujours 62 outils agent, 12 onglets et
+  21 scénarios par défaut.

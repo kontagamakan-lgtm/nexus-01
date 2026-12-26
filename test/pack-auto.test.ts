@@ -36,14 +36,14 @@ afterEach(() => {
 });
 
 describe('synchronisation automatique des packs', () => {
-  it('importe les 24 packs et les 278 éléments sans choisir manuellement', () => {
+  it('importe les 25 packs et les 288 éléments sans choisir manuellement', () => {
     const first = packAuto.syncAll(dataDir);
     expect(first.ok).toBe(true);
-    expect(first.packs).toBe(24);
+    expect(first.packs).toBe(25);
     expect(first.errors).toEqual([]);
-    expect(first.imported).toHaveLength(278);
-    expect(skills.list(dataDir)).toHaveLength(198);
-    expect(commands.list(dataDir)).toHaveLength(80);
+    expect(first.imported).toHaveLength(288);
+    expect(skills.list(dataDir)).toHaveLength(204);
+    expect(commands.list(dataDir)).toHaveLength(84);
     expect(skills.list(dataDir).some((row: any) => row.name === 'bibliotheque-ressources' && row.source === 'bibliotheque')).toBe(true);
     expect(commands.list(dataDir).some((row: any) => row.name === 'ressource' && row.source === 'bibliotheque')).toBe(true);
     expect(skills.list(dataDir).some((row: any) => row.name === 'methode-autohedge' && row.source === 'autohedge')).toBe(true);
@@ -84,7 +84,7 @@ describe('synchronisation automatique des packs', () => {
     }, { source: 'evolution' });
     const first = packAuto.syncAll(dataDir);
     expect(first.ok).toBe(true);
-    expect(first.imported).toHaveLength(278);
+    expect(first.imported).toHaveLength(288);
     expect(skills.get(dataDir, userSkill.id).body).toBe('Texte conservé.');
     expect(first.aliases).toContainEqual({ pack: 'autohedge', kind: 'skill', from: 'methode-autohedge', name: 'methode-autohedge-autohedge' });
     expect(skills.read(dataDir, 'methode-autohedge-autohedge').body).toContain('Méthode AutoHedge pour NEXUS-01');
@@ -93,9 +93,9 @@ describe('synchronisation automatique des packs', () => {
     expect(second.imported).toEqual([]);
     expect(second.aliases).toEqual([]);
     expect(second.errors).toEqual([]);
-    expect(second.skipped).toHaveLength(278);
+    expect(second.skipped).toHaveLength(288);
     expect(skills.list(dataDir).filter((row: any) => row.name === 'methode-autohedge')).toHaveLength(1);
-    expect(commands.list(dataDir)).toHaveLength(80);
+    expect(commands.list(dataDir)).toHaveLength(84);
     expect(audit.listEvents(dataDir, 1000).filter((event: any) => event.type === 'pack_auto_sync')).toHaveLength(1);
   });
 
@@ -104,7 +104,7 @@ describe('synchronisation automatique des packs', () => {
     const tools = require('../electron/tools.cjs') as any;
     const toolbox = tools.createToolbox({ dataDir, settings: {} });
     const listed = await toolbox.execute('skill_list', {}, { runId: 'test', settings: {} });
-    expect(listed.skills).toHaveLength(198);
+    expect(listed.skills).toHaveLength(204);
     const read = await toolbox.execute('skill_read', { name: 'methode-autohedge' }, { runId: 'test', settings: {} });
     expect(read.body).toContain('Méthode AutoHedge pour NEXUS-01');
     const vibe = await toolbox.execute('skill_read', { name: 'methode-vibe-trading' }, { runId: 'test', settings: {} });

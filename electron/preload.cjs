@@ -494,6 +494,10 @@ contextBridge.exposeInMainWorld('nexus', {
     list: () => invoke('open-llm-vtuber:list'),
     importItems: (items, allowRepin) => invoke('open-llm-vtuber:import', { items, allowRepin: allowRepin === true }),
   },
+  ragAnythingPack: {
+    list: () => invoke('rag-anything:list'),
+    importItems: (items, allowRepin) => invoke('rag-anything:import', { items, allowRepin: allowRepin === true }),
+  },
   ytdlp: {
     status: () => invoke('ytdlp:status'),
     inspect: (url) => invoke('ytdlp:inspect', { url }),

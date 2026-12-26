@@ -16,6 +16,7 @@ import type { MailflareBridge } from './ipc-mailflare';
 import type { AutohedgeBridge } from './ipc-autohedge';
 import type { VibeTradingBridge } from './ipc-vibe-trading';
 import type { OpenLlmVtuberBridge } from './ipc-open-llm-vtuber';
+import type { RagAnythingBridge } from './ipc-rag-anything';
 import type { MemoryBankBridge } from './ipc-memory-bank';
 import type {
   AgentEvent,
@@ -428,7 +429,7 @@ export interface NexusBridge {
     importItems: (items?: string[], allowRepin?: boolean) => Promise<Envelope<EccImportResult>>;
   };
   affinePack: { list: () => Promise<Envelope<EccCatalog>>; importItems: (items?: string[], allowRepin?: boolean) => Promise<Envelope<EccImportResult>> };
-  ytdlp: YtdlpBridge['ytdlp']; ytdlpPack: YtdlpBridge['ytdlpPack']; humanizerPack: HumanizerBridge['humanizerPack']; superpowersPack: SuperpowersBridge['superpowersPack']; paperclipPack: PaperclipBridge['paperclipPack']; openseoPack: OpenseoBridge['openseoPack']; goalsRoles: GoalsRolesBridge['goalsRoles']; artexPack: ArtexBridge['artexPack']; umamiPack: UmamiBridge['umamiPack']; mailflarePack: MailflareBridge['mailflarePack']; autohedgePack: AutohedgeBridge['autohedgePack']; vibeTradingPack: VibeTradingBridge['vibeTradingPack']; unslopPack: UnslopBridge['unslopPack']; freefall: FreefallBridge['freefall']; openLlmVtuberPack: OpenLlmVtuberBridge['openLlmVtuberPack'];
+  ytdlp: YtdlpBridge['ytdlp']; ytdlpPack: YtdlpBridge['ytdlpPack']; humanizerPack: HumanizerBridge['humanizerPack']; superpowersPack: SuperpowersBridge['superpowersPack']; paperclipPack: PaperclipBridge['paperclipPack']; openseoPack: OpenseoBridge['openseoPack']; goalsRoles: GoalsRolesBridge['goalsRoles']; artexPack: ArtexBridge['artexPack']; umamiPack: UmamiBridge['umamiPack']; mailflarePack: MailflareBridge['mailflarePack']; autohedgePack: AutohedgeBridge['autohedgePack']; vibeTradingPack: VibeTradingBridge['vibeTradingPack']; unslopPack: UnslopBridge['unslopPack']; freefall: FreefallBridge['freefall']; openLlmVtuberPack: OpenLlmVtuberBridge['openLlmVtuberPack']; ragAnythingPack: RagAnythingBridge['ragAnythingPack'];
   infisical: {
     status: () => Promise<Envelope<InfisicalStatus>>;
     save: (payload: InfisicalSaveInput) => Promise<Envelope<InfisicalStatus>>;

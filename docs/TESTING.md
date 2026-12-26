@@ -659,3 +659,10 @@ Les autres scripts de vérification coupent WebGL par défaut (`disable-gpu`, `d
   non-écrasement et auto-évolution inchangée, canaux `open-llm-vtuber:list` et
   `open-llm-vtuber:import`, carte Revue avec import par sélection, invariants 62 outils,
   12 onglets et 21 scénarios.
+
+- `npx vitest run test/rag-anything-pack.test.ts` : catalogue de 10 éléments (6 compétences
+  et 4 commandes), manifeste SHA-256, audit d’extension, absence de Python, LightRAG,
+  MinerU, asset ou script, import avec 10 épingles `pack: rag-anything` et audit
+  `rag_anything_import`, non-écrasement et auto-évolution inchangée, canaux
+  `rag-anything:list` et `rag-anything:import`, carte Revue avec import par sélection,
+  invariants 62 outils, 12 onglets et 21 scénarios.

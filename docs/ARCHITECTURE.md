@@ -414,4 +414,22 @@ artefacts sont chiffrés (DPAPI / AES-256-GCM) ; sans chiffrement Windows dispon
   permanente, scripts et boucle autonome sont écartés. Toujours 62 outils agent, 12 onglets
   et 21 scénarios par défaut.
 
+- RAG-Anything (pack Markdown statique, aucun outil agent, aucun onglet, aucun scénario) :
+  `packs/rag-anything/` adapte en français des concepts de RAG multimodal de
+  `HKUDS/RAG-Anything` (MIT, © 2025 Data Intelligence Lab@HKU, commit
+  `585cc6c2fe95fc1ee234e28c656f4251c974bd98`) avec 6 compétences (méthode, contenu
+  multimodal, index et graphe, requête hybride, requête avec vision, cycle de vie des
+  documents) et 4 commandes `/rag-indexer`, `/rag-question`, `/rag-multimodal` et
+  `/rag-audit`. `electron/rag-anything-pack.cjs` gère liste, synchronisation
+  automatique au démarrage avec import manuel disponible, manifeste et épingles
+  SHA-256, audit `rag_anything_import` / `rag_anything_import_blocked`, refus d’écraser
+  une entrée existante et source `rag-anything` distincte de l’auto-évolution ; canaux
+  `rag-anything:list` et `rag-anything:import`, pont `src/lib/types-rag-anything.ts` +
+  `src/lib/ipc-rag-anything.ts`, carte dans la Revue. Le paquet Python `raganything`,
+  `lightrag-hku`, MinerU, Docling, PaddleOCR, LibreOffice, les bibliothèques audio et
+  vidéo, les fournisseurs de modèles, de vision et d’embeddings, les clés d’API, le
+  stockage et le serveur LightRAG, l’interface web, les files de travaux, les scripts
+  et les exemples sont écartés. Toujours 62 outils agent, 12 onglets et 21 scénarios
+  par défaut.
+
 - Hindsight (adaptation locale, sans service externe) : `electron/memory-bank.cjs` reprend les concepts de banques isolées, rétention de faits/expériences, rappel hybride (mots-clés, graphe de mots-clés, récence et fusion de rangs), observations consolidées avec preuves, modèles mentaux, réflexion locale et défense des secrets via `security.redactText`. Les notes actives de `project-memory.cjs` sont synchronisées comme faits monde ; les tâches, échanges, exécutions d’agent et décisions d’auto-évolution alimentent les expériences. Les opérations restent locales et chiffrées dans `memory-bank.json` (sauvegarde, restauration et effacement inclus), avec un budget de contexte borné. Le serveur Python/Docker/PostgreSQL, les embeddings cloud, les modèles de décision externes, les webhooks et le MCP Hindsight sont écartés : aucun réseau, aucun nouvel outil agent (toujours 62), aucun onglet (12) ni scénario (21) supplémentaire.

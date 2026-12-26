@@ -274,6 +274,21 @@ export function sampleOpenLlmVtuberPack(patch: Record<string, any> = {}): any {
   };
 }
 
+export function sampleRagAnythingPack(patch: Record<string, any> = {}): any {
+  return {
+    id: 'rag-anything', title: 'Pack RAG-Anything', version: '1.0.0', license: 'MIT',
+    attribution: 'Adaptation française des concepts de RAG multimodal de RAG-Anything (github.com/HKUDS/RAG-Anything), commit 585cc6c2fe95fc1ee234e28c656f4251c974bd98, Copyright (c) 2025 Data Intelligence Lab@HKU, licence MIT. Markdown seul, sans Python ni LightRAG ni cloud, source distincte de l’auto-évolution, aucun outil ni droit nouveau.',
+    manifestStatus: { ok: true, problems: [], checked: 2, total: 2 },
+    manifest: null,
+    limits: { maxSkills: Number.MAX_SAFE_INTEGER, maxCommands: Number.MAX_SAFE_INTEGER, maxSkillChars: 200000, maxCommandChars: 100000, maxImportItems: 32 },
+    items: [
+      { id: 'skill:methode-rag-anything', kind: 'skill', name: 'methode-rag-anything', title: 'Méthode RAG-Anything : documents multimodaux, preuves et limites', description: 'Point d’entrée du pack RAG-Anything adapté à NEXUS-01.', chars: 2400, maxChars: 200000, valid: true, error: '', findings: [] },
+      { id: 'command:rag-question', kind: 'command', name: 'rag-question', title: '/rag-question', description: 'Commande RAG-Anything : répondre avec des preuves locales.', chars: 610, maxChars: 100000, valid: true, error: '', findings: [] },
+    ],
+    ...patch,
+  };
+}
+
 export function sampleMailflarePack(patch: Record<string, any> = {}): any {
   return {
     id: 'mailflare', title: 'Pack Mailflare', version: '1.0.0', license: 'AGPL-3.0',
@@ -535,6 +550,8 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'vibeTradingPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Vibe-Trading', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'openLlmVtuberPack.list': return sampleOpenLlmVtuberPack();
     case 'openLlmVtuberPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Open-LLM-VTuber', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
+    case 'ragAnythingPack.list': return sampleRagAnythingPack();
+    case 'ragAnythingPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack RAG-Anything', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'unslopPack.list': return sampleUnslopPack();
     case 'unslopPack.importItems': return { imported: [], skipped: [], errors: [], attribution: 'Pack Unslop Anything', manifest: { ok: true, problems: [], checked: 0, total: 0 } };
     case 'freefall.list': return sampleFreefallPack();

@@ -32,6 +32,7 @@ const PACKS = [
   { id: 'paperclip', modulePath: '../electron/paperclip-pack.cjs', blockedEvent: 'paperclip_import_blocked' },
   { id: 'playwright-mcp', modulePath: '../electron/playwright-mcp-pack.cjs', blockedEvent: 'playwright_pack_import_blocked' },
   { id: 'public-apis', modulePath: '../electron/public-apis-pack.cjs', blockedEvent: 'public_apis_import_blocked' },
+  { id: 'rag-anything', modulePath: '../electron/rag-anything-pack.cjs', blockedEvent: 'rag_anything_import_blocked' },
   { id: 'stickman', modulePath: '../electron/stickman-pack.cjs', blockedEvent: 'stickman_import_blocked' },
   { id: 'superpowers', modulePath: '../electron/superpowers-pack.cjs', blockedEvent: 'superpowers_import_blocked' },
   { id: 'ui-ux-pro-max', modulePath: '../electron/ui-ux-pro-max-pack.cjs', blockedEvent: 'uiux_import_blocked' },

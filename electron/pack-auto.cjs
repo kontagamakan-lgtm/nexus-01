@@ -39,6 +39,7 @@ const PACKS = [
   { source: 'unslop-anything', module: require('./unslop-anything-pack.cjs') },
   { source: 'freefall', module: require('./freefall-pack.cjs') },
   { source: 'open-llm-vtuber', module: require('./open-llm-vtuber-pack.cjs') },
+  { source: 'rag-anything', module: require('./rag-anything-pack.cjs') },
 ];
 
 function readPackItem(module, item) {

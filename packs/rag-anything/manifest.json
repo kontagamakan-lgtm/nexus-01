@@ -1,0 +1,101 @@
+{
+  "manifestVersion": 1,
+  "packVersion": "1.0.0",
+  "id": "rag-anything",
+  "title": "Pack RAG-Anything",
+  "license": "MIT",
+  "attribution": "Adaptation française des concepts de RAG multimodal de RAG-Anything (github.com/HKUDS/RAG-Anything), commit 585cc6c2fe95fc1ee234e28c656f4251c974bd98, Copyright (c) 2025 Data Intelligence Lab@HKU, licence MIT. Markdown seul, sans Python ni LightRAG ni cloud, source distincte de l’auto-évolution, aucun outil ni droit nouveau.",
+  "items": [
+    {
+      "kind": "skill",
+      "file": "skills/methode-rag-anything.md",
+      "name": "methode-rag-anything",
+      "title": "Méthode RAG-Anything : documents multimodaux, preuves et limites",
+      "description": "Point d’entrée du pack RAG-Anything adapté à NEXUS-01. Relie ingestion locale, blocs typés, index, recherche hybride et citations sans Python, MinerU, LightRAG ni service cloud.",
+      "chars": 2999,
+      "sha256": "63c079999e21c43a28a5e78b990ef7098d6bce30618aeef9591e06ff69070f6e"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/rag-contenu-multimodal.md",
+      "name": "rag-contenu-multimodal",
+      "title": "Contenu multimodal : blocs typés, page et légende",
+      "description": "Découper un document local en blocs ordonnés texte, image, tableau et équation avec page, légende et note. Conversion MarkItDown, OCR et lecture se font localement, sans parseur externe ni service cloud.",
+      "chars": 1846,
+      "sha256": "84875977da9f3d6ff25b4f1b5bacc6ddf63c338c6c6a9c6d913d15f44801541a"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/rag-cycle-vie-documents.md",
+      "name": "rag-cycle-vie-documents",
+      "title": "Cycle de vie : statut, cache, reprise et suppression",
+      "description": "Suivre chaque document avec un statut clair, réutiliser un cache par empreinte de fichier, reprendre un traitement en échec et supprimer sur demande. Traitements par lots bornés, sans script ni tâche cachée.",
+      "chars": 1655,
+      "sha256": "c13d8059bd821b061ee1c2f06f4703f2eadb5a94f63350b649b1a4593b5aadad"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/rag-index-graphe.md",
+      "name": "rag-index-graphe",
+      "title": "Index et graphe : chunks, pages, entités et liens",
+      "description": "Chunker un texte, garder la page d’origine sans recherche ambiguë, puis décrire entités, relations pondérées et hiérarchie. S’appuie sur l’index local, les liens de documents et la mémoire apprenante existants.",
+      "chars": 1921,
+      "sha256": "d59802a56e1ae93c3f6d6674076f16ca390d94b7f7cf7cc9a6e1a1bfde3a21c0"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/rag-requete-hybride.md",
+      "name": "rag-requete-hybride",
+      "title": "Requête hybride : modes, classement et citations",
+      "description": "Choisir entre recherche locale, globale, hybride, naïve, mixte ou directe, puis classer les preuves et citer fichier et page. Aucun embeddings cloud ni nouvel outil agent.",
+      "chars": 1827,
+      "sha256": "d231802f124c8e74f84763acecbb2b9e6429f899d37ebfa065158672ef54d7a2"
+    },
+    {
+      "kind": "skill",
+      "file": "skills/rag-requete-vision.md",
+      "name": "rag-requete-vision",
+      "title": "Requête avec vision : images, tableaux et équations",
+      "description": "Analyser une image, un tableau ou une équation avec un modèle de vision, seulement sur accord et sur des fichiers du dossier autorisé. Secrets masqués, citations conservées, aucun envoi automatique.",
+      "chars": 1771,
+      "sha256": "59226c6c389b3fe354d720ecbed8e5fdbba9a4baa7ff484709715b8532c397cd"
+    },
+    {
+      "kind": "command",
+      "file": "commands/rag-audit.md",
+      "name": "rag-audit",
+      "title": "/rag-audit",
+      "description": "Auditer la couverture de l’index local, les documents en échec, les références mortes et les limites, sans correction automatique ni nouvelle règle.",
+      "chars": 783,
+      "sha256": "10edb50e60e2cbfb821dbc89448cd105d4560c7e302aa1575c3402de130cf60d"
+    },
+    {
+      "kind": "command",
+      "file": "commands/rag-indexer.md",
+      "name": "rag-indexer",
+      "title": "/rag-indexer",
+      "description": "Préparer l’indexation locale d’un document ou d’un dossier en blocs typés et épingler les sources, sans parseur externe ni service cloud.",
+      "chars": 928,
+      "sha256": "048c716d1f9b393bc739471f3622d469f6f36331160b2affb26be8183e07e4b8"
+    },
+    {
+      "kind": "command",
+      "file": "commands/rag-multimodal.md",
+      "name": "rag-multimodal",
+      "title": "/rag-multimodal",
+      "description": "Analyser une image, un tableau ou une équation d’un document du dossier autorisé, avec accord avant tout envoi à un modèle de vision et citation de la source.",
+      "chars": 842,
+      "sha256": "da51956039b8ddefb7bef852774bb387d56ba20c6a0fdeca33a815ea55920c1a"
+    },
+    {
+      "kind": "command",
+      "file": "commands/rag-question.md",
+      "name": "rag-question",
+      "title": "/rag-question",
+      "description": "Répondre à une question à partir des documents indexés et des preuves locales, avec mode de requête choisi et citation du fichier et de la page.",
+      "chars": 812,
+      "sha256": "afbcd69ecce902301eaf154117f120438152b0e440e46a95c9fb14050123130e"
+    }
+  ],
+  "count": 10
+}

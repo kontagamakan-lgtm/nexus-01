@@ -15,6 +15,7 @@ import { createMailflareApi } from './ipc-mailflare';
 import { createAutohedgeApi } from './ipc-autohedge';
 import { createVibeTradingApi } from './ipc-vibe-trading';
 import { createOpenLlmVtuberApi } from './ipc-open-llm-vtuber';
+import { createRagAnythingApi } from './ipc-rag-anything';
 import { createMemoryBankApi } from './ipc-memory-bank';
 import type {
   AgentEvent,
@@ -77,7 +78,7 @@ function bridge(): NexusBridge {
   return window.nexus;
 }
 export const api = {
-  ...createYtdlpApi(bridge, unwrap), ...createHumanizerApi(bridge, unwrap), ...createSuperpowersApi(bridge, unwrap), ...createPaperclipApi(bridge, unwrap), ...createOpenseoApi(bridge, unwrap), ...createGoalsRolesApi(bridge, unwrap), ...createArtexApi(bridge, unwrap), ...createUmamiApi(bridge, unwrap), ...createMailflareApi(bridge, unwrap), ...createAutohedgeApi(bridge, unwrap), ...createVibeTradingApi(bridge, unwrap), ...createFreefallApi(bridge, unwrap), ...createUnslopApi(bridge, unwrap), ...createOpenLlmVtuberApi(bridge, unwrap),
+  ...createYtdlpApi(bridge, unwrap), ...createHumanizerApi(bridge, unwrap), ...createSuperpowersApi(bridge, unwrap), ...createPaperclipApi(bridge, unwrap), ...createOpenseoApi(bridge, unwrap), ...createGoalsRolesApi(bridge, unwrap), ...createArtexApi(bridge, unwrap), ...createUmamiApi(bridge, unwrap), ...createMailflareApi(bridge, unwrap), ...createAutohedgeApi(bridge, unwrap), ...createVibeTradingApi(bridge, unwrap), ...createFreefallApi(bridge, unwrap), ...createUnslopApi(bridge, unwrap), ...createOpenLlmVtuberApi(bridge, unwrap), ...createRagAnythingApi(bridge, unwrap),
   tools: {
     status: () => unwrap(bridge().tools.status()),
     install: (id: string) => unwrap(bridge().tools.install(id)),
