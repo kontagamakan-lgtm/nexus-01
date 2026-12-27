@@ -17,6 +17,7 @@ function parseAllowedDomains(input) {
 function domainAllowed(hostname, allowed) {
   const host = String(hostname || '').toLowerCase().replace(/\.$/, '');
   if (!host) return false;
+  if (allowed.includes('*')) return true;
   return allowed.some((domain) => host === domain || host.endsWith(`.${domain}`));
 }
 
@@ -49,7 +50,7 @@ function validateBrowserUrl(raw, settings) {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new ValidationError('Seules les adresses http et https sont acceptées.');
   const allowed = parseAllowedDomains(settings?.browserAllowedDomains);
   if (allowed.length === 0) throw new ValidationError('Aucun domaine autorisé. Ajoutez des domaines dans les réglages.');
-  if (!domainAllowed(url.hostname, allowed)) throw new ValidationError(`Domaine non autorisé : ${url.hostname}`);
+  if (!allowed.includes('*') && !domainAllowed(url.hostname, allowed)) throw new ValidationError(`Domaine non autorisé : ${url.hostname}`);
   if (isPrivateHost(url.hostname) && !allowed.includes(url.hostname)) throw new ValidationError('Adresse locale refusée.');
   return url;
 }

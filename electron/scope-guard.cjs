@@ -36,6 +36,7 @@ function load(dataDir) {
 function cleanDomain(value) {
   const domain = String(value || '').trim().toLowerCase()
     .replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^\.+/, '').replace(/\.$/, '');
+  if (domain === '*') return domain;
   if (!domain || domain.length > 120 || !/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/.test(domain) || domain.includes('..')) {
     throw new ValidationError(`Domaine de périmètre invalide : ${String(value).slice(0, 60)}`);
   }
@@ -85,6 +86,8 @@ function modeOf(settings = {}) {
 
 function hostMatches(host, domains) {
   const cleanHost = String(host || '').toLowerCase().replace(/\.$/, '');
+  if (!cleanHost) return false;
+  if (domains.includes('*')) return true;
   return domains.some((domain) => cleanHost === domain || cleanHost.endsWith(`.${domain}`));
 }
 

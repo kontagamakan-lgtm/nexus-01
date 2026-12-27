@@ -290,6 +290,8 @@ describe('settingsPatch', () => {
     expect(
       validate.settingsPatch({ browserAllowedDomains: `a.test, b.test;c.test\n*.d.test` }).browserAllowedDomains,
     ).toBe('a.test,b.test,c.test,d.test');
+    expect(validate.settingsPatch({ browserAllowedDomains: ['*'] }).browserAllowedDomains).toBe('*');
+    expect(validate.settingsPatch({ browserAllowedDomains: '*, exemple.test' }).browserAllowedDomains).toBe('*,exemple.test');
     expect(() => validate.settingsPatch({ browserAllowedDomains: ['bad domain'] })).toThrow(/Domaine/);
     expect(() => validate.settingsPatch({ browserAllowedDomains: ['a..b'] })).toThrow(/Domaine/);
     const many = Array.from({ length: 40 }, (_, index) => `d${index}.test`);

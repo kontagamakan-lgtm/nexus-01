@@ -443,10 +443,10 @@ export default function AgentSettings() {
             id="agent-domains"
             value={browserAllowedDomains}
             onChange={(event) => setBrowserAllowedDomains(event.target.value)}
-            placeholder="example.com, docs.python.org"
+            placeholder="example.com, docs.python.org, *"
             className={`${inputClass()} font-mono text-xs`}
           />
-          <p className="mt-1 text-xs text-ink-dim">Séparés par des virgules. Les sous-domaines sont inclus.</p>
+          <p className="mt-1 text-xs text-ink-dim">Séparés par des virgules. Les sous-domaines sont inclus. Utilisez * pour autoriser tous les sites publics (les adresses locales restent bloquées).</p>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-3">

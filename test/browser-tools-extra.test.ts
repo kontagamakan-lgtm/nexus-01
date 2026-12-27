@@ -132,6 +132,11 @@ describe('browser-tools : domaine et validation', () => {
     expect(() => validateBrowserUrl('nimporte quoi', { browserAllowedDomains: 'example.com' })).toThrow(/invalide/i);
     expect(() => validateBrowserUrl('https://example.com', { browserAllowedDomains: '' })).toThrow(/Aucun domaine/i);
     expect(() => validateBrowserUrl('http://localhost:8080', { browserAllowedDomains: 'example.com' })).toThrow(/non autorisé/i);
+    expect(parseAllowedDomains('*')).toEqual(['*']);
+    expect(domainAllowed('nimporte-quel-site.test', ['*'])).toBe(true);
+    expect(validateBrowserUrl('https://exemple.org/page', { browserAllowedDomains: '*' }).hostname).toBe('exemple.org');
+    expect(() => validateBrowserUrl('http://localhost:8080', { browserAllowedDomains: '*' })).toThrow(/locale/i);
+    expect(() => validateBrowserUrl('http://127.0.0.1/', { browserAllowedDomains: '*' })).toThrow(/locale/i);
   });
 
   it('gère les options absentes, le navigateur désactivé et les erreurs de lecture', async () => {

@@ -307,6 +307,10 @@ function settingsPatch(input = {}) {
     for (const item of rawList) {
       const domain = String(item || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^\*\./, '').replace(/\.$/, '');
       if (!domain) continue;
+      if (domain === '*') {
+        if (!seen.includes('*')) seen.push('*');
+        continue;
+      }
       if (!/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/.test(domain) || domain.includes('..')) {
         throw new ValidationError(`Domaine autorisé invalide : ${domain.slice(0, 80)}`);
       }
