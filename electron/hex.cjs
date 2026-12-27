@@ -142,7 +142,7 @@ function createHex(options = {}) {
   const env = options.env || process.env;
   const platform = options.platform || process.platform;
   const dataDir = options.dataDir || '';
-  const appVersion = String(options.appVersion || '1.2.1');
+  const appVersion = String(options.appVersion || '1.2.2');
 
   function locate() {
     return binaryOverride !== null ? binaryOverride : locateHex(env, platform);

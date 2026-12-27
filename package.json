@@ -1,7 +1,7 @@
 {
   "name": "nexus-01",
   "productName": "NEXUS-01",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "private": true,
   "type": "module",
   "description": "NEXUS-01 : plusieurs modèles IA, une réponse retenue, sous Windows",
