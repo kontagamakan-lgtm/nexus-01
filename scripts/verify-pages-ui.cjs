@@ -1005,7 +1005,17 @@ app.whenReady().then(async () => {
     const tabCountAfterMarkItDown = await js(`document.querySelectorAll('[role="tab"]').length`);
     await nav('Paramètres', 'Paramètres');
     await waitCheck('paramètres rechargés après contrôle MCP', () =>
-      js(`Boolean(document.querySelector('#settings-calls')) && Boolean(document.querySelector('#mcp-servers'))`),
+      js(`(() => {
+        try {
+          const rows = JSON.parse(document.querySelector('#mcp-servers')?.value || '[]');
+          return Boolean(document.querySelector('#settings-calls')) &&
+            Array.isArray(rows) &&
+            rows.length === 3 &&
+            rows.some((row) => row.name === 'markitdown');
+        } catch {
+          return false;
+        }
+      })()`),
     );
     const mcpReloaded = await js(`(() => {
       try {

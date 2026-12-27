@@ -11,6 +11,7 @@ import Chat from './pages/Chat';
 import Console from './pages/Console';
 import Evolution from './pages/Evolution';
 import Journal from './pages/Journal';
+import Health from './pages/Health';
 import { Privacy, Terms } from './pages/Legal';
 import Models from './pages/Models';
 import Settings from './pages/Settings';
@@ -89,6 +90,7 @@ export default function App() {
                 <Route path="/modeles" element={<Models />} />
                 <Route path="/evolution" element={<Evolution />} />
                 <Route path="/journal" element={<Journal />} />
+                <Route path="/sante" element={<Health />} />
                 <Route path="/parametres" element={<Settings />} />
                 <Route path="/confidentialite" element={<Privacy />} />
                 <Route path="/conditions" element={<Terms />} />

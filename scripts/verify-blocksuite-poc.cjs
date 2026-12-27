@@ -89,7 +89,19 @@ async function main() {
       () => document.getElementById('blocksuite-poc-panel')?.innerText?.includes('POC BlockSuite local'),
       { timeout: 20000 },
     );
-    await page.waitForTimeout(500);
+    await page.waitForFunction(
+      () => {
+        const panel = document.getElementById('blocksuite-poc-panel');
+        const host = document.querySelector('[data-testid="blocksuite-editor-host"] editor-host');
+        return Boolean(
+          panel &&
+            host &&
+            panel.innerText.includes('POC BlockSuite local') &&
+            panel.querySelectorAll('.inline-editor[contenteditable="true"]').length > 0,
+        );
+      },
+      { timeout: 15000 },
+    );
 
     const beforeEdit = await page.evaluate(() => {
       const panel = document.getElementById('blocksuite-poc-panel');
@@ -116,7 +128,11 @@ async function main() {
     await editable.click({ timeout: 15000 });
     await page.keyboard.press('End');
     await page.keyboard.type(` ${stamp}`, { delay: 15 });
-    await page.waitForTimeout(800);
+    await page.waitForFunction(
+      (needle) => document.getElementById('blocksuite-poc-panel')?.innerText?.includes(needle),
+      stamp,
+      { timeout: 10000 },
+    );
     result.editor.editVisible = await page.evaluate(
       (needle) => document.getElementById('blocksuite-poc-panel')?.innerText?.includes(needle),
       stamp,
@@ -149,10 +165,19 @@ async function main() {
     await page.getByTestId('blocksuite-mode-edgeless').click();
     await page.waitForSelector('affine-edgeless-root', { timeout: 20000 });
     await page.waitForFunction(
-      () => document.getElementById('blocksuite-poc-panel')?.innerText?.includes('Whiteboard Edgeless BlockSuite'),
+      () => {
+        const panel = document.getElementById('blocksuite-poc-panel');
+        const note = panel?.querySelector('affine-edgeless-note');
+        const canvas = panel?.querySelector('affine-surface canvas');
+        return Boolean(
+          panel?.innerText?.includes('Whiteboard Edgeless BlockSuite') &&
+            note &&
+            canvas &&
+            note.getBoundingClientRect().width > 0,
+        );
+      },
       { timeout: 15000 },
     );
-    await page.waitForTimeout(900);
     const note = page.locator('affine-edgeless-note').first();
     await note.scrollIntoViewIfNeeded().catch(() => {});
     const noteBefore = await note.evaluate((el) => ({
@@ -165,7 +190,19 @@ async function main() {
       await page.mouse.down();
       await page.mouse.move(box.x + box.width / 2 + 70, box.y + box.height / 2 + 25, { steps: 8 });
       await page.mouse.up();
-      await page.waitForTimeout(500);
+      await page
+        .waitForFunction(
+          (before) => {
+            const note = document.querySelector('#blocksuite-poc-panel affine-edgeless-note');
+            if (!note) return false;
+            const left = Number.parseFloat(note.style.left) || 0;
+            const top = Number.parseFloat(note.style.top) || 0;
+            return Math.abs(left - before.left) > 20 || Math.abs(top - before.top) > 15;
+          },
+          noteBefore,
+          { timeout: 6000 },
+        )
+        .catch(() => undefined);
     }
     const noteAfter = await note.evaluate((el) => ({
       left: Number.parseFloat(el.style.left) || 0,
@@ -200,10 +237,21 @@ async function main() {
     await page.getByTestId('blocksuite-mode-data').click();
     await page.waitForSelector('affine-database', { timeout: 20000 });
     await page.waitForFunction(
-      () => document.getElementById('blocksuite-poc-panel')?.innerText?.includes('Tâches du POC'),
+      () => {
+        const panel = document.getElementById('blocksuite-poc-panel');
+        if (!panel || !panel.innerText.includes('Tâches du POC')) return false;
+        let rows = 0;
+        const walk = (root) => {
+          for (const el of root.querySelectorAll ? root.querySelectorAll('*') : []) {
+            if (el.tagName === 'DATA-VIEW-TABLE-ROW') rows += 1;
+            if (el.shadowRoot) walk(el.shadowRoot);
+          }
+        };
+        walk(panel);
+        return rows > 0;
+      },
       { timeout: 15000 },
     );
-    await page.waitForTimeout(900);
     const countRows = () =>
       page.evaluate(() => {
         const panel = document.getElementById('blocksuite-poc-panel');
@@ -220,7 +268,25 @@ async function main() {
     const rowsBefore = await countRows();
     const addButton = page.getByRole('button', { name: /New Record/ }).first();
     await addButton.click({ timeout: 10000 });
-    await page.waitForTimeout(700);
+    await page
+      .waitForFunction(
+        (before) => {
+          const panel = document.getElementById('blocksuite-poc-panel');
+          if (!panel) return false;
+          let rows = 0;
+          const walk = (root) => {
+            for (const el of root.querySelectorAll ? root.querySelectorAll('*') : []) {
+              if (el.tagName === 'DATA-VIEW-TABLE-ROW') rows += 1;
+              if (el.shadowRoot) walk(el.shadowRoot);
+            }
+          };
+          walk(panel);
+          return rows > before;
+        },
+        rowsBefore,
+        { timeout: 8000 },
+      )
+      .catch(() => undefined);
     const rowsAfter = await countRows();
     result.dataView = await page.evaluate(
       ({ before, after }) => {

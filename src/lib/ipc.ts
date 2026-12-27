@@ -160,7 +160,8 @@ export const api = {
     run: () => unwrap(bridge().evolve.run()),
   },
   agent: {
-    run: (payload: { prompt: string; modelId?: string; profileId?: string; taskProfile?: string }) => unwrap(bridge().agent.run(payload)),
+    plan: (payload: { prompt?: string; goal?: string; modelId?: string; profileId?: string; taskProfile?: string; kind?: string; autonomy?: boolean; maxCycles?: number; dryRun?: boolean }) => unwrap(bridge().agent.plan(payload)),
+    run: (payload: { prompt: string; modelId?: string; profileId?: string; taskProfile?: string; dryRun?: boolean }) => unwrap(bridge().agent.run(payload)),
     pause: (runId: string) => unwrap(bridge().agent.pause(runId)),
     resume: (runId: string) => unwrap(bridge().agent.resume(runId)),
     cancel: (runId: string) => unwrap(bridge().agent.cancel(runId)),
@@ -176,7 +177,7 @@ export const api = {
   },
   autonomy: {
     status: () => unwrap(bridge().autonomy.status()),
-    run: (payload: { goal: string; maxCycles?: number; modelId?: string }) => unwrap(bridge().autonomy.run(payload)),
+    run: (payload: { goal: string; maxCycles?: number; modelId?: string; dryRun?: boolean }) => unwrap(bridge().autonomy.run(payload)),
     resume: () => unwrap(bridge().autonomy.resume()),
     pause: () => unwrap(bridge().autonomy.pause()),
     cancel: () => unwrap(bridge().autonomy.cancel()),
@@ -291,9 +292,20 @@ export const api = {
   },
   backups: {
     list: () => unwrap(bridge().backups.list()),
+    status: () => unwrap(bridge().backups.status()),
     create: () => unwrap(bridge().backups.create()),
     drill: (name: string) => unwrap(bridge().backups.drill(name)),
     restore: (name: string) => unwrap(bridge().backups.restore(name)),
+    runAuto: () => unwrap(bridge().backups.runAuto()),
+  },
+  health: {
+    status: () => unwrap(bridge().health.status()),
+    test: (kind?: 'all' | 'write' | 'web' | 'browser') => unwrap(bridge().health.test(kind)),
+    exportDiagnostic: () => unwrap(bridge().health.exportDiagnostic()),
+  },
+  browser: {
+    journal: () => unwrap(bridge().browser.journal()),
+    clearJournal: () => unwrap(bridge().browser.clearJournal()),
   },
   traces: {
     list: () => unwrap(bridge().traces.list()),

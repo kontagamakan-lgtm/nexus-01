@@ -544,6 +544,8 @@ const SCULTA_TOOLS = [
 
 function requiresApproval(name, caps, settings, ctx) {
   if (ctx.preApproved) return false;
+  // Le clic et le remplissage peuvent envoyer un formulaire : confirmation toujours obligatoire.
+  if (name === 'browser_click' || name === 'browser_fill_form') return true;
   const autonomy = Boolean(ctx.autonomy);
   if (autonomy) {
     if (caps.dangerous) return !(settings?.autonomyAllowDangerous || ctx.allowDangerous);
@@ -553,7 +555,6 @@ function requiresApproval(name, caps, settings, ctx) {
   if (caps.scope === 'shell' && caps.effect === 'write') return true;
   if (caps.scope === 'vault' && caps.effect === 'write') return true;
   if (name.startsWith('fs_') && caps.effect === 'write') return true;
-  if (name === 'browser_click' || name === 'browser_fill_form') return true;
   if (name === 'doc_index_build') return true;
   if (caps.scope === 'cad' && caps.effect === 'write') return true;
   if (caps.scope === 'mcp' && caps.effect === 'write') return true;
@@ -692,6 +693,23 @@ function createToolbox(options = {}) {
     const autonomy = Boolean(rawCtx.autonomy);
     const keepAutonomyDangerGuard = autonomy && caps.dangerous && !(settings.autonomyAllowDangerous || rawCtx.allowDangerous);
     const needs = riskBlocked || (hitlAllowed && !keepAutonomyDangerGuard ? false : requiresApproval(tool.name, caps, settings, rawCtx));
+    if (rawCtx.dryRun === true) {
+      const blockedByConfig = Boolean(autonomy && caps.dangerous && !(settings.autonomyAllowDangerous || rawCtx.allowDangerous));
+      audit.logEvent(dataDir, 'tool_dry_run', { runId: ctx.runId, tool: tool.name, scope: caps.scope, effect: caps.effect });
+      return {
+        dryRun: true,
+        simulated: true,
+        tool: tool.name,
+        description: tool.description,
+        scope: caps.scope,
+        effect: caps.effect,
+        risk: caps.dangerous || riskBlocked ? 'danger' : 'modéré',
+        requiresApproval: Boolean(needs),
+        wouldBeBlocked: blockedByConfig || riskBlocked && Boolean(autonomy && !(settings.autonomyAllowDangerous || rawCtx.allowDangerous)),
+        argsPreview: safePreview(loggedArgs, 300),
+        message: 'Essai à blanc : action simulée. Aucune écriture, aucun clic et aucun appel réseau d’outil.',
+      };
+    }
     let decision = { approved: true, reason: 'autorisé' };
     if (needs && autonomy && (caps.dangerous || riskBlocked) && !(settings.autonomyAllowDangerous || rawCtx.allowDangerous)) {
       if (riskBlocked) {
@@ -703,7 +721,9 @@ function createToolbox(options = {}) {
       const request = {
         runId: ctx.runId,
         tool: tool.name,
-        description: tool.description,
+        description: tool.name === 'browser_click' || tool.name === 'browser_fill_form'
+          ? `${tool.description} Confirmation avant clic ou envoi de formulaire.`
+          : tool.description,
         scope: caps.scope,
         effect: caps.effect,
         risk: caps.dangerous || riskBlocked ? 'danger' : 'modéré',

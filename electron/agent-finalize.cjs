@@ -171,6 +171,11 @@ function createAgentFinalize({ dataDir, getSettings, requests, notify, memory, t
       plan: opplan.summary(opplan.get(dataDir, state.runId)),
       verification: state.verification || null,
       autoCommands: Array.isArray(state.autoCommands) ? state.autoCommands : [],
+      modelReason: state.modelReason || '',
+      modelAutomatic: state.modelAutomatic === true,
+      modelLabel: state.modelLabel || '',
+      dryRun: state.dryRun === true,
+      lastSuccessfulStep: state.lastSuccessfulStep || null,
       humanizerGuard: state.humanizerGuard || null, routineSuggestion: state.routineSuggestion || null,
     });
     return {
@@ -196,6 +201,11 @@ function createAgentFinalize({ dataDir, getSettings, requests, notify, memory, t
       plan: opplan.summary(opplan.get(dataDir, state.runId)),
       verification: state.verification || null,
       autoCommands: Array.isArray(state.autoCommands) ? state.autoCommands : [],
+      modelReason: state.modelReason || '',
+      modelAutomatic: state.modelAutomatic === true,
+      modelLabel: state.modelLabel || '',
+      dryRun: state.dryRun === true,
+      lastSuccessfulStep: state.lastSuccessfulStep || null,
       humanizerGuard: state.humanizerGuard || null, routineSuggestion: state.routineSuggestion || null,
     };
   };

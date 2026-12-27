@@ -60,6 +60,8 @@ export function sampleSettings(patch: Record<string, any> = {}): any {
     autonomyMode: false,
     autonomyAllowDangerous: false,
     autonomyMaxCyclesPerDay: 2,
+    autoBackupEnabled: true,
+    autoBackupIntervalHours: 24,
     providers: [
       {
         id: 'p1',
@@ -646,6 +648,7 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'chat.send': return { ok: true };
     case 'chat.clear': return { ok: true };
     case 'evolve.run': return { generation: 4, fitness: 80, events: [], genome: {} };
+    case 'agent.plan': return sampleTaskPlan(args[0] || {});
     case 'agent.run': return sampleAgentResult();
     case 'agent.pause': return { ok: true };
     case 'agent.resume': return sampleAgentResult();
@@ -742,9 +745,16 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'proposals.approve': return sampleProposal({ status: 'approved' });
     case 'proposals.reject': return sampleProposal({ status: 'rejected' });
     case 'backups.list': return [];
+    case 'backups.status': return sampleBackupStatus();
     case 'backups.create': return { ok: true, name: 'backup-1', files: 3, bytes: 2048, brainIncluded: true, warnings: [] };
     case 'backups.drill': return { ok: true, name: args[0], checked: 3, problems: [] };
     case 'backups.restore': return { ok: true, name: args[0], restored: 3, brainRestored: true };
+    case 'backups.runAuto': return { ok: true, name: 'backup-auto', removed: [] };
+    case 'health.status': return sampleHealthStatus();
+    case 'health.test': return sampleHealthTest();
+    case 'health.exportDiagnostic': return { canceled: false, path: 'C:/Exports/diagnostic.json', bytes: 420 };
+    case 'browser.journal': return { entries: [{ at: '2026-12-18T10:00:00.000Z', host: 'exemple.test', url: 'https://exemple.test/page', title: 'Page test', action: 'open' }], total: 1 };
+    case 'browser.clearJournal': return { ok: true };
     case 'traces.list': return [];
     case 'traces.get': return sampleTraceDetail(args[0]);
     case 'traces.replay': return { runId: args[0], task: 'Tâche', status: 'done', events: [], replayed: [], skipped: [] };
@@ -858,6 +868,62 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'sculta.printExport': return { ok: true, path: 'C:/travail/cube.3mf', format: '3mf', bytes: 2048, sha256: 'def456', printer: 'Bambu A1', material: 'PLA', oriented: true, parts: 1, sizeMm: [10, 10, 10], materials: [{ id: 'pla', color: '#ffffff' }], colors: ['#ffffff'], colorSlots: 1, multiColor: false, modifiers: [], noThumbnail: false, report: {}, text: 'Export terminé' };
     default: return {};
   }
+}
+
+export function sampleTaskPlan(payload: Record<string, any> = {}): any {
+  return {
+    generatedAt: '2026-12-18T10:00:00.000Z',
+    kind: payload.kind || 'agent',
+    autonomy: payload.kind === 'autonomy',
+    dryRun: payload.dryRun === true,
+    resumable: true,
+    promptPreview: String(payload.prompt || payload.goal || '').slice(0, 240),
+    model: { apiModel: 'modele-a', label: 'Alpha', provider: 'Test', automatic: !payload.modelId, reason: 'Sélection automatique : premier modèle actif disponible (Alpha).' },
+    estimatedCost: { usd: 0.0012, maxUsd: 0.0096, promptTokens: 320, completionTokens: 600, steps: 8, free: false, note: 'Estimation locale indicative.' },
+    budget: { weekUsd: 1.5, monthUsd: 4.2, weeklyLimitUsd: 5, monthlyLimitUsd: 20, percentWeek: 30, percentMonth: 21, alerts: [], ok: true, error: '' },
+    actions: [{ tool: 'fs_list', label: 'Lister le dossier autorisé', scope: 'files', effect: 'read', rights: 'files:lecture', approval: 'Autorisé sans confirmation', enabled: true }],
+    rights: [{ scope: 'files', effect: 'read', label: 'files · lecture', allowedRoot: 'C:/travail' }],
+    warnings: [],
+  };
+}
+
+export function sampleBackupStatus(patch: Record<string, any> = {}): any {
+  return {
+    version: 1, enabled: true, intervalHours: 24, keep: 3,
+    lastRunAt: '2026-12-18T09:00:00.000Z', lastSuccessAt: '2026-12-18T09:00:00.000Z',
+    lastBackup: 'sauvegarde-2026-12-18', lastError: '',
+    lastDrill: { at: '2026-12-18T09:01:00.000Z', name: 'sauvegarde-2026-12-18', ok: true, checked: 12, problems: [] },
+    nextDueAt: '2026-12-19T09:00:00.000Z', history: [],
+    ...patch,
+  };
+}
+
+export function sampleHealthStatus(patch: Record<string, any> = {}): any {
+  return {
+    version: '1.2.1', platform: 'win32', arch: 'x64',
+    activeModels: [{ id: 'm1', name: 'Alpha', api_model: 'modele-a', provider: 'Test' }],
+    allowedRoot: 'C:/travail', allowedDomains: ['exemple.test'],
+    browserEnabled: true, webEnabled: true, shellEnabled: false,
+    autonomyMode: false, autonomyAllowDangerous: false,
+    autoBackup: sampleBackupStatus(),
+    lastBackupTest: { at: '2026-12-18T09:01:00.000Z', name: 'sauvegarde-2026-12-18', ok: true, checked: 12, problems: [] },
+    lastBackup: null,
+    browserJournal: { total: 1, lastAt: '2026-12-18T10:00:00.000Z' },
+    storageSealed: true,
+    ...patch,
+  };
+}
+
+export function sampleHealthTest(patch: Record<string, any> = {}): any {
+  return {
+    at: '2026-12-18T10:00:00.000Z', ok: true,
+    results: {
+      write: { ok: true, label: 'Écriture', detail: 'Écriture vérifiée.' },
+      web: { ok: true, label: 'Web', detail: 'Connexion HTTPS vérifiée.' },
+      browser: { ok: true, label: 'Navigateur', detail: 'Navigateur vérifié.' },
+    },
+    ...patch,
+  };
 }
 
 export function sampleAgentResult(patch: Record<string, any> = {}): any {

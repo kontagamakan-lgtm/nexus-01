@@ -45,6 +45,8 @@ const WIPE_TARGETS = [
   'vault.enc',
   'vault-audit.jsonl',
   'browser-shots',
+  'browser-journal.json',
+  'backup-status.json',
   'backups',
   'nexus-01.log',
   'nexus-01.log.old',

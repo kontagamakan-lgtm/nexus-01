@@ -5,6 +5,7 @@ const { ValidationError } = require('./errors.cjs');
 const { redactText } = require('./security.cjs');
 const { isPrivateHost } = require('./paths.cjs');
 const artifacts = require('./artifacts.cjs');
+const browserJournal = require('./browser-journal.cjs');
 const { hardenSession } = require('./window-security.cjs');
 
 function parseAllowedDomains(input) {
@@ -97,7 +98,8 @@ const READ_SCRIPT = `(() => {
 function createBrowserTools(options = {}) {
   const { BrowserWindow } = options;
   const getSettings = options.getSettings || (() => ({}));
-  const shotsDir = path.join(path.resolve(options.dataDir || process.cwd()), 'browser-shots');
+  const dataDir = path.resolve(options.dataDir || process.cwd());
+  const shotsDir = path.join(dataDir, 'browser-shots');
   let win = null;
   let lastBlocked = '';
 
@@ -153,6 +155,7 @@ function createBrowserTools(options = {}) {
         } catch {
           lastBlocked = 'adresse invalide';
         }
+        browserJournal.record(dataDir, { url: targetUrl, action: 'blocked' });
         event.preventDefault();
       }
     };
@@ -244,6 +247,7 @@ function createBrowserTools(options = {}) {
         const child = ensureWindow();
         await load(child, url);
         const page = await readData(child);
+        browserJournal.record(dataDir, { url: page.url, title: page.title, action: 'open' });
         if (args.maxChars) page.text = page.text.slice(0, Math.max(500, Math.min(12000, Number(args.maxChars))));
         return { url: page.url, title: page.title, text: page.text.slice(0, 3000), links: page.links.slice(0, 30), inputs: page.inputs, blockedDomain: lastBlocked };
       },
@@ -309,6 +313,7 @@ function createBrowserTools(options = {}) {
           }
           await new Promise((resolve) => setTimeout(resolve, 1200));
           const page = await readData(child);
+          browserJournal.record(dataDir, { url: page.url, title: page.title, action: 'click' });
           return { url: page.url, title: page.title, text: page.text.slice(0, 2500) };
         }
         if (args.index === undefined) throw new ValidationError('Indiquez un index de lien ou un sélecteur CSS.');
@@ -325,6 +330,7 @@ function createBrowserTools(options = {}) {
         }
         await new Promise((resolve) => setTimeout(resolve, 1200));
         const page = await readData(child);
+        browserJournal.record(dataDir, { url: page.url, title: page.title, action: 'click' });
         return { url: page.url, title: page.title, text: page.text.slice(0, 2500) };
       },
     },

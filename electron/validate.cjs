@@ -213,7 +213,7 @@ function settingsPatch(input = {}) {
       patch.allowedRoot = root.slice(0, 500);
     }
   }
-  for (const key of ['allowNoKey', 'webEnabled', 'browserEnabled', 'shellEnabled', 'evolutionEnabled', 'notifyDesktop', 'autonomyMode', 'autonomyAllowDangerous', 'magnitudeAutoStart', 'scultaEnabled', 'scultaPrintEnabled', 'contextControlEnabled', 'suggestionsEnabled', 'instinctObserverEnabled', 'vaccineLoopEnabled', 'auditHmacEnabled', 'conclusionVerifierEnabled', 'skillGraphEnabled', 'voiceSttEnabled', 'voiceTtsEnabled', 'voiceChatterboxCloningConsent', 'voiceChatterboxAutoFallback']) {
+  for (const key of ['allowNoKey', 'webEnabled', 'browserEnabled', 'shellEnabled', 'evolutionEnabled', 'notifyDesktop', 'autonomyMode', 'autonomyAllowDangerous', 'autoBackupEnabled', 'magnitudeAutoStart', 'scultaEnabled', 'scultaPrintEnabled', 'contextControlEnabled', 'suggestionsEnabled', 'instinctObserverEnabled', 'vaccineLoopEnabled', 'auditHmacEnabled', 'conclusionVerifierEnabled', 'skillGraphEnabled', 'voiceSttEnabled', 'voiceTtsEnabled', 'voiceChatterboxCloningConsent', 'voiceChatterboxAutoFallback']) {
     if (input[key] !== undefined) patch[key] = Boolean(input[key]);
   }
   if (input.scopeGuardMode !== undefined) {
@@ -324,6 +324,7 @@ function settingsPatch(input = {}) {
     contextBudgetTokens: [1500, 32000, 6000],
     evolutionMaxCyclesPerDay: [1, 1000, 1000],
     autonomyMaxCyclesPerDay: [1, 1000, 5],
+    autoBackupIntervalHours: [1, 168, 24],
   };
   for (const [key, rule] of Object.entries(integerRules)) {
     if (input[key] === undefined) continue;

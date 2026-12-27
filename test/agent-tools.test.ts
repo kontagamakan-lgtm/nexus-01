@@ -23,6 +23,7 @@ const approvalModule = require('../electron/approval.cjs') as any;
 const createFsTools = require('../electron/fs-tools.cjs').createFsTools as any;
 const memory = require('../electron/memory.cjs') as any;
 const createAgent = require('../electron/agent.cjs').createAgent as any;
+const toolSignature = require('../electron/agent.cjs').toolSignature as any;
 const traces = require('../electron/traces.cjs') as any;
 const audit = require('../electron/audit.cjs') as any;
 const artifacts = require('../electron/artifacts.cjs') as any;
@@ -470,11 +471,18 @@ describe('agent ReAct, confirmation, pause et anti-boucle', () => {
     expect(runs.some((row: any) => row.runId === 'run-react' && row.status === 'done')).toBe(true);
   });
 
-  it('arrête une boucle après le deuxième appel identique', async () => {
+  it('ignore un appel identique sans arrêter la tâche', async () => {
     const dataDir = tempDir('nexus-data-');
     await initArtifacts(dataDir);
     const root = tempDir('nexus-root-');
-    const provider = await localProvider({ defaultReply: toolCall('fs_list', { path: '.' }) });
+    const provider = await localProvider({
+      replies: [
+        toolCall('fs_list', { path: '.' }),
+        toolCall('fs_list', { path: '.' }),
+        toolCall('fs_list', { path: '.' }),
+        'Tâche terminée après le doublon.',
+      ],
+    });
     const settings = baseSettings(root, { baseUrl: provider.baseUrl });
     const toolbox = createToolbox({ dataDir, settings, approval: autoApproval() });
     const agent = createAgent({
@@ -485,10 +493,10 @@ describe('agent ReAct, confirmation, pause et anti-boucle', () => {
     });
     const events: any[] = [];
     const result = await agent.run({ prompt: 'Boucle', runId: 'run-loop' }, { onEvent: (event: any) => events.push(event) });
-    expect(result.status).toBe('stopped');
-    expect(result.stopReason).toBe('anti_loop');
-    expect(provider.requests).toHaveLength(3);
-    expect(events.some((event) => event.type === 'anti_loop')).toBe(true);
+    expect(result.status).toBe('done');
+    expect(result.reply).toContain('Tâche terminée');
+    expect(provider.requests).toHaveLength(4);
+    expect(events.filter((event) => event.type === 'anti_loop').length).toBeGreaterThanOrEqual(1);
   });
 
   it('n’écrit pas un fichier si la confirmation est refusée', async () => {
@@ -563,6 +571,73 @@ describe('agent ReAct, confirmation, pause et anti-boucle', () => {
     expect(cancelled.status).toBe('cancelled');
     expect(cancelled.stopReason).toBe('cancelled');
     expect(cancelProvider.requests).toHaveLength(2);
+  });
+
+  it('reprend une tâche interrompue au dernier pas réussi sans rejouer les outils validés', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    const root = tempDir('nexus-root-');
+    fs.writeFileSync(path.join(root, 'doc.txt'), 'contenu');
+    const provider = await localProvider({
+      replies: [toolCall('fs_read_text', { path: 'doc.txt' }), 'Lecture terminée après reprise.'],
+    });
+    const settings = baseSettings(root, { baseUrl: provider.baseUrl });
+    const toolbox = createToolbox({ dataDir, settings, approval: autoApproval() });
+    const executed: string[] = [];
+    const originalExecute = toolbox.execute;
+    toolbox.execute = (name: string, ...args: any[]) => {
+      executed.push(name);
+      return originalExecute(name, ...args);
+    };
+    const agent = createAgent({
+      dataDir,
+      toolbox,
+      getSettings: () => settings,
+      requests: requestsModule.createRequests({ dataDir }),
+    });
+    const listSignature = toolSignature('fs_list', { path: '.' });
+    const readSignature = toolSignature('fs_read_text', { path: 'doc.txt' });
+    const now = new Date().toISOString();
+    const stored = {
+      runId: 'run-resume-tail',
+      prompt: 'Liste puis lis',
+      messages: [
+        { role: 'user', content: 'Liste puis lis' },
+        { role: 'assistant', content: `${toolCall('fs_list', { path: '.' })}\n${toolCall('fs_read_text', { path: 'doc.txt' })}` },
+        { role: 'user', content: '[Résultat outil fs_list]\n["doc.txt"]' },
+      ],
+      steps: 1,
+      model: 'alpha-local',
+      modelProvider: '',
+      modelLabel: 'alpha-local',
+      status: 'interrupted',
+      startedAt: now,
+      updatedAt: now,
+      tokens: 0,
+      costUsd: 0,
+      calls: 0,
+      toolCalls: 1,
+      callCounts: { [listSignature]: 1, [readSignature]: 1 },
+      toolErrors: {},
+      toolLog: [],
+      ledger: [],
+      maxStepsOverride: 0,
+      kind: 'agent',
+      autoCommands: [],
+      resumedCount: 0,
+    };
+    artifacts.writeText(path.join(dataDir, 'agent-runs', 'run-resume-tail.json'), JSON.stringify(stored));
+    const result = await agent.resume('run-resume-tail');
+    expect(result.status).toBe('done');
+    expect(result.reply).toContain('reprise');
+    expect(executed).toEqual(['fs_read_text']);
+    expect(provider.requests).toHaveLength(2);
+    const resumeNotice = provider.requests[0]?.body?.messages?.at(-1)?.content || '';
+    expect(resumeNotice).toContain('[Reprise]');
+    expect(resumeNotice).toContain('fs_read_text');
+    expect(resumeNotice).not.toContain('fs_list');
+    const sent = JSON.stringify(provider.requests[0]?.body?.messages || []);
+    expect(sent).toContain('[Résultat outil fs_list]');
   });
 
   it('ne transmet jamais un résultat sensible au fournisseur', async () => {

@@ -82,7 +82,7 @@ describe('Autonomie : reprise, limites, annulation et erreurs', () => {
 
   it('valide les objectifs et enregistre les statuts d’arrêt sans exception', async () => {
     const dir = await initDir();
-    const settings: any = { autonomyMode: false, autonomyMaxCyclesPerDay: 5 };
+    const settings: any = { autonomyMode: false, autonomyMaxCyclesPerDay: 10 };
     const notifications: any[] = [];
     const agent = {
       run: vi.fn(async () => ({ status: 'done', runId: 'r-test', reply: 'rien', tokens: 3, costUsd: 0.001 })),
@@ -103,8 +103,14 @@ describe('Autonomie : reprise, limites, annulation et erreurs', () => {
     settings.autonomyMode = true;
     await expect(autonomy.run({})).rejects.toThrow(/obligatoire/);
     await expect(autonomy.run({ goal: 'a'.repeat(4001) })).rejects.toThrow(/4000/);
+    agent.run.mockImplementationOnce(async () => ({
+      status: 'done', runId: 'r-sans-marqueur', reply: 'Je continue sans marqueur', tokens: 3, costUsd: 0.001,
+    }));
+    agent.run.mockImplementationOnce(async () => ({
+      status: 'done', runId: 'r-fin', reply: 'AUTO_TERMINE', tokens: 3, costUsd: 0.001,
+    }));
     const noMarker = await autonomy.run({ goal: 'Sans marqueur' });
-    expect(noMarker).toMatchObject({ status: 'done', stopReason: 'no_continue_marker' });
+    expect(noMarker).toMatchObject({ status: 'done', stopReason: 'objective_reached', cycles: 2 });
     expect(notifications.at(-1)).toMatchObject({ level: 'success', source: 'autonomy' });
 
     agent.run.mockImplementationOnce(async () => ({
@@ -135,6 +141,24 @@ describe('Autonomie : reprise, limites, annulation et erreurs', () => {
 
     expect(autonomy.pause()).toMatchObject({ ok: false });
     expect(autonomy.cancel()).toMatchObject({ ok: false });
+  });
+
+  it('relance avec une consigne de correction après deux réponses identiques', async () => {
+    const dir = await initDir();
+    const settings: any = { autonomyMode: true, autonomyMaxCyclesPerDay: 10, autonomyAllowDangerous: false };
+    const prompts: string[] = [];
+    const agent = {
+      run: vi.fn(async (input: any) => {
+        prompts.push(String(input.prompt || ''));
+        return prompts.length < 3
+          ? { status: 'done', runId: input.runId, reply: 'Même réponse', tokens: 1, costUsd: 0 }
+          : { status: 'done', runId: input.runId, reply: 'AUTO_TERMINE', tokens: 1, costUsd: 0 };
+      }),
+    };
+    const autonomy = autonomyModule.createAutonomy({ dataDir: dir, agent, settings });
+    const result = await autonomy.run({ goal: 'Corriger' });
+    expect(result).toMatchObject({ status: 'done', stopReason: 'objective_reached', cycles: 3 });
+    expect(prompts[2]).toContain('Consigne de correction');
   });
 
   it('s’arrête à la limite quotidienne et gère un run actif en conflit', async () => {
@@ -186,7 +210,7 @@ describe('Autonomie : reprise, limites, annulation et erreurs', () => {
     expect(pauseCalls).toContain('cancel');
     release({ reply: 'fin' });
     const liveResult = await pending;
-    expect(liveResult.status).toBe('done');
+    expect(liveResult.status).toBe('cancelled');
     await expect(live.waitForIdle(50)).resolves.toEqual({ ok: true, active: 0 });
   });
 

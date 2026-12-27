@@ -38,27 +38,57 @@ jobs:
           path: coverage/
           if-no-files-found: ignore
       - run: npm run build
-      - name: Vérifier l'effacement des données avec Electron
-        run: npm run verify:wipe
-      - name: Vérifier l'arrêt du chat pendant le classement (interface)
-        run: npm run verify:chat-ui
-      - name: Vérifier le sélecteur de modèle du Chat (interface)
-        run: npm run verify:chat-model-ui
-      - name: Vérifier la page Agent, ses onglets et ses réglages (interface)
-        run: npm run verify:agent-ui
-      - name: Vérifier les parcours réels Setup, Console, Modèles, Paramètres, Chat, Évolution et Journal (interface)
-        run: npm run verify:pages-ui
-      - name: Vérifier le panneau Magnitude avec la CLI factice (interface)
-        run: npm run verify:magnitude-ui
-      - name: Vérifier le panneau Sculta avec la CLI factice (interface)
-        run: npm run verify:sculta-ui
-      - name: Vérifier le panneau Sculta en WebGL réel avec Draco, KTX2 et les interactions 3D (interface)
-        run: npm run verify:sculta-ui
+
+  # Tests d'interface lents regroupés par paquets pour réduire le temps total.
+  interface:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: parcours
+            env:
+              NEXUS_VERIFY_WEBGL: ''
+            scripts: |
+              npm run verify:wipe
+              npm run verify:chat-ui
+              npm run verify:chat-model-ui
+              npm run verify:agent-ui
+              npm run verify:pages-ui
+          - group: panneaux
+            env:
+              NEXUS_VERIFY_WEBGL: ''
+            scripts: |
+              npm run verify:magnitude-ui
+              npm run verify:sculta-ui
+              npm run verify:affine-ui
+              npm run verify:blocksuite-poc
+          - group: webgl
+            env:
+              NEXUS_VERIFY_WEBGL: '1'
+            scripts: |
+              npm run verify:sculta-ui
+              npm run verify:viewer-webgl
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Exécuter le paquet d'interface ${{ matrix.group }}
+        shell: bash
         env:
-          NEXUS_VERIFY_WEBGL: '1'
-      - name: Vérifier le visualiseur 3D local en WebGL (interface)
-        run: npm run verify:viewer-webgl
-      - name: Vérifier le pack AFFiNE, la palette Ctrl+K et l’éditeur de blocs (interface)
-        run: npm run verify:affine-ui
-      - name: Vérifier le POC BlockSuite dans Electron (interface)
-        run: npm run verify:blocksuite-poc
+          NEXUS_VERIFY_WEBGL: ${{ matrix.env.NEXUS_VERIFY_WEBGL || '' }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r command; do
+            [ -z "$command" ] && continue
+            echo "::group::$command"
+            eval "$command"
+            echo "::endgroup::"
+          done <<'EOF'
+          ${{ matrix.scripts }}
+          EOF

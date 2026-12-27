@@ -88,6 +88,8 @@ function redactSettings(settings, usage) {
     autonomyMode: Boolean(settings.autonomyMode),
     autonomyAllowDangerous: Boolean(settings.autonomyAllowDangerous),
     autonomyMaxCyclesPerDay: Math.max(1, Math.min(1000, Number(settings.autonomyMaxCyclesPerDay) || 5)),
+    autoBackupEnabled: settings.autoBackupEnabled !== false,
+    autoBackupIntervalHours: Math.max(1, Math.min(168, Number(settings.autoBackupIntervalHours) || 24)),
     providers: (Array.isArray(settings.providers) ? settings.providers : []).map((provider) => {
       const providerKey = provider.apiKey || '';
       return {

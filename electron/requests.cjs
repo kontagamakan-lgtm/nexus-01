@@ -447,6 +447,7 @@ function createRequests(options = {}) {
                 costUsd: usage.entry.costUsd,
                 tokens: promptTokens + completionTokens,
                 local: Boolean(route.local),
+                usage: usage.usage,
               });
             } catch {
               // Métrique d'usage ignorée.

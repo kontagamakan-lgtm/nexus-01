@@ -91,6 +91,8 @@ function defaults() {
       autonomyMode: false,
       autonomyAllowDangerous: false,
       autonomyMaxCyclesPerDay: 5,
+      autoBackupEnabled: true,
+      autoBackupIntervalHours: 24,
       providers: [],
       magnitudeBaseUrl: 'http://127.0.0.1:10100/inference/v1',
       magnitudeAutoStart: true,

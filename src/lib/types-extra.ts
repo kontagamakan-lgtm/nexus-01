@@ -258,6 +258,114 @@ export interface AgentRunResult {
   ledger?: { steps?: number; toolCalls?: number; tokens?: number; costUsd?: number; durationMs?: number } | null;
   plan?: { id?: string; version?: number; steps?: { id: string; title: string; status: string; dependsOn?: string[]; evidence?: number }[]; counts?: Record<string, number> } | null;
   verification?: { verified: boolean; score: number; message: string; unsupported?: string[] } | null;
+  modelReason?: string;
+  modelAutomatic?: boolean;
+  modelLabel?: string;
+  dryRun?: boolean;
+  lastSuccessfulStep?: { step: number; tool: string; ok: boolean; at: string } | null;
+}
+
+export interface TaskPlanAction {
+  tool: string;
+  label: string;
+  scope: string;
+  effect: string;
+  rights: string;
+  approval: string;
+  enabled: boolean;
+}
+
+export interface TaskPlanRight {
+  scope: string;
+  effect: string;
+  label: string;
+  allowedRoot: string;
+}
+
+export interface TaskPlan {
+  generatedAt: string;
+  kind: string;
+  autonomy: boolean;
+  dryRun: boolean;
+  resumable: boolean;
+  promptPreview: string;
+  model: { apiModel: string; label: string; provider: string; automatic: boolean; reason: string; error?: boolean };
+  estimatedCost: { usd: number; maxUsd: number; promptTokens: number; completionTokens: number; steps: number; free: boolean; note: string };
+  budget: {
+    weekUsd: number; monthUsd: number; weeklyLimitUsd: number; monthlyLimitUsd: number;
+    percentWeek: number; percentMonth: number;
+    alerts: { kind: string; level: string; percent: number; message: string }[];
+    ok: boolean; error: string;
+  };
+  actions: TaskPlanAction[];
+  rights: TaskPlanRight[];
+  warnings: string[];
+}
+
+export interface BrowserJournalEntry {
+  at: string;
+  host: string;
+  url: string;
+  title: string;
+  action: string;
+}
+
+export interface BrowserJournalResult {
+  entries: BrowserJournalEntry[];
+  total: number;
+}
+
+export interface BackupDrillStatus {
+  at: string;
+  name: string;
+  ok: boolean;
+  checked: number;
+  problems: string[];
+}
+
+export interface AutoBackupStatus {
+  version?: number;
+  enabled: boolean;
+  intervalHours: number;
+  keep: number;
+  lastRunAt: string;
+  lastSuccessAt: string;
+  lastBackup: string;
+  lastError: string;
+  lastDrill: BackupDrillStatus | null;
+  nextDueAt: string;
+  history: { at: string; reason: string; ok: boolean; name?: string; error?: string; files?: number; bytes?: number; removed?: number }[];
+}
+
+export interface HealthTestCheck {
+  ok: boolean;
+  label: string;
+  detail: string;
+}
+
+export interface HealthTestResult {
+  at: string;
+  ok: boolean;
+  results: { write?: HealthTestCheck; web?: HealthTestCheck; browser?: HealthTestCheck };
+}
+
+export interface HealthStatus {
+  version: string;
+  platform: string;
+  arch: string;
+  activeModels: { id: string; name: string; api_model: string; provider: string }[];
+  allowedRoot: string;
+  allowedDomains: string[];
+  browserEnabled: boolean;
+  webEnabled: boolean;
+  shellEnabled: boolean;
+  autonomyMode: boolean;
+  autonomyAllowDangerous: boolean;
+  autoBackup: AutoBackupStatus;
+  lastBackupTest: BackupDrillStatus | null;
+  lastBackup: FullBackup | null;
+  browserJournal: { total: number; lastAt: string };
+  storageSealed: boolean;
 }
 
 export interface ApprovalRequest {

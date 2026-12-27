@@ -37,6 +37,8 @@ const JSON_FILES = [
   'infisical.json',
   'affine-docs.json',
   'telegram-brain.json',
+  'browser-journal.json',
+  'backup-status.json',
 ];
 const LINE_FILES = [
   'metrics.jsonl',

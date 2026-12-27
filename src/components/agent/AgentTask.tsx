@@ -10,6 +10,7 @@ import {
   RefreshCw,
   RotateCcw,
   Send,
+  ShieldCheck,
   Sparkles,
   Square,
   Terminal,
@@ -31,6 +32,7 @@ import type {
   ModelRow,
   NamedConnection,
   SettingsView,
+  TaskPlan,
 } from '../../lib/types';
 
 function inputClass(): string {
@@ -114,6 +116,53 @@ function eventColor(type: string): string {
   return 'text-ink-dim';
 }
 
+function PlanPreview({ plan, title }: { plan: TaskPlan; title: string }) {
+  return (
+    <div className="mt-3 rounded-xl border border-line bg-panel-2 p-3 text-xs" data-testid="task-plan">
+      <p className="flex items-center gap-1.5 font-semibold text-ink">
+        <ShieldCheck className="h-3.5 w-3.5 text-neon" aria-hidden="true" /> {title}
+      </p>
+      <p className="mt-1.5 text-ink-dim">
+        Modèle prévu : <span className="text-ink">{plan.model.label || 'aucun'}</span>
+        {plan.model.apiModel ? ` (${plan.model.apiModel})` : ''} · {plan.model.automatic ? 'choisi automatiquement' : 'choisi manuellement'} · {plan.model.reason || 'raison indisponible'}
+      </p>
+      <p className="mt-1 text-ink-dim">
+        Coût estimé avant lancement : {plan.estimatedCost.free ? 'gratuit (route locale ou prix nul)' : `${plan.estimatedCost.usd.toFixed(4)} $ (maximum indicatif ${plan.estimatedCost.maxUsd.toFixed(4)} $)`} pour {plan.estimatedCost.steps} étape(s).
+      </p>
+      {plan.dryRun && <p className="mt-1 text-neon">Essai à blanc actif : aucune écriture, aucun clic et aucun appel réseau d’outil.</p>}
+      {plan.actions.length > 0 && (
+        <div className="mt-2">
+          <p className="font-semibold text-ink-dim">Actions prévues</p>
+          <ul className="mt-1 space-y-1">
+            {plan.actions.map((action) => (
+              <li key={action.tool} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-panel px-2.5 py-1.5">
+                <span>
+                  <span className="font-mono text-neon">{action.tool}</span> · {action.label}
+                </span>
+                <span className="text-ink-dim">
+                  {action.rights} · {action.approval}{action.enabled ? '' : ' · désactivé dans les réglages'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {plan.rights.length > 0 && (
+        <p className="mt-2 text-ink-dim">
+          Droits utilisés : {plan.rights.map((right) => `${right.label}${right.allowedRoot ? ` (${right.allowedRoot})` : ''}`).join(' · ')}
+        </p>
+      )}
+      {plan.warnings.length > 0 && (
+        <ul className="mt-2 space-y-1 text-amber-100">
+          {plan.warnings.map((warning, index) => (
+            <li key={`${warning}-${index}`}>⚠ {warning}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export default function AgentTask({ models, settings }: { models: ModelRow[]; settings: SettingsView | null }) {
   const { push } = useToast();
   const [prompt, setPrompt] = useState('');
@@ -132,6 +181,9 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
   const [autoMax, setAutoMax] = useState('5');
   const [autoBusy, setAutoBusy] = useState(false);
   const [budget, setBudget] = useState<BudgetSummary | null>(null);
+  const [dryRun, setDryRun] = useState(false);
+  const [plan, setPlan] = useState<TaskPlan | null>(null);
+  const [autoPlan, setAutoPlan] = useState<TaskPlan | null>(null);
 
   const activeModels = models.filter((model) => model.status === 'active');
 
@@ -187,6 +239,58 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
     };
   }, [refreshAutonomy, refreshBudget, refreshRuns]);
 
+  useEffect(() => {
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      const text = prompt.trim();
+      if (!text) {
+        setPlan(null);
+        return;
+      }
+      api.agent.plan({
+        prompt: text,
+        ...(modelId ? { modelId } : {}),
+        ...(connectionId ? { profileId: connectionId } : {}),
+        dryRun,
+      }).then((next) => {
+        if (alive) setPlan(next);
+      }).catch(() => {
+        if (alive) setPlan(null);
+      });
+    }, 150);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [prompt, modelId, connectionId, dryRun]);
+
+  useEffect(() => {
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      const goal = autoGoal.trim();
+      if (!goal) {
+        setAutoPlan(null);
+        return;
+      }
+      api.agent.plan({
+        goal,
+        kind: 'autonomy',
+        maxCycles: Math.max(1, Math.round(Number(autoMax) || 5)),
+        ...(modelId ? { modelId } : {}),
+        ...(connectionId ? { profileId: connectionId } : {}),
+        dryRun,
+      }).then((next) => {
+        if (alive) setAutoPlan(next);
+      }).catch(() => {
+        if (alive) setAutoPlan(null);
+      });
+    }, 150);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [autoGoal, autoMax, modelId, connectionId, dryRun]);
+
   const start = async () => {
     const text = prompt.trim();
     if (!text) {
@@ -198,7 +302,12 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
     setEvents([]);
     try {
       sentAtRef.current = Date.now();
-      const outcome = await api.agent.run({ prompt: text, modelId: modelId || undefined, profileId: connectionId || undefined });
+      const outcome = await api.agent.run({
+        prompt: text,
+        modelId: modelId || undefined,
+        profileId: connectionId || undefined,
+        ...(dryRun ? { dryRun: true } : {}),
+      });
       setResult(outcome);
       setLiveRunId(outcome.runId);
       await refreshRuns();
@@ -266,6 +375,7 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
         goal,
         maxCycles: Math.max(1, Math.round(Number(autoMax) || 5)),
         modelId: modelId || undefined,
+        ...(dryRun ? { dryRun: true } : {}),
       });
       setResult(out);
       await refreshAutonomy();
@@ -367,6 +477,13 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
             Dictée Hex : clic humain, consentement microphone, puis « Arrêter et insérer ».
           </span>
         </div>
+        <label className="mb-3 flex items-start gap-2 rounded-xl border border-line bg-panel-2 p-2.5 text-xs">
+          <input id="agent-dry-run" type="checkbox" checked={dryRun} onChange={(event) => setDryRun(event.target.checked)} className="mt-0.5 h-4 w-4 accent-cyan-400" />
+          <span>
+            Essai à blanc (simulation)
+            <span className="mt-0.5 block text-ink-dim">Montre les actions prévues sans écrire, sans cliquer et sans lancer d’appel réseau d’outil.</span>
+          </span>
+        </label>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
             <label htmlFor="agent-model" className="mb-1.5 block text-xs font-semibold text-ink-dim">Modèle</label>
@@ -403,6 +520,7 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
           </button>
         </div>
         {liveRunId && <p className="mt-2 font-mono text-[11px] text-ink-dim">Exécution active ou dernière exécution : {liveRunId}</p>}
+        {plan && <PlanPreview plan={plan} title="Avant lancement : actions prévues et droits" />}
       </section>
 
       {events.length > 0 && (
@@ -438,7 +556,17 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
               fallback={settings?.voiceChatterboxAutoFallback !== false}
             />
           </div>
+          {result.dryRun && (
+            <p className="mb-2 rounded-lg border border-neon/30 bg-neon/5 px-3 py-2 text-xs text-neon">
+              Essai à blanc : résultat simulé, aucune action réelle n’a été exécutée.
+            </p>
+          )}
           <pre className="whitespace-pre-wrap break-words rounded-xl bg-panel-2 p-3 text-sm leading-relaxed text-ink">{result.reply || result.error || '(réponse vide)'}</pre>
+          {result.modelReason && (
+            <p className="mt-2 text-xs text-ink-dim">
+              Modèle {result.modelLabel || result.model} · {result.modelAutomatic ? 'choisi automatiquement' : 'choisi manuellement'} · {result.modelReason}
+            </p>
+          )}
           <p className="mt-2 font-mono text-[11px] text-ink-dim">
             Statut : {result.status} · {result.steps ?? 0} étape(s) · {result.tokens} jeton(s) · {Number(result.costUsd || 0).toFixed(4)} $ · {result.route || result.model || 'modèle automatique'}
             {result.stopReason ? ` · ${result.stopReason}` : ''}
@@ -521,6 +649,13 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
           placeholder="Exemple : analyses les documents du dossier, prépare un index et rédige une note de synthèse."
           className={`${inputClass()} mb-3 resize-y`}
         />
+        <label className="mb-3 flex items-start gap-2 rounded-xl border border-line bg-panel-2 p-2.5 text-xs">
+          <input id="auto-dry-run" type="checkbox" checked={dryRun} onChange={(event) => setDryRun(event.target.checked)} className="mt-0.5 h-4 w-4 accent-cyan-400" />
+          <span>
+            Essai à blanc pour l’autonomie
+            <span className="mt-0.5 block text-ink-dim">Les cycles simulent les outils sans écrire ni cliquer.</span>
+          </span>
+        </label>
         <div className="flex flex-wrap items-end gap-2">
           <div className="w-36">
             <label htmlFor="auto-cycles" className="mb-1.5 block text-xs font-semibold text-ink-dim">Cycles max</label>
@@ -545,6 +680,7 @@ export default function AgentTask({ models, settings }: { models: ModelRow[]; se
             <Square className="h-4 w-4" aria-hidden="true" /> Annuler
           </button>
         </div>
+        {autoPlan && <PlanPreview plan={autoPlan} title="Avant lancement autonome : actions prévues et droits" />}
         {currentAuto && (
           <div className="mt-3 rounded-xl border border-line bg-panel-2 p-3 text-xs">
             <p className="font-semibold text-ink">

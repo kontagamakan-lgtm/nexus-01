@@ -23,6 +23,11 @@ import type {
   AgentRunResult,
   AgentRunSummary,
   AppInfo,
+  AutoBackupStatus,
+  BrowserJournalResult,
+  HealthStatus,
+  HealthTestResult,
+  TaskPlan,
   ApprovalRequest,
   AuditEvent,
   AutonomyStatus,
@@ -209,7 +214,8 @@ export interface NexusBridge {
     run: () => Promise<Envelope<{ generation: number; fitness: number; events: EventRow[]; genome: Record<string, unknown> }>>;
   };
   agent: {
-    run: (payload: { prompt: string; modelId?: string; profileId?: string }) => Promise<Envelope<AgentRunResult>>;
+    plan: (payload: { prompt?: string; goal?: string; modelId?: string; profileId?: string; taskProfile?: string; kind?: string; autonomy?: boolean; maxCycles?: number; dryRun?: boolean }) => Promise<Envelope<TaskPlan>>;
+    run: (payload: { prompt: string; modelId?: string; profileId?: string; taskProfile?: string; dryRun?: boolean }) => Promise<Envelope<AgentRunResult>>;
     pause: (runId: string) => Promise<Envelope<{ ok: boolean; status?: string }>>;
     resume: (runId: string) => Promise<Envelope<AgentRunResult | { ok: boolean; active?: boolean; status: string }>>;
     cancel: (runId: string) => Promise<Envelope<{ ok: boolean; status?: string }>>;
@@ -225,7 +231,7 @@ export interface NexusBridge {
   };
   autonomy: {
     status: () => Promise<Envelope<AutonomyStatus>>;
-    run: (payload: { goal: string; maxCycles?: number; modelId?: string }) => Promise<Envelope<AgentRunResult>>;
+    run: (payload: { goal: string; maxCycles?: number; modelId?: string; dryRun?: boolean }) => Promise<Envelope<AgentRunResult>>;
     resume: () => Promise<Envelope<AgentRunResult>>;
     pause: () => Promise<Envelope<{ ok: boolean; status?: string }>>;
     cancel: () => Promise<Envelope<{ ok: boolean; status?: string }>>;
@@ -340,9 +346,20 @@ export interface NexusBridge {
   };
   backups: {
     list: () => Promise<Envelope<FullBackup[]>>;
+    status: () => Promise<Envelope<AutoBackupStatus>>;
     create: () => Promise<Envelope<{ ok: boolean; name: string; files: number; bytes: number; brainIncluded: boolean; warnings: string[] }>>;
     drill: (name: string) => Promise<Envelope<{ ok: boolean; name: string; checked: number; problems: string[] }>>;
     restore: (name: string) => Promise<Envelope<{ ok: boolean; name: string; restored: number; brainRestored: boolean }>>;
+    runAuto: () => Promise<Envelope<{ ok: boolean; name?: string; error?: string; busy?: boolean; removed?: string[] }>>;
+  };
+  health: {
+    status: () => Promise<Envelope<HealthStatus>>;
+    test: (kind?: 'all' | 'write' | 'web' | 'browser') => Promise<Envelope<HealthTestResult>>;
+    exportDiagnostic: () => Promise<Envelope<{ canceled: boolean; path?: string; bytes: number }>>;
+  };
+  browser: {
+    journal: () => Promise<Envelope<BrowserJournalResult>>;
+    clearJournal: () => Promise<Envelope<{ ok: boolean }>>;
   };
   traces: {
     list: () => Promise<Envelope<TraceSummary[]>>;

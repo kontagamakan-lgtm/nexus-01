@@ -482,6 +482,13 @@ describe('agent, autonomie, planning et coffre', () => {
     dataOf(await invoke('agent:resume', { runId: 'r1' }));
     dataOf(await invoke('agent:cancel', { runId: 'r1' }));
     expect(dataOf(await invoke('agent:runs'))).toEqual([{ runId: 'r1' }]);
+    const plan = dataOf(await invoke('agent:plan', { prompt: 'Écris un fichier', dryRun: true }));
+    expect(plan).toMatchObject({ dryRun: true, resumable: true });
+    expect(plan.actions.map((row: any) => row.tool)).toContain('fs_write_text');
+    expect(dataOf(await invoke('health:status'))).toHaveProperty('version');
+    expect(dataOf(await invoke('health:test', { kind: 'write' })).results.write.ok).toBe(true);
+    expect(dataOf(await invoke('backups:status'))).toHaveProperty('intervalHours');
+    expect(dataOf(await invoke('browser:journal'))).toHaveProperty('entries');;
     expect(dataOf(await invoke('agent:run-get', { runId: 'r1' }))).toEqual({ runId: 'r1' });
     openDialogResult = { canceled: true, filePaths: [] };
     expect(dataOf(await invoke('agent:pick-folder'))).toEqual({ canceled: true });

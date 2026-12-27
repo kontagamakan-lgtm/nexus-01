@@ -4,7 +4,7 @@ import { ConfirmDialog } from './Modal';
 import { useToast } from './toast-context';
 import { api, errorMessage } from '../lib/ipc';
 import { formatBytes, formatDate } from '../lib/constants';
-import type { FullBackup } from '../lib/types';
+import type { AutoBackupStatus, FullBackup, SettingsView } from '../lib/types';
 
 export default function FullBackups() {
   const { push } = useToast();
@@ -13,12 +13,77 @@ export default function FullBackups() {
   const [error, setError] = useState<string | null>(null);
   const [drills, setDrills] = useState<Record<string, { ok: boolean; checked: number; problems: string[] }>>({});
   const [restoreTarget, setRestoreTarget] = useState<FullBackup | null>(null);
+  const [settings, setSettings] = useState<SettingsView | null>(null);
+  const [autoStatus, setAutoStatus] = useState<AutoBackupStatus | null>(null);
+  const [autoInterval, setAutoInterval] = useState('24');
 
   const refresh = async () => {
     try {
-      setBackups(await api.backups.list());
+      const [list, status, config] = await Promise.all([
+        api.backups.list(),
+        api.backups.status().catch(() => null),
+        api.settings.get().catch(() => null),
+      ]);
+      setBackups(list);
+      if (status) setAutoStatus(status);
+      if (config) {
+        setSettings(config);
+        setAutoInterval(String(config.autoBackupIntervalHours || 24));
+      }
     } catch (err) {
       setError(errorMessage(err));
+    }
+  };
+
+  const toggleAuto = async (enabled: boolean) => {
+    setBusy('auto-config');
+    setError(null);
+    try {
+      const next = await api.settings.save({ autoBackupEnabled: enabled });
+      setSettings(next);
+      setAutoStatus(await api.backups.status().catch(() => null));
+      push(enabled ? 'Sauvegardes automatiques activées.' : 'Sauvegardes automatiques désactivées.', 'success');
+      window.dispatchEvent(new Event('nexus:refresh'));
+    } catch (err) {
+      setError(errorMessage(err));
+      push(errorMessage(err), 'error');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const saveAutoInterval = async () => {
+    setBusy('auto-config');
+    setError(null);
+    try {
+      const hours = Math.min(168, Math.max(1, Math.round(Number(autoInterval) || 24)));
+      const next = await api.settings.save({ autoBackupIntervalHours: hours });
+      setSettings(next);
+      setAutoInterval(String(next.autoBackupIntervalHours || hours));
+      setAutoStatus(await api.backups.status().catch(() => null));
+      push(`Intervalle des sauvegardes : ${next.autoBackupIntervalHours || hours} h.`, 'success');
+      window.dispatchEvent(new Event('nexus:refresh'));
+    } catch (err) {
+      setError(errorMessage(err));
+      push(errorMessage(err), 'error');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const runAutoNow = async () => {
+    setBusy('auto-run');
+    setError(null);
+    try {
+      const result = await api.backups.runAuto();
+      await refresh();
+      if (result.ok) push(`Sauvegarde vérifiée : ${result.name || 'ok'}${result.removed?.length ? `, ${result.removed.length} ancienne(s) supprimée(s)` : ''}.`, 'success');
+      else push(result.error || 'Sauvegarde automatique en échec.', 'error');
+    } catch (err) {
+      setError(errorMessage(err));
+      push(errorMessage(err), 'error');
+    } finally {
+      setBusy('');
     }
   };
 
@@ -95,6 +160,63 @@ export default function FullBackups() {
         manifeste et le cerveau Obsidian restent en clair dans la sauvegarde. Chaque sauvegarde
         peut être vérifiée sans toucher aux données actuelles.
       </p>
+      <div className="mb-3 rounded-xl border border-line bg-panel-2 p-3">
+        <p className="text-sm font-semibold">Sauvegardes automatiques vérifiées</p>
+        <p className="mt-1 text-xs text-ink-dim">
+          Crée une sauvegarde chiffrée à intervalle régulier, teste sa restauration dans un dossier temporaire, garde les trois dernières et prévient en cas d’échec.
+        </p>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 rounded-lg border border-line bg-panel px-3 py-2 text-xs">
+            <input
+              type="checkbox"
+              checked={settings?.autoBackupEnabled !== false}
+              disabled={busy !== '' || !settings}
+              onChange={(event) => void toggleAuto(event.target.checked)}
+              className="h-4 w-4 accent-cyan-400"
+            />
+            Activer les sauvegardes automatiques
+          </label>
+          <label className="flex items-center gap-2 text-xs text-ink-dim">
+            Toutes les
+            <input
+              type="number"
+              min={1}
+              max={168}
+              value={autoInterval}
+              disabled={busy !== '' || !settings}
+              onChange={(event) => setAutoInterval(event.target.value)}
+              className="w-20 rounded-lg border border-line bg-panel-2 px-2 py-1.5 font-mono text-xs text-ink"
+              aria-label="Intervalle des sauvegardes automatiques en heures"
+            />
+            heures
+            <button
+              type="button"
+              onClick={() => void saveAutoInterval()}
+              disabled={busy !== '' || !settings}
+              className="rounded-lg border border-line px-2.5 py-1.5 text-xs text-ink transition hover:bg-panel disabled:opacity-50"
+            >
+              Enregistrer l’intervalle
+            </button>
+          </label>
+          <button
+            type="button"
+            onClick={() => void runAutoNow()}
+            disabled={busy !== ''}
+            className="inline-flex items-center gap-2 rounded-lg border border-neon/40 px-3 py-1.5 text-xs font-semibold text-neon transition hover:bg-neon/10 disabled:opacity-50"
+          >
+            {busy === 'auto-run' ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
+            Créer et vérifier maintenant
+          </button>
+        </div>
+        {autoStatus && (
+          <p className="mt-2 text-xs text-ink-dim">
+            {autoStatus.lastSuccessAt ? `Dernière réussite : ${formatDate(autoStatus.lastSuccessAt)}` : 'Aucune sauvegarde automatique encore.'}
+            {autoStatus.nextDueAt ? ` · prochaine prévue : ${formatDate(autoStatus.nextDueAt)}` : ''}
+            {autoStatus.lastDrill ? ` · dernier test : ${autoStatus.lastDrill.ok ? 'réussi' : 'en échec'}` : ''}
+            {autoStatus.lastError ? ` · dernière erreur : ${autoStatus.lastError}` : ''}
+          </p>
+        )}
+      </div>
       <div className="mb-3 flex flex-wrap gap-2">
         <button
           type="button"

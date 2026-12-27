@@ -101,9 +101,10 @@ function createAutonomy(options = {}) {
         '',
         'Travaille par étapes avec les outils disponibles. Vérifie chaque résultat.',
         ...toolReminder(),
-        'Si l’objectif est entièrement atteint, termines ta réponse par AUTO_TERMINE.',
-        'Si une nouvelle étape est nécessaire dans un autre cycle, termines ta réponse par AUTO_CONTINUE et écris la prochaine action précise.',
+        'Ne t’arrête jamais sans marqueur : termines chaque cycle par AUTO_TERMINE si l’objectif est entièrement atteint, ou par AUTO_CONTINUE avec la prochaine action précise sinon.',
+        'Ne mets AUTO_TERMINE que si le travail demandé est vraiment fini et vérifié.',
         'Ne prétends jamais qu’une action a réussi sans résultat d’outil.',
+        ...(state.dryRun ? ['MODE ESSAI À BLANC : toutes les actions d’outil sont simulées par NEXUS-01 ; aucune écriture, aucun clic et aucun appel réseau réel. Décris le plan et les actions simulées.'] : []),
       ].join('\n');
     }
     return [
@@ -115,7 +116,8 @@ function createAutonomy(options = {}) {
       String(state.lastReply || '').slice(0, 3000),
       '',
       ...toolReminder(),
-      'Poursuis l’objectif. Termines par AUTO_TERMINE si tout est fini, ou par AUTO_CONTINUE avec la prochaine action.',
+      ...(state.guardMessage ? [`Consigne de correction : ${state.guardMessage}`] : []),
+      'Poursuis l’objectif sans t’arrêter. Termines par AUTO_TERMINE seulement si tout est fini et vérifié, ou par AUTO_CONTINUE avec la prochaine action.',
     ].join('\n');
   }
 
@@ -129,11 +131,7 @@ function createAutonomy(options = {}) {
     state.cycleDone = true;
     state.updatedAt = new Date().toISOString();
     const reply = state.lastReply;
-    const shouldGuard = result?.status !== 'cancelled' && (
-      reply.includes('AUTO_CONTINUE')
-      || result?.status === 'error'
-      || (result?.status === 'stopped' && result?.stopReason === 'anti_loop')
-    );
+    const shouldGuard = result?.status !== 'cancelled' && !reply.includes('AUTO_TERMINE');
     if (shouldGuard) {
       if (!state.guard || typeof state.guard !== 'object') state.guard = autonomyGuard.createState();
       const verdict = autonomyGuard.evaluateCycle(state.guard, {
@@ -144,7 +142,24 @@ function createAutonomy(options = {}) {
         error: result?.error || '',
         costUsd: Number(result?.costUsd) || 0,
       });
-      if (verdict.pause) {
+      if (verdict.pause && verdict.reason === 'no_progress') {
+        // L'objectif n'est pas déclaré fini : on relance avec une consigne de correction
+        // au lieu d'arrêter l'autonomie sur une réponse identique.
+        state.guardMessage = `${verdict.message} Change d’approche et fais une action différente pour faire avancer l’objectif.`;
+        if (state.guard && typeof state.guard === 'object') {
+          state.guard.noProgress = 0;
+          state.guard.lastProgressKey = '';
+          state.guard.pausedAt = '';
+          state.guard.guardReason = '';
+        }
+        audit.logEvent(dataDir, 'autonomy_guard_retry', {
+          id: state.id,
+          scope: 'autonomy',
+          reason: verdict.reason,
+          cycle: state.cycle,
+          message: state.guardMessage,
+        });
+      } else if (verdict.pause) {
         state.status = 'paused';
         state.stopReason = verdict.reason;
         state.guardMessage = verdict.message;
@@ -158,6 +173,8 @@ function createAutonomy(options = {}) {
           message: verdict.message,
         });
         return;
+      } else {
+        state.guardMessage = '';
       }
     }
     if (result?.status === 'cancelled') {
@@ -169,9 +186,6 @@ function createAutonomy(options = {}) {
     } else if (reply.includes('AUTO_TERMINE')) {
       state.status = 'done';
       state.stopReason = 'objective_reached';
-    } else if (!reply.includes('AUTO_CONTINUE')) {
-      state.status = 'done';
-      state.stopReason = 'no_continue_marker';
     } else if (state.cycle >= state.maxCycles) {
       state.status = 'done';
       state.stopReason = 'max_cycles';
@@ -243,6 +257,7 @@ function createAutonomy(options = {}) {
               modelId: state.modelId || undefined,
               autonomy: true,
               allowDangerous: Boolean(getSettings().autonomyAllowDangerous),
+              ...(state.dryRun === true ? { dryRun: true } : {}),
               kind: 'autonomy',
             }, hooks);
           } catch (err) {
@@ -317,6 +332,7 @@ function createAutonomy(options = {}) {
         route: '',
         tokens: state.tokens,
         costUsd: state.costUsd,
+        dryRun: state.dryRun === true,
         reply: state.lastReply,
         error: state.error || '',
       };
@@ -343,6 +359,7 @@ function createAutonomy(options = {}) {
       id: `auto-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
       goal,
       modelId: String(input.modelId || ''),
+      dryRun: input.dryRun === true,
       maxCycles,
       cycle: 0,
       cycleDone: false,

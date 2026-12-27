@@ -140,6 +140,19 @@ function check(dataDir, settings = {}, estimateUsd = 0, date = new Date()) {
   } else if (monthlyLimitUsd > 0 && current.monthUsd + estimate > monthlyLimitUsd) {
     error = `Budget mensuel atteint (${current.monthUsd.toFixed(4)} $ / ${monthlyLimitUsd.toFixed(2)} $).`;
   }
+  const percentWeek = weeklyLimitUsd > 0 ? Math.min(100, Math.round((current.weekUsd / weeklyLimitUsd) * 100)) : 0;
+  const percentMonth = monthlyLimitUsd > 0 ? Math.min(100, Math.round((current.monthUsd / monthlyLimitUsd) * 100)) : 0;
+  const alerts = [];
+  if (weeklyLimitUsd > 0 && current.weekUsd >= weeklyLimitUsd) {
+    alerts.push({ kind: 'weekly', level: 'exceeded', percent: percentWeek, message: `Budget hebdomadaire atteint (${current.weekUsd.toFixed(4)} $ / ${weeklyLimitUsd.toFixed(2)} $).` });
+  } else if (weeklyLimitUsd > 0 && percentWeek >= 80) {
+    alerts.push({ kind: 'weekly', level: 'warning', percent: percentWeek, message: `Alerte budget : ${percentWeek} % du plafond hebdomadaire utilisé (${current.weekUsd.toFixed(4)} $ / ${weeklyLimitUsd.toFixed(2)} $).` });
+  }
+  if (monthlyLimitUsd > 0 && current.monthUsd >= monthlyLimitUsd) {
+    alerts.push({ kind: 'monthly', level: 'exceeded', percent: percentMonth, message: `Budget mensuel atteint (${current.monthUsd.toFixed(4)} $ / ${monthlyLimitUsd.toFixed(2)} $).` });
+  } else if (monthlyLimitUsd > 0 && percentMonth >= 80) {
+    alerts.push({ kind: 'monthly', level: 'warning', percent: percentMonth, message: `Alerte budget : ${percentMonth} % du plafond mensuel utilisé (${current.monthUsd.toFixed(4)} $ / ${monthlyLimitUsd.toFixed(2)} $).` });
+  }
   return {
     ok: !error,
     error,
@@ -148,8 +161,10 @@ function check(dataDir, settings = {}, estimateUsd = 0, date = new Date()) {
     monthlyLimitUsd,
     weekRemainingUsd: weeklyLimitUsd > 0 ? roundUsd(Math.max(0, weeklyLimitUsd - current.weekUsd)) : null,
     monthRemainingUsd: monthlyLimitUsd > 0 ? roundUsd(Math.max(0, monthlyLimitUsd - current.monthUsd)) : null,
-    percentWeek: weeklyLimitUsd > 0 ? Math.min(100, Math.round((current.weekUsd / weeklyLimitUsd) * 100)) : 0,
-    percentMonth: monthlyLimitUsd > 0 ? Math.min(100, Math.round((current.monthUsd / monthlyLimitUsd) * 100)) : 0,
+    percentWeek,
+    percentMonth,
+    alerts,
+    nearLimit: alerts.some((row) => row.level === 'warning'),
   };
 }
 

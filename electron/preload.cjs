@@ -193,6 +193,7 @@ contextBridge.exposeInMainWorld('nexus', {
     run: () => invoke('evolve:run'),
   },
   agent: {
+    plan: (payload) => invoke('agent:plan', payload),
     run: (payload) => invoke('agent:run', payload),
     pause: (runId) => invoke('agent:pause', { runId }),
     resume: (runId) => invoke('agent:resume', { runId }),
@@ -329,9 +330,20 @@ contextBridge.exposeInMainWorld('nexus', {
   },
   backups: {
     list: () => invoke('backups:list'),
+    status: () => invoke('backups:status'),
     create: () => invoke('backups:create'),
     drill: (name) => invoke('backups:drill', { name }),
     restore: (name) => invoke('backups:restore', { name }),
+    runAuto: () => invoke('backups:run-auto'),
+  },
+  health: {
+    status: () => invoke('health:status'),
+    test: (kind) => invoke('health:test', { kind }),
+    exportDiagnostic: () => invoke('health:export'),
+  },
+  browser: {
+    journal: () => invoke('browser:journal'),
+    clearJournal: () => invoke('browser:journal-clear'),
   },
   traces: {
     list: () => invoke('traces:list'),

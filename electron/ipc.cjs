@@ -52,9 +52,25 @@ const modelPresets = require('./model-presets.cjs');
 const freeProviders = require('./free-providers.cjs');
 const keyPool = require('./key-pool.cjs');
 const { registerChatAttachment, chatAttachments } = require('./ipc-chat.cjs'); const { registerMemoryBank } = require('./ipc-memory-bank.cjs');
+const { buildTaskPlan } = require('./task-plan.cjs');
+const { createHealth } = require('./health.cjs');
+const { createAutoBackup } = require('./auto-backup.cjs');
+const browserJournal = require('./browser-journal.cjs');
 function register({ app, openLog, exportData, importData, services = {}, devUrl = '' }) {
   const dataDir = services.dataDir || path.dirname(store.dbFile());
   const toolbox = services.toolbox;
+  const autoBackup = services.autoBackup || createAutoBackup({
+    dataDir,
+    getSettings: () => store.getSettings(),
+    notify: (entry) => services.notifier?.notify?.(entry),
+    flush: () => store.flush(),
+  });
+  const health = services.health || createHealth({
+    dataDir,
+    getSettings: () => store.getSettings(),
+    listModels: () => store.listModels(),
+    appVersion: () => (typeof app?.getVersion === 'function' ? app.getVersion() : ''),
+  });
   const requests = services.requests || null;
   const magnitude = services.magnitude || createMagnitude({ dataDir });
   const sculta = services.sculta || createSculta({ dataDir });
@@ -426,11 +442,35 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   handle('evolve:run', () => core.evolve(store));
 
   // Agent, approbations, autonomie et tâches planifiées.
+  handle('agent:plan', (payload) => {
+    let settings = store.getSettings();
+    let profile = null;
+    try {
+      profile = payload?.profileId ? connections.get(dataDir, payload.profileId) : null;
+    } catch {
+      profile = null;
+    }
+    if (profile) settings = connections.applyProfile(settings, profile);
+    const provider = profile?.providerId
+      ? (Array.isArray(settings.providers) ? settings.providers : []).find((row) => row && row.id === profile.providerId) || null
+      : null;
+    const connectionModel = profile ? (connections.effectiveModel(profile, provider) || profile.model || settings.agentModel || '') : '';
+    return buildTaskPlan({
+      prompt: payload?.prompt || payload?.goal || '',
+      modelId: payload?.modelId || '',
+      ...(profile ? { model: connectionModel, provider: provider?.name || '' } : {}),
+      kind: payload?.kind === 'autonomy' ? 'autonomy' : 'agent',
+      autonomy: payload?.kind === 'autonomy' || payload?.autonomy === true,
+      maxCycles: payload?.maxCycles,
+      dryRun: payload?.dryRun === true,
+    }, { settings, store, dataDir });
+  });
   handle('agent:run', (payload) => services.agent.run({
     prompt: payload?.prompt,
     modelId: payload?.modelId || '',
     profileId: payload?.profileId || '',
     taskProfile: payload?.taskProfile || '',
+    ...(payload?.dryRun === true ? { dryRun: true } : {}),
     kind: 'agent',
   }));
   handle('agent:pause', (payload) => services.agent.pause(payload?.runId));
@@ -456,6 +496,7 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
     goal: payload?.goal,
     maxCycles: payload?.maxCycles,
     modelId: payload?.modelId || '',
+    ...(payload?.dryRun === true ? { dryRun: true } : {}),
   }));
   handle('autonomy:resume', () => services.autonomy.resume());
   handle('autonomy:pause', () => services.autonomy.pause());
@@ -657,12 +698,22 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
     return settings.obsidianEnabled && settings.obsidianVault ? settings.obsidianVault : '';
   };
   handle('backups:list', () => backup.list(dataDir));
+  handle('backups:status', () => autoBackup.status());
+  handle('backups:run-auto', () => autoBackup.runNow('manual'));
   handle('backups:create', async () => {
     // Le fichier de donnees doit contenir les dernieres cles enregistrees avant la copie.
     await store.flush();
     return backup.create(dataDir, { brainDir: brainDirOf() });
   });
-  handle('backups:drill', (payload) => backup.drill(dataDir, payload?.name));
+  handle('backups:drill', async (payload) => {
+    const result = await backup.drill(dataDir, payload?.name);
+    try {
+      autoBackup.recordDrill(payload?.name, result);
+    } catch {
+      // Statut de test non bloquant.
+    }
+    return result;
+  });
   handle('backups:restore', async (payload) => {
     docIndex.closeAll();
     // 1. Arrete le planning, l'autonomie et les executions actives.
@@ -735,6 +786,24 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   handle('evolution:rollback', (payload) => evolution.rollbackApplied(dataDir, store.getSettings(), payload?.id, {
     applySetting: applyEvolutionSetting,
   }));
+
+  // Santé de NEXUS-01, journal du navigateur et alerte budget.
+  handle('health:status', () => health.status());
+  handle('health:test', (payload) => health.test(payload?.kind || 'all'));
+  handle('health:export', async () => {
+    const text = await health.exportDiagnosticText();
+    const date = new Date().toISOString().slice(0, 10);
+    const picked = await dialog.showSaveDialog({
+      title: 'Exporter le diagnostic NEXUS-01 sans secret',
+      defaultPath: `nexus-diagnostic-${date}.json`,
+      filters: [{ name: 'Diagnostic JSON', extensions: ['json'] }],
+    });
+    if (picked.canceled || !picked.filePath) return { canceled: true, bytes: text.length };
+    fs.writeFileSync(picked.filePath, text, 'utf8');
+    return { canceled: false, path: picked.filePath, bytes: text.length };
+  });
+  handle('browser:journal', () => browserJournal.list(dataDir, 100));
+  handle('browser:journal-clear', () => browserJournal.clear(dataDir));
 
   handle('notifications:list', () => services.notifier.list(100));
   handle('budget:summary', () => budget.summary(dataDir, store.getSettings()));

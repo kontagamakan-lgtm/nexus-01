@@ -250,6 +250,8 @@ export interface SettingsView {
   autonomyMode: boolean;
   autonomyAllowDangerous: boolean;
   autonomyMaxCyclesPerDay: number;
+  autoBackupEnabled: boolean;
+  autoBackupIntervalHours: number;
   providers: ProviderView[];
   magnitudeBaseUrl: string;
   magnitudeAutoStart: boolean;
@@ -392,6 +394,8 @@ export interface SettingsPatch {
   autonomyMode?: boolean;
   autonomyAllowDangerous?: boolean;
   autonomyMaxCyclesPerDay?: number;
+  autoBackupEnabled?: boolean;
+  autoBackupIntervalHours?: number;
   providers?: ProviderInput[];
   magnitudeBaseUrl?: string;
   magnitudeAutoStart?: boolean;

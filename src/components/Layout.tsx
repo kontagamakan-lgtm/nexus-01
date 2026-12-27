@@ -10,6 +10,7 @@ import {
   ScrollText,
   Search,
   Settings as SettingsIcon,
+  ShieldCheck,
   Terminal,
   WifiOff,
 } from 'lucide-react';
@@ -26,6 +27,7 @@ const NAV = [
   { to: '/modeles', label: 'Modèles', icon: Boxes },
   { to: '/evolution', label: 'Évolution', icon: Dna },
   { to: '/journal', label: 'Journal', icon: ScrollText },
+  { to: '/sante', label: 'Santé', icon: ShieldCheck },
   { to: '/parametres', label: 'Paramètres', icon: SettingsIcon },
 ];
 
@@ -53,6 +55,10 @@ const TITLES: Record<string, { title: string; sub: string }> = {
   '/journal': {
     title: 'Journal de bord',
     sub: 'Tâches et cycles enregistrés sur cet ordinateur',
+  },
+  '/sante': {
+    title: 'Santé de NEXUS',
+    sub: 'Modèles actifs, accès autorisés, sauvegardes et diagnostic sans secret',
   },
   '/parametres': {
     title: 'Paramètres',

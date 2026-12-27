@@ -50,6 +50,49 @@ function resolveModel(input, settings, store) {
   return { apiModel: '', label: '', provider: '' };
 }
 
+function resolveModelWithReason(input = {}, settings = {}, store = null) {
+  const resolved = resolveModel(input, settings, store);
+  if (input.modelId && store) {
+    const model = store.listModels().find((row) => row.id === input.modelId && row.status === 'active');
+    return {
+      ...resolved,
+      automatic: false,
+      reason: `Modèle choisi manuellement : ${model?.name || resolved.label}${model?.provider ? ` (${model.provider})` : ''}.`,
+    };
+  }
+  if (input.model) {
+    return {
+      ...resolved,
+      automatic: false,
+      reason: `Modèle imposé par la connexion, le profil ou les réglages : ${resolved.apiModel}.`,
+    };
+  }
+  if (store) {
+    const active = store.listModels().filter((model) => model.status === 'active');
+    const chosen = pickAutomaticModel(active, settings);
+    if (chosen) {
+      const score = testedScore(chosen);
+      const provider = String(modelPresets.providerFor(settings || {}) || '').trim();
+      const providerMatch = provider && String(chosen.provider || '').trim().toLowerCase() === provider.toLowerCase();
+      let reason = `Sélection automatique : premier modèle actif disponible (${chosen.name || chosen.api_model}).`;
+      if (score >= 0) {
+        reason = `Sélection automatique : ${chosen.name || chosen.api_model} a le meilleur score de fiabilité testé (${score} % de succès).`;
+      } else if (providerMatch) {
+        reason = `Sélection automatique : premier modèle actif du fournisseur ${provider} (${chosen.name || chosen.api_model}).`;
+      }
+      return { ...resolved, automatic: true, reason };
+    }
+  }
+  if (settings.agentModel) {
+    return {
+      ...resolved,
+      automatic: true,
+      reason: `Modèle par défaut des réglages : ${settings.agentModel}.`,
+    };
+  }
+  return { ...resolved, automatic: false, reason: 'Aucun modèle actif sélectionnable.' };
+}
+
 function makeController(runId) {
   const abort = new AbortController();
   return {
@@ -94,4 +137,4 @@ function collectSecrets(result, secrets) {
   }
 }
 
-module.exports = { resolveModel, pickAutomaticModel, makeController, waitIfPaused, maskSecrets, collectSecrets };
+module.exports = { resolveModel, resolveModelWithReason, pickAutomaticModel, makeController, waitIfPaused, maskSecrets, collectSecrets };

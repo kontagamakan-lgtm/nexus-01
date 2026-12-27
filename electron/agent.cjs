@@ -23,7 +23,7 @@ const opplan = require('./opplan.cjs');
 const modelProfiles = require('./model-profiles.cjs');
 const { createAgentFinalize } = require('./agent-finalize.cjs'); const freefallAgent = require('./freefall-agent.cjs');
 const { createContextTools } = require('./context-tools.cjs');
-const { resolveModel, makeController, waitIfPaused, maskSecrets, collectSecrets } = require('./agent-helpers.cjs');
+const { resolveModelWithReason, makeController, waitIfPaused, maskSecrets, collectSecrets } = require('./agent-helpers.cjs');
 const autoSkills = require('./skill-auto.cjs');
 const {
   runsDir,
@@ -112,6 +112,7 @@ function createAgent(options = {}) {
     state.contextFolds = Number(state.contextFolds) || 0;
     state.recoveries = Number(state.recoveries) || 0;
     state.callCounts = state.callCounts && typeof state.callCounts === 'object' ? state.callCounts : {};
+    state.dryRun = state.dryRun === true;
     state.resumedCount = Number(state.resumedCount) || 0;
     state.contextPins = Array.isArray(state.contextPins) ? state.contextPins.slice(-6) : [];
     state.contextEdits = Array.isArray(state.contextEdits) ? state.contextEdits.slice(-50) : [];
@@ -136,12 +137,43 @@ function createAgent(options = {}) {
     try {
       trace.start(dataDir, state.runId, { kind: state.kind || 'agent', task: state.prompt, model: state.model, input: { command: state.command || '' } });
       if (resumed && state.messages.length > 0) {
-        const last = state.messages[state.messages.length - 1];
-        if (last.role === 'assistant' && parseToolCalls(last.content).calls.length > 0) {
-          state.messages.push({
-            role: 'user',
-            content: '[Reprise] L’exécution précédente a été interrompue avant le résultat des outils. Vérifie l’état avant de continuer ou reformule les appels.',
-          });
+        // Reprise au dernier pas réussi : retirer seulement la fin incomplète et
+        // libérer les appels en attente pour qu’ils puissent s’exécuter.
+        let assistantIndex = -1;
+        for (let index = state.messages.length - 1; index >= 0; index -= 1) {
+          const row = state.messages[index];
+          if (row.role === 'assistant' && parseToolCalls(row.content).calls.length > 0) {
+            assistantIndex = index;
+            break;
+          }
+        }
+        if (assistantIndex >= 0) {
+          const calls = parseToolCalls(state.messages[assistantIndex].content).calls.slice(0, 5);
+          const after = state.messages.slice(assistantIndex + 1);
+          const resultCount = after.filter((row) => row.role === 'user' && String(row.content || '').startsWith('[Résultat outil ')).length;
+          const executed = Math.min(resultCount, calls.length);
+          const pending = calls.slice(executed);
+          if (pending.length > 0) {
+            const keptResults = after.filter((row) => row.role === 'user' && String(row.content || '').startsWith('[Résultat outil ')).slice(0, executed);
+            state.messages = executed === 0
+              ? state.messages.slice(0, assistantIndex)
+              : [...state.messages.slice(0, assistantIndex + 1), ...keptResults];
+            for (const call of pending) {
+              const signature = toolSignature(call.name, call.arguments);
+              const seen = Number(state.callCounts[signature]) || 0;
+              if (seen <= 1) delete state.callCounts[signature];
+              else state.callCounts[signature] = seen - 1;
+            }
+            state.messages.push({
+              role: 'user',
+              content: `[Reprise] Reprise au dernier pas réussi. Outils restant à exécuter : ${pending.map((call) => call.name).join(', ')}. Ne refais pas les actions déjà validées.`,
+            });
+          } else {
+            state.messages.push({
+              role: 'user',
+              content: '[Reprise] L’exécution précédente a été interrompue après les outils. Poursuis à partir de leurs résultats sans tout refaire.',
+            });
+          }
         }
       }
       try {
@@ -334,16 +366,9 @@ function createAgent(options = {}) {
           const signature = `${call.name}:${stableStringify(call.arguments)}`;
           const seen = state.callCounts[signature] || 0;
           state.callCounts[signature] = seen + 1;
-          if (seen >= 2) {
-            state.status = 'stopped';
-            state.stopReason = 'anti_loop';
-            state.reply = 'Arrêt anti-boucle : le même appel d’outil a été répété trois fois.';
-            antiLoopStop = true;
-            break;
-          }
-          if (seen === 1) {
+          if (seen >= 1) {
             state.recoveries += 1;
-            const warning = 'Appel identique déjà exécuté. Ne répète pas cet appel avec les mêmes arguments : change d’approche ou donne la réponse finale.';
+            const warning = 'Appel identique déjà exécuté et ignoré. Ne répète pas cet appel avec les mêmes arguments : change d’approche, utilise un autre outil ou poursuis la tâche.';
             trace.append(dataDir, state.runId, 'anti_loop', { step: state.steps, tool: call.name });
             state.messages.push({ role: 'user', content: `[Résultat outil ${call.name}]\n${warning}` });
             emit('anti_loop', { runId: state.runId, tool: call.name, message: warning });
@@ -362,7 +387,7 @@ function createAgent(options = {}) {
           let result = null;
           const toolStarted = Date.now(); let toolExecMs = 0;
           const mutates = caps.effect === 'write' && ['files', 'shell', 'cad', 'mcp'].includes(caps.scope);
-          if (mutates && settings.allowedRoot && !state.snapshotId && !state.snapshotWarning) {
+          if (mutates && settings.allowedRoot && !state.snapshotId && !state.snapshotWarning && !state.dryRun) {
             try {
               const captured = snapshots.capture(dataDir, state.runId, settings.allowedRoot, `${call.name}`);
               if (captured.ok) {
@@ -398,6 +423,7 @@ function createAgent(options = {}) {
               settings,
               autonomy: Boolean(state.autonomy),
               allowDangerous: Boolean(state.allowDangerous),
+              dryRun: state.dryRun === true,
               baseDir,
               manageContext,
             });
@@ -420,6 +446,14 @@ function createAgent(options = {}) {
             // Hook après outil non bloquant.
           }
           state.toolCalls += 1;
+          if (ok) {
+            state.lastSuccessfulStep = {
+              step: state.steps,
+              tool: call.name,
+              ok: true,
+              at: new Date().toISOString(),
+            };
+          }
           const fullSkill = context.isFullSkillRead(call, ok, observation.length);
           const limit = fullSkill ? context.FULL_SKILL_CHARS : Math.min(MAX_OBSERVATION_CHARS, Math.max(1500, budgetTokens * 2));
           let truncated = observation.length > limit;
@@ -551,7 +585,7 @@ function createAgent(options = {}) {
     const resolvedProfile = !profile && !input.modelId && !input.model && wantedProfile
       ? modelProfiles.resolve(settings, wantedProfile)
       : null;
-    const resolved = resolveModel(profile ? { ...input, model: profileModel || settings.agentModel || '', provider: provider?.name || '' } : resolvedProfile ? { ...input, model: resolvedProfile.model } : input, settings, store);
+    const resolved = resolveModelWithReason(profile ? { ...input, model: profileModel || settings.agentModel || '', provider: provider?.name || '' } : resolvedProfile ? { ...input, model: resolvedProfile.model } : input, settings, store);
     if (!resolved.apiModel) throw new ValidationError('Aucun modèle actif. Ajoutez un modèle dans le Hub.');
     const runId = input.runId && /^[a-zA-Z0-9_-]{1,80}$/.test(input.runId)
       ? input.runId
@@ -581,13 +615,20 @@ function createAgent(options = {}) {
     const contentParts = [prompt];
     if (memoryContext) contentParts.push('', 'MÉMOIRE PROJET (faits validés)', memoryContext);
     if (brainContext) contentParts.push('', 'CERVEAU OBSIDIAN (extraits pertinents)', brainContext);
-    if (bankContext) contentParts.push('', bankContext); const now = new Date().toISOString();
+    if (bankContext) contentParts.push('', bankContext);
+    if (input.dryRun === true) {
+      contentParts.push('', 'MODE ESSAI À BLANC : simule les actions sans écrire, sans cliquer et sans lancer d’appel réseau. Les résultats d’outils sont des simulations. Indique clairement ce qui serait fait et ne prétends pas que les actions ont été exécutées.');
+    }
+    const now = new Date().toISOString();
     const state = {
       runId,
       prompt,
       messages: [{ role: 'user', content: contentParts.join('\n') }],
       steps: 0,
       model: resolved.apiModel, modelProvider: resolved.provider || '', modelLabel: resolved.label,
+      modelAutomatic: resolved.automatic === true,
+      modelReason: resolved.reason || '',
+      dryRun: input.dryRun === true,
       status: 'running',
       stopReason: '',
       reply: '',

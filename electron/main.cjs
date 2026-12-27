@@ -13,6 +13,8 @@ const { createTelegramService } = require('./ipc-telegram.cjs');
 const { createTelegramAutoSync } = require('./telegram-auto.cjs');
 const { createApproval } = require('./approval.cjs');
 const { createNotifier } = require('./notifications.cjs');
+const { createAutoBackup } = require('./auto-backup.cjs');
+const { createHealth } = require('./health.cjs');
 const { createToolbox } = require('./tools.cjs'); const packAuto = require('./pack-auto.cjs');
 const { createRequests } = require('./requests.cjs');
 const { createMagnitude, isMagnitudeEndpoint } = require('./magnitude.cjs');
@@ -429,6 +431,42 @@ if (!gotLock) {
       return undefined;
     });
     const notifier = createNotifier({ dataDir, broadcast, Notification });
+    const autoBackup = createAutoBackup({
+      dataDir,
+      getSettings: store.getSettings,
+      notify: notifier.notify,
+      flush: () => store.flush(),
+      getBrainDir: () => {
+        const current = store.getSettings();
+        return current.obsidianEnabled && current.obsidianVault ? current.obsidianVault : '';
+      },
+      log,
+    });
+    let lastBudgetAlertKey = '';
+    const onBudget = (entry) => {
+      const alerts = Array.isArray(entry?.usage?.alerts) ? entry.usage.alerts : [];
+      const key = alerts.map((row) => `${row.kind}:${row.level}`).join('|');
+      if (!key) {
+        lastBudgetAlertKey = '';
+        return;
+      }
+      if (key === lastBudgetAlertKey) return;
+      lastBudgetAlertKey = key;
+      notifier.notify({
+        title: 'NEXUS-01 : alerte budget',
+        body: alerts.map((row) => row.message).join(' '),
+        level: alerts.some((row) => row.level === 'exceeded') ? 'error' : 'warning',
+        source: 'budget',
+        settings: store.getSettings(),
+      });
+    };
+    const health = createHealth({
+      dataDir,
+      getSettings: store.getSettings,
+      listModels: () => store.listModels(),
+      appVersion: () => app.getVersion(),
+      BrowserWindow,
+    });
     const sculta = createSculta({ dataDir });
     const toolbox = createToolbox({
       dataDir,
@@ -438,7 +476,7 @@ if (!gotLock) {
       baseDir: app.getPath('documents'),
       sculta,
     });
-    const requests = createRequests({ dataDir });
+    const requests = createRequests({ dataDir, onBudget });
     const magnitude = createMagnitude({ dataDir });
     const agent = createAgent({
       dataDir,
@@ -457,7 +495,7 @@ if (!gotLock) {
       notify: notifier.notify,
       onEvent: (event) => broadcast('agent:event', event),
     });
-    runtime = { toolbox, agent, autonomy, approval, notifier, dataDir, magnitude, sculta };
+    runtime = { toolbox, agent, autonomy, approval, notifier, dataDir, magnitude, sculta, autoBackup, health };
     // Arrete tout ce qui ecrit en fond avant une restauration complete.
     const pauseBackground = async () => {
       backgroundPaused = true;
@@ -473,6 +511,7 @@ if (!gotLock) {
       if (typeof runtime?.telegramAuto?.waitForIdle === 'function') {
         await runtime.telegramAuto.waitForIdle();
       }
+      if (typeof autoBackup.waitForIdle === 'function') await autoBackup.waitForIdle();
       const started = Date.now();
       while (scheduleBusy && Date.now() - started < 5000) {
         await new Promise((resolve) => setTimeout(resolve, 20));
@@ -560,6 +599,8 @@ if (!gotLock) {
       pauseBackground,
       resumeBackground,
       syncModels,
+      autoBackup,
+      health,
       telegram,
       reloadStore: async () => {
         await store.init({ dir: dataDir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
@@ -603,6 +644,9 @@ if (!gotLock) {
       };
       const scheduleTimer = setInterval(() => { void tickSchedules(); }, 30000);
       runtimeTimers.push(scheduleTimer);
+      const autoBackupTimer = setInterval(() => { void autoBackup.tick(); }, 900000);
+      runtimeTimers.push(autoBackupTimer);
+      runtimeTimers.push(setTimeout(() => { void autoBackup.tick(); }, 45000));
       runtimeTimers.push(setTimeout(() => { void tickSchedules(); }, 6000));
       const telegramAuto = createTelegramAutoSync({
         service: telegram,

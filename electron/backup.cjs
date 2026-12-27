@@ -164,6 +164,8 @@ function create(dataDir, options = {}) {
     'doc-index.sqlite',
     'doc-index.json',
     'agent-runs',
+    'browser-journal.json',
+    'backup-status.json',
     'notifications.json',
     'autonomy.json',
     'transactions',
