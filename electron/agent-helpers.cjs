@@ -1,6 +1,38 @@
 /** Petites fonctions internes de l'agent : résolution de modèle, contrôle d'exécution et masquage. */
 const { ValidationError } = require('./errors.cjs');
 const { redactText } = require('./security.cjs');
+const modelPresets = require('./model-presets.cjs');
+const modelCapabilities = require('./model-capabilities.cjs');
+
+function isAutoAlias(value) {
+  const text = String(value || '').trim().toLowerCase();
+  return text === 'auto' || text.endsWith('/auto');
+}
+
+function testedScore(model) {
+  try {
+    const tested = modelCapabilities.describe(model).freefall;
+    return tested && tested.tested ? Number(tested.successRate) || 0 : -1;
+  } catch {
+    return -1;
+  }
+}
+
+function pickAutomaticModel(models, settings) {
+  const filled = models.filter((model) => String(model.api_model || '').trim());
+  const usable = filled.filter((model) => !isAutoAlias(model.api_model));
+  const candidates = usable.length > 0 ? usable : filled;
+  const provider = String(modelPresets.providerFor(settings || {}) || '').trim().toLowerCase();
+  const scoped = provider
+    ? candidates.filter((model) => String(model.provider || '').trim().toLowerCase() === provider)
+    : [];
+  const pool = scoped.length > 0 ? scoped : candidates;
+  const best = pool
+    .map((model, index) => ({ model, index, score: testedScore(model) }))
+    .filter((row) => row.score >= 0)
+    .sort((a, b) => b.score - a.score || a.index - b.index)[0];
+  return best ? best.model : pool[0] || null;
+}
 
 function resolveModel(input, settings, store) {
   if (input.modelId && store) {
@@ -11,7 +43,8 @@ function resolveModel(input, settings, store) {
   if (input.model) return { apiModel: String(input.model).slice(0, 120), label: String(input.model).slice(0, 120), provider: String(input.provider || '').slice(0, 60) };
   if (store) {
     const active = store.listModels().filter((model) => model.status === 'active');
-    if (active.length > 0) return { apiModel: active[0].api_model, label: active[0].name, provider: active[0].provider || '' };
+    const chosen = pickAutomaticModel(active, settings);
+    if (chosen) return { apiModel: chosen.api_model, label: chosen.name, provider: chosen.provider || '' };
   }
   if (settings.agentModel) return { apiModel: settings.agentModel, label: settings.agentModel, provider: '' };
   return { apiModel: '', label: '', provider: '' };
@@ -61,4 +94,4 @@ function collectSecrets(result, secrets) {
   }
 }
 
-module.exports = { resolveModel, makeController, waitIfPaused, maskSecrets, collectSecrets };
+module.exports = { resolveModel, pickAutomaticModel, makeController, waitIfPaused, maskSecrets, collectSecrets };

@@ -618,6 +618,9 @@ describe('propositions, planning, mémoire projet, auto-évolution, autonomie et
     expect(seen.length).toBe(2);
     expect(seen[0].autonomy).toBe(true);
     expect(seen[0].runId).toMatch(/^auto-/);
+    expect(seen[0].prompt).toContain('OUTILS DISPONIBLES');
+    expect(seen[0].prompt).toContain('<tool_call>');
+    expect(seen[1].prompt).toContain('<tool_call>');
     expect(notifications.length).toBe(1);
 
     const dirPause = tempDir('nexus-data-');

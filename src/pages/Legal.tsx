@@ -29,7 +29,7 @@ function LegalShell({
         <div className="mt-5 space-y-4 text-sm leading-relaxed text-ink-dim">{children}</div>
       </section>
       <p className="text-center text-xs text-ink-dim">
-        Version 1.2.0 · Décembre 2026 · Ce texte est un résumé pratique, pas un avis juridique.
+        Version 1.2.1 · Décembre 2026 · Ce texte est un résumé pratique, pas un avis juridique.
       </p>
     </div>
   );

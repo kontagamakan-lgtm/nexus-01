@@ -677,3 +677,59 @@ describe('agent ReAct, confirmation, pause et anti-boucle', () => {
     expect(audit.verify(dataDir).ok).toBe(false);
   });
 });
+
+describe('méthode de travail de l’agent', () => {
+  it('confirme que les outils sont actifs et donne les règles de méthode', async () => {
+    const dataDir = tempDir('nexus-data-');
+    await initArtifacts(dataDir);
+    const root = tempDir('nexus-root-');
+    const settings = baseSettings(root);
+    const toolbox = createToolbox({ dataDir, settings, approval: autoApproval() });
+    const { buildSystemPrompt } = require('../electron/agent-state.cjs') as any;
+    const system = buildSystemPrompt(settings, toolbox, {
+      autonomy: true,
+      allowDangerous: false,
+      dataDir,
+      prompt: 'x',
+      projectInstructions: '',
+      contextPins: [],
+    });
+    expect(system).toContain('MÉTHODE DE TRAVAIL');
+    expect(system).toContain('Tous les outils listés dans OUTILS DISPONIBLES sont actifs');
+    expect(system).toContain('Regroupe dans le même tour');
+    expect(system).toContain('fs_list');
+    expect(system.length).toBeLessThan(17500);
+  });
+});
+
+describe('choix automatique du modèle', () => {
+  const { resolveModel } = require('../electron/agent-helpers.cjs') as any;
+
+  it('ignore les alias auto et préfère un modèle testé du fournisseur actif', () => {
+    const store = {
+      listModels: () => [
+        { id: 'm-auto', name: 'auto', api_model: 'auto', provider: 'zro.moonmath.ai', status: 'active' },
+        { id: 'm-zro', name: 'zro/auto', api_model: 'zro/auto', provider: 'zro.moonmath.ai', status: 'active' },
+        { id: 'm-free', name: 'claude-haiku-5.5', api_model: 'claude-haiku-5.5', provider: 'freemodel.in', status: 'active' },
+        { id: 'm-luna', name: 'gpt-6-luna', api_model: 'gpt-6-luna', provider: 'freemodel.in', status: 'active' },
+      ],
+    };
+    const settings = { baseUrl: 'https://freemodel.in/v1', agentModel: '' };
+    expect(resolveModel({}, settings, store)).toEqual({
+      apiModel: 'gpt-6-luna',
+      label: 'gpt-6-luna',
+      provider: 'freemodel.in',
+    });
+    expect(resolveModel({ modelId: 'm-auto' }, settings, store)).toMatchObject({ apiModel: 'auto' });
+  });
+
+  it('garde le premier modèle actif sans modèle testé', () => {
+    const store = {
+      listModels: () => [
+        { id: 'm-a', name: 'modele-a', api_model: 'modele-a', provider: 'freemodel.in', status: 'active' },
+        { id: 'm-b', name: 'modele-b', api_model: 'modele-b', provider: 'freemodel.in', status: 'active' },
+      ],
+    };
+    expect(resolveModel({}, { baseUrl: 'https://freemodel.in/v1' }, store)).toMatchObject({ apiModel: 'modele-a' });
+  });
+});

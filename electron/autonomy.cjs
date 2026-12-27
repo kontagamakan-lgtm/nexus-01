@@ -85,6 +85,14 @@ function createAutonomy(options = {}) {
     }
   }
 
+  function toolReminder() {
+    return [
+      'Des outils sont branchés : la liste OUTILS DISPONIBLES est dans le message système.',
+      'Appelle un outil avec un bloc <tool_call>{"name":"nom_outil","arguments":{...}}</tool_call>, par exemple fs_list ou fs_write_text.',
+      'Regroupe les appels indépendants dans le même tour. Lis chaque résultat avant de conclure.',
+    ];
+  }
+
   function goalPrompt(state) {
     if (state.cycle === 1) {
       return [
@@ -92,6 +100,7 @@ function createAutonomy(options = {}) {
         state.goal,
         '',
         'Travaille par étapes avec les outils disponibles. Vérifie chaque résultat.',
+        ...toolReminder(),
         'Si l’objectif est entièrement atteint, termines ta réponse par AUTO_TERMINE.',
         'Si une nouvelle étape est nécessaire dans un autre cycle, termines ta réponse par AUTO_CONTINUE et écris la prochaine action précise.',
         'Ne prétends jamais qu’une action a réussi sans résultat d’outil.',
@@ -105,6 +114,7 @@ function createAutonomy(options = {}) {
       'Résultat du cycle précédent :',
       String(state.lastReply || '').slice(0, 3000),
       '',
+      ...toolReminder(),
       'Poursuis l’objectif. Termines par AUTO_TERMINE si tout est fini, ou par AUTO_CONTINUE avec la prochaine action.',
     ].join('\n');
   }
