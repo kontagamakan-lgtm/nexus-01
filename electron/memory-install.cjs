@@ -7,6 +7,8 @@ const INSTALL_TIMEOUT_MS = 120000;
 function findObsidian() {
   const candidates = [
     process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Obsidian', 'Obsidian.exe'),
+    process.env.LOCALAPPDATA &&
+      path.join(process.env.LOCALAPPDATA, 'Programs', 'Obsidian', 'Obsidian.exe'),
     process.env.PROGRAMFILES && path.join(process.env.PROGRAMFILES, 'Obsidian', 'Obsidian.exe'),
     process.env['PROGRAMFILES(X86)'] &&
       path.join(process.env['PROGRAMFILES(X86)'], 'Obsidian', 'Obsidian.exe'),
@@ -25,6 +27,17 @@ function installObsidian(options = {}) {
       settled = true;
       resolve(value);
     };
+    // Une installation existante suffit : inutile de relancer winget.
+    let existing = false;
+    try {
+      existing = Boolean(find());
+    } catch {
+      existing = false;
+    }
+    if (existing) {
+      finish({ ok: true, installed: true, alreadyInstalled: true, code: 0, output: '', error: '' });
+      return;
+    }
     let child;
     try {
       child = spawnCommand(
@@ -67,11 +80,13 @@ function installObsidian(options = {}) {
     });
     child.on('error', (err) => {
       clearTimeout(timer);
+      const installed = Boolean(find());
       finish({
-        ok: false,
-        installed: false,
-        error:
-          err?.code === 'ENOENT'
+        ok: installed,
+        installed,
+        error: installed
+          ? ''
+          : err?.code === 'ENOENT'
             ? 'winget est introuvable sur ce Windows. Installez Obsidian depuis obsidian.md.'
             : err.message,
       });

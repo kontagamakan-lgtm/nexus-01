@@ -52,7 +52,14 @@ const memory = require('../electron/memory.cjs') as {
     spawn?: (command: string, args: string[], options?: Record<string, unknown>) => ChildProcess;
     findObsidian?: () => boolean;
     timeoutMs?: number;
-  }) => Promise<{ ok: boolean; installed: boolean; error: string; code?: number; output?: string }>;
+  }) => Promise<{
+    ok: boolean;
+    installed: boolean;
+    alreadyInstalled?: boolean;
+    error: string;
+    code?: number;
+    output?: string;
+  }>;
   shouldOfferMemory: (settings?: Record<string, unknown>) => boolean;
 };
 
@@ -294,6 +301,22 @@ describe('mémoire Obsidian', () => {
       await memory.ensureVault(vault);
       fs.rmSync(root, { recursive: true, force: true });
     }
+  });
+
+  it('réutilise Obsidian déjà installé sans lancer winget', async () => {
+    let spawned = false;
+    const result = await memory.installObsidian({
+      findObsidian: () => true,
+      spawn: () => {
+        spawned = true;
+        throw new Error('winget ne doit pas être lancé');
+      },
+    });
+    expect(spawned).toBe(false);
+    expect(result.ok).toBe(true);
+    expect(result.installed).toBe(true);
+    expect(result.alreadyInstalled).toBe(true);
+    expect(result.error).toBe('');
   });
 
   it('signale winget absent sans bloquer', async () => {
