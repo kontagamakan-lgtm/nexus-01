@@ -42,6 +42,7 @@ const hooks = require('../electron/hooks.cjs');
 const connections = require('../electron/connections.cjs');
 const traces = require('../electron/traces.cjs');
 const metrics = require('../electron/metrics.cjs');
+const memory = require('../electron/memory.cjs');
 const instincts = require('../electron/instincts.cjs');
 const evals = require('../electron/evals.cjs');
 const enquetePack = require('../electron/enquete-pack.cjs');
@@ -785,6 +786,9 @@ app.whenReady().then(async () => {
     }
     const evolutionBefore = store.getSettings().agentMaxSteps;
     const obsidianBefore = store.getSettings().obsidianEnabled;
+    // Prépare le vault avant le scan, comme le fait l'application quand on active Obsidian :
+    // le premier scan ne doit pas échouer sur un délai de création des dossiers du vault.
+    await memory.prepareBrain(brainDir, documentsDir, 123);
     store.saveSettings({ obsidianEnabled: true });
     const metricsBaselineAt = new Date(Date.now() - 60000).toISOString();
     for (let index = 0; index < 20; index += 1) {
