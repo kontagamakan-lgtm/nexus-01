@@ -35,6 +35,7 @@ import type {
   SetupModelPreset,
   StorageStatus,
   StreamDelta,
+  UpdateStatus,
 } from './types';
 
 import type { Envelope, NexusBridge } from './nexus-bridge';
@@ -302,6 +303,13 @@ export const api = {
     status: () => unwrap(bridge().health.status()),
     test: (kind?: 'all' | 'write' | 'web' | 'browser') => unwrap(bridge().health.test(kind)),
     exportDiagnostic: () => unwrap(bridge().health.exportDiagnostic()),
+  },
+  updater: {
+    status: () => unwrap(bridge().updater.status()),
+    check: () => unwrap(bridge().updater.check()),
+    download: () => unwrap(bridge().updater.download()),
+    install: () => unwrap(bridge().updater.install()),
+    onState: (callback: (status: UpdateStatus) => void) => bridge().updater.onState(callback),
   },
   browser: {
     journal: () => unwrap(bridge().browser.journal()),

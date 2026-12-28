@@ -172,6 +172,12 @@ const services: any = {
     waitForIdle: vi.fn(async () => {}),
   },
   notifier: { list: vi.fn(() => [{ id: 'n1' }]) },
+  updater: {
+    status: vi.fn(() => ({ state: 'idle', currentVersion: '1.2.2', availableVersion: '', canCheck: true, canDownload: false, canInstall: false })),
+    check: vi.fn(async () => ({ state: 'not-available', currentVersion: '1.2.2', availableVersion: '', lastCheckAt: '2026-12-27T21:30:00.000Z', canCheck: true, canDownload: false, canInstall: false })),
+    download: vi.fn(async () => ({ state: 'downloading', availableVersion: '1.2.2', percent: 0 })),
+    install: vi.fn(async () => ({ state: 'installing', availableVersion: '1.2.2' })),
+  },
   syncModels: vi.fn(async () => null),
   reloadStore: vi.fn(async () => {}),
   resumeBackground: vi.fn(),
@@ -487,6 +493,11 @@ describe('agent, autonomie, planning et coffre', () => {
     expect(plan.actions.map((row: any) => row.tool)).toContain('fs_write_text');
     expect(dataOf(await invoke('health:status'))).toHaveProperty('version');
     expect(dataOf(await invoke('health:test', { kind: 'write' })).results.write.ok).toBe(true);
+    expect(dataOf(await invoke('updater:status'))).toMatchObject({ state: 'idle', currentVersion: '1.2.2' });
+    expect(dataOf(await invoke('updater:check'))).toMatchObject({ state: 'not-available' });
+    expect(services.updater.check).toHaveBeenCalledWith({ manual: true });
+    expect(dataOf(await invoke('updater:download'))).toMatchObject({ state: 'downloading' });
+    expect(dataOf(await invoke('updater:install'))).toMatchObject({ state: 'installing' });
     expect(dataOf(await invoke('backups:status'))).toHaveProperty('intervalHours');
     expect(dataOf(await invoke('browser:journal'))).toHaveProperty('entries');;
     expect(dataOf(await invoke('agent:run-get', { runId: 'r1' }))).toEqual({ runId: 'r1' });

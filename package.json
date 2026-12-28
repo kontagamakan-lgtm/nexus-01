@@ -43,7 +43,8 @@
     "verify:affine-ui": "electron scripts/verify-affine-ui.cjs",
     "verify:blocksuite-poc": "node scripts/verify-blocksuite-poc.cjs",
     "capture": "electron . --capture=docs/screenshots",
-    "dist:win": "npm run build && electron-builder --win"
+    "postinstall": "node scripts/patch-app-builder-lib.cjs",
+    "dist:win": "node scripts/patch-app-builder-lib.cjs && npm run build && electron-builder --win"
   },
   "devDependencies": {
     "@blocksuite/affine": "^0.22.4",
@@ -135,10 +136,18 @@
     },
     "portable": {
       "artifactName": "NEXUS-01-Portable-${version}.${ext}"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "kontagamakan-lgtm",
+        "repo": "nexus-01"
+      }
+    ]
   },
   "dependencies": {
     "@playwright/mcp": "^0.0.88",
+    "electron-updater": "^6.8.12",
     "teleproto": "^1.237.0"
   }
 }

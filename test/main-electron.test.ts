@@ -177,6 +177,14 @@ function loadMain(options: { argv?: string[]; setup?: (fakes: any) => void } = {
     waitForIdle: vi.fn(async () => {}),
     isRunning: vi.fn(() => false),
   };
+  const updaterInstance = {
+    start: vi.fn(),
+    status: vi.fn(() => ({ state: 'idle' })),
+    check: vi.fn(async () => ({ state: 'not-available' })),
+    download: vi.fn(async () => ({ state: 'downloading' })),
+    install: vi.fn(async () => ({ state: 'installing' })),
+    dispose: vi.fn(),
+  };
   const telegramServiceInstance = {
     brain: { status: vi.fn(() => ({ loggedIn: false, channel: '', autoSync: 'off' })) },
     syncNow: vi.fn(async () => ({ downloaded: 0, skipped: 0, bytes: 0 })),
@@ -197,6 +205,7 @@ function loadMain(options: { argv?: string[]; setup?: (fakes: any) => void } = {
     },
     './sculta.cjs': { createSculta: vi.fn(() => scultaInstance) },
     './agent.cjs': { createAgent: vi.fn(() => agentInstance) },
+    './updater.cjs': { createUpdater: vi.fn(() => updaterInstance) },
     './autonomy.cjs': { createAutonomy: vi.fn(() => autonomyInstance) },
     './ipc-telegram.cjs': { createTelegramService: vi.fn(() => telegramServiceInstance) },
     './telegram-auto.cjs': { createTelegramAutoSync: vi.fn(() => telegramAutoInstance) },
@@ -321,6 +330,7 @@ function loadMain(options: { argv?: string[]; setup?: (fakes: any) => void } = {
     captureInstance,
     telegramAutoInstance,
     telegramServiceInstance,
+    updaterInstance,
   };
   Object.defineProperty(fakes, 'menuTemplate', { get: () => builtMenu?.template });
   options.setup?.(fakes);
@@ -928,6 +938,7 @@ describe('processus principal Electron', () => {
       expect.objectContaining({ app: h.app, devUrl: '' }),
     );
     expect(h.windows).toHaveLength(1);
+    expect(h.updaterInstance.start).toHaveBeenCalledTimes(1);
   });
 
   it('gère les erreurs du processus de rendu et de chargement', async () => {

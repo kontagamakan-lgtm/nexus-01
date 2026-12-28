@@ -15,6 +15,7 @@ const { createApproval } = require('./approval.cjs');
 const { createNotifier } = require('./notifications.cjs');
 const { createAutoBackup } = require('./auto-backup.cjs');
 const { createHealth } = require('./health.cjs');
+const { createUpdater } = require('./updater.cjs');
 const { createToolbox } = require('./tools.cjs'); const packAuto = require('./pack-auto.cjs');
 const { createRequests } = require('./requests.cjs');
 const { createMagnitude, isMagnitudeEndpoint } = require('./magnitude.cjs');
@@ -467,6 +468,12 @@ if (!gotLock) {
       appVersion: () => app.getVersion(),
       BrowserWindow,
     });
+    const updater = createUpdater({
+      app,
+      log,
+      broadcast,
+      onBeforeInstall: () => store.flush(),
+    });
     const sculta = createSculta({ dataDir });
     const toolbox = createToolbox({
       dataDir,
@@ -495,7 +502,7 @@ if (!gotLock) {
       notify: notifier.notify,
       onEvent: (event) => broadcast('agent:event', event),
     });
-    runtime = { toolbox, agent, autonomy, approval, notifier, dataDir, magnitude, sculta, autoBackup, health };
+    runtime = { toolbox, agent, autonomy, approval, notifier, dataDir, magnitude, sculta, autoBackup, health, updater };
     // Arrete tout ce qui ecrit en fond avant une restauration complete.
     const pauseBackground = async () => {
       backgroundPaused = true;
@@ -601,6 +608,7 @@ if (!gotLock) {
       syncModels,
       autoBackup,
       health,
+      updater,
       telegram,
       reloadStore: async () => {
         await store.init({ dir: dataDir, encrypt: bridge.encrypt, decrypt: bridge.decrypt });
@@ -692,6 +700,7 @@ if (!gotLock) {
     if (!isSmoke && !isCapture) buildMenu();
 
     const win = createWindow();
+    if (!isSmoke && !isCapture && !isWipeTest) updater.start();
     if (isCapture) {
       try {
         await capturePages(win);

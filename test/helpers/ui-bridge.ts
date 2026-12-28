@@ -20,6 +20,7 @@ const SUBSCRIPTIONS: Record<string, string> = {
   'notifications.onEvent': 'notification',
   'models.onSynced': 'modelsSync',
   'chat.onDropAttachments': 'chatDrop',
+  'updater.onState': 'updater',
 };
 
 export function sampleSettings(patch: Record<string, any> = {}): any {
@@ -753,6 +754,10 @@ function defaultData(group: string, method: string, args: any[]): any {
     case 'health.status': return sampleHealthStatus();
     case 'health.test': return sampleHealthTest();
     case 'health.exportDiagnostic': return { canceled: false, path: 'C:/Exports/diagnostic.json', bytes: 420 };
+    case 'updater.status': return sampleUpdateStatus();
+    case 'updater.check': return sampleUpdateStatus({ state: 'not-available', availableVersion: '', lastCheckAt: '2026-12-27T21:30:00.000Z', canCheck: true });
+    case 'updater.download': return sampleUpdateStatus({ state: 'downloading', availableVersion: '1.2.2', percent: 10, canCheck: false, canDownload: false });
+    case 'updater.install': return sampleUpdateStatus({ state: 'installing', availableVersion: '1.2.2', percent: 100, canCheck: false, canDownload: false, canInstall: false });
     case 'browser.journal': return { entries: [{ at: '2026-12-18T10:00:00.000Z', host: 'exemple.test', url: 'https://exemple.test/page', title: 'Page test', action: 'open' }], total: 1 };
     case 'browser.clearJournal': return { ok: true };
     case 'traces.list': return [];
@@ -922,6 +927,15 @@ export function sampleHealthTest(patch: Record<string, any> = {}): any {
       web: { ok: true, label: 'Web', detail: 'Connexion HTTPS vérifiée.' },
       browser: { ok: true, label: 'Navigateur', detail: 'Navigateur vérifié.' },
     },
+    ...patch,
+  };
+}
+
+export function sampleUpdateStatus(patch: Record<string, any> = {}): any {
+  return {
+    state: 'idle', currentVersion: '1.2.2', availableVersion: '', releaseName: '', releaseDate: '', releaseNotes: '',
+    percent: 0, transferred: 0, total: 0, bytesPerSecond: 0, lastCheckAt: '', lastError: '',
+    canCheck: true, canDownload: false, canInstall: false,
     ...patch,
   };
 }

@@ -18,6 +18,7 @@ import { api, errorMessage } from '../lib/ipc';
 import BrandMark from './BrandMark';
 import CommandPalette from './CommandPalette';
 import EmergencyStop from './EmergencyStop';
+import UpdateBanner from './UpdateBanner';
 import type { StatsPayload } from '../lib/types';
 
 const NAV = [
@@ -276,6 +277,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           tabIndex={-1}
           className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8"
         >
+          <UpdateBanner />
           {!configured && !loadError && (
             <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
               <KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" />

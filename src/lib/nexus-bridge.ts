@@ -27,6 +27,7 @@ import type {
   BrowserJournalResult,
   HealthStatus,
   HealthTestResult,
+  UpdateStatus,
   TaskPlan,
   ApprovalRequest,
   AuditEvent,
@@ -356,6 +357,13 @@ export interface NexusBridge {
     status: () => Promise<Envelope<HealthStatus>>;
     test: (kind?: 'all' | 'write' | 'web' | 'browser') => Promise<Envelope<HealthTestResult>>;
     exportDiagnostic: () => Promise<Envelope<{ canceled: boolean; path?: string; bytes: number }>>;
+  };
+  updater: {
+    status: () => Promise<Envelope<UpdateStatus>>;
+    check: () => Promise<Envelope<UpdateStatus>>;
+    download: () => Promise<Envelope<UpdateStatus>>;
+    install: () => Promise<Envelope<UpdateStatus>>;
+    onState: (callback: (status: UpdateStatus) => void) => () => void;
   };
   browser: {
     journal: () => Promise<Envelope<BrowserJournalResult>>;

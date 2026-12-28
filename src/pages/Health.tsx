@@ -18,10 +18,34 @@ import type {
   BrowserJournalResult,
   HealthStatus,
   HealthTestResult,
+  UpdateStatus,
 } from '../lib/types';
 
 function yesNo(value: boolean): string {
   return value ? 'activé' : 'désactivé';
+}
+
+function updateSummary(status: UpdateStatus): string {
+  switch (status.state) {
+    case 'disabled':
+      return 'Mise à jour automatique disponible seulement dans l’application installée.';
+    case 'checking':
+      return 'Vérification de latest.yml en cours…';
+    case 'not-available':
+      return 'NEXUS-01 est à jour.';
+    case 'available':
+      return `Version ${status.availableVersion || 'suivante'} disponible. Téléchargement en attente de votre accord.`;
+    case 'downloading':
+      return `Téléchargement de la version ${status.availableVersion || 'suivante'} : ${Math.round(status.percent || 0)} %.`;
+    case 'downloaded':
+      return `Version ${status.availableVersion || 'suivante'} téléchargée. Installation en attente de votre accord.`;
+    case 'installing':
+      return 'Installation en cours. NEXUS-01 va redémarrer.';
+    case 'error':
+      return `Mise à jour impossible : ${status.lastError || 'erreur inconnue.'}`;
+    default:
+      return 'Vérification automatique de latest.yml au démarrage.';
+  }
 }
 
 export default function Health() {
@@ -29,20 +53,25 @@ export default function Health() {
   const [status, setStatus] = useState<HealthStatus | null>(null);
   const [journal, setJournal] = useState<BrowserJournalResult | null>(null);
   const [testResult, setTestResult] = useState<HealthTestResult | null>(null);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [testing, setTesting] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [busyUpdate, setBusyUpdate] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      const [health, browser] = await Promise.all([
+      const [health, browser, updater] = await Promise.all([
         api.health.status(),
         api.browser.journal().catch(() => null),
+        api.updater.status().catch(() => null),
       ]);
       setStatus(health);
       if (browser) setJournal(browser);
+      if (updater) setUpdateStatus(updater);
       setError(null);
     } catch (err) {
       setError(errorMessage(err));
@@ -57,6 +86,15 @@ export default function Health() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [refresh]);
+
+  useEffect(() => {
+    const off = api.updater.onState((next) => {
+      if (next) setUpdateStatus(next);
+    });
+    return () => {
+      if (typeof off === 'function') off();
+    };
+  }, []);
 
   const testNow = async () => {
     setTesting(true);
@@ -88,6 +126,56 @@ export default function Health() {
       push(errorMessage(err), 'error');
     } finally {
       setExporting(false);
+    }
+  };
+
+  const checkUpdates = async () => {
+    setCheckingUpdate(true);
+    setError(null);
+    try {
+      const next = await api.updater.check();
+      if (next) setUpdateStatus(next);
+      if (next?.state === 'error') {
+        push(next.lastError || 'Vérification de mise à jour impossible.', 'error');
+      } else if (next?.state === 'available') {
+        push(`Mise à jour ${next.availableVersion} disponible.`, 'success');
+      } else if (next?.state === 'disabled') {
+        push('Mise à jour automatique disponible seulement dans l’application installée.', 'info');
+      } else {
+        push('NEXUS-01 est à jour.', 'info');
+      }
+    } catch (err) {
+      setError(errorMessage(err));
+      push(errorMessage(err), 'error');
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
+  const downloadUpdate = async () => {
+    setBusyUpdate(true);
+    setError(null);
+    try {
+      const next = await api.updater.download();
+      if (next) setUpdateStatus(next);
+    } catch (err) {
+      setError(errorMessage(err));
+      push(errorMessage(err), 'error');
+    } finally {
+      setBusyUpdate(false);
+    }
+  };
+
+  const installUpdate = async () => {
+    setBusyUpdate(true);
+    setError(null);
+    try {
+      const next = await api.updater.install();
+      if (next) setUpdateStatus(next);
+    } catch (err) {
+      setError(errorMessage(err));
+      push(errorMessage(err), 'error');
+      setBusyUpdate(false);
     }
   };
 
@@ -239,6 +327,100 @@ export default function Health() {
               ))}
             </ul>
           </div>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-line bg-panel p-5">
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 text-sm font-semibold">
+              <Download className="h-4 w-4 text-neon" aria-hidden="true" /> Mises à jour
+            </h2>
+            <p className="mt-1 text-sm text-ink-dim">
+              Vérifie latest.yml sur la page des versions, puis télécharge et installe seulement avec votre accord.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void checkUpdates()}
+              disabled={checkingUpdate || !updateStatus?.canCheck}
+              className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-ink transition hover:bg-panel-2 disabled:opacity-50"
+            >
+              {checkingUpdate ? (
+                <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              )}
+              Vérifier maintenant
+            </button>
+            {updateStatus?.canDownload && (
+              <button
+                type="button"
+                onClick={() => void downloadUpdate()}
+                disabled={busyUpdate}
+                className="inline-flex items-center gap-2 rounded-lg bg-neon px-3 py-2 text-sm font-semibold text-void transition hover:brightness-110 disabled:opacity-50"
+              >
+                {busyUpdate ? (
+                  <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                )}
+                Télécharger la mise à jour
+              </button>
+            )}
+            {updateStatus?.canInstall && (
+              <button
+                type="button"
+                onClick={() => void installUpdate()}
+                disabled={busyUpdate}
+                className="inline-flex items-center gap-2 rounded-lg bg-neon px-3 py-2 text-sm font-semibold text-void transition hover:brightness-110 disabled:opacity-50"
+              >
+                {busyUpdate ? (
+                  <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                )}
+                Installer et redémarrer
+              </button>
+            )}
+          </div>
+        </div>
+        {updateStatus ? (
+          <div className="rounded-xl border border-line bg-panel-2 p-3 text-xs">
+            <p
+              className={`font-semibold ${
+                updateStatus.state === 'error'
+                  ? 'text-rose-200'
+                  : updateStatus.state === 'downloaded'
+                    ? 'text-neon-lime'
+                    : 'text-ink'
+              }`}
+            >
+              {updateSummary(updateStatus)}
+            </p>
+            {updateStatus.state === 'downloading' && (
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-panel">
+                <div
+                  className="h-full bg-neon transition-[width] duration-200"
+                  style={{ width: `${Math.min(100, Math.max(0, Math.round(updateStatus.percent || 0)))}%` }}
+                />
+              </div>
+            )}
+            <p className="mt-1 font-mono text-ink-dim">
+              Version actuelle : NEXUS-01 {updateStatus.currentVersion || status?.version || 'inconnue'}
+              {updateStatus.availableVersion ? ` · version disponible : ${updateStatus.availableVersion}` : ''}
+              {updateStatus.lastCheckAt ? ` · dernière vérification : ${formatDate(updateStatus.lastCheckAt)}` : ''}
+            </p>
+            {updateStatus.releaseName && (
+              <p className="mt-1 text-ink-dim">Publication : {updateStatus.releaseName}</p>
+            )}
+            <p className="mt-1 text-ink-dim">
+              Aucune donnée personnelle n’est envoyée. Le téléchargement puis l’installation demandent votre accord.
+            </p>
+          </div>
+        ) : (
+          <p className="text-sm text-ink-dim">État de la mise à jour indisponible.</p>
         )}
       </section>
 

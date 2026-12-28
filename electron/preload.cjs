@@ -341,6 +341,13 @@ contextBridge.exposeInMainWorld('nexus', {
     test: (kind) => invoke('health:test', { kind }),
     exportDiagnostic: () => invoke('health:export'),
   },
+  updater: {
+    status: () => invoke('updater:status'),
+    check: () => invoke('updater:check'),
+    download: () => invoke('updater:download'),
+    install: () => invoke('updater:install'),
+    onState: (callback) => subscribe('updater:state', callback),
+  },
   browser: {
     journal: () => invoke('browser:journal'),
     clearJournal: () => invoke('browser:journal-clear'),

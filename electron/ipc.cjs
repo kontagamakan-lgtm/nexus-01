@@ -46,6 +46,7 @@ const { registerInfisical } = require('./ipc-infisical.cjs');
 const { registerMagnitude } = require('./ipc-magnitude.cjs');
 const { createTelegramService, registerTelegram } = require('./ipc-telegram.cjs');
 const { registerTools } = require('./ipc-tools.cjs');
+const { registerUpdater } = require('./ipc-updater.cjs');
 const { registerYtdlp } = require('./ipc-ytdlp.cjs');
 const libraryPack = require('./library-pack.cjs');
 const modelPresets = require('./model-presets.cjs');
@@ -804,6 +805,9 @@ function register({ app, openLog, exportData, importData, services = {}, devUrl 
   });
   handle('browser:journal', () => browserJournal.list(dataDir, 100));
   handle('browser:journal-clear', () => browserJournal.clear(dataDir));
+
+  // Mise à jour automatique : vérification, téléchargement et installation avec accord.
+  registerUpdater({ handle, updater: services.updater || null, app });
 
   handle('notifications:list', () => services.notifier.list(100));
   handle('budget:summary', () => budget.summary(dataDir, store.getSettings()));
